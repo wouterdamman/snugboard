@@ -1,0 +1,58 @@
+# 0.4.5: the checks of the Home Assistant ecosystem on the integration: hassfest (manifest,
+# translations, services) and the HACS validation. Nothing is published and no comment is
+# posted. Both always run and report; a change outside the integration skips the steps. Also
+# weekly, because the rules of hassfest and HACS change without a change here.
+#
+# Not pinned: both actions run a Docker image by a moving tag (ghcr.io/home-assistant/hassfest
+# and ghcr.io/hacs/action:main). The action itself is pinned by commit, the image is not.
+name: Marketplace
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '53 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+jobs:
+  hassfest:
+    name: Marketplace / hassfest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh --only '^(custom_components/|hacs\.json|\.github/workflows/marketplace\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # v0.0.0 master 2026-11-23
+
+  hacs:
+    name: Marketplace / hacs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh --only '^(custom_components/|hacs\.json|README\.md|\.github/workflows/marketplace\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # v0.0.0 main 2026-06-08
+        with:
+          category: integration
+          comment: 'false'
