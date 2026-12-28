@@ -1,0 +1,60 @@
+# 0.4.5: the checks of the Home Assistant ecosystem on the integration: hassfest (manifest,
+# translations, services) and the HACS validation. Nothing is published and no comment is
+# posted. On pull requests and pushes the workflow only starts when the integration, hacs.json
+# or this file changed (neither check is required, so a skipped workflow blocks nothing). It also
+# runs weekly, because the rules of hassfest and HACS change without a change here, and on request.
+#
+# Not pinned: both actions run a Docker image by a moving tag (ghcr.io/home-assistant/hassfest
+# and ghcr.io/hacs/action:main). The action itself is pinned by commit, the image is not.
+name: Marketplace
+
+on:
+  pull_request:
+    paths:
+      - 'custom_components/**'
+      - 'hacs.json'
+      - '.github/workflows/marketplace.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'custom_components/**'
+      - 'hacs.json'
+      - '.github/workflows/marketplace.yml'
+  schedule:
+    - cron: '53 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hassfest:
+    name: Marketplace / hassfest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # v0.0.0 master 2026-11-23
+
+  hacs:
+    name: Marketplace / hacs
+    # The HACS action refuses a private repository ("can only validate public repositories",
+    # seen on the first run). The job is skipped while the repository is private, so it shows as
+    # skipped and never as a passed check. It runs on its own once the repository is public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # v0.0.0 main 2026-06-08
+        with:
+          category: integration
+          comment: 'false'
