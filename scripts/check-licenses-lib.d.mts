@@ -58,3 +58,4 @@ export function configProblems(config: unknown): string[];
 export function checkPackages(infos: readonly PackageInfo[], config: LicenseConfig): CheckReport;
 export function summariseCounts(results: readonly CheckResult[]): [string, number][];
 export const NONE_DECLARED: string;
+export function shippedProblems(inputPaths: string[], legalText: string, exceptions: { package: string }[]): string[];

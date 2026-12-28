@@ -373,3 +373,30 @@ export function summariseCounts(results) {
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
+
+/**
+ * An exception says "dev only, not shipped". This proves it: none of the excepted JavaScript
+ * packages may be among the bundle inputs (esbuild metafile) or named in the bundle's licence
+ * file. Python packages are never part of the bundle.
+ * @param {string[]} inputPaths keys of metafile.inputs
+ * @param {string} legalText content of the bundle's licence file ("" when there is none)
+ * @param {{package: string}[]} exceptions
+ * @returns {string[]} problems
+ */
+export function shippedProblems(inputPaths, legalText, exceptions) {
+  const problems = [];
+  for (const entry of exceptions) {
+    const at = entry.package.lastIndexOf("@");
+    const name = entry.package.slice(0, at);
+    const inInputs = inputPaths.some((path) => path.includes(`/node_modules/${name}/`));
+    if (inInputs)
+      problems.push(
+        `${entry.package} has an exception for "not shipped" but is in the bundle inputs`,
+      );
+    if (legalText.includes(name))
+      problems.push(
+        `${entry.package} has an exception for "not shipped" but is named in the bundle licence file`,
+      );
+  }
+  return problems;
+}
