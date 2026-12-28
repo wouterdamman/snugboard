@@ -1,0 +1,13 @@
+lockfileVersion: "9.0"
+
+packages:
+  left-pad@1.3.0:
+    resolution: { integrity: sha512-AAAA }
+
+  git-tool@1.0.0:
+    resolution:
+      {
+        type: git,
+        repo: https://example.com/git-tool.git,
+        commit: 0123456789abcdef0123456789abcdef01234567,
+      }

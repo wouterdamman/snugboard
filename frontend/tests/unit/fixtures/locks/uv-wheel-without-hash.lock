@@ -1,0 +1,14 @@
+version = 1
+
+[[package]]
+name = "my-project"
+version = "0.0.0"
+source = { virtual = "." }
+
+[[package]]
+name = "iniconfig"
+version = "2.3.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/iniconfig-2.3.1-py3-none-any.whl", size = 7552 },
+]

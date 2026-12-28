@@ -1,0 +1,19 @@
+lockfileVersion: "9.0"
+
+importers:
+  .:
+    dependencies:
+      left-pad:
+        specifier: 1.3.0
+        version: 1.3.0
+
+packages:
+  left-pad@1.3.0:
+    resolution: { integrity: sha512-AAAA }
+
+  "@scope/tool@2.0.0":
+    resolution: { integrity: sha512-BBBB }
+    engines: { node: ">=20" }
+
+snapshots:
+  left-pad@1.3.0: {}

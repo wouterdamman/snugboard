@@ -1,0 +1,8 @@
+lockfileVersion: "9.0"
+
+packages:
+  left-pad@1.3.0:
+    resolution: { integrity: sha512-AAAA }
+
+  plain-http@1.0.0(http://example.com/plain-http-1.0.0.tgz):
+    resolution: { integrity: sha512-DDDD }

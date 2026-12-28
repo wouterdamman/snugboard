@@ -1,0 +1,8 @@
+lockfileVersion: "9.0"
+
+packages:
+  left-pad@1.3.0:
+    resolution: { integrity: sha512-AAAA }
+
+  tarball-pkg@1.0.0:
+    resolution: { integrity: sha512-CCCC, tarball: https://example.com/tarball-pkg-1.0.0.tgz }
