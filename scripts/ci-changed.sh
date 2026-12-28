@@ -7,17 +7,21 @@
 # available (first push, forced push), everything counts as changed.
 set -eu
 pattern=${1:?usage: ci-changed.sh REGEX}
-out=${GITHUB_OUTPUT:-/dev/stdout}
 base=${BASE_SHA:-}
+
+emit() {
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1" >>"$GITHUB_OUTPUT"; else echo "$1"; fi
+}
+
 case "$base" in
-  "" | 0000000000000000000000000000000000000000) echo "run=true" >>"$out"; exit 0 ;;
+  "" | 0000000000000000000000000000000000000000) emit "run=true"; exit 0 ;;
 esac
 if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  echo "run=true" >>"$out"
+  emit "run=true"
   exit 0
 fi
 if git diff --name-only "$base" HEAD | grep -Eq "$pattern"; then
-  echo "run=true" >>"$out"
+  emit "run=true"
 else
-  echo "run=false" >>"$out"
+  emit "run=false"
 fi
