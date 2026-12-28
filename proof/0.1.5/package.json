@@ -1,0 +1,34 @@
+{
+  "name": "snugboard-proof-0-1-5",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Measurement 0.1.5: frontend library, bundler, icon and test tool options for one room tile. Not shipped.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:node": "node --test test/node/",
+    "test:vitest": "vitest run --config vitest.config.mjs",
+    "test:playwright": "node scripts/measure.mjs --smoke",
+    "measure": "node scripts/build.mjs && node scripts/measure.mjs",
+    "facts": "node scripts/facts.mjs"
+  },
+  "dependencies": {
+    "@mdi/js": "7.4.47",
+    "htm": "3.1.1",
+    "lit": "3.3.3",
+    "preact": "11.3.0",
+    "svelte": "5.63.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-node-resolve": "16.1.0",
+    "@rollup/plugin-terser": "1.1.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "rolldown": "1.6.0",
+    "rollup": "5.2.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
