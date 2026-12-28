@@ -40,7 +40,7 @@ body:
     attributes:
       label: Snugboard version
       description: The version shown in the Snugboard integration (Settings > Devices & services).
-      placeholder: "0.2.2"
+      placeholder: "0.1.0"
     validations:
       required: true
   - type: input
