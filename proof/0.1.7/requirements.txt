@@ -1,0 +1,11 @@
+# Pinned test dependencies for Part B (container suite). Python 3.14.
+# Regenerate with: uv pip compile --python-version 3.14 <input with: pytest==9.0.3>
+iniconfig==2.3.1
+    # via pytest
+packaging==26.4
+    # via pytest
+pluggy==1.7.0
+    # via pytest
+pygments==2.21.1
+    # via pytest
+pytest==9.0.3
