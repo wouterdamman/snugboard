@@ -1,0 +1,63 @@
+{
+  "license": "Apache-2.0",
+  "licenseFile": "LICENSE-material-symbols.txt",
+  "repository": "https://github.com/google/material-design-icons",
+  "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+  "icons": [
+    {
+      "name": "home",
+      "upstream": "symbols/web/home/materialsymbolsoutlined/home_24px.svg",
+      "sha256": "bf40ef612553c42ae7c07dce2d8f9732f3454844b73de9e23eaa311df9672a7e"
+    },
+    {
+      "name": "light",
+      "upstream": "symbols/web/lightbulb/materialsymbolsoutlined/lightbulb_24px.svg",
+      "sha256": "b175ce338d325a5e8d0097f358ada1c616535921a06c0bef430b228472693407"
+    },
+    {
+      "name": "light-on",
+      "upstream": "symbols/web/lightbulb/materialsymbolsoutlined/lightbulb_fill1_24px.svg",
+      "sha256": "3b3838f725793ea2feb1a61c011d5fd528cf5017cdc00ef2cd0c58d185954f1b"
+    },
+    {
+      "name": "door-open",
+      "upstream": "symbols/web/door_open/materialsymbolsoutlined/door_open_24px.svg",
+      "sha256": "7fc453ce0ec341b4da11f914745500c68fa7e04873dd6a8a1c82cfb71d77905b"
+    },
+    {
+      "name": "motion",
+      "upstream": "symbols/web/sensors/materialsymbolsoutlined/sensors_24px.svg",
+      "sha256": "fa3dd9edc1eb5d8a3d86c3a87b15524f708a034b741ef0057957ed8a65374d72"
+    },
+    {
+      "name": "temperature",
+      "upstream": "symbols/web/thermostat/materialsymbolsoutlined/thermostat_24px.svg",
+      "sha256": "16970f3ad5cb66aa36d122d959f26064d2a1e3d24abd12eaf2de8bac72b5900e"
+    },
+    {
+      "name": "humidity",
+      "upstream": "symbols/web/water_drop/materialsymbolsoutlined/water_drop_24px.svg",
+      "sha256": "acb087d195044928094a99b2091afc63af467eaf559479210f3d26212a2eaaff"
+    },
+    {
+      "name": "attention",
+      "upstream": "symbols/web/priority_high/materialsymbolsoutlined/priority_high_24px.svg",
+      "sha256": "a8eca8b881c4c3943ad24f04c94100b85d8cdacbb81d3508c2e9e433b861e3d5"
+    },
+    {
+      "name": "alarm",
+      "upstream": "symbols/web/warning/materialsymbolsoutlined/warning_fill1_24px.svg",
+      "sha256": "9369eae42a4c214b4d269ebb4026658f030e095ed9e7174ba5a38b808fc3aeb1"
+    },
+    {
+      "name": "unavailable",
+      "upstream": "symbols/web/signal_disconnected/materialsymbolsoutlined/signal_disconnected_24px.svg",
+      "sha256": "7b0eb7794f2ff8b0fd11d6e1a9557273b738221d74609a1e36f424ffa552c365"
+    },
+    {
+      "name": "loading",
+      "upstream": "symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg",
+      "sha256": "c5bf365a8f604c8e6360886652cc4135c372f765cf5fd13088a08d40246fd4af"
+    }
+  ]
+}

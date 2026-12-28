@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { FALLBACK_ICON, ICON_NAMES, iconPath, isIconName } from "../../../src/icons/icons.ts";
+import { ICON_PATHS } from "../../../src/icons/paths.ts";
+
+const dir = fileURLToPath(new URL("../../../src/icons/", import.meta.url));
+const sources = JSON.parse(readFileSync(`${dir}SOURCES.json`, "utf8")) as {
+  license: string;
+  licenseFile: string;
+  repository: string;
+  commit: string;
+  icons: { name: string; upstream: string; sha256: string }[];
+};
+
+test("sources list exactly the icons we ship, with the hash of each path", () => {
+  assert.deepEqual(sources.icons.map((i) => i.name).sort(), [...ICON_NAMES].sort());
+  for (const entry of sources.icons) {
+    const d = ICON_PATHS[entry.name as keyof typeof ICON_PATHS];
+    assert.equal(createHash("sha256").update(d).digest("hex"), entry.sha256, entry.name);
+    assert.match(
+      entry.upstream,
+      /^symbols\/web\/[a-z0-9_]+\/materialsymbolsoutlined\/[a-z0-9_]+_24px\.svg$/,
+      entry.name,
+    );
+  }
+});
+
+test("one pinned commit, one license, and the license text is present", () => {
+  assert.match(sources.commit, /^[0-9a-f]{40}$/);
+  assert.equal(sources.license, "Apache-2.0");
+  assert.equal(sources.repository, "https://github.com/google/material-design-icons");
+  const text = readFileSync(`${dir}${sources.licenseFile}`, "utf8");
+  assert.match(text, /Apache License/);
+  assert.match(text, /Version 2\.0, January 2004/);
+});
+
+test("paths are plain path data, nothing else", () => {
+  for (const [name, d] of Object.entries(ICON_PATHS)) {
+    assert.match(d, /^[MmLlHhVvCcSsQqTtAaZz0-9\s.,-]+$/, name);
+  }
+});
+
+test("the lookup only accepts names in our list and falls back otherwise", () => {
+  assert.ok(isIconName("light"));
+  assert.ok(!isIconName("mdi:lightbulb"));
+  assert.ok(!isIconName("__proto__"));
+  assert.ok(!isIconName("constructor"));
+  assert.equal(iconPath("mdi:lightbulb"), ICON_PATHS[FALLBACK_ICON]);
+  assert.equal(iconPath("toString"), ICON_PATHS[FALLBACK_ICON]);
+  assert.equal(iconPath("light"), ICON_PATHS.light);
+});
+
+test("the on and off versions of a symbol differ", () => {
+  assert.notEqual(ICON_PATHS.light, ICON_PATHS["light-on"]);
+});
