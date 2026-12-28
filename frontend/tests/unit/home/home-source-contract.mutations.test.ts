@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Break } from "./support/reference-source.ts";
 
 const suite = fileURLToPath(new URL("./home-source-contract.test.ts", import.meta.url));
-const defects: Break[] = ["sync", "stale", "deliberate", "identity", "proto", "peak", "queue"];
+const defects: Break[] = ["sync", "stale", "deliberate", "identity", "proto", "peak", "queue", "targets", "group"];
 
 for (const defect of defects) {
   test(`contract test fails when the source is broken: ${defect}`, () => {

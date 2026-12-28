@@ -33,6 +33,8 @@ export interface HomeSourceHarness {
     readonly numeric: string;
     /** An entity with a history of states, such as a lamp. */
     readonly spans: string;
+    /** An entity of the old `group` domain, which has no actions. */
+    readonly group: string;
   };
   dispose(): void;
 }
@@ -241,6 +243,29 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     await attempt({ entityId: id, service: "toggle", confirmedAt: h.now() });
     await h.settle();
     assert.notEqual(c.last().entities.get(id)?.state?.value, was);
+  });
+
+  t("service data may not name targets, and the group domain has no actions", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    const before = c.last();
+    const keys = ["entity_id", "area_id", "device_id", "floor_id", "label_id"];
+    const intent = { entityId: h.targets.deliberate, service: "toggle", confirmedAt: h.now() };
+    for (const key of keys) {
+      for (const [entityId, deliberate] of [
+        [h.targets.routine, undefined],
+        [h.targets.deliberate, intent],
+      ] as const) {
+        const request = { entityId, service: "toggle", data: { [key]: "x" }, ...(deliberate ? { deliberate } : {}) };
+        assert.equal(code(await rejection(h.source.call(request))), "invalid", `${key} on ${entityId}`);
+      }
+    }
+    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.group, service: "toggle" }))), "invalid");
+    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.group, service: "turn_off" }))), "invalid");
+    await h.settle();
+    for (const [id, entity] of before.entities) assert.equal(c.last().entities.get(id), entity, `${id} unchanged`);
+    // plain data is fine
+    await h.source.call({ entityId: h.targets.routine, service: "toggle", data: { brightness: 50 } });
   });
 
   t("unknown entities and hostile ids reject with unknown_entity", async (h) => {

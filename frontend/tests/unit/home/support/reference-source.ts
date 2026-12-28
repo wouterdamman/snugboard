@@ -2,7 +2,13 @@
 // can pass, and (with `broken`) that it fails when a rule is broken. The demo
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
 import { HomeSourceError } from "../../../../src/home/errors.ts";
-import { DELIBERATE_MAX_AGE_MS, requiresDeliberateAction } from "../../../../src/home/deliberate.ts";
+import {
+  DELIBERATE_MAX_AGE_MS,
+  assertActionShape,
+  forbiddenDataKey,
+  isUnsupportedActionDomain,
+  requiresDeliberateAction,
+} from "../../../../src/home/deliberate.ts";
 import type { HomeSourceHarness } from "../home-source-contract.ts";
 import type {
   ActionRequest,
@@ -15,7 +21,7 @@ import type {
   HomeSource,
 } from "../../../../src/home/types.ts";
 
-export type Break = "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue";
+export type Break = "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue" | "targets" | "group";
 
 const HOUR = 3_600_000;
 
@@ -53,6 +59,7 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
     entity("light.other", "Other lamp", "off"),
     entity("lock.door", "Door lock", "locked"),
     entity("sensor.temperature", "Temperature", "21", { unit_of_measurement: "C" }),
+    entity("group.all_lights", "All lights", "on", { entity_id: ["light.lamp", "light.other"] }),
   ];
   const listeners = new Map<object, { fn: (home: HomeSnapshot) => void; last: number }>();
   let scheduled = false;
@@ -122,6 +129,12 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
       return () => void listeners.delete(key);
     },
     async call(action: ActionRequest) {
+      // "targets" and "group" are sources that forgot one of the two shape checks
+      if (broken === "targets") {
+        if (isUnsupportedActionDomain(action.entityId)) throw new HomeSourceError("invalid", "group");
+      } else if (broken === "group") {
+        if (forbiddenDataKey(action.data) !== null) throw new HomeSourceError("invalid", "key");
+      } else assertActionShape(action);
       if (connection !== "connected" && broken !== "queue") throw new HomeSourceError("not_connected", "offline");
       const target = lookup(action.entityId);
       if (!target) throw new HomeSourceError("unknown_entity", "unknown");
@@ -197,7 +210,13 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
       });
     },
     now: () => time,
-    targets: { routine: "light.lamp", deliberate: "lock.door", numeric: "sensor.temperature", spans: "light.lamp" },
+    targets: {
+      routine: "light.lamp",
+      deliberate: "lock.door",
+      numeric: "sensor.temperature",
+      spans: "light.lamp",
+      group: "group.all_lights",
+    },
     dispose() {
       for (const handle of timers) clearTimeout(handle);
       listeners.clear();
