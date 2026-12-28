@@ -10,100 +10,17 @@
 // Planted failure: one test renders the same names with innerHTML on purpose and
 // proves the detector turns red. It stays in the file, so the detector cannot
 // quietly stop looking.
-import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { build } from "esbuild";
 import { createHostileHouse, MARKUP_TEXTS } from "../../demo/houses/hostile.ts";
+import { openDemo, problems, watch } from "./demo-page.ts";
 import { expect, test } from "./fixtures.ts";
-
-const ENTRY = fileURLToPath(new URL("../../demo/main.ts", import.meta.url));
-const TARGETS = ["chrome67", "edge79", "firefox98", "safari15.4"];
-
-let bundle = "";
-test.beforeAll(async () => {
-  const result = await build({
-    stdin: {
-      contents: `import { mountDemo } from ${JSON.stringify(ENTRY)};
-mountDemo(document.getElementById("root") as HTMLElement, location.search);`,
-      loader: "ts",
-      resolveDir: fileURLToPath(new URL(".", import.meta.url)),
-    },
-    bundle: true,
-    write: false,
-    format: "iife",
-    platform: "browser",
-    target: TARGETS,
-  });
-  bundle = result.outputFiles[0]?.text ?? "";
-  expect(bundle.length).toBeGreaterThan(1000);
-});
-
-const PAGE = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Demo</title></head>
-<body><div id="root"></div><script src="/__fixture/demo.js"></script></body></html>`;
-
-type Watch = { errors: string[]; dialogs: string[] };
-
-function watch(page: Page): Watch {
-  const seen: Watch = { errors: [], dialogs: [] };
-  page.on("pageerror", (error) => seen.errors.push(`pageerror: ${error.message}`));
-  page.on("console", (message) => {
-    // A request blocked on purpose is not a page error; the guard reports it.
-    if (message.type() === "error") seen.errors.push(`console: ${message.text()}`);
-  });
-  page.on("dialog", (dialog) => {
-    seen.dialogs.push(`${dialog.type()}: ${dialog.message()}`);
-    void dialog.dismiss();
-  });
-  return seen;
-}
-
-async function openDemo(page: Page, search: string): Promise<Watch> {
-  const seen = watch(page);
-  await page.route("**/__fixture/demo.html*", (route) =>
-    route.fulfill({ contentType: "text/html", body: PAGE }),
-  );
-  await page.route("**/__fixture/demo.js", (route) =>
-    route.fulfill({ contentType: "text/javascript", body: bundle }),
-  );
-  await page.goto(`/__fixture/demo.html${search}`);
-  return seen;
-}
-
-/** Everything that would show that a payload ran or became markup. */
-async function problems(page: Page, seen: Watch): Promise<string[]> {
-  const found = await page.evaluate(() => {
-    const out: string[] = [];
-    const w = window as unknown as { __pwned?: unknown };
-    if (w.__pwned !== undefined) out.push("window.__pwned was set");
-    if (document.getElementById("injected")) out.push("an element with id injected exists");
-    // The bundle's own script element is the only one allowed to have a src.
-    const bad = Array.from(
-      document.querySelectorAll(
-        "img, svg, iframe, object, embed, a, form, input, button, [onerror], [onload], [onmouseover], [onclick], [src], [href], [srcdoc], b",
-      ),
-    ).filter((node) => node.tagName !== "SCRIPT");
-    if (bad.length > 0) out.push(`${bad.length} element(s) built from data`);
-    // The only scripts are the bundle (src) and none with text.
-    for (const script of Array.from(document.scripts)) {
-      if (!script.src && (script.textContent ?? "") !== "") out.push("an inline script exists");
-    }
-    if (document.documentElement.scrollWidth > window.innerWidth) {
-      out.push(`page is wider than the window: ${document.documentElement.scrollWidth}`);
-    }
-    return out;
-  });
-  for (const dialog of seen.dialogs) found.push(`dialog: ${dialog}`);
-  for (const error of seen.errors) found.push(error);
-  return found;
-}
 
 async function settleLive(page: Page): Promise<void> {
   await expect(page.locator("[data-status]")).toContainText("live", { timeout: 10_000 });
 }
 
 test("the hostile house shows every payload as text and nothing runs", async ({ page }) => {
-  const seen = await openDemo(page, "?house=hostile&network=normal");
+  const seen = await openDemo(page, "?house=hostile&network=normal&view=list");
   await settleLive(page);
   const house = createHostileHouse();
   await expect(page.locator("[data-entity]")).toHaveCount(house.entities.length);
@@ -133,10 +50,10 @@ test("the hostile house shows every payload as text and nothing runs", async ({ 
 
   // Wait for any late handler (an image error fires after a request).
   await page.waitForTimeout(500);
-  expect(await problems(page, seen)).toEqual([]);
+  expect(await problems(page, seen, true)).toEqual([]);
 });
 
-for (const search of [
+const SEARCHES = [
   "?house=hostile&network=slow",
   "?house=hostile&network=offline",
   "?house=hostile&network=dropping",
@@ -145,15 +62,46 @@ for (const search of [
   "?house=small",
   "?house=empty",
   "?house=huge",
-]) {
-  test(`the demo page stays clean for ${search}`, async ({ page }) => {
-    const seen = await openDemo(page, search);
+];
+
+for (const search of SEARCHES) {
+  test(`the plain list stays clean for ${search}`, async ({ page }) => {
+    const seen = await openDemo(page, `${search}&view=list`);
     await expect(page.locator("[data-status]")).toContainText("revision", { timeout: 10_000 });
     // Slow shows "loading" first and offline never leaves it: only the page matters here.
     await page.waitForTimeout(300);
-    expect(await problems(page, seen)).toEqual([]);
+    expect(await problems(page, seen, true)).toEqual([]);
+  });
+
+  // A tile may cut a name, so this only checks that nothing runs, nothing is built from data
+  // and nothing overflows.
+  test(`the tiles stay clean for ${search}`, async ({ page }) => {
+    const seen = await openDemo(page, `${search}&view=tiles`);
+    await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.waitForTimeout(300);
+    expect(await problems(page, seen, false)).toEqual([]);
   });
 }
+
+test("the hostile house shows its tiles with text only, in every theme", async ({ page }) => {
+  for (const theme of ["black", "grey", "white", "pastel"]) {
+    const seen = await openDemo(page, `?house=hostile&theme=${theme}`);
+    await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible();
+    await expect(page.locator("snugboard-room-tile .tile")).not.toHaveCount(0);
+    // A name of 100,000 characters is whole in the data and cut by the tile.
+    const names = await page.evaluate(() =>
+      Array.from(
+        document
+          .querySelector("snugboard-demo-root")
+          ?.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? [],
+      ).map((tile) => tile.shadowRoot?.querySelector(".name")?.textContent ?? ""),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    expect(await problems(page, seen, false)).toEqual([]);
+  }
+});
 
 // Planted failure. The same hostile names are put into the page the wrong way, with
 // innerHTML, on purpose. The detector above must turn red. If this test fails, the
@@ -176,8 +124,37 @@ test("planted failure: a card that renders a name as HTML is caught", async ({ p
   );
   await page.goto("/__fixture/planted.html");
   await expect.poll(() => page.evaluate(() => "__pwned" in window)).toBe(true);
-  const found = await problems(page, seen);
+  const found = await problems(page, seen, true);
   expect(found.length).toBeGreaterThan(0);
+  expect(found.join("\n")).toContain("window.__pwned was set");
+  expect(found.join("\n")).toContain("element(s) built from data");
+});
+
+// The same, for a card in a shadow root: the detector must look inside shadow roots too.
+test("planted failure: a tile that renders a name as HTML inside its shadow root is caught", async ({
+  page,
+}) => {
+  const seen = watch(page);
+  const names = JSON.stringify(MARKUP_TEXTS);
+  await page.route("**/__fixture/planted-shadow.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Planted</title></head>
+<body><div id="root"></div>
+<script>
+  var host = document.createElement("planted-tile");
+  document.getElementById("root").appendChild(host);
+  var shadow = host.attachShadow({ mode: "open" });
+  var names = ${names};
+  var html = "";
+  for (var i = 0; i < names.length; i++) html += "<span>" + names[i] + "</span>";
+  shadow.innerHTML = html;
+</script></body></html>`,
+    }),
+  );
+  await page.goto("/__fixture/planted-shadow.html");
+  await expect.poll(() => page.evaluate(() => "__pwned" in window)).toBe(true);
+  const found = await problems(page, seen, false);
   expect(found.join("\n")).toContain("window.__pwned was set");
   expect(found.join("\n")).toContain("element(s) built from data");
 });

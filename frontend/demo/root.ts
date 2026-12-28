@@ -1,0 +1,254 @@
+// The first view of the demo page: one room tile per area, grouped by floor, driven by the live
+// demo source. Like the real panel, this root is the only element that includes the theme styles;
+// the tiles inside inherit the theme. Every name comes from the house and is hostile input: it goes
+// in through Lit text bindings only, never as markup.
+import { css, html, LitElement, type TemplateResult } from "lit";
+import "../src/cards/room-tile.ts";
+import { scales } from "../src/design/scales.ts";
+import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
+import type { Area, Floor, HomeSnapshot, HomeSource } from "../src/home/types.ts";
+import { DEMO_HOUSES, DEMO_LANGUAGES, DEMO_NETWORKS, DEMO_THEMES, DEMO_VIEWS } from "./params.ts";
+import { type DemoStrings, demoStrings } from "./strings.ts";
+import type { DemoParams } from "./types.ts";
+
+/** Rooms shown as loading bars while the first data has not arrived. */
+const PLACEHOLDER_TILES = 6;
+
+interface FloorGroup {
+  readonly key: string;
+  readonly name: string;
+  readonly areas: readonly [string, Area][];
+}
+
+/** Floors by level, then the rooms that sit on no known floor. */
+export function groupByFloor(home: HomeSnapshot, otherName: string): FloorGroup[] {
+  const known = new Map<string, [string, Area][]>();
+  const other: [string, Area][] = [];
+  home.areas.forEach((area, id) => {
+    const floorId = area.floorId;
+    if (floorId === null || !home.floors.has(floorId)) {
+      other.push([id, area]);
+      return;
+    }
+    const list = known.get(floorId);
+    if (list) list.push([id, area]);
+    else known.set(floorId, [[id, area]]);
+  });
+  const floors: [string, Floor][] = [];
+  home.floors.forEach((floor, id) => {
+    if (known.has(id)) floors.push([id, floor]);
+  });
+  // A floor without a level goes after the ones that have one. The sort is stable.
+  const levelOf = (floor: Floor) => floor.level ?? Number.POSITIVE_INFINITY;
+  floors.sort((a, b) => {
+    const diff = levelOf(a[1]) - levelOf(b[1]);
+    return Number.isNaN(diff) ? 0 : diff;
+  });
+  const groups: FloorGroup[] = floors.map(([id, floor]) => ({
+    key: id,
+    name: floor.name,
+    areas: known.get(id) ?? [],
+  }));
+  if (other.length > 0) groups.push({ key: "", name: otherName, areas: other });
+  return groups;
+}
+
+export class DemoRoot extends LitElement {
+  static override properties = {
+    theme: { attribute: "data-theme", reflect: true },
+    params: { attribute: false },
+    source: { attribute: false },
+    home: { attribute: false },
+    compact: { state: true },
+  };
+
+  declare theme: string;
+  declare params: DemoParams | undefined;
+  declare source: HomeSource | undefined;
+  declare home: HomeSnapshot | undefined;
+  declare compact: boolean;
+
+  /** Where the page goes when a choice changes. `mountDemo` sets it. */
+  navigate: (search: string) => void = () => undefined;
+
+  private readonly onResize = () => {
+    this.compact = window.innerWidth < scales.breakpoint.tablet;
+  };
+
+  /** What the tiles see: calls pass through, and listeners can watch them. */
+  private readonly watched: HomeSource = {
+    subscribe: (listener) => this.source?.subscribe(listener) ?? (() => undefined),
+    call: (action) => {
+      this.dispatchEvent(
+        new CustomEvent("demo-call", { detail: action, bubbles: true, composed: true }),
+      );
+      return this.source ? this.source.call(action) : Promise.reject(new Error("no source"));
+    },
+    connection: () => this.source?.connection() ?? "offline",
+    history: (request) =>
+      this.source ? this.source.history(request) : Promise.reject(new Error("no source")),
+  };
+
+  constructor() {
+    super();
+    this.theme = "black";
+    this.compact = false;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("resize", this.onResize);
+    this.onResize();
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("resize", this.onResize);
+    super.disconnectedCallback();
+  }
+
+  static override styles = [
+    themeStyles,
+    baseStyles,
+    focusStyles,
+    css`
+      :host {
+        background: var(--sb-surface-page);
+        color: var(--sb-text-primary);
+        padding: var(--sb-space-4);
+        min-height: 100vh;
+      }
+      h1 {
+        margin: 0 0 var(--sb-space-4);
+        font-size: var(--sb-font-size-page-title);
+        font-weight: var(--sb-font-weight-light);
+        letter-spacing: var(--sb-tracking-number);
+      }
+      h2 {
+        margin: var(--sb-space-6) 0 var(--sb-space-2);
+        font-size: var(--sb-font-size-label);
+        font-weight: var(--sb-font-weight-strong);
+        letter-spacing: var(--sb-tracking-label);
+        text-transform: uppercase;
+        color: var(--sb-text-secondary);
+        overflow-wrap: anywhere;
+      }
+      .bar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(calc(var(--sb-height-tile-tablet) * 1.2), 1fr));
+        grid-gap: var(--sb-space-3);
+      }
+      .field label {
+        display: block;
+        margin-bottom: var(--sb-space-1);
+        font-size: var(--sb-font-size-meta);
+        color: var(--sb-text-secondary);
+      }
+      select {
+        width: 100%;
+        min-height: var(--sb-height-control);
+        padding: 0 var(--sb-space-3);
+        background: var(--sb-surface-control);
+        color: var(--sb-text-primary);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+        font: inherit;
+        font-size: var(--sb-font-size-body);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr));
+        grid-gap: var(--sb-space-3);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        min-width: 0;
+      }
+    `,
+  ];
+
+  private change(key: keyof DemoParams, value: string): void {
+    const params = this.params;
+    if (!params) return;
+    const next = new URLSearchParams();
+    for (const name of ["house", "network", "theme", "lang", "view"] as const) {
+      next.set(name, name === key ? value : params[name]);
+    }
+    this.navigate(`?${next.toString()}`);
+  }
+
+  private field(
+    id: string,
+    label: string,
+    key: keyof DemoParams,
+    values: readonly string[],
+    names: Readonly<Record<string, string>>,
+  ): TemplateResult {
+    const current = this.params?.[key];
+    return html`<div class="field">
+      <label for=${id}>${label}</label>
+      <select
+        id=${id}
+        @change=${(event: Event) => this.change(key, (event.target as HTMLSelectElement).value)}
+      >
+        ${values.map(
+          (value) =>
+            html`<option value=${value} ?selected=${value === current}>${names[value]}</option>`,
+        )}
+      </select>
+    </div>`;
+  }
+
+  private bar(t: DemoStrings): TemplateResult {
+    return html`<form class="bar" aria-label=${t.settings} @submit=${(e: Event) => e.preventDefault()}>
+      ${this.field("house", t.house, "house", DEMO_HOUSES, t.houses)}
+      ${this.field("network", t.network, "network", DEMO_NETWORKS, t.networks)}
+      ${this.field("theme", t.theme, "theme", DEMO_THEMES, t.themes)}
+      ${this.field("lang", t.language, "lang", DEMO_LANGUAGES, t.languages)}
+      ${this.field("view", t.view, "view", DEMO_VIEWS, t.views)}
+    </form>`;
+  }
+
+  private tile(areaId: string): TemplateResult {
+    return html`<li>
+      <snugboard-room-tile
+        .home=${this.home}
+        .source=${this.watched}
+        area-id=${areaId}
+        language=${this.params?.lang ?? "en"}
+        ?compact=${this.compact}
+      ></snugboard-room-tile>
+    </li>`;
+  }
+
+  private tiles(t: DemoStrings): TemplateResult {
+    const home = this.home;
+    if (home === undefined || home.freshness === "loading") {
+      // No rooms are known yet: loading bars, so the page shows that it waits.
+      const bars = Array.from({ length: PLACEHOLDER_TILES }, () => this.tile(""));
+      return html`<ul class="grid">${bars}</ul>`;
+    }
+    if (home.areas.size === 0) return html`<ul class="grid">${this.tile("")}</ul>`;
+    return html`${groupByFloor(home, t.otherFloor).map(
+      (group) => html`<section>
+        <h2 dir="auto">${group.name}</h2>
+        <ul class="grid">${group.areas.map(([id]) => this.tile(id))}</ul>
+      </section>`,
+    )}`;
+  }
+
+  protected override render(): TemplateResult {
+    const t = demoStrings(this.params?.lang ?? "en");
+    return html`<main>
+      <h1>${t.title}</h1>
+      ${this.bar(t)} ${this.tiles(t)}
+    </main>`;
+  }
+}
+
+if (!customElements.get("snugboard-demo-root")) {
+  customElements.define("snugboard-demo-root", DemoRoot);
+}

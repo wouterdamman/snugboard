@@ -26,6 +26,8 @@ export type DemoNetwork = "normal" | "slow" | "offline" | "dropping";
 
 export type DemoTheme = "black" | "grey" | "white" | "pastel";
 export type DemoLanguage = "en" | "nl";
+/** The first view is the room tiles; `?view=list` is the plain list of every name. */
+export type DemoView = "tiles" | "list";
 
 /** The address: `?house=huge&network=slow&theme=black&lang=nl`. */
 export interface DemoParams {
@@ -33,6 +35,7 @@ export interface DemoParams {
   readonly network: DemoNetwork;
   readonly theme: DemoTheme;
   readonly lang: DemoLanguage;
+  readonly view: DemoView;
 }
 
 /**

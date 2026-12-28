@@ -1,0 +1,67 @@
+// The words of the demo page itself (the bar and the headings), in English and Dutch. The words of
+// the tiles live with the tile (src/cards/strings.ts).
+import type { DemoHouseId, DemoLanguage, DemoNetwork, DemoTheme, DemoView } from "./types.ts";
+
+export interface DemoStrings {
+  readonly title: string;
+  readonly settings: string;
+  readonly house: string;
+  readonly network: string;
+  readonly theme: string;
+  readonly language: string;
+  readonly view: string;
+  readonly otherFloor: string;
+  readonly houses: Readonly<Record<DemoHouseId, string>>;
+  readonly networks: Readonly<Record<DemoNetwork, string>>;
+  readonly themes: Readonly<Record<DemoTheme, string>>;
+  readonly languages: Readonly<Record<DemoLanguage, string>>;
+  readonly views: Readonly<Record<DemoView, string>>;
+}
+
+const en: DemoStrings = {
+  title: "Snugboard demo",
+  settings: "Demo settings",
+  house: "House",
+  network: "Network",
+  theme: "Theme",
+  language: "Language",
+  view: "View",
+  otherFloor: "Other rooms",
+  houses: {
+    default: "Default",
+    small: "Small",
+    empty: "Empty",
+    huge: "Huge",
+    hostile: "Hostile",
+  },
+  networks: { normal: "Normal", slow: "Slow", offline: "Offline", dropping: "Dropping" },
+  themes: { black: "Black", grey: "Grey", white: "White", pastel: "Pastel" },
+  languages: { en: "English", nl: "Nederlands" },
+  views: { tiles: "Tiles", list: "List" },
+};
+
+const nl: DemoStrings = {
+  title: "Snugboard demo",
+  settings: "Demo-instellingen",
+  house: "Huis",
+  network: "Netwerk",
+  theme: "Thema",
+  language: "Taal",
+  view: "Weergave",
+  otherFloor: "Overige kamers",
+  houses: {
+    default: "Standaard",
+    small: "Klein",
+    empty: "Leeg",
+    huge: "Enorm",
+    hostile: "Vijandig",
+  },
+  networks: { normal: "Normaal", slow: "Traag", offline: "Offline", dropping: "Wegvallend" },
+  themes: { black: "Zwart", grey: "Grijs", white: "Wit", pastel: "Pastel" },
+  languages: { en: "English", nl: "Nederlands" },
+  views: { tiles: "Tegels", list: "Lijst" },
+};
+
+export function demoStrings(language: DemoLanguage): DemoStrings {
+  return language === "nl" ? nl : en;
+}

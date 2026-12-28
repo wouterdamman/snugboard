@@ -15,7 +15,8 @@ test("the demo page renders the default house with no errors", async ({ page }) 
   expect(policy).toContain("script-src 'self'");
   expect(policy).not.toContain("script-src 'self' 'unsafe-inline'");
   expect(policy).not.toContain("unsafe-eval");
-  await expect(page.locator("#root")).not.toBeEmpty();
+  // The tiles live in a shadow root, so "has text" does not see them: look for the root element.
+  await expect(page.locator("#root > *")).not.toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -24,7 +25,8 @@ test("every query option reaches the page without errors", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   for (const search of ["?house=small", "?house=empty", "?house=huge", "?house=nonsense"]) {
     await page.goto(`/demo.html${search}`);
-    await expect(page.locator("#root")).not.toBeEmpty();
+    // The tiles live in a shadow root, so "has text" does not see them: look for the root element.
+    await expect(page.locator("#root > *")).not.toHaveCount(0);
   }
   expect(errors).toEqual([]);
 });
