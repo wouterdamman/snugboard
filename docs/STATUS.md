@@ -28,7 +28,7 @@ Phase 0. Waves 1 and 2 are finished, wave 3 (0.7 and 0.8) is running. See [phase
 
 ## Blocked
 
-- Nothing. Branch protection is active (ruleset "Protect main") with five required checks, listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Nothing. Branch protection is active (ruleset "Protect main") with eight required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
 
