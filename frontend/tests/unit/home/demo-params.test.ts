@@ -3,12 +3,20 @@ import { test } from "node:test";
 import { parseDemoParams } from "../../../demo/params.ts";
 
 test("defaults", () => {
-  assert.deepEqual(parseDemoParams(""), { house: "default", network: "normal", theme: "black", lang: "en" });
+  assert.deepEqual(parseDemoParams(""), {
+    house: "default",
+    network: "normal",
+    theme: "black",
+    lang: "en",
+  });
 });
 
 test("reads every parameter", () => {
   assert.deepEqual(parseDemoParams("?house=huge&network=slow&theme=black&lang=nl"), {
-    house: "huge", network: "slow", theme: "black", lang: "nl",
+    house: "huge",
+    network: "slow",
+    theme: "black",
+    lang: "nl",
   });
   assert.equal(parseDemoParams("?house=hostile&network=dropping&theme=pastel").house, "hostile");
 });
@@ -20,5 +28,5 @@ test("unknown, repeated and hostile values fall back and never throw", () => {
   assert.equal(parseDemoParams("?house=HUGE").house, "default");
   assert.equal(parseDemoParams("?house=huge&house=small").house, "huge");
   assert.equal(parseDemoParams("?lang=%E0%A4%A").lang, "en");
-  assert.equal(parseDemoParams("?" + "a=1&".repeat(10000) + "house=small").house, "small");
+  assert.equal(parseDemoParams(`?${"a=1&".repeat(10000)}house=small`).house, "small");
 });

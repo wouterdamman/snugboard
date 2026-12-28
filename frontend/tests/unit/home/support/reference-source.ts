@@ -1,15 +1,15 @@
 // A tiny in-memory HomeSource. It exists only to prove that the contract test
 // can pass, and (with `broken`) that it fails when a rule is broken. The demo
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
-import { HomeSourceError } from "../../../../src/home/errors.ts";
+
 import {
-  DELIBERATE_MAX_AGE_MS,
   assertActionShape,
+  DELIBERATE_MAX_AGE_MS,
   forbiddenDataKey,
   isUnsupportedActionDomain,
   requiresDeliberateAction,
 } from "../../../../src/home/deliberate.ts";
-import type { HomeSourceHarness } from "../home-source-contract.ts";
+import { HomeSourceError } from "../../../../src/home/errors.ts";
 import type {
   ActionRequest,
   ConnectionState,
@@ -20,15 +20,22 @@ import type {
   HomeSnapshot,
   HomeSource,
 } from "../../../../src/home/types.ts";
+import type { HomeSourceHarness } from "../home-source-contract.ts";
 
-export type Break = "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue" | "targets" | "group";
+export type Break =
+  "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue" | "targets" | "group";
 
 const HOUR = 3_600_000;
 
-function entity(id: string, name: string, value: string, extra: Record<string, unknown> = {}): Entity {
+function entity(
+  id: string,
+  name: string,
+  value: string,
+  extra: Record<string, unknown> = {},
+): Entity {
   return {
     id,
-    domain: id.split(".")[0]!,
+    domain: id.split(".")[0] ?? "",
     name,
     deviceId: null,
     areaId: null,
@@ -38,17 +45,23 @@ function entity(id: string, name: string, value: string, extra: Record<string, u
     iconName: null,
     state: {
       value,
-      availability: value === "unavailable" ? "unavailable" : value === "unknown" ? "unknown" : "available",
+      availability:
+        value === "unavailable" ? "unavailable" : value === "unknown" ? "unknown" : "available",
       attributes: new Map(Object.entries(extra)),
       lastChanged: 0,
     },
   };
 }
 
-const FLIP: Record<string, string> = { on: "off", off: "on", locked: "unlocked", unlocked: "locked" };
+const FLIP: Record<string, string> = {
+  on: "off",
+  off: "on",
+  locked: "unlocked",
+  unlocked: "locked",
+};
 
 export function createReferenceHarness(broken?: Break): HomeSourceHarness {
-  let time = 1_800_000_000_000;
+  const time = 1_800_000_000_000;
   let revision = 0;
   let connection: ConnectionState = "connected";
   let freshness: Freshness = "loading";
@@ -131,32 +144,42 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
     async call(action: ActionRequest) {
       // "targets" and "group" are sources that forgot one of the two shape checks
       if (broken === "targets") {
-        if (isUnsupportedActionDomain(action.entityId)) throw new HomeSourceError("invalid", "group");
+        if (isUnsupportedActionDomain(action.entityId))
+          throw new HomeSourceError("invalid", "group");
       } else if (broken === "group") {
         if (forbiddenDataKey(action.data) !== null) throw new HomeSourceError("invalid", "key");
       } else assertActionShape(action);
-      if (connection !== "connected" && broken !== "queue") throw new HomeSourceError("not_connected", "offline");
+      if (connection !== "connected" && broken !== "queue")
+        throw new HomeSourceError("not_connected", "offline");
       const target = lookup(action.entityId);
       if (!target) throw new HomeSourceError("unknown_entity", "unknown");
       if (broken !== "deliberate" && requiresDeliberateAction(target, (id) => entities.get(id))) {
         const d = action.deliberate;
-        if (!d || d.entityId !== action.entityId || d.service !== action.service || time - d.confirmedAt > DELIBERATE_MAX_AGE_MS) {
+        if (
+          !d ||
+          d.entityId !== action.entityId ||
+          d.service !== action.service ||
+          time - d.confirmedAt > DELIBERATE_MAX_AGE_MS
+        ) {
           throw new HomeSourceError("deliberate_required", "needs a deliberate step");
         }
       }
       const next = FLIP[target.state?.value ?? ""];
       if (next === undefined) throw new HomeSourceError("rejected", "cannot toggle");
       const changed = entity(target.id, target.name, next);
-      entities = new Map(broken === "identity"
-        ? [...entities].map(([id, e]) => [id, id === target.id ? changed : { ...e }])
-        : [...entities].map(([id, e]) => [id, id === target.id ? changed : e]));
+      entities = new Map(
+        broken === "identity"
+          ? [...entities].map(([id, e]) => [id, id === target.id ? changed : { ...e }])
+          : [...entities].map(([id, e]) => [id, id === target.id ? changed : e]),
+      );
       publish();
     },
     connection: () => connection,
     async history(request: HistoryRequest): Promise<HistoryResult> {
       if (request.signal?.aborted) throw new HomeSourceError("aborted", "aborted");
       if (connection !== "connected") throw new HomeSourceError("not_connected", "offline");
-      if (!(request.start < request.end)) throw new HomeSourceError("invalid", "start must be before end");
+      if (!(request.start < request.end))
+        throw new HomeSourceError("invalid", "start must be before end");
       if (!lookup(request.entityId)) throw new HomeSourceError("unknown_entity", "unknown");
       await new Promise<void>((resolve) => later(resolve));
       if (request.signal?.aborted) throw new HomeSourceError("aborted", "aborted");
@@ -165,7 +188,12 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
         const spans = [];
         for (let from = start; from < end; ) {
           const to = Math.min(end, (Math.floor(from / (3 * HOUR)) + 1) * 3 * HOUR);
-          spans.push({ from, to, value: Math.floor(from / (3 * HOUR)) % 2 ? "on" : "off", availability: "available" as const });
+          spans.push({
+            from,
+            to,
+            value: Math.floor(from / (3 * HOUR)) % 2 ? "on" : "off",
+            availability: "available" as const,
+          });
           from = to;
         }
         return { shape: "spans", entityId, start, end, spans };
@@ -177,10 +205,12 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
         const from = start + i * width;
         const to = i === count - 1 ? end : from + width;
         const values: number[] = [];
-        for (let t = Math.ceil(from / HOUR) * HOUR; t < to; t += HOUR) values.push(sample(entityId, t));
+        for (let t = Math.ceil(from / HOUR) * HOUR; t < to; t += HOUR)
+          values.push(sample(entityId, t));
         if (values.length === 0) continue;
         const mean = values.reduce((a, b) => a + b, 0) / values.length;
-        const max = broken === "peak" && end - start > 12 * HOUR ? Math.min(...values) : Math.max(...values);
+        const max =
+          broken === "peak" && end - start > 12 * HOUR ? Math.min(...values) : Math.max(...values);
         buckets.push({ from, to, mean, min: Math.min(...values), max, count: values.length });
       }
       return { shape: "numeric", entityId, start, end, unit: "C", buckets };

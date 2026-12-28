@@ -4,6 +4,8 @@ import { defineHomeSourceContract } from "./home-source-contract.ts";
 import { type Break, createReferenceHarness } from "./support/reference-source.ts";
 
 // `REFERENCE_BREAK` is set by home-source-contract.mutations.test.ts only.
-const broken = process.env["REFERENCE_BREAK"] as Break | undefined;
+const broken = process.env.REFERENCE_BREAK as Break | undefined;
 
-defineHomeSourceContract(broken ? `reference (broken: ${broken})` : "reference", () => createReferenceHarness(broken));
+defineHomeSourceContract(broken ? `reference (broken: ${broken})` : "reference", () =>
+  createReferenceHarness(broken),
+);

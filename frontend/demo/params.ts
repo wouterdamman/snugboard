@@ -1,4 +1,4 @@
-import type { DemoLanguage, DemoNetwork, DemoParams, DemoHouseId, DemoTheme } from "./types.ts";
+import type { DemoHouseId, DemoLanguage, DemoNetwork, DemoParams, DemoTheme } from "./types.ts";
 
 const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "hostile"];
 const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping"];

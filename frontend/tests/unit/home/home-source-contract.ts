@@ -3,13 +3,9 @@
 // Run with `node --test`. Needs Node with type stripping (22.18 or newer).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HomeSourceError } from "../../../src/home/errors.ts";
 import { DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
-import type {
-  HistoryResult,
-  HomeSnapshot,
-  HomeSource,
-} from "../../../src/home/types.ts";
+import { HomeSourceError } from "../../../src/home/errors.ts";
+import type { HistoryResult, HomeSnapshot, HomeSource } from "../../../src/home/types.ts";
 
 /**
  * What a source must hand over to be tested. The harness owns the fake world
@@ -81,7 +77,7 @@ function checkSnapshot(home: HomeSnapshot): void {
     if (entity.state !== null) {
       assert.equal(typeof entity.state.value, "string");
       const special = { unavailable: "unavailable", unknown: "unknown" } as Record<string, string>;
-      const expected = Object.prototype.hasOwnProperty.call(special, entity.state.value)
+      const expected = Object.hasOwn(special, entity.state.value)
         ? special[entity.state.value]
         : "available";
       assert.equal(entity.state.availability, expected, `availability of ${id}`);
@@ -171,7 +167,10 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     const revisions = c.seen.map((s) => s.revision);
     assert.ok(revisions.length >= 2);
     for (let i = 1; i < revisions.length; i += 1) {
-      assert.ok(revisions[i]! > revisions[i - 1]!, `revision ${revisions[i]} after ${revisions[i - 1]}`);
+      assert.ok(
+        (revisions[i] ?? 0) > (revisions[i - 1] ?? 0),
+        `revision ${revisions[i]} after ${revisions[i - 1]}`,
+      );
     }
   });
 
@@ -210,7 +209,8 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.notEqual(after.entities.get(id)?.state?.value, was);
     assert.ok(after.revision > before.revision);
     for (const [other, entity] of before.entities) {
-      if (other !== id) assert.equal(after.entities.get(other), entity, `${other} must keep its identity`);
+      if (other !== id)
+        assert.equal(after.entities.get(other), entity, `${other} must keep its identity`);
     }
   });
 
@@ -224,7 +224,11 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.equal(code(await rejection(attempt())), "deliberate_required");
     const now = h.now();
     assert.equal(
-      code(await rejection(attempt({ entityId: h.targets.routine, service: "toggle", confirmedAt: now }))),
+      code(
+        await rejection(
+          attempt({ entityId: h.targets.routine, service: "toggle", confirmedAt: now }),
+        ),
+      ),
       "deliberate_required",
       "an intent for another entity",
     );
@@ -234,7 +238,15 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
       "an intent for another service",
     );
     assert.equal(
-      code(await rejection(attempt({ entityId: id, service: "toggle", confirmedAt: now - DELIBERATE_MAX_AGE_MS - 1 }))),
+      code(
+        await rejection(
+          attempt({
+            entityId: id,
+            service: "toggle",
+            confirmedAt: now - DELIBERATE_MAX_AGE_MS - 1,
+          }),
+        ),
+      ),
       "deliberate_required",
       "an old intent",
     );
@@ -256,22 +268,53 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
         [h.targets.routine, undefined],
         [h.targets.deliberate, intent],
       ] as const) {
-        const request = { entityId, service: "toggle", data: { [key]: "x" }, ...(deliberate ? { deliberate } : {}) };
-        assert.equal(code(await rejection(h.source.call(request))), "invalid", `${key} on ${entityId}`);
+        const request = {
+          entityId,
+          service: "toggle",
+          data: { [key]: "x" },
+          ...(deliberate ? { deliberate } : {}),
+        };
+        assert.equal(
+          code(await rejection(h.source.call(request))),
+          "invalid",
+          `${key} on ${entityId}`,
+        );
       }
     }
-    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.group, service: "toggle" }))), "invalid");
-    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.group, service: "turn_off" }))), "invalid");
+    assert.equal(
+      code(await rejection(h.source.call({ entityId: h.targets.group, service: "toggle" }))),
+      "invalid",
+    );
+    assert.equal(
+      code(await rejection(h.source.call({ entityId: h.targets.group, service: "turn_off" }))),
+      "invalid",
+    );
     await h.settle();
-    for (const [id, entity] of before.entities) assert.equal(c.last().entities.get(id), entity, `${id} unchanged`);
+    for (const [id, entity] of before.entities)
+      assert.equal(c.last().entities.get(id), entity, `${id} unchanged`);
     // plain data is fine
-    await h.source.call({ entityId: h.targets.routine, service: "toggle", data: { brightness: 50 } });
+    await h.source.call({
+      entityId: h.targets.routine,
+      service: "toggle",
+      data: { brightness: 50 },
+    });
   });
 
   t("unknown entities and hostile ids reject with unknown_entity", async (h) => {
     await h.settle();
-    for (const entityId of ["light.does_not_exist", "__proto__", "constructor", "toString", "light.__proto__", ""]) {
-      assert.equal(code(await rejection(h.source.call({ entityId, service: "toggle" }))), "unknown_entity", entityId);
+    for (const entityId of [
+      "light.does_not_exist",
+      "__proto__",
+      "constructor",
+      "toString",
+      "light.__proto__",
+      "",
+    ]) {
+      assert.equal(
+        code(await rejection(h.source.call({ entityId, service: "toggle" }))),
+        "unknown_entity",
+        entityId,
+      );
     }
   });
 
@@ -287,10 +330,22 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.notEqual(stale.staleSince, null);
     assert.equal(stale.entities.size, live.entities.size, "the last known data stays");
     for (const home of c.seen) checkSnapshot(home);
-    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.routine, service: "toggle" }))), "not_connected");
+    assert.equal(
+      code(await rejection(h.source.call({ entityId: h.targets.routine, service: "toggle" }))),
+      "not_connected",
+    );
     const end = h.now();
     assert.equal(
-      code(await rejection(h.source.history({ entityId: h.targets.numeric, start: end - HOUR, end, shape: "numeric" }))),
+      code(
+        await rejection(
+          h.source.history({
+            entityId: h.targets.numeric,
+            start: end - HOUR,
+            end,
+            shape: "numeric",
+          }),
+        ),
+      ),
       "not_connected",
     );
     await h.restoreConnection();
@@ -301,23 +356,52 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     await value;
   });
 
-  t("numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak", async (h) => {
-    await h.settle();
-    const end = h.now();
-    const short = await h.source.history({ entityId: h.targets.numeric, start: end - 6 * HOUR, end, shape: "numeric", buckets: 24 });
-    const long = await h.source.history({ entityId: h.targets.numeric, start: end - 48 * HOUR, end, shape: "numeric", buckets: 24 });
-    checkHistory(short, end - 6 * HOUR, end);
-    checkHistory(long, end - 48 * HOUR, end);
-    assert.ok(peak(long) >= peak(short), "peak of the longer period >= peak of the shorter");
-    assert.ok(short.shape === "numeric" && short.buckets.length > 0);
-    const clamped = await h.source.history({ entityId: h.targets.numeric, start: end - 6 * HOUR, end, shape: "numeric", buckets: 100000 });
-    assert.ok(clamped.shape === "numeric" && clamped.buckets.length <= 500, "buckets are clamped to 500");
-  });
+  t(
+    "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
+    async (h) => {
+      await h.settle();
+      const end = h.now();
+      const short = await h.source.history({
+        entityId: h.targets.numeric,
+        start: end - 6 * HOUR,
+        end,
+        shape: "numeric",
+        buckets: 24,
+      });
+      const long = await h.source.history({
+        entityId: h.targets.numeric,
+        start: end - 48 * HOUR,
+        end,
+        shape: "numeric",
+        buckets: 24,
+      });
+      checkHistory(short, end - 6 * HOUR, end);
+      checkHistory(long, end - 48 * HOUR, end);
+      assert.ok(peak(long) >= peak(short), "peak of the longer period >= peak of the shorter");
+      assert.ok(short.shape === "numeric" && short.buckets.length > 0);
+      const clamped = await h.source.history({
+        entityId: h.targets.numeric,
+        start: end - 6 * HOUR,
+        end,
+        shape: "numeric",
+        buckets: 100000,
+      });
+      assert.ok(
+        clamped.shape === "numeric" && clamped.buckets.length <= 500,
+        "buckets are clamped to 500",
+      );
+    },
+  );
 
   t("span history: ordered, inside the period", async (h) => {
     await h.settle();
     const end = h.now();
-    const result = await h.source.history({ entityId: h.targets.spans, start: end - 24 * HOUR, end, shape: "spans" });
+    const result = await h.source.history({
+      entityId: h.targets.spans,
+      start: end - 24 * HOUR,
+      end,
+      shape: "spans",
+    });
     checkHistory(result, end - 24 * HOUR, end);
     assert.ok(result.shape === "spans" && result.spans.length > 0);
   });
@@ -325,10 +409,35 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
   t("history refuses a wrong request and a stopped one", async (h) => {
     await h.settle();
     const end = h.now();
-    assert.equal(code(await rejection(h.source.history({ entityId: h.targets.numeric, start: end, end: end - HOUR, shape: "numeric" }))), "invalid");
-    assert.equal(code(await rejection(h.source.history({ entityId: "__proto__", start: end - HOUR, end, shape: "numeric" }))), "unknown_entity");
+    assert.equal(
+      code(
+        await rejection(
+          h.source.history({
+            entityId: h.targets.numeric,
+            start: end,
+            end: end - HOUR,
+            shape: "numeric",
+          }),
+        ),
+      ),
+      "invalid",
+    );
+    assert.equal(
+      code(
+        await rejection(
+          h.source.history({ entityId: "__proto__", start: end - HOUR, end, shape: "numeric" }),
+        ),
+      ),
+      "unknown_entity",
+    );
     const controller = new AbortController();
-    const pending = h.source.history({ entityId: h.targets.numeric, start: end - HOUR, end, shape: "numeric", signal: controller.signal });
+    const pending = h.source.history({
+      entityId: h.targets.numeric,
+      start: end - HOUR,
+      end,
+      shape: "numeric",
+      signal: controller.signal,
+    });
     controller.abort();
     assert.equal(code(await rejection(pending)), "aborted");
   });

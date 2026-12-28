@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assertActionShape,
   DELIBERATE_MAX_VISITED,
   FORBIDDEN_DATA_KEYS,
-  assertActionShape,
   forbiddenDataKey,
   requiresDeliberateAction,
 } from "../../../src/home/deliberate.ts";
@@ -12,7 +12,7 @@ import type { Entity } from "../../../src/home/types.ts";
 function make(id: string, attributes: Record<string, unknown> = {}): Entity {
   return {
     id,
-    domain: id.split(".")[0]!,
+    domain: id.split(".")[0] ?? "",
     name: id,
     deviceId: null,
     areaId: null,
@@ -20,7 +20,12 @@ function make(id: string, attributes: Record<string, unknown> = {}): Entity {
     category: null,
     registered: true,
     iconName: null,
-    state: { value: "on", availability: "available", attributes: new Map(Object.entries(attributes)), lastChanged: 0 },
+    state: {
+      value: "on",
+      availability: "available",
+      attributes: new Map(Object.entries(attributes)),
+      lastChanged: 0,
+    },
   };
 }
 
@@ -47,7 +52,13 @@ test("lamps, blinds and switches do not", () => {
 test("a group needs it when one member does, and cycles and junk do not break it", () => {
   const lock = make("lock.front");
   assert.equal(check(make("group.all", { entity_id: ["light.a", "lock.front"] }), [lock]), true);
-  assert.equal(check(make("group.lamps", { entity_id: ["light.a", "light.b"] }), [make("light.a"), make("light.b")]), false);
+  assert.equal(
+    check(make("group.lamps", { entity_id: ["light.a", "light.b"] }), [
+      make("light.a"),
+      make("light.b"),
+    ]),
+    false,
+  );
   const a = make("group.a", { entity_id: ["group.b"] });
   const b = make("group.b", { entity_id: ["group.a"] });
   assert.equal(check(a, [b]), false);
@@ -88,12 +99,22 @@ test("service data may not name a target", () => {
   }
   assert.equal(forbiddenDataKey({ brightness: 50, transition: 2 }), null);
   assert.equal(forbiddenDataKey(undefined), null);
-  assert.throws(() => assertActionShape({ entityId: "cover.blind", service: "open_cover", data: { area_id: "garage" } }), {
-    code: "invalid",
-  });
+  assert.throws(
+    () =>
+      assertActionShape({
+        entityId: "cover.blind",
+        service: "open_cover",
+        data: { area_id: "garage" },
+      }),
+    {
+      code: "invalid",
+    },
+  );
 });
 
 test("the group domain has no actions", () => {
-  assert.throws(() => assertActionShape({ entityId: "group.all", service: "toggle" }), { code: "invalid" });
+  assert.throws(() => assertActionShape({ entityId: "group.all", service: "toggle" }), {
+    code: "invalid",
+  });
   assert.doesNotThrow(() => assertActionShape({ entityId: "light.all", service: "toggle" }));
 });
