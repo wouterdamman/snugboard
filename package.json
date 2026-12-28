@@ -12,8 +12,9 @@
   "scripts": {
     "lint": "biome check . && node scripts/lint-selftest.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test \"frontend/tests/unit/*.test.ts\"",
-    "check": "pnpm lint && pnpm typecheck && pnpm test:unit",
+    "test:unit": "node scripts/run-unit.mjs",
+    "check:tests": "node scripts/check-tests.mjs",
+    "check": "pnpm check:tests && pnpm lint && pnpm typecheck && pnpm test:unit",
     "build": "node scripts/build.mjs",
     "demo": "node scripts/demo.mjs",
     "test:browser": "playwright test --config frontend/tests/browser/playwright.config.ts"

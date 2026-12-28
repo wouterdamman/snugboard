@@ -1,9 +1,11 @@
 import { defineConfig } from "@playwright/test";
+import { BROWSER_RE } from "../../../scripts/test-layout.mjs";
 
 // Phone, tablet and desktop. One browser (Chromium) on branches; more later (0.4.2).
 export default defineConfig({
   testDir: ".",
-  testMatch: "*.spec.ts",
+  // Same definition as the guard. Playwright matches against the absolute path.
+  testMatch: new RegExp(BROWSER_RE.source.replace(/^\^/, "/")),
   timeout: 30_000,
   retries: 0,
   reporter: [["list"]],

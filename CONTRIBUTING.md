@@ -30,3 +30,9 @@ pnpm build                       # builds the frontend into custom_components/sn
 pnpm test:browser                # panel in Chromium at phone, tablet and desktop size
 pnpm demo                        # opens the demo house (from sub-phase 0.5)
 ```
+
+Where tests live (one definition in `scripts/test-layout.mjs`, used by the runners and by the guard in `pnpm check`):
+
+- Unit tests: `frontend/tests/unit/**/*.test.ts`, subfolders allowed. Run with `node --test`.
+- Browser tests: `frontend/tests/browser/**/*.spec.ts`, run by Playwright.
+- A test file anywhere else, in any script extension, turns `pnpm check` red and the guard names it. So does a runner that finds zero tests.
