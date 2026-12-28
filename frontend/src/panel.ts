@@ -13,6 +13,9 @@ export class SnugboardPanel extends LitElement {
     panel: { attribute: false },
   };
 
+  /** Marks this class, so a second copy of the bundle can tell it is not a stranger. */
+  static readonly snugboardPanel = true;
+
   declare hass: Hass | undefined;
   declare narrow: boolean;
   declare route: Route | undefined;

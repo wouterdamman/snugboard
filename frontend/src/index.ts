@@ -1,6 +1,5 @@
 import { PANEL_ELEMENT } from "./constants.ts";
 import { SnugboardPanel } from "./panel.ts";
+import { registerPanel } from "./register.ts";
 
-if (!customElements.get(PANEL_ELEMENT)) {
-  customElements.define(PANEL_ELEMENT, SnugboardPanel);
-}
+registerPanel(customElements, PANEL_ELEMENT, SnugboardPanel);
