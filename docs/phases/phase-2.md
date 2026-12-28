@@ -24,6 +24,14 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 
 **Done when:** a person reorders rooms without instructions, and a fresh AI agent completes the same change using only the repository's documentation.
 
+## Security acceptance points
+
+From the [threat model](../security/threat-model.md). Short extra points for the gate:
+
+- Safety settings stay outside import and export, and a normal save cannot remove one. Every save carries its base revision (T46).
+- Limits on size, depth and rate; a failed write is reported; a damaged or newer store file never loses a layout (T23, T27, T28).
+- System users and inactive users are refused on both layers; a house write is logged without its settings (T21, T24).
+
 ## Gate
 
 Question for Wouter: **Is changing something a pleasure?**

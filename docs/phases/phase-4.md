@@ -25,6 +25,13 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 
 **Later:** a community gallery of shared layouts.
 
+## Security acceptance points
+
+From the [threat model](../security/threat-model.md). Short extra points for the gate:
+
+- The documentation site and the live demo take no address or token from the URL and make no outside request (T49).
+- Before going public: tag protection, a passkey on the owner account, a code owners rule on the safety-critical paths, and approval for workflow runs from forks (T38, T42, T44).
+
 ## Gate
 
 Question for Wouter: **Go public? Post it?**
