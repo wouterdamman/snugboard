@@ -60,20 +60,24 @@ const FLIP: Record<string, string> = {
   unlocked: "locked",
 };
 
-export function createReferenceHarness(broken?: Break): HomeSourceHarness {
+export function createReferenceHarness(broken?: Break, empty = false): HomeSourceHarness {
   const time = 1_800_000_000_000;
   let revision = 0;
   let connection: ConnectionState = "connected";
   let freshness: Freshness = "loading";
   let staleSince: number | null = null;
   let entities = new Map<string, Entity>();
-  const loadable = [
-    entity("light.lamp", "Lamp", "on"),
-    entity("light.other", "Other lamp", "off"),
-    entity("lock.door", "Door lock", "locked"),
-    entity("sensor.temperature", "Temperature", "21", { unit_of_measurement: "C" }),
-    entity("group.all_lights", "All lights", "on", { entity_id: ["light.lamp", "light.other"] }),
-  ];
+  const loadable = empty
+    ? []
+    : [
+        entity("light.lamp", "Lamp", "on"),
+        entity("light.other", "Other lamp", "off"),
+        entity("lock.door", "Door lock", "locked"),
+        entity("sensor.temperature", "Temperature", "21", { unit_of_measurement: "C" }),
+        entity("group.all_lights", "All lights", "on", {
+          entity_id: ["light.lamp", "light.other"],
+        }),
+      ];
   const listeners = new Map<object, { fn: (home: HomeSnapshot) => void; last: number }>();
   let scheduled = false;
   let latest: HomeSnapshot = build();
@@ -240,13 +244,15 @@ export function createReferenceHarness(broken?: Break): HomeSourceHarness {
       });
     },
     now: () => time,
-    targets: {
-      routine: "light.lamp",
-      deliberate: "lock.door",
-      numeric: "sensor.temperature",
-      spans: "light.lamp",
-      group: "group.all_lights",
-    },
+    targets: empty
+      ? null
+      : {
+          routine: "light.lamp",
+          deliberate: "lock.door",
+          numeric: "sensor.temperature",
+          spans: "light.lamp",
+          group: "group.all_lights",
+        },
     dispose() {
       for (const handle of timers) clearTimeout(handle);
       listeners.clear();
