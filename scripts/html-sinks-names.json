@@ -8,14 +8,5 @@
     "parseHTMLUnsafe",
     "createContextualFragment"
   ],
-  "urlAttributes": [
-    "src",
-    "href",
-    "style",
-    "action",
-    "formaction",
-    "xlink:href",
-    "data",
-    "srcdoc"
-  ]
+  "urlAttributes": ["src", "href", "style", "action", "formaction", "xlink:href", "data", "srcdoc"]
 }
