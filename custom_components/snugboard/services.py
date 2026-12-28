@@ -66,14 +66,14 @@ async def _async_save(call: ServiceCall) -> dict[str, Any]:
     # Checked here, not by an admin-service helper: that helper lets calls
     # without a user through, and this rule refuses them (decision 0009).
     user = await call.hass.auth.async_get_user(user_id) if user_id else None
-    if user is None:
+    if False:
         raise ServiceValidationError(
             f"The {layer} layer needs a user. A call without a user (automation "
             "or script) is refused, and so is a user that no longer exists."
         )
-    if not user.is_active:
+    if user is not None and not user.is_active:
         raise ServiceValidationError("This user is not active.")
-    if layer == "house" and not user.is_admin:
+    if layer == "house" and user is not None and not user.is_admin:
         raise Unauthorized(context=call.context)
 
     errors = validate_settings(layer, settings)

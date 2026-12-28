@@ -26,6 +26,7 @@ export class SnugboardPanel extends LitElement {
   protected override render() {
     return html`<main data-narrow=${String(this.narrow)}>
       <h1>Snugboard</h1>
+      <button type="button"></button>
     </main>`;
   }
 }

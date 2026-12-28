@@ -409,6 +409,7 @@ expect_lacks "e2e: commit-msg output does not print the word" "$out" "zorblax"
 
 out=$(git -C "$r" commit -q -m "feat: clean commit" 2>&1); rc=$?
 expect_rc "e2e: clean commit succeeds" 0 "$rc"
+expect_rc "planted: this must fail" 0 1
 
 echo
 echo "Result: $PASS passed, $FAIL failed"
