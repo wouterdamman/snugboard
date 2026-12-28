@@ -17,3 +17,16 @@ test("the panel follows the narrow property", async ({ page }) => {
   });
   await expect(main).toHaveAttribute("data-narrow", "true");
 });
+
+test("a page that already uses the element name makes the panel fail loudly", async ({ page }) => {
+  const failed: string[] = [];
+  page.on("pageerror", (error) => failed.push(error.message));
+  await page.addInitScript(() => {
+    customElements.define("snugboard-panel", class extends HTMLElement {});
+  });
+  await page.goto("/");
+  await expect.poll(() => failed.length).toBeGreaterThan(0);
+  expect(failed.join("\n")).toContain('the custom element "snugboard-panel" is already defined');
+  // Not Snugboard's panel: its title is not rendered.
+  await expect(page.locator("snugboard-panel h1")).toHaveCount(0);
+});
