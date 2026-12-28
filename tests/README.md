@@ -1,6 +1,8 @@
 # Python tests
 
 - `tests/unit/`: logic that needs no Home Assistant (for example settings validation). Plain `uv run pytest`.
+- `tests/unit/test_install_private.py` runs `scripts/install-private.py` on temporary folders: every refusal,
+  an interruption at every step, rollback and remove.
 - `tests/container/`: the integration on a disposable Home Assistant container, chosen with
   `uv run pytest --ha-version 2026.11.0` (or `2026.12.3`, or `beta`). Without `--ha-version` these tests
   are skipped. Decision [0011](../docs/decisions/0011-python-tests-against-three-versions.md).
