@@ -1,0 +1,254 @@
+# Design guide
+
+This guide is the source of truth for the look of Snugboard. The tables in it are generated from `frontend/src/design/` and the icon list in `frontend/src/icons/`. CI fails when the generated parts are out of date. To update them, run:
+
+```sh
+node frontend/src/design/generate.ts
+```
+
+## Themes
+
+Four themes: Black (default), Grey, White and Pastel. A theme is applied with `data-theme` on the panel root. Only the panel root includes `themeStyles`; cards inherit the theme and never set it.
+
+## Rules
+
+- Names say what a colour is for, never what it looks like.
+- Accent only for what is on, running or needs attention.
+- Alarm, signals and warnings always come with a word, never colour alone.
+- A state differs by more than colour: shape, text, icon or border style.
+- Focus is one shared plain `:focus` ring. Only `:focus:not(:focus-visible)` removes it.
+- Motion only inside `@media (prefers-reduced-motion: no-preference)`.
+- No flex `gap`, `inset` or `aspect-ratio` without a fallback.
+- System fonts only.
+- Icons are Google's Material Symbols (Apache-2.0), and only the paths in `frontend/src/icons` are used.
+- Text-muted, alarm and the signal colours are never drawn on `surface-control`.
+- A colour pair may be used only if it has a rule in `CONTRAST_RULES`.
+
+## Colours
+
+<!-- generated:colors -->
+
+| Token | Black | Grey | White | Pastel |
+|---|---|---|---|---|
+| `surface-page` | `#000000` | `#2c2c2e` | `#f2f2f7` | `#f6efe7` |
+| `surface-card` | `#0f0f0f` | `#3a3a3d` | `#ffffff` | `#fffaf4` |
+| `surface-control` | `#1a1a1a` | `#4a4a4e` | `#e9e9ee` | `#f0e6da` |
+| `surface-selected` | `#262626` | `#56565b` | `#d1d1d6` | `#e3d5c4` |
+| `surface-sheet` | `#0a0a0a` | `#323235` | `#f2f2f7` | `#f6efe7` |
+| `line` | `#1c1c1c` | `#48484c` | `#e5e5ea` | `#eee4da` |
+| `track` | `#262626` | `#505055` | `#e5e5ea` | `#ece1d4` |
+| `state-off` | `#3a3a3a` | `#6c6c70` | `#c7c7cc` | `#d2c6b6` |
+| `text-primary` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
+| `text-soft` | `#bdbdbd` | `#d1d1d6` | `#3a3a3c` | `#4a4452` |
+| `text-secondary` | `#8f8f8f` | `#b9b9bc` | `#69696e` | `#686073` |
+| `text-muted` | `#7b7b7b` | `#a3a3a7` | `#6e6e74` | `#736a7d` |
+| `accent` | `#ff8a1f` | `#ff8a1f` | `#be5a08` | `#c25166` |
+| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(190, 90, 8, 0.12)` | `rgba(194, 81, 102, 0.14)` |
+| `accent-text` | `#ff8a1f` | `#ffa552` | `#a24d06` | `#aa3b50` |
+| `on-accent` | `#000000` | `#000000` | `#ffffff` | `#ffffff` |
+| `alarm` | `#ff4d4d` | `#ff7b7b` | `#d70015` | `#c62828` |
+| `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7e37` |
+| `signal-caution` | `#ffd60a` | `#ffd60a` | `#8a6500` | `#8a6500` |
+| `signal-warning` | `#ff8a1f` | `#ff8a1f` | `#b34700` | `#b34700` |
+| `signal-severe` | `#ff4d4d` | `#ff7b7b` | `#c4001a` | `#c4001a` |
+| `focus` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
+| `scrim` | `rgba(0, 0, 0, 0.6)` | `rgba(0, 0, 0, 0.5)` | `rgba(0, 0, 0, 0.25)` | `rgba(47, 42, 54, 0.25)` |
+| `halo` | `rgba(245, 245, 245, 0.12)` | `rgba(245, 245, 245, 0.16)` | `rgba(17, 17, 17, 0.1)` | `rgba(47, 42, 54, 0.1)` |
+
+<!-- /generated:colors -->
+
+## Contrast
+
+Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the table does not pass.
+
+<!-- generated:contrast -->
+
+| Text or graphic | On | Black | Grey | White | Pastel | Minimum |
+|---|---|---|---|---|---|---|
+| `text-primary` | `surface-page` | 19.2 | 12.7 | 16.9 | 12.2 | 4.5 |
+| `text-primary` | `surface-card` | 17.5 | 10.3 | 18.8 | 13.4 | 4.5 |
+| `text-primary` | `surface-control` | 15.9 | 8.0 | 15.6 | 11.3 | 4.5 |
+| `text-primary` | `surface-sheet` | 18.1 | 11.7 | 16.9 | 12.2 | 4.5 |
+| `text-soft` | `surface-page` | 11.1 | 9.1 | 10.1 | 8.2 | 4.5 |
+| `text-soft` | `surface-card` | 10.2 | 7.4 | 11.3 | 9.0 | 4.5 |
+| `text-soft` | `surface-control` | 9.2 | 5.7 | 9.3 | 7.6 | 4.5 |
+| `text-soft` | `surface-sheet` | 10.5 | 8.3 | 10.1 | 8.2 | 4.5 |
+| `text-secondary` | `surface-page` | 6.4 | 7.1 | 4.8 | 5.2 | 4.5 |
+| `text-secondary` | `surface-card` | 5.9 | 5.7 | 5.4 | 5.7 | 4.5 |
+| `text-secondary` | `surface-control` | 5.3 | 4.5 | 4.5 | 4.8 | 4.5 |
+| `text-secondary` | `surface-sheet` | 6.1 | 6.5 | 4.8 | 5.2 | 4.5 |
+| `accent-text` | `surface-page` | 8.9 | 7.1 | 5.2 | 5.3 | 4.5 |
+| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.8 | 5.8 | 4.5 |
+| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 4.9 | 4.5 |
+| `accent-text` | `surface-sheet` | 8.3 | 6.5 | 5.2 | 5.3 | 4.5 |
+| `text-muted` | `surface-page` | 4.9 | 5.5 | 4.5 | 4.5 | 4.5 |
+| `text-muted` | `surface-card` | 4.5 | 4.5 | 5.0 | 4.9 | 4.5 |
+| `text-muted` | `surface-sheet` | 4.6 | 5.0 | 4.5 | 4.5 | 4.5 |
+| `alarm` | `surface-page` | 6.4 | 5.5 | 4.8 | 4.9 | 4.5 |
+| `alarm` | `surface-card` | 5.8 | 4.5 | 5.3 | 5.4 | 4.5 |
+| `alarm` | `surface-sheet` | 6.0 | 5.0 | 4.8 | 4.9 | 4.5 |
+| `signal-ok` | `surface-page` | 10.3 | 6.8 | 4.5 | 4.5 | 4.5 |
+| `signal-ok` | `surface-card` | 9.4 | 5.6 | 5.0 | 4.9 | 4.5 |
+| `signal-ok` | `surface-sheet` | 9.7 | 6.3 | 4.5 | 4.5 | 4.5 |
+| `signal-caution` | `surface-page` | 14.8 | 9.8 | 4.7 | 4.6 | 4.5 |
+| `signal-caution` | `surface-card` | 13.5 | 8.0 | 5.3 | 5.1 | 4.5 |
+| `signal-caution` | `surface-sheet` | 14.0 | 9.0 | 4.7 | 4.6 | 4.5 |
+| `signal-warning` | `surface-page` | 8.9 | 5.9 | 4.9 | 4.8 | 4.5 |
+| `signal-warning` | `surface-card` | 8.1 | 4.8 | 5.5 | 5.2 | 4.5 |
+| `signal-warning` | `surface-sheet` | 8.3 | 5.4 | 4.9 | 4.8 | 4.5 |
+| `signal-severe` | `surface-page` | 6.4 | 5.5 | 5.5 | 5.4 | 4.5 |
+| `signal-severe` | `surface-card` | 5.8 | 4.5 | 6.2 | 6.0 | 4.5 |
+| `signal-severe` | `surface-sheet` | 6.0 | 5.0 | 5.5 | 5.4 | 4.5 |
+| `text-primary` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 4.5 |
+| `text-soft` | `surface-selected` | 8.0 | 4.7 | 7.4 | 6.5 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 4.9 | 4.9 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.4 | 4.5 | 4.5 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.5 | 4.5 |
+| `text-primary` | `accent-soft` over `surface-card` | 14.3 | 8.0 | 16.1 | 11.2 | 4.5 |
+| `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.5 | 4.5 |
+| `accent` | `surface-page` | 8.9 | 5.9 | 4.0 | 3.9 | 3.0 |
+| `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.3 | 3.0 |
+| `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.6 | 3.0 |
+| `accent` | `surface-sheet` | 8.3 | 5.4 | 4.0 | 3.9 | 3.0 |
+| `focus` | `surface-page` | 19.2 | 12.7 | 16.9 | 12.2 | 3.0 |
+| `focus` | `surface-card` | 17.5 | 10.3 | 18.8 | 13.4 | 3.0 |
+| `focus` | `surface-control` | 15.9 | 8.0 | 15.6 | 11.3 | 3.0 |
+| `focus` | `surface-sheet` | 18.1 | 11.7 | 16.9 | 12.2 | 3.0 |
+| `focus` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 3.0 |
+
+<!-- /generated:contrast -->
+
+## Scales
+
+<!-- generated:scales -->
+
+**Space**
+
+| Name | Value | Variable |
+|---|---|---|
+| `1` | 4px | `--sb-space-1` |
+| `2` | 8px | `--sb-space-2` |
+| `3` | 12px | `--sb-space-3` |
+| `4` | 16px | `--sb-space-4` |
+| `5` | 20px | `--sb-space-5` |
+| `6` | 24px | `--sb-space-6` |
+| `7` | 32px | `--sb-space-7` |
+
+**Radius**
+
+| Name | Value | Variable |
+|---|---|---|
+| `card` | 20px | `--sb-radius-card` |
+| `control` | 14px | `--sb-radius-control` |
+| `inner` | 10px | `--sb-radius-inner` |
+| `round` | 50% | `--sb-radius-round` |
+
+**Height**
+
+| Name | Value | Variable |
+|---|---|---|
+| `control` | 52px | `--sb-height-control` |
+| `segment` | 44px | `--sb-height-segment` |
+| `row` | 48px | `--sb-height-row` |
+| `row-large` | 64px | `--sb-height-row-large` |
+| `tap-min` | 44px | `--sb-height-tap-min` |
+| `tile-phone` | 88px | `--sb-height-tile-phone` |
+| `tile-tablet` | 118px | `--sb-height-tile-tablet` |
+| `tile-wide` | 52px | `--sb-height-tile-wide` |
+
+**Font sizes**
+
+| Name | Value | Variable |
+|---|---|---|
+| `label` | 12px | `--sb-font-size-label` |
+| `meta` | 13px | `--sb-font-size-meta` |
+| `body` | 15px | `--sb-font-size-body` |
+| `row-title` | 16px | `--sb-font-size-row-title` |
+| `number-small` | 24px | `--sb-font-size-number-small` |
+| `page-title` | 32px | `--sb-font-size-page-title` |
+| `number-hero` | 48px | `--sb-font-size-number-hero` |
+
+**Font weights**
+
+| Name | Value | Variable |
+|---|---|---|
+| `light` | 300 | `--sb-font-weight-light` |
+| `regular` | 400 | `--sb-font-weight-regular` |
+| `strong` | 600 | `--sb-font-weight-strong` |
+
+**Tracking**
+
+| Name | Value | Variable |
+|---|---|---|
+| `number` | -0.02em | `--sb-tracking-number` |
+| `label` | 0.04em | `--sb-tracking-label` |
+
+**Line**
+
+| Name | Value | Variable |
+|---|---|---|
+| `hairline` | 1px | `--sb-line-hairline` |
+| `strong` | 2px | `--sb-line-strong` |
+| `ring-width` | 2px | `--sb-line-ring-width` |
+| `ring-offset` | 2px | `--sb-line-ring-offset` |
+
+**Icon size**
+
+| Name | Value | Variable |
+|---|---|---|
+| `small` | 16px | `--sb-icon-size-small` |
+| `medium` | 20px | `--sb-icon-size-medium` |
+| `large` | 24px | `--sb-icon-size-large` |
+
+**Breakpoints**
+
+| Name | Value |
+|---|---|
+| `tablet` | 600px |
+| `desktop` | 1024px |
+
+<!-- /generated:scales -->
+
+## Motion
+
+<!-- generated:motion -->
+
+| Name | Value | Variable |
+|---|---|---|
+| `fast` | 120ms | `--sb-duration-fast` |
+| `normal` | 200ms | `--sb-duration-normal` |
+| `slow` | 320ms | `--sb-duration-slow` |
+| `standard` | `cubic-bezier(0.2, 0, 0, 1)` | `--sb-easing-standard` |
+
+<!-- /generated:motion -->
+
+## Icons
+
+<!-- generated:icons -->
+
+Source: https://github.com/google/material-design-icons, pinned at commit 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7.
+
+| Name | Upstream file |
+|---|---|
+| `home` | `symbols/web/home/materialsymbolsoutlined/home_24px.svg` |
+| `light` | `symbols/web/lightbulb/materialsymbolsoutlined/lightbulb_24px.svg` |
+| `light-on` | `symbols/web/lightbulb/materialsymbolsoutlined/lightbulb_fill1_24px.svg` |
+| `door-open` | `symbols/web/door_open/materialsymbolsoutlined/door_open_24px.svg` |
+| `motion` | `symbols/web/sensors/materialsymbolsoutlined/sensors_24px.svg` |
+| `temperature` | `symbols/web/thermostat/materialsymbolsoutlined/thermostat_24px.svg` |
+| `humidity` | `symbols/web/water_drop/materialsymbolsoutlined/water_drop_24px.svg` |
+| `attention` | `symbols/web/priority_high/materialsymbolsoutlined/priority_high_24px.svg` |
+| `alarm` | `symbols/web/warning/materialsymbolsoutlined/warning_fill1_24px.svg` |
+| `unavailable` | `symbols/web/signal_disconnected/materialsymbolsoutlined/signal_disconnected_24px.svg` |
+| `loading` | `symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg` |
+
+<!-- /generated:icons -->
+
+## Decision log
+
+| # | Date | Decision | Reason | Argument against | Decided by |
+|---|---|---|---|---|---|
+| D4 | 2026-12-28 | A colour that fails WCAG AA is shifted by the smallest lightness step that passes; surfaces never move | Accessibility from day one, and the look stays | A shifted colour differs a little from the reference | Wouter (decision 0003) |
+| D3 | 2026-12-28 | Browser floor Chrome 67 and Safari 15.4 | Old wall tablets are a target | It limits every card for years | Vote 2-1 (decision 0008) |
+| D2 | 2026-12-28 | Icons are Google's Material Symbols, only the paths we use | One license for the whole set | Names differ from mdi, so a mapping is needed | Vote 3-0 (decision 0007) |
+| D1 | 2026-12-28 | Four themes: Black (default), Grey, White, Pastel | Wouter's choice | none recorded | Wouter (decision 0003) |
