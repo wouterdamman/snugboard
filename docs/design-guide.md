@@ -59,7 +59,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 
 ## Contrast
 
-Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the table does not pass.
+Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pass with a margin of 0.05 (a scanner read 4.49 for a pair that we computed as 4.51), so the table shows the required minimum, for example 4.55. A ratio below its minimum would be written in bold and would turn the check red. No ratio is bold today: every pair passes.
 
 <!-- generated:contrast -->
 
@@ -117,6 +117,25 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `focus` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 3.0 |
 
 <!-- /generated:contrast -->
+
+## States of a tile
+
+Every state differs from every other by more than colour: an icon, a word, the shape of the border, a ring, or placeholder bars. A unit test compares these cues pairwise, and a browser test compares the rendered tiles. Focus is the shared plain `:focus` ring of `styles.ts`. Alarm, attention and unavailable always show a word and an icon. A tile switches only lights with one tap; it shows locks, covers and alarm panels but never operates them.
+
+<!-- generated:states -->
+
+| State | Icon | Word | Border | Ring | Placeholder bars |
+|---|---|---|---|---|---|
+| `on` | `light-on` | `on` | solid | none | no |
+| `off` | `light` | `off` | solid | none | no |
+| `attention` | `attention` | `attention` | solid | none | no |
+| `alarm` | `alarm` | `alarm` | solid | inner | no |
+| `unavailable` | `unavailable` | `unavailable` | dashed | none | no |
+| `loading` | `loading` | `loading` | solid | none | yes |
+| `empty` | `home` | `empty` | dotted | none | no |
+| `focus` | none | none | solid | outline | no |
+
+<!-- /generated:states -->
 
 ## Scales
 
@@ -244,10 +263,28 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 
 <!-- /generated:icons -->
 
+## Placeholders, Wouter decides
+
+These choices are not in the source of the look, or are a matter of taste. Each is a safe, easy-to-undo placeholder that lives only in the tokens or the shared styles, never loose in a card. Change the value in the file named, run `node frontend/src/design/generate.ts`, and the check keeps the contrast honest.
+
+| Placeholder | Where it lives | How to undo |
+|---|---|---|
+| Focus colour equals the main text colour of each theme | `focus` in `colors.ts` | Change the `focus` value per theme; the check needs 3.05 on every surface |
+| Durations 120, 200 and 320 ms, one standard easing | `motion.ts` | Change the numbers or the curve |
+| Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
+| Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
+| Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
+| Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
+| System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
+| No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
+| Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
+
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D6 | 2026-12-28 | A tile switches only lights with one tap; locks, covers and alarm panels are shown, never operated | Those need a deliberate step (home source rule) | A person may expect to tap a cover | Placeholder, Wouter decides |
+| D5 | 2026-12-28 | Every contrast pair must pass with a margin of 0.05 over WCAG | A scanner read 4.49 for a pair that we computed as 4.51 | A few colours move a little further from the reference | Lead of 0.6, Wouter decides |
 | D4 | 2026-12-28 | A colour that fails WCAG AA is shifted by the smallest lightness step that passes; surfaces never move | Accessibility from day one, and the look stays | A shifted colour differs a little from the reference | Wouter (decision 0003) |
 | D3 | 2026-12-28 | Browser floor Chrome 67 and Safari 15.4 | Old wall tablets are a target | It limits every card for years | Vote 2-1 (decision 0008) |
 | D2 | 2026-12-28 | Icons are Google's Material Symbols, only the paths we use | One license for the whole set | Names differ from mdi, so a mapping is needed | Vote 3-0 (decision 0007) |
