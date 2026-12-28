@@ -1,0 +1,7 @@
+# Configuration of the workflow scan (zizmor, pinned in pyproject.toml).
+rules:
+  # pnpm is installed with `npm install --global --ignore-scripts pnpm@<exact version>`. The
+  # version is pinned exactly and install scripts are off; the lock file of the project is
+  # then used with --frozen-lockfile. There is no other source for the package manager.
+  adhoc-packages:
+    disable: true
