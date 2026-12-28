@@ -162,7 +162,7 @@ Every message is one line. This table lists the ones you may see, and what to do
 | `unsafe name` or `Do not use this file` | The zip holds something a real package never holds. Do not use it, and tell whoever gave it to you. |
 | `has no configuration.yaml` | The folder after `--config` is not a Home Assistant config folder. Use the folder that holds `configuration.yaml`. |
 | `symbolic link` | One of the folders the script writes to is a link. The script will not follow it. Replace the link by a real folder, or ask whoever set it up. |
-| `differs from the package it came from` | Someone changed files inside `custom_components/snugboard`. The message names the files. Copy your changes somewhere else, then either run again with `--discard-changes` (replaces the folder with the package, keeps the previous version), or put the files back as they were. |
+| `differs from the package it came from` | Someone changed files inside `custom_components/snugboard`. The message names the files. Copy your changes somewhere else, then either run again with `--discard-changes` (the edited folder is deleted and not kept as the previous version), or put the files back as they were. |
 | `extra file: .DS_Store` | The Finder on a Mac put a hidden `.DS_Store` file in the folder when you opened it. Delete only that file (command below). Do not use `--discard-changes` for this. |
 | `no previous version to go back to` | Nothing was installed before this version, so there is nothing to roll back to. |
 | `previous version does not match its own package-info.json` | The saved previous version was changed or damaged. It will not be put back. Install the package again instead. |
@@ -179,7 +179,7 @@ Deleting the hidden file that Finder made:
 rm "YOUR-CONFIG-FOLDER/custom_components/snugboard/.DS_Store"
 ```
 
-Do not use `--discard-changes` for that file. It replaces the whole folder and throws away the previous version as well. When you really do want to replace an edited folder:
+Do not use `--discard-changes` for that file. It throws away the version that is installed now instead of keeping it as the previous version, so a rollback would skip it and go to an older one, or find none. When you really do want to replace an edited folder:
 
 <!-- test: state=edited -->
 ```sh
