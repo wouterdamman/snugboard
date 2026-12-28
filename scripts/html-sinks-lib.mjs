@@ -184,7 +184,7 @@ export function scan(rawText) {
   // 5b. Direct assignment of an address or a style text, navigation, and a renamed template tag.
   // A plain string as the whole value is fine. `x.src === y` is a comparison, not an assignment.
   for (const m of text.matchAll(
-    /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)\s*(?!(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
+    /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)(?!\s*(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
   ))
     add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
   for (const m of text.matchAll(
