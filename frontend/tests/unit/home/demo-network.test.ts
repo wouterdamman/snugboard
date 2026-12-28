@@ -45,6 +45,11 @@ const entities: Entity[] = [
   entityOf("lock.door", "locked"),
   entityOf("sensor.temperature", "21.5", { unit_of_measurement: "C" }),
   entityOf("group.all_lights", "on", { entity_id: ["light.lamp", "light.other"] }),
+  entityOf("cover.garage_door", "closed", { device_class: "garage" }),
+  entityOf("alarm_control_panel.home", "disarmed"),
+  entityOf("scene.good_night", "2026-01-01T00:00:00+00:00", {
+    entity_id: ["light.lamp", "lock.door"],
+  }),
 ];
 
 function historyOf(request: HistoryRequest): HistoryResult {
@@ -450,6 +455,9 @@ function slowHarness(): HomeSourceHarness {
       numeric: "sensor.temperature",
       spans: "light.lamp",
       group: "group.all_lights",
+      garage: "cover.garage_door",
+      alarm: "alarm_control_panel.home",
+      scene: "scene.good_night",
     },
     dispose: () => inner.dispose(),
   };

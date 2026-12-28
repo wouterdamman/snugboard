@@ -110,16 +110,22 @@ export type ActionData = Readonly<
 >;
 
 /**
- * Proof that a person confirmed an action that needs a deliberate step: locks,
- * alarm panels and garage doors, gates and doors. Made only by the
- * confirmation step of a card. It guards against a wrong tap or a wrong
+ * Proof that a person confirmed one action that needs a deliberate step:
+ * locks, alarm panels, garage doors, windows, valves, sirens and anything that
+ * may hold one. Made only by the confirmation step of a card, with
+ * `createDeliberateIntent`. It is good for one call (`id`), for one entity, one
+ * service and the same `data`. It guards against a wrong tap or a wrong
  * handler. It is not a security border against code in the page: Home
- * Assistant checks who is allowed to do what.
+ * Assistant decides who may do what.
  */
 export interface DeliberateIntent {
+  /** Unique per confirmation. A source accepts an id once. */
+  readonly id: string;
   readonly entityId: string;
   readonly service: string;
-  /** Milliseconds since the epoch. A source refuses an intent older than 15 seconds. */
+  /** The data of the call that was confirmed. Must equal the data of the call. */
+  readonly data?: ActionData;
+  /** Milliseconds since the epoch. Refused when older than 15 seconds or in the future. */
   readonly confirmedAt: number;
 }
 
