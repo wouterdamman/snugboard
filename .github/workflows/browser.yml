@@ -46,3 +46,22 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - if: steps.changed.outputs.run == 'true'
         run: pnpm test:browser
+      # 0.8: the demo house of this pull request, to look at with `pnpm demo:pr <number>`. It stays
+      # inside this repository. Only for our own branches: a page from a stranger's fork would run
+      # in the browser of whoever opens it.
+      - if: >-
+          steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo-house"
+          cp frontend/demo/index.html "$RUNNER_TEMP/demo-house/demo.html"
+          cp dist/demo/demo.js "$RUNNER_TEMP/demo-house/demo.js"
+      - if: >-
+          steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 # upload: the demo house of this pull request, inside this repository
+        with:
+          name: demo-house
+          path: ${{ runner.temp }}/demo-house
+          if-no-files-found: error
+          retention-days: 7

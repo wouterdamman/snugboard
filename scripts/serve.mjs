@@ -41,9 +41,20 @@ export function portFrom(env) {
   return port;
 }
 
-export function startServer(port) {
+/**
+ * Serves the fixed files above, or, with `demo` (from demo-pr.mjs), only the demo page from the
+ * given bytes: then nothing of the working tree is reachable. Same policy in both cases.
+ */
+export function startServer(port, demo) {
+  const fromMemory =
+    demo &&
+    new Map([
+      ["/demo.html", demo.html],
+      ["/demo.js", demo.js],
+    ]);
   const server = createServer(async (req, res) => {
-    const entry = files.get(new URL(req.url ?? "/", "http://localhost").pathname);
+    const { pathname } = new URL(req.url ?? "/", "http://localhost");
+    const entry = fromMemory && !fromMemory.has(pathname) ? undefined : files.get(pathname);
     const headers = {
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",
@@ -54,7 +65,7 @@ export function startServer(port) {
       return;
     }
     try {
-      const body = await readFile(root + entry[0]);
+      const body = fromMemory ? fromMemory.get(pathname) : await readFile(root + entry[0]);
       res.writeHead(200, { ...headers, "content-type": entry[1] }).end(body);
     } catch {
       res.writeHead(500, headers).end("missing file, run pnpm build first");

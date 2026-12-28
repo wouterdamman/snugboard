@@ -30,6 +30,7 @@
     "scan:licenses": "node scripts/check-licenses.mjs",
     "build": "node scripts/build.mjs",
     "demo": "node scripts/demo.mjs",
+    "demo:pr": "node scripts/demo-pr.mjs",
     "package": "node scripts/package.mjs",
     "test:browser": "playwright test --config frontend/tests/browser/playwright.config.ts"
   },
