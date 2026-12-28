@@ -3,13 +3,13 @@
 // Run with `node --test`. Needs Node with type stripping (22.18 or newer).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HomeSourceError } from "../src/home/errors.ts";
-import { DELIBERATE_MAX_AGE_MS } from "../src/home/deliberate.ts";
+import { HomeSourceError } from "../../../src/home/errors.ts";
+import { DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
 import type {
   HistoryResult,
   HomeSnapshot,
   HomeSource,
-} from "../src/home/types.ts";
+} from "../../../src/home/types.ts";
 
 /**
  * What a source must hand over to be tested. The harness owns the fake world

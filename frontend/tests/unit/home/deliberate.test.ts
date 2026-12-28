@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { requiresDeliberateAction } from "../src/home/deliberate.ts";
-import type { Entity } from "../src/home/types.ts";
+import { requiresDeliberateAction } from "../../../src/home/deliberate.ts";
+import type { Entity } from "../../../src/home/types.ts";
 
 function make(id: string, attributes: Record<string, unknown> = {}): Entity {
   return {

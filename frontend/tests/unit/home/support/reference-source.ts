@@ -1,8 +1,8 @@
 // A tiny in-memory HomeSource. It exists only to prove that the contract test
 // can pass, and (with `broken`) that it fails when a rule is broken. The demo
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
-import { HomeSourceError } from "../../src/home/errors.ts";
-import { DELIBERATE_MAX_AGE_MS, requiresDeliberateAction } from "../../src/home/deliberate.ts";
+import { HomeSourceError } from "../../../../src/home/errors.ts";
+import { DELIBERATE_MAX_AGE_MS, requiresDeliberateAction } from "../../../../src/home/deliberate.ts";
 import type { HomeSourceHarness } from "../home-source-contract.ts";
 import type {
   ActionRequest,
@@ -13,7 +13,7 @@ import type {
   HistoryResult,
   HomeSnapshot,
   HomeSource,
-} from "../../src/home/types.ts";
+} from "../../../../src/home/types.ts";
 
 export type Break = "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue";
 

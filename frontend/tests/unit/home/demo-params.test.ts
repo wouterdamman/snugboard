@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDemoParams } from "../demo/params.ts";
+import { parseDemoParams } from "../../../demo/params.ts";
 
 test("defaults", () => {
   assert.deepEqual(parseDemoParams(""), { house: "default", network: "normal", theme: "black", lang: "en" });
