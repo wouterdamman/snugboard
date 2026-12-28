@@ -27,5 +27,6 @@ export function mountDemo(root: HTMLElement, search: string): void {
   const house = HOUSES[params.house]();
   const source = createDemoSource(house, params.network, systemClock);
   addPageStyle();
+  // floor-ok: subscribe is our own HomeSource method, not the browser one
   source.subscribe((home) => renderHome(root, params, home));
 }

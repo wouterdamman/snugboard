@@ -79,6 +79,7 @@ export class RoomTile extends LitElement {
         text-align: start;
         cursor: pointer;
         -webkit-appearance: none;
+        /* floor-ok: the prefixed form on the line above covers the floor */
         appearance: none;
       }
       :host([compact]) .tile {
