@@ -1,0 +1,86 @@
+# 0.4.1: lint, types and unit tests for both languages, plus the tests of the private data check.
+# Every job always runs and reports, so a required check never stays pending.
+# A job whose files did not change skips its steps and still ends green.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+jobs:
+  frontend:
+    name: Checks / frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh '^(frontend/|lint/|scripts/|package\.json|pnpm-lock\.yaml|tsconfig\.json|biome\.json|\.node-version|\.npmrc|custom_components/|\.github/workflows/checks\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: npm install --global --ignore-scripts pnpm@9.15.9
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm check:js
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm build
+
+  python:
+    name: Checks / python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh '^(custom_components/|tests/|pyproject\.toml|uv\.lock|\.python-version|scripts/(check-py-tests|test-layout)\.|\.github/workflows/checks\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: python3 -m pip install --user uv==0.14.0
+      - if: steps.changed.outputs.run == 'true'
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          node scripts/check-py-tests.mjs
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy
+          uv run pytest
+
+  private-data:
+    name: Checks / private-data-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh '^(scripts/|\.github/workflows/checks\.yml)'
+      # The word list never goes to CI. This only tests the check itself, with invented terms.
+      - if: steps.changed.outputs.run == 'true'
+        run: /bin/bash scripts/test-check-private.sh

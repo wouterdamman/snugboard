@@ -1,0 +1,48 @@
+# 0.4.2 and 0.4.4: browser tests at phone, tablet and desktop size, with the accessibility
+# scan and the guard against outside requests. One browser (Chromium) on branches.
+# Always runs and reports. Skips its steps when no relevant file changed.
+name: Browser
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+jobs:
+  chromium:
+    name: Browser / chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh '^(frontend/|scripts/|package\.json|pnpm-lock\.yaml|tsconfig\.json|\.node-version|\.npmrc|\.github/workflows/browser\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: npm install --global --ignore-scripts pnpm@9.15.9
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm build
+      # The browser comes from Playwright's own download, pinned by the Playwright version
+      # in the lock file. Playwright publishes no checksum for it: not verified.
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm test:browser
