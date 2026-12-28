@@ -1,10 +1,10 @@
 # Status
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 0. Waves 1 and 2 are finished, wave 3 (0.7 and 0.8) is running. See [phase 0](phases/phase-0.md).
+Phase 0. All sub-phases are finished. Fable's review and Wouter's gate are next. See [phase 0](phases/phase-0.md).
 
 | Step | State |
 |---|---|
@@ -12,7 +12,9 @@ Phase 0. Waves 1 and 2 are finished, wave 3 (0.7 and 0.8) is running. See [phase
 | 2. Plan for phase 0 | Approved by Wouter on 2026-12-28 |
 | 3. Phase 0, wave 1 | 0.1 and 0.2 are done. Results in decisions [0005 to 0011](decisions/) and the [contract](contracts/0.1-interfaces.md) |
 | 4. Phase 0, wave 2 | Done: 0.3, 0.4, 0.5 and 0.6 |
-| 5. Phase 0, wave 3 | Running: 0.7 and 0.8 |
+| 5. Phase 0, wave 3 | Done: 0.7 and 0.8 |
+| 6. Fable's review of phase 0 | Not started |
+| 7. Wouter's gate | The look is approved ([0013](decisions/0013-look-tap-and-shutters.md)). Waits for Fable's report |
 
 ## Finished in wave 2
 
@@ -21,10 +23,14 @@ Phase 0. Waves 1 and 2 are finished, wave 3 (0.7 and 0.8) is running. See [phase
 - 0.5 Demo house: five houses, four networks and the demo page (`pnpm demo`). A tap on a room tile opens a placeholder room page, and a separate lamp button switches the lights.
 - 0.6 Design system: the [design guide](design-guide.md) and a sample room tile.
 
+## Finished in wave 3
+
+- 0.7 Installation route: [the guide](install-private.md), the script `scripts/install-private.py`, and a rehearsal in a throwaway Home Assistant (check `Containers / rehearsal`): install, upgrade, roll back and remove, with the existing dashboards unchanged after every step. Nobody has followed the guide without help yet; that is part of Fable's review. Nothing was installed in the real home.
+- 0.8 Integration: one colour of the tile changed on a branch (#65, closed), all checks were green, and `pnpm demo:pr 65` opened the demo house that CI built.
+
 ## Running
 
-- 0.7 Installation route: the install script, a rehearsal in a throwaway Home Assistant and a short guide.
-- 0.8 Integration: one colour change that goes through the whole pipeline.
+- Nothing. No merges to main until Fable's report, except repairs that the product owner asks for.
 
 ## Blocked
 
@@ -41,7 +47,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Finish 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
+Fable's report on phase 0, then Wouter's gate. Phase 1 starts after both.
 
 ## Not proven yet
 
