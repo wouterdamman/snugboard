@@ -1,0 +1,474 @@
+"""Disposable Home Assistant containers for Snugboard proofs.
+
+Standard library only. Runs with `python3.14 -I`. Everything here uses invented
+data and binds to 127.0.0.1. Containers are named `snugboard-01-<version>` and
+are the only containers this module touches.
+
+Typical use:
+
+    inst = start_ha("2026.12.3", scratch_dir)
+    try:
+        session = onboard(inst)
+        ws = inst.ws(session.access_token)
+        ...
+        ws.close()
+    finally:
+        inst.stop()
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import shutil
+import socket
+import struct
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+REPO_COMPONENT = Path(__file__).resolve().parents[2] / "custom_components" / "snugboard"
+IMAGE_TEMPLATE = "ghcr.io/home-assistant/home-assistant:{version}"
+CONTAINER_PREFIX = "snugboard-01-"
+
+OWNER_NAME = "Owner One"
+OWNER_USERNAME = "owner"
+OWNER_PASSWORD = "owner-pass-invented-1"
+GUEST_NAME = "Guest Two"
+GUEST_USERNAME = "guest"
+GUEST_PASSWORD = "guest-pass-invented-2"
+
+MINIMAL_CONFIGURATION = """\
+homeassistant:
+  name: Snugboard proof
+  time_zone: UTC
+  unit_system: metric
+  latitude: 0
+  longitude: 0
+  elevation: 0
+  currency: EUR
+frontend:
+http:
+"""
+
+
+class HarnessError(RuntimeError):
+    """Raised when a harness step fails."""
+
+
+class HttpError(HarnessError):
+    """Raised for a non-2xx HTTP answer. Carries status and body."""
+
+    def __init__(self, status: int, body: str) -> None:
+        super().__init__(f"HTTP {status}: {body[:300]}")
+        self.status = status
+        self.body = body
+
+
+@dataclass
+class Session:
+    """Tokens of one logged-in user."""
+
+    access_token: str
+    refresh_token: str | None = None
+    expires_in: int | None = None
+
+
+@dataclass
+class HaInstance:
+    """A running disposable Home Assistant container."""
+
+    version: str
+    name: str
+    port: int
+    config_dir: Path
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    @property
+    def client_id(self) -> str:
+        return f"{self.base_url}/"
+
+    def rest(
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        token: str | None = None,
+        form: dict[str, str] | None = None,
+        timeout: float = 60,
+    ) -> Any:
+        """Call the REST API. Returns parsed JSON (or text) and raises HttpError."""
+        return http_request(
+            method, self.base_url + path, body=body, token=token, form=form,
+            timeout=timeout,
+        )
+
+    def ws(self, access_token: str) -> "WsClient":
+        """Open an authenticated websocket connection."""
+        return WsClient(self.base_url, access_token)
+
+    def logs(self) -> str:
+        """Return the container log (stdout and stderr together)."""
+        result = subprocess.run(
+            ["podman", "logs", self.name],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.stdout + result.stderr
+
+    def add_integration(self, token: str, domain: str) -> str:
+        """Add an integration through the config flow REST API. Returns entry_id."""
+        flow = self.rest(
+            "POST",
+            "/api/config/config_entries/flow",
+            body={"handler": domain},
+            token=token,
+        )
+        flow_id = flow["flow_id"]
+        if flow.get("type") == "form":
+            result = self.rest(
+                "POST",
+                f"/api/config/config_entries/flow/{flow_id}",
+                body={},
+                token=token,
+            )
+        else:
+            result = flow
+        if result.get("type") != "create_entry":
+            raise HarnessError(f"config flow for {domain} did not create an entry: {result}")
+        return result["result"]["entry_id"]
+
+    def reload_entry(self, token: str, entry_id: str) -> Any:
+        """Reload a config entry through the REST API."""
+        return self.rest(
+            "POST",
+            f"/api/config/config_entries/entry/{entry_id}/reload",
+            body={},
+            token=token,
+        )
+
+    def stop(self) -> None:
+        """Remove the container and its scratch config directory."""
+        subprocess.run(
+            ["podman", "rm", "-f", "--volumes", self.name],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        shutil.rmtree(self.config_dir, ignore_errors=True)
+
+
+def http_request(
+    method: str,
+    url: str,
+    body: Any = None,
+    token: str | None = None,
+    form: dict[str, str] | None = None,
+    timeout: float = 60,
+) -> Any:
+    """Small JSON/form HTTP helper on top of urllib."""
+    headers = {"Accept": "application/json"}
+    data: bytes | None = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    elif body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read().decode()
+            status = response.status
+    except urllib.error.HTTPError as err:
+        raise HttpError(err.code, err.read().decode(errors="replace")) from err
+    if status >= 300:
+        raise HttpError(status, raw)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
+def free_port() -> int:
+    """Return a free TCP port on 127.0.0.1."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def wait_for(check, timeout: float, interval: float = 2.0, what: str = "condition") -> Any:
+    """Call check() until it returns a truthy value or the timeout passes."""
+    deadline = time.monotonic() + timeout
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            value = check()
+            if value:
+                return value
+        except (HarnessError, OSError) as err:
+            last_error = err
+        time.sleep(interval)
+    raise HarnessError(f"timed out waiting for {what}; last error: {last_error}")
+
+
+def start_ha(version: str, scratch_dir: Path, timeout: float = 420) -> HaInstance:
+    """Start a disposable HA container for `version` and wait until HTTP answers."""
+    name = CONTAINER_PREFIX + version.replace(".", "-")
+    config_dir = Path(scratch_dir) / f"config-{name}"
+    if config_dir.exists():
+        shutil.rmtree(config_dir)
+    config_dir.mkdir(parents=True)
+    (config_dir / "configuration.yaml").write_text(MINIMAL_CONFIGURATION)
+
+    port = free_port()
+    inst = HaInstance(version=version, name=name, port=port, config_dir=config_dir)
+    # Remove a leftover container with the same name, if any, before starting.
+    subprocess.run(["podman", "rm", "-f", name], capture_output=True, check=False)
+    command = [
+        "podman", "run", "-d",
+        "--name", name,
+        "-p", f"127.0.0.1:{port}:8123",
+        "-e", "TZ=UTC",
+        "-v", f"{config_dir}:/config",
+        "-v", f"{REPO_COMPONENT}:/config/custom_components/snugboard:ro",
+        IMAGE_TEMPLATE.format(version=version),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        inst.stop()
+        raise HarnessError(f"podman run failed: {result.stderr.strip()}")
+
+    wait_for(
+        lambda: inst.rest("GET", "/api/onboarding") is not None,
+        timeout=timeout,
+        interval=3,
+        what=f"HTTP on {inst.base_url}",
+    )
+    return inst
+
+
+def login(inst: HaInstance, username: str, password: str) -> Session:
+    """Log in with the Home Assistant username provider and return tokens."""
+    flow = inst.rest(
+        "POST",
+        "/auth/login_flow",
+        body={
+            "client_id": inst.client_id,
+            "handler": ["homeassistant", None],
+            "redirect_uri": inst.client_id,
+        },
+    )
+    result = inst.rest(
+        "POST",
+        f"/auth/login_flow/{flow['flow_id']}",
+        body={"client_id": inst.client_id, "username": username, "password": password},
+    )
+    if result.get("type") != "create_entry":
+        raise HarnessError(f"login failed for {username}: {result.get('errors')}")
+    return exchange_code(inst, result["result"])
+
+
+def exchange_code(inst: HaInstance, code: str) -> Session:
+    """Exchange an authorization code for tokens."""
+    tokens = inst.rest(
+        "POST",
+        "/auth/token",
+        form={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": inst.client_id,
+        },
+    )
+    return Session(
+        access_token=tokens["access_token"],
+        refresh_token=tokens.get("refresh_token"),
+        expires_in=tokens.get("expires_in"),
+    )
+
+
+def onboard(inst: HaInstance) -> Session:
+    """Create the owner (administrator) and finish onboarding. Returns owner tokens."""
+    created = inst.rest(
+        "POST",
+        "/api/onboarding/users",
+        body={
+            "name": OWNER_NAME,
+            "username": OWNER_USERNAME,
+            "password": OWNER_PASSWORD,
+            "client_id": inst.client_id,
+            "language": "en",
+        },
+    )
+    session = exchange_code(inst, created["auth_code"])
+    inst.rest("POST", "/api/onboarding/core_config", body={}, token=session.access_token)
+    inst.rest("POST", "/api/onboarding/analytics", body={}, token=session.access_token)
+    inst.rest(
+        "POST",
+        "/api/onboarding/integration",
+        body={
+            "client_id": inst.client_id,
+            "redirect_uri": inst.client_id + "?auth_callback=1",
+        },
+        token=session.access_token,
+    )
+    return session
+
+
+def create_non_admin_user(ws: "WsClient") -> str:
+    """Create a non-admin user with a Home Assistant login. Returns the user id.
+
+    `ws` must be an authenticated owner (administrator) connection.
+    """
+    created = ws.call(
+        "config/auth/create",
+        name=GUEST_NAME,
+        group_ids=["system-users"],
+    )
+    user_id = created["user"]["id"]
+    ws.call(
+        "config/auth_provider/homeassistant/create",
+        user_id=user_id,
+        username=GUEST_USERNAME,
+        password=GUEST_PASSWORD,
+    )
+    return user_id
+
+
+class WsClient:
+    """Minimal RFC 6455 client for the Home Assistant websocket API."""
+
+    def __init__(self, base_url: str, access_token: str) -> None:
+        parts = urllib.parse.urlsplit(base_url)
+        host = parts.hostname or "127.0.0.1"
+        port = parts.port or 80
+        self._sock = socket.create_connection((host, port), timeout=60)
+        self._buf = b""
+        self._next_id = 0
+        key = base64.b64encode(os.urandom(16)).decode()
+        request = (
+            "GET /api/websocket HTTP/1.1\r\n"
+            f"Host: {host}:{port}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n"
+            "\r\n"
+        )
+        self._sock.sendall(request.encode())
+        header_end = self._read_until(b"\r\n\r\n")
+        status_line = header_end.split(b"\r\n", 1)[0]
+        if b" 101 " not in status_line:
+            raise HarnessError(f"websocket handshake failed: {status_line!r}")
+
+        hello = self._recv_json()
+        if hello.get("type") != "auth_required":
+            raise HarnessError(f"unexpected websocket greeting: {hello}")
+        self._send_json({"type": "auth", "access_token": access_token})
+        answer = self._recv_json()
+        if answer.get("type") != "auth_ok":
+            raise HarnessError(f"websocket auth failed: {answer}")
+
+    def call(self, type_: str, **fields: Any) -> Any:
+        """Send one command and return its result. Raises HarnessError on failure."""
+        self._next_id += 1
+        message_id = self._next_id
+        self._send_json({"id": message_id, "type": type_, **fields})
+        while True:
+            message = self._recv_json()
+            if message.get("type") == "result" and message.get("id") == message_id:
+                if not message.get("success"):
+                    raise HarnessError(f"{type_} failed: {message.get('error')}")
+                return message.get("result")
+
+    def close(self) -> None:
+        try:
+            self._send_frame(0x8, b"")
+        except OSError:
+            pass
+        self._sock.close()
+
+    # Framing helpers
+
+    def _read_until(self, marker: bytes) -> bytes:
+        while marker not in self._buf:
+            chunk = self._sock.recv(65536)
+            if not chunk:
+                raise HarnessError("websocket closed during handshake")
+            self._buf += chunk
+        head, _, self._buf = self._buf.partition(marker)
+        return head
+
+    def _read_exact(self, size: int) -> bytes:
+        while len(self._buf) < size:
+            chunk = self._sock.recv(65536)
+            if not chunk:
+                raise HarnessError("websocket closed")
+            self._buf += chunk
+        data, self._buf = self._buf[:size], self._buf[size:]
+        return data
+
+    def _recv_frame(self) -> tuple[bool, int, bytes]:
+        first, second = self._read_exact(2)
+        fin = bool(first & 0x80)
+        opcode = first & 0x0F
+        length = second & 0x7F
+        if length == 126:
+            (length,) = struct.unpack(">H", self._read_exact(2))
+        elif length == 127:
+            (length,) = struct.unpack(">Q", self._read_exact(8))
+        mask = self._read_exact(4) if second & 0x80 else None
+        payload = self._read_exact(length)
+        if mask is not None:
+            payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        return fin, opcode, payload
+
+    def _recv_message(self) -> bytes:
+        message = b""
+        while True:
+            fin, opcode, payload = self._recv_frame()
+            if opcode == 0x8:
+                raise HarnessError("websocket closed by server")
+            if opcode == 0x9:
+                self._send_frame(0xA, payload)
+                continue
+            if opcode == 0xA:
+                continue
+            message += payload
+            if fin:
+                return message
+
+    def _recv_json(self) -> dict[str, Any]:
+        return json.loads(self._recv_message())
+
+    def _send_frame(self, opcode: int, payload: bytes) -> None:
+        header = bytearray([0x80 | opcode])
+        length = len(payload)
+        if length < 126:
+            header.append(0x80 | length)
+        elif length < 65536:
+            header.append(0x80 | 126)
+            header += struct.pack(">H", length)
+        else:
+            header.append(0x80 | 127)
+            header += struct.pack(">Q", length)
+        mask = os.urandom(4)
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        self._sock.sendall(bytes(header) + mask + masked)
+
+    def _send_json(self, obj: dict[str, Any]) -> None:
+        self._send_frame(0x1, json.dumps(obj).encode())
