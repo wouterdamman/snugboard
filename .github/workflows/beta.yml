@@ -1,0 +1,51 @@
+# 0.4.7: the container tests against the Home Assistant beta image, once a month and on request.
+# Never on pull requests. A red run is a warning that the next release may break us; it blocks
+# nothing. The log records which image the beta was (its digest), because the tag moves.
+name: Beta
+
+on:
+  schedule:
+    - cron: '23 3 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+env:
+  SNUGBOARD_CONTAINER_CLI: docker
+
+jobs:
+  beta:
+    name: Beta / ha-beta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm install --global --ignore-scripts pnpm@9.15.9
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      - run: python3 -m pip install --user uv==0.14.0
+      - name: Which beta is this
+        run: |
+          docker pull ghcr.io/home-assistant/home-assistant:beta
+          docker image inspect ghcr.io/home-assistant/home-assistant:beta --format 'image {{index .RepoDigests 0}} created {{.Created}}'
+          docker run --rm --entrypoint python3 ghcr.io/home-assistant/home-assistant:beta -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+      - name: Container tests on the beta
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          uv run pytest --ha-version beta -q
+      - name: Containers left (must be none)
+        if: always()
+        run: |
+          left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
+          if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
