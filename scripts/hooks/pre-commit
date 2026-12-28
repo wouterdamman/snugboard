@@ -1,0 +1,9 @@
+#!/bin/bash
+# Private data check for staged files. Installed by scripts/install-hooks.sh.
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+CHECK="$TOP/scripts/check-private.sh"
+if [ ! -f "$CHECK" ]; then
+  echo "pre-commit: warning: $CHECK not found, private data check skipped" >&2
+  exit 0
+fi
+exec bash "$CHECK" staged
