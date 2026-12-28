@@ -33,6 +33,7 @@ pnpm check                       # lint, types and unit tests of both languages 
 pnpm build                       # builds the frontend into custom_components/snugboard/frontend/
 pnpm test:browser                # panel in Chromium at phone, tablet and desktop size
 pnpm demo                        # builds, then serves the demo house on http://127.0.0.1:4173/demo.html (PORT=5000 pnpm demo for another port)
+pnpm demo:pr 63                  # opens the demo house that CI built for pull request 63, without building (needs gh, kept for 7 days)
 ```
 
 Where tests live (one definition in `scripts/test-layout.mjs`, used by the runners and by the guard in `pnpm check`):
