@@ -107,6 +107,11 @@ const entities: Entity[] = [
   entityOf("group.all_lights", "All lights", "on", null, {
     entity_id: ["light.lamp", "light.other"],
   }),
+  entityOf("cover.garage_door", "Garage door", "closed", "device_1", { device_class: "garage" }),
+  entityOf("alarm_control_panel.home", "Home alarm", "disarmed", "device_1"),
+  entityOf("scene.good_night", "Good night", "2026-01-01T00:00:00+00:00", null, {
+    entity_id: ["light.lamp", "lock.door"],
+  }),
 ];
 
 function testHouse(): DemoHouse {
@@ -137,6 +142,9 @@ defineHomeSourceContract("demo", () => {
       numeric: "sensor.temperature",
       spans: "light.lamp",
       group: "group.all_lights",
+      garage: "cover.garage_door",
+      alarm: "alarm_control_panel.home",
+      scene: "scene.good_night",
     },
     dispose: () => source.dispose(),
   };

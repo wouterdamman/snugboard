@@ -3,11 +3,7 @@
 // with the same shared checks as the real source. How the connection behaves
 // (normal, slow, offline, dropping) comes from networkProfile in network.ts.
 // All time comes from the clock; this file has no real timers.
-import {
-  assertActionShape,
-  DELIBERATE_MAX_AGE_MS,
-  requiresDeliberateAction,
-} from "../src/home/deliberate.ts";
+import { assertActionShape, assertDeliberate, createIntentLedger } from "../src/home/deliberate.ts";
 import { HomeSourceError } from "../src/home/errors.ts";
 import type {
   ActionRequest,
@@ -70,20 +66,19 @@ function nextValue(entity: Entity, current: string, service: string): string {
     if (service === "unlock") return "unlocked";
     if (service === "toggle") return current === "locked" ? "unlocked" : "locked";
   }
+  if (entity.domain === "cover" && (current === "open" || current === "closed")) {
+    if (service === "open_cover") return "open";
+    if (service === "close_cover") return "closed";
+    if (service === "toggle") return current === "open" ? "closed" : "open";
+  }
+  if (entity.domain === "alarm_control_panel") {
+    if (service === "alarm_disarm") return "disarmed";
+    if (service === "alarm_arm_home") return "armed_home";
+    if (service === "alarm_arm_away") return "armed_away";
+  }
+  // A scene keeps the time it was last switched on. The demo only marks it.
+  if (entity.domain === "scene" && service === "turn_on") return "scening";
   throw new HomeSourceError("rejected", `service ${service} does not apply to ${entity.id}`);
-}
-
-/** The intent names this entity and this service, and is at most 15 seconds old. */
-function intentMatches(action: ActionRequest, now: number): boolean {
-  const intent = action.deliberate;
-  if (intent === undefined) return false;
-  const age = now - intent.confirmedAt;
-  return (
-    intent.entityId === action.entityId &&
-    intent.service === action.service &&
-    age >= 0 &&
-    age <= DELIBERATE_MAX_AGE_MS
-  );
 }
 
 /** Buckets for a numeric history: 1 to 500, and 24 when none is given. */
@@ -99,6 +94,7 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
   const devices = indexById<Device>(house.devices);
   let entities = indexById<Entity>(house.entities);
   let link: ConnectionState = profile.online ? "connected" : "offline";
+  const ledger = createIntentLedger();
   let freshness: Freshness = "loading";
   let staleSince: number | null = null;
   let revision = 0;
@@ -265,12 +261,11 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
     if (state === null || state.availability !== "available") {
       throw new HomeSourceError("unavailable", "the entity is unavailable");
     }
-    if (
-      requiresDeliberateAction(target, (id) => entities.get(id)) &&
-      !intentMatches(action, clock.now())
-    ) {
-      throw new HomeSourceError("deliberate_required", "this action needs a deliberate step");
-    }
+    assertDeliberate(action, target, (id) => entities.get(id), {
+      now: clock.now(),
+      freshness,
+      ledger,
+    });
     nextValue(target, state.value, action.service);
   }
 

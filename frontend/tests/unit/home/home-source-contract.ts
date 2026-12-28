@@ -3,9 +3,15 @@
 // Run with `node --test`. Needs Node with type stripping (22.18 or newer).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
+import { createDeliberateIntent, DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
-import type { HistoryResult, HomeSnapshot, HomeSource } from "../../../src/home/types.ts";
+import type {
+  ActionRequest,
+  DeliberateIntent,
+  HistoryResult,
+  HomeSnapshot,
+  HomeSource,
+} from "../../../src/home/types.ts";
 
 /**
  * What a source must hand over to be tested. The harness owns the fake world
@@ -20,6 +26,11 @@ export interface HomeSourceHarness {
   settle(): Promise<void>;
   /** Cuts the connection. The source must notice. Call `settle` afterwards. */
   dropConnection(): Promise<void>;
+  /**
+   * Brings the connection back. It does not settle: afterwards `connection()`
+   * says "connected" but the new data has not arrived, so the freshness is
+   * still "stale" until `settle` is called.
+   */
   restoreConnection(): Promise<void>;
   /** The time the source uses, in milliseconds since the epoch. */
   now(): number;
@@ -34,7 +45,7 @@ export interface HomeSourceHarness {
 export interface HarnessTargets {
   /** An entity that accepts service "toggle" and has states "on" and "off". */
   readonly routine: string;
-  /** An entity that needs a deliberate action (a lock), and accepts "toggle" too. */
+  /** A lock. Takes lock and unlock. Home Assistant has no lock.toggle. */
   readonly deliberate: string;
   /** An entity with a numeric history, such as a temperature sensor. */
   readonly numeric: string;
@@ -42,6 +53,12 @@ export interface HarnessTargets {
   readonly spans: string;
   /** An entity of the old `group` domain, which has no actions. */
   readonly group: string;
+  /** A cover with device class garage. Takes open_cover and close_cover. */
+  readonly garage: string;
+  /** An alarm panel. Takes alarm_arm_home and alarm_disarm. */
+  readonly alarm: string;
+  /** A scene whose entity_id attribute lists a lock. Takes turn_on. */
+  readonly scene: string;
 }
 
 type TargetedHarness = HomeSourceHarness & { readonly targets: HarnessTargets };
@@ -269,47 +286,165 @@ export function defineHomeSourceContract(
     }
   });
 
-  tt("a deliberate action needs a matching and recent intent", async (h) => {
-    const c = collect(h.source);
+  // The five checks below use a lock. Every source calls the same shared
+  // function, so a source that forgets one part fails the check named for it.
+  async function lockCall(h: TargetedHarness, c: ReturnType<typeof collect>) {
     await h.settle();
     const id = h.targets.deliberate;
     const was = c.last().entities.get(id)?.state?.value;
-    const attempt = (deliberate?: { entityId: string; service: string; confirmedAt: number }) =>
-      h.source.call({ entityId: id, service: "toggle", ...(deliberate ? { deliberate } : {}) });
-    assert.equal(code(await rejection(attempt())), "deliberate_required");
+    const service = was === "locked" ? "unlock" : "lock";
+    const base = { entityId: id, service };
+    const intent = (over: Partial<DeliberateIntent> = {}): DeliberateIntent => ({
+      ...createDeliberateIntent(base, h.now()),
+      ...over,
+    });
+    const refused = async (action: ActionRequest, why: string) => {
+      assert.equal(code(await rejection(h.source.call(action))), "deliberate_required", why);
+      await h.settle();
+      assert.equal(c.last().entities.get(id)?.state?.value, was, `${why}: nothing changed`);
+    };
+    return { id, was, service, base, intent, refused };
+  }
+
+  tt("a lock needs a confirmation for this entity, this service and this data", async (h) => {
+    const c = collect(h.source);
+    const { id, was, service, base, intent, refused } = await lockCall(h, c);
+    await refused({ ...base }, "no confirmation");
+    await refused(
+      { ...base, deliberate: intent({ entityId: h.targets.routine }) },
+      "a confirmation for another entity",
+    );
+    await refused(
+      { ...base, deliberate: intent({ service: service === "lock" ? "unlock" : "lock" }) },
+      "a confirmation for another service",
+    );
+    await refused(
+      { ...base, data: { code: "1" }, deliberate: intent() },
+      "a confirmation made for other data",
+    );
+    await refused(
+      { ...base, data: { code: "1" }, deliberate: intent({ data: { code: "2" } }) },
+      "a confirmation with other data",
+    );
+    await h.source.call({ ...base, deliberate: intent() });
+    await h.settle();
+    assert.notEqual(c.last().entities.get(id)?.state?.value, was, "a good confirmation works");
+  });
+
+  tt("a confirmation from the future, not a finite time, or too old, is refused", async (h) => {
+    const c = collect(h.source);
+    const { base, intent, refused } = await lockCall(h, c);
     const now = h.now();
+    await refused({ ...base, deliberate: intent({ confirmedAt: now + 60_000 }) }, "the future");
+    await refused({ ...base, deliberate: intent({ confirmedAt: Number.NaN }) }, "NaN");
+    await refused(
+      { ...base, deliberate: intent({ confirmedAt: Number.POSITIVE_INFINITY }) },
+      "Infinity",
+    );
+    await refused(
+      { ...base, deliberate: intent({ confirmedAt: Number.NEGATIVE_INFINITY }) },
+      "-Infinity",
+    );
+    await refused(
+      { ...base, deliberate: intent({ confirmedAt: now - DELIBERATE_MAX_AGE_MS - 1 }) },
+      "older than the limit",
+    );
+  });
+
+  tt("one confirmation is good for one call", async (h) => {
+    const c = collect(h.source);
+    const { id, was, service, base, intent } = await lockCall(h, c);
+    const once = intent();
+    await h.source.call({ ...base, deliberate: once });
+    await h.settle();
+    const changed = c.last().entities.get(id)?.state?.value;
+    assert.notEqual(changed, was);
+    const back = service === "lock" ? "unlock" : "lock";
+    // The same confirmation again, for the same call: refused.
+    assert.equal(
+      code(await rejection(h.source.call({ ...base, deliberate: once }))),
+      "deliberate_required",
+      "the same call again",
+    );
+    await h.settle();
+    assert.equal(c.last().entities.get(id)?.state?.value, changed, "nothing changed again");
+    assert.ok(back);
+  });
+
+  tt("toggle is refused for a lock, a garage door and an alarm panel", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    for (const id of [h.targets.deliberate, h.targets.garage, h.targets.alarm]) {
+      const base = { entityId: id, service: "toggle" };
+      for (const deliberate of [undefined, createDeliberateIntent(base, h.now())]) {
+        assert.equal(
+          code(await rejection(h.source.call({ ...base, ...(deliberate ? { deliberate } : {}) }))),
+          "invalid",
+          `toggle on ${id}`,
+        );
+      }
+    }
+    await h.settle();
+    assert.ok(c.last().entities.size > 0);
+  });
+
+  tt("a confirmed call is refused while the data is not live", async (h) => {
+    const c = collect(h.source);
+    const { id, was, service, base } = await lockCall(h, c);
+    await h.dropConnection();
+    await h.restoreConnection();
+    // The connection is back, the new data has not arrived: no settle yet.
+    assert.equal(h.source.connection(), "connected");
+    assert.equal(c.last().freshness, "stale", "the data is stale until it is refreshed");
     assert.equal(
       code(
         await rejection(
-          attempt({ entityId: h.targets.routine, service: "toggle", confirmedAt: now }),
-        ),
-      ),
-      "deliberate_required",
-      "an intent for another entity",
-    );
-    assert.equal(
-      code(await rejection(attempt({ entityId: id, service: "lock", confirmedAt: now }))),
-      "deliberate_required",
-      "an intent for another service",
-    );
-    assert.equal(
-      code(
-        await rejection(
-          attempt({
-            entityId: id,
-            service: "toggle",
-            confirmedAt: now - DELIBERATE_MAX_AGE_MS - 1,
+          h.source.call({
+            ...base,
+            deliberate: createDeliberateIntent({ entityId: id, service }, h.now()),
           }),
         ),
       ),
-      "deliberate_required",
-      "an old intent",
+      "not_connected",
     );
     await h.settle();
-    assert.equal(c.last().entities.get(id)?.state?.value, was, "nothing changed yet");
-    await attempt({ entityId: id, service: "toggle", confirmedAt: h.now() });
+    assert.equal(c.last().entities.get(id)?.state?.value, was, "nothing changed");
+  });
+
+  tt("a garage door, an alarm panel and a scene with a lock need a confirmation too", async (h) => {
+    const c = collect(h.source);
     await h.settle();
-    assert.notEqual(c.last().entities.get(id)?.state?.value, was);
+    const cases = [
+      { id: h.targets.garage, service: "open_cover", changes: true },
+      { id: h.targets.alarm, service: "alarm_arm_home", changes: true },
+      { id: h.targets.scene, service: "turn_on", changes: false },
+    ];
+    for (const { id, service, changes } of cases) {
+      const was = c.last().entities.get(id)?.state?.value;
+      const base = { entityId: id, service };
+      assert.equal(
+        code(await rejection(h.source.call(base))),
+        "deliberate_required",
+        `${id} without`,
+      );
+      assert.equal(
+        code(
+          await rejection(
+            h.source.call({
+              ...base,
+              deliberate: createDeliberateIntent({ entityId: id, service: "other" }, h.now()),
+            }),
+          ),
+        ),
+        "deliberate_required",
+        `${id} with the wrong service`,
+      );
+      await h.settle();
+      assert.equal(c.last().entities.get(id)?.state?.value, was, `${id} unchanged`);
+      await h.source.call({ ...base, deliberate: createDeliberateIntent(base, h.now()) });
+      await h.settle();
+      if (changes) assert.notEqual(c.last().entities.get(id)?.state?.value, was, `${id} changed`);
+    }
   });
 
   tt("service data may not name targets, and the group domain has no actions", async (h) => {
@@ -317,7 +452,10 @@ export function defineHomeSourceContract(
     await h.settle();
     const before = c.last();
     const keys = ["entity_id", "area_id", "device_id", "floor_id", "label_id"];
-    const intent = { entityId: h.targets.deliberate, service: "toggle", confirmedAt: h.now() };
+    const intent = createDeliberateIntent(
+      { entityId: h.targets.deliberate, service: "unlock" },
+      h.now(),
+    );
     for (const key of keys) {
       for (const [entityId, deliberate] of [
         [h.targets.routine, undefined],
@@ -325,7 +463,7 @@ export function defineHomeSourceContract(
       ] as const) {
         const request = {
           entityId,
-          service: "toggle",
+          service: deliberate ? "unlock" : "toggle",
           data: { [key]: "x" },
           ...(deliberate ? { deliberate } : {}),
         };

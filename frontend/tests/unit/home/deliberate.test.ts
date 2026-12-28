@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   assertActionShape,
+  assertDeliberate,
+  createDeliberateIntent,
+  createIntentLedger,
+  DELIBERATE_MAX_AGE_MS,
   DELIBERATE_MAX_VISITED,
   FORBIDDEN_DATA_KEYS,
   forbiddenDataKey,
   requiresDeliberateAction,
 } from "../../../src/home/deliberate.ts";
+import { HomeSourceError } from "../../../src/home/errors.ts";
 import type { Entity } from "../../../src/home/types.ts";
 
 function make(id: string, attributes: Record<string, unknown> = {}): Entity {
@@ -46,7 +51,50 @@ test("lamps, blinds and switches do not", () => {
   assert.equal(check(make("light.lamp")), false);
   assert.equal(check(make("switch.plug")), false);
   assert.equal(check(make("cover.blind", { device_class: "blind" })), false);
-  assert.equal(check(make("cover.plain")), false);
+});
+
+test("a cover needs it unless it is visibly harmless", () => {
+  for (const device_class of ["door", "garage", "gate", "window", "shutter", "unknown_class", ""]) {
+    assert.equal(check(make("cover.x", { device_class })), true, device_class);
+  }
+  for (const device_class of ["awning", "blind", "curtain", "damper", "shade"]) {
+    assert.equal(check(make("cover.x", { device_class })), false, device_class);
+  }
+  assert.equal(check(make("cover.plain")), true, "no device class");
+  assert.equal(check({ ...make("cover.nostate"), state: null }), true, "no state");
+  assert.equal(
+    check({ ...make("cover.blind", { device_class: "BLIND " }) }),
+    false,
+    "case and spaces",
+  );
+});
+
+test("valves and sirens need it", () => {
+  assert.equal(check(make("valve.water")), true);
+  assert.equal(check(make("siren.hall")), true);
+});
+
+test("a group or scene whose members are not visible needs it", () => {
+  assert.equal(check({ ...make("group.x"), state: null }), true, "group without state");
+  assert.equal(check(make("scene.x")), true, "scene without a member list");
+  assert.equal(check(make("group.x", { entity_id: "lock.front" })), true, "a list that is no list");
+  assert.equal(check(make("scene.night", { entity_id: ["light.a"] }), [make("light.a")]), false);
+  const cover = { ...make("cover.nostate"), state: null };
+  assert.equal(check(make("light.room", { entity_id: ["cover.nostate"] }), [cover]), true);
+  const hidden = { ...make("group.hidden"), state: null };
+  assert.equal(check(make("light.room", { entity_id: ["group.hidden"] }), [hidden]), true);
+});
+
+test("ids with capitals or spaces do not slip past the rule", () => {
+  const group = (member: string) => make("light.room", { entity_id: [member] });
+  assert.equal(check(group("Lock.Front")), true);
+  assert.equal(check(group(" lock.front")), true);
+  assert.equal(check(group("COVER.garage")), true);
+  assert.equal(check(group("  Alarm_Control_Panel.home ")), true);
+  assert.equal(check(group("light.hall")), false);
+  const lock = make("lock.front");
+  assert.equal(check(group("LOCK.FRONT"), [lock]), true, "found through its normal id");
+  assert.equal(check(make("Lock.Front")), true);
 });
 
 test("a group needs it when one member does, and cycles and junk do not break it", () => {
@@ -63,7 +111,7 @@ test("a group needs it when one member does, and cycles and junk do not break it
   const b = make("group.b", { entity_id: ["group.a"] });
   assert.equal(check(a, [b]), false);
   assert.equal(check(make("group.junk", { entity_id: [1, null, "__proto__", { x: 1 }] })), false);
-  assert.equal(check(make("group.str", { entity_id: "lock.front" }), [lock]), false);
+  assert.equal(check(make("group.str", { entity_id: "lock.front" }), [lock]), true);
 });
 
 test("a lock behind many nested groups still needs it", () => {
@@ -117,4 +165,116 @@ test("the group domain has no actions", () => {
     code: "invalid",
   });
   assert.doesNotThrow(() => assertActionShape({ entityId: "light.all", service: "toggle" }));
+});
+
+function attempt(
+  entity: Entity,
+  action: Parameters<typeof assertDeliberate>[0],
+  over: Partial<Parameters<typeof assertDeliberate>[3]> = {},
+): string {
+  try {
+    assertDeliberate(action, entity, () => undefined, {
+      now: 1_000_000,
+      freshness: "live",
+      ledger: createIntentLedger(),
+      ...over,
+    });
+    return "ok";
+  } catch (error) {
+    return error instanceof HomeSourceError ? error.code : String(error);
+  }
+}
+
+test("assertDeliberate: no step needed for a lamp, even with a wrong confirmation", () => {
+  assert.equal(attempt(make("light.lamp"), { entityId: "light.lamp", service: "toggle" }), "ok");
+});
+
+test("assertDeliberate: the whole check in one place", () => {
+  const lock = make("lock.front");
+  const base = { entityId: "lock.front", service: "unlock" };
+  const intent = (over = {}) => ({ ...createDeliberateIntent(base, 1_000_000), ...over });
+  assert.equal(attempt(lock, base), "deliberate_required", "none");
+  assert.equal(attempt(lock, { ...base, deliberate: intent() }), "ok");
+  assert.equal(
+    attempt(lock, { ...base, deliberate: intent({ entityId: "lock.back" }) }),
+    "deliberate_required",
+  );
+  assert.equal(
+    attempt(lock, { ...base, deliberate: intent({ service: "lock" }) }),
+    "deliberate_required",
+  );
+  assert.equal(
+    attempt(lock, { ...base, data: { code: "1" }, deliberate: intent() }),
+    "deliberate_required",
+  );
+  assert.equal(attempt(lock, { ...base, deliberate: intent({ id: "" }) }), "deliberate_required");
+  for (const confirmedAt of [
+    1_000_001,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    1_000_000 - DELIBERATE_MAX_AGE_MS - 1,
+  ]) {
+    assert.equal(
+      attempt(lock, { ...base, deliberate: intent({ confirmedAt }) }),
+      "deliberate_required",
+      String(confirmedAt),
+    );
+  }
+  assert.equal(
+    attempt(lock, {
+      ...base,
+      deliberate: intent({ confirmedAt: 1_000_000 - DELIBERATE_MAX_AGE_MS }),
+    }),
+    "ok",
+  );
+  assert.equal(
+    attempt(lock, { ...base, deliberate: intent() }, { freshness: "stale" }),
+    "not_connected",
+  );
+  assert.equal(
+    attempt(lock, { ...base, deliberate: intent() }, { freshness: "loading" }),
+    "not_connected",
+  );
+  assert.equal(
+    attempt(lock, {
+      entityId: "lock.front",
+      service: "toggle",
+      deliberate: intent({ service: "toggle" }),
+    }),
+    "invalid",
+  );
+  assert.equal(
+    attempt(lock, {
+      entityId: "lock.front",
+      service: " Toggle ",
+      deliberate: intent({ service: " Toggle " }),
+    }),
+    "invalid",
+  );
+});
+
+test("assertDeliberate: data is compared whatever the order of the keys", () => {
+  const lock = make("lock.front");
+  const base = { entityId: "lock.front", service: "unlock", data: { a: 1, b: "x" } };
+  const intent = createDeliberateIntent({ ...base, data: { b: "x", a: 1 } }, 1_000_000);
+  assert.equal(attempt(lock, { ...base, deliberate: intent }), "ok");
+});
+
+test("assertDeliberate: one confirmation is good for one call", () => {
+  const lock = make("lock.front");
+  const base = { entityId: "lock.front", service: "unlock" };
+  const ledger = createIntentLedger();
+  const intent = createDeliberateIntent(base, 1_000_000);
+  assert.equal(attempt(lock, { ...base, deliberate: intent }, { ledger }), "ok");
+  assert.equal(attempt(lock, { ...base, deliberate: intent }, { ledger }), "deliberate_required");
+  const other = createDeliberateIntent(base, 1_000_000);
+  assert.notEqual(other.id, intent.id, "every confirmation has its own id");
+  assert.equal(attempt(lock, { ...base, deliberate: other }, { ledger }), "ok");
+});
+
+test("assertActionShape ignores capitals and spaces in the domain", () => {
+  assert.throws(() => assertActionShape({ entityId: " Group.all", service: "turn_on" }), {
+    code: "invalid",
+  });
 });

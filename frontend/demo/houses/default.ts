@@ -453,6 +453,14 @@ function entityList(): readonly Entity[] {
       attributes: { code_arm_required: false },
       icon: "mdi:shield-home",
     },
+    // A scene that switches on a lamp and sets the front door lock
+    {
+      id: "scene.good_night",
+      name: "Good night",
+      state: "2026-01-01T00:00:00+00:00",
+      attributes: { entity_id: ["light.living_room_ceiling", "lock.front_door"] },
+      icon: "mdi:weather-night",
+    },
     {
       id: "fan.bathroom_fan",
       name: "Bathroom fan",

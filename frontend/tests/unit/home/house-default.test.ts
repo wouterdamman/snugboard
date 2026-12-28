@@ -58,6 +58,7 @@ const ENTITY_NAMES = [
   "Garden camera",
   "Front door lock",
   "Home alarm",
+  "Good night",
   "Bathroom fan",
   "Robot vacuum",
   "Parent 1",
@@ -380,6 +381,9 @@ defineHomeSourceContract("demo default house", () => {
       numeric: "sensor.living_room_temperature",
       spans: "light.living_room_ceiling",
       group: "group.all_lights",
+      garage: "cover.garage_door",
+      alarm: "alarm_control_panel.home",
+      scene: "scene.good_night",
     },
     dispose: () => source.dispose(),
   };

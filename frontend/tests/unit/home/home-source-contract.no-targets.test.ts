@@ -12,16 +12,21 @@ const mode = process.env.CONTRACT_NO_TARGETS;
 
 // The complete list. A check that is skipped by mistake shows up as a difference.
 const EXPECTED_SKIPPED = [
-  "a deliberate action needs a matching and recent intent",
+  "a confirmation from the future, not a finite time, or too old, is refused",
+  "a confirmed call is refused while the data is not live",
+  "a garage door, an alarm panel and a scene with a lock need a confirmation too",
+  "a lock needs a confirmation for this entity, this service and this data",
   "a listener that throws does not stop another one",
   "an action changes that entity only and keeps the others identical",
   "calls and history are refused while the connection is down, never queued",
   "calls and history before the first data are refused and not queued",
   "history refuses a wrong request and a stopped one",
+  "one confirmation is good for one call",
   "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
   "revisions only go up",
   "service data may not name targets, and the group domain has no actions",
   "span history: ordered, inside the period",
+  "toggle is refused for a lock, a garage door and an alarm panel",
   "unsubscribe stops deliveries and may be called twice",
 ];
 

@@ -1,5 +1,5 @@
 import { HomeSourceError } from "./errors.ts";
-import type { ActionRequest, Entity } from "./types.ts";
+import type { ActionData, ActionRequest, DeliberateIntent, Entity, Freshness } from "./types.ts";
 
 /** A `DeliberateIntent` older than this is refused. */
 export const DELIBERATE_MAX_AGE_MS = 15_000;
@@ -7,33 +7,54 @@ export const DELIBERATE_MAX_AGE_MS = 15_000;
 /** The most entities one check looks at. A bigger tree counts as "needs it". */
 export const DELIBERATE_MAX_VISITED = 1000;
 
-const DELIBERATE_COVER_CLASSES = ["garage", "gate", "door"];
+/** Domains where every service needs the deliberate step. */
+const ALWAYS_DELIBERATE = ["lock", "alarm_control_panel", "valve", "siren"];
 
 /**
- * Domains that always need the deliberate step. For a member that is missing
- * from the snapshot we only know the id, so the domains whose class or members
- * we cannot see count too: a cover may be a garage door, a group may hold a lock.
+ * Cover device classes that are not an entry point. Every other cover needs the
+ * deliberate step: door, garage, gate and window, and also a cover without a
+ * class, without a state, or with a class we do not know.
+ *
+ * `shutter` is NOT in this list: placeholder, Wouter decides (decision 0012).
+ * A roller shutter can be a window or a door, so the cautious choice is to ask
+ * for the deliberate step. To undo it, add "shutter" to this list: one word.
  */
-const ALWAYS_DELIBERATE = ["lock", "alarm_control_panel"];
-const UNKNOWN_MEANS_DELIBERATE = [...ALWAYS_DELIBERATE, "cover", "group"];
+const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade"];
 
-function domainOf(id: string): string {
-  return id.split(".")[0] ?? "";
+/** Domains whose members are listed in the attribute `entity_id`. */
+const GROUP_DOMAINS = ["group", "scene"];
+
+/**
+ * For a member that is not in the snapshot we only know the id, so the domains
+ * whose class or members we cannot see count too: a cover may be a garage
+ * door, a group or a scene may hold a lock.
+ */
+const UNKNOWN_MEANS_DELIBERATE = [...ALWAYS_DELIBERATE, "cover", ...GROUP_DOMAINS];
+
+/** The domain of an id, in the form Home Assistant uses: no spaces, lower case. */
+export function domainOf(id: string): string {
+  return (id.trim().toLowerCase().split(".")[0] ?? "").trim();
+}
+
+function normalizedId(id: string): string {
+  return id.trim().toLowerCase();
 }
 
 /**
- * True when the action needs a deliberate step: any service of a lock or an
- * alarm panel, and any service of a garage door, gate or door (cover with that
- * device class). A group needs it when one of its members does. A history or
- * info tap never makes such a call.
+ * True when the action needs a deliberate step. Every service of: a lock, an
+ * alarm panel, a valve, a siren, a cover that is not visibly harmless (see
+ * HARMLESS_COVER_CLASSES), and an entity whose `entity_id` attribute lists such
+ * a member, at any depth. A group or scene whose member list is not visible
+ * (no state, unavailable) counts too. A history or info tap never makes such a
+ * call.
  *
  * The check fails closed. A member that is not in the snapshot is judged by
- * its id (see UNKNOWN_MEANS_DELIBERATE). A tree of more than
- * DELIBERATE_MAX_VISITED entities counts as "needs it". Only a cycle, or a
- * member that is visibly harmless, ends in false.
+ * its id (UNKNOWN_MEANS_DELIBERATE); ids are compared without capitals and
+ * spaces. A tree of more than DELIBERATE_MAX_VISITED entities counts as "needs
+ * it". Only a cycle, or a member that is visibly harmless, ends in false.
  *
- * Known limit: a cover without a device class, and any switch, button or
- * script that opens something, look harmless. Nothing in the data tells us.
+ * Known limit: a `switch`, `button`, `script` or `input_boolean` that opens
+ * something looks harmless. Nothing in the data tells us.
  *
  * One rule, shared by every source and by the cards, so they cannot disagree.
  */
@@ -45,22 +66,26 @@ export function requiresDeliberateAction(
   const stack: Entity[] = [entity];
   while (stack.length > 0) {
     const current = stack.pop() as Entity;
-    if (visited.has(current.id)) continue;
+    const key = normalizedId(current.id);
+    if (visited.has(key)) continue;
     if (visited.size >= DELIBERATE_MAX_VISITED) return true;
-    visited.add(current.id);
-    if (ALWAYS_DELIBERATE.includes(current.domain)) return true;
+    visited.add(key);
+    const domain = domainOf(current.id) || current.domain.trim().toLowerCase();
+    if (ALWAYS_DELIBERATE.includes(domain)) return true;
     const attributes = current.state?.attributes;
-    if (
-      current.domain === "cover" &&
-      DELIBERATE_COVER_CLASSES.includes(String(attributes?.get("device_class")))
-    ) {
-      return true;
+    if (domain === "cover") {
+      const deviceClass = String(attributes?.get("device_class")).trim().toLowerCase();
+      if (!HARMLESS_COVER_CLASSES.includes(deviceClass)) return true;
     }
     const members = attributes?.get("entity_id");
-    if (!Array.isArray(members)) continue;
+    if (!Array.isArray(members)) {
+      // A group or scene without a visible member list may hold anything.
+      if (GROUP_DOMAINS.includes(domain)) return true;
+      continue;
+    }
     for (const id of members) {
-      if (typeof id !== "string" || visited.has(id)) continue;
-      const member = lookup(id);
+      if (typeof id !== "string" || visited.has(normalizedId(id))) continue;
+      const member = lookup(id) ?? lookup(normalizedId(id));
       if (member !== undefined) stack.push(member);
       else if (UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id))) return true;
     }
@@ -111,5 +136,106 @@ export function assertActionShape(action: ActionRequest): void {
   }
   if (isUnsupportedActionDomain(action.entityId)) {
     throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");
+  }
+}
+
+/** The same data gives the same text, whatever the order of the keys. */
+function dataKey(data: ActionData | undefined): string {
+  if (data === undefined) return "{}";
+  const keys = Object.keys(data).sort();
+  return JSON.stringify(keys.map((key) => [key, data[key]]));
+}
+
+let intentCounter = 0;
+
+/** Made by the confirmation step of a card, once per confirmation. */
+export function createDeliberateIntent(
+  action: Pick<ActionRequest, "entityId" | "service" | "data">,
+  now: number,
+): DeliberateIntent {
+  intentCounter += 1;
+  return {
+    id: `${now}-${intentCounter}`,
+    entityId: action.entityId,
+    service: action.service,
+    ...(action.data === undefined ? {} : { data: action.data }),
+    confirmedAt: now,
+  };
+}
+
+/** Remembers which confirmations were used. One per source. */
+export interface IntentLedger {
+  /** True the first time an id is used, false after. */
+  use(id: string, confirmedAt: number, now: number): boolean;
+}
+
+export function createIntentLedger(): IntentLedger {
+  const used = new Map<string, number>();
+  return {
+    use(id, confirmedAt, now) {
+      // A confirmation older than the limit is refused anyway, so forget it.
+      for (const [key, at] of used) {
+        if (now - at > DELIBERATE_MAX_AGE_MS) used.delete(key);
+      }
+      if (used.has(id)) return false;
+      used.set(id, confirmedAt);
+      return true;
+    },
+  };
+}
+
+export interface DeliberateContext {
+  readonly now: number;
+  /** The freshness of the data the call is made on. */
+  readonly freshness: Freshness;
+  readonly ledger: IntentLedger;
+}
+
+/**
+ * The whole check for an action, in one place: every source calls it after the
+ * connection and the entity are checked. Does nothing for an action that needs
+ * no deliberate step. Otherwise it refuses, in this order:
+ * - data that is not live (a deliberate call is never made on old data),
+ * - `toggle` (a person confirms "close", and it must not open),
+ * - no intent, or an intent for another entity, service or data,
+ * - a time that is not a finite number, in the future, or older than 15 seconds,
+ * - an intent that was used before.
+ * An intent is used up by the call that passes.
+ */
+export function assertDeliberate(
+  action: ActionRequest,
+  entity: Entity,
+  lookup: (id: string) => Entity | undefined,
+  context: DeliberateContext,
+): void {
+  if (!requiresDeliberateAction(entity, lookup)) return;
+  if (context.freshness !== "live") {
+    throw new HomeSourceError("not_connected", "this action needs live data, and the data is old");
+  }
+  if (action.service.trim().toLowerCase() === "toggle") {
+    throw new HomeSourceError(
+      "invalid",
+      "toggle is not allowed here, say open or close, lock or unlock",
+    );
+  }
+  const intent = action.deliberate;
+  const refuse = (why: string) => new HomeSourceError("deliberate_required", why);
+  if (intent === undefined) throw refuse("this action needs a deliberate step");
+  if (
+    typeof intent.id !== "string" ||
+    intent.id === "" ||
+    intent.entityId !== action.entityId ||
+    intent.service !== action.service ||
+    dataKey(intent.data) !== dataKey(action.data)
+  ) {
+    throw refuse("the confirmation is for another action");
+  }
+  const at = intent.confirmedAt;
+  const age = context.now - at;
+  if (typeof at !== "number" || !Number.isFinite(at) || age < 0 || age > DELIBERATE_MAX_AGE_MS) {
+    throw refuse("the confirmation is too old or not valid");
+  }
+  if (!context.ledger.use(intent.id, at, context.now)) {
+    throw refuse("the confirmation was used already");
   }
 }

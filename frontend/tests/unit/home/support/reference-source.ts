@@ -4,6 +4,8 @@
 
 import {
   assertActionShape,
+  assertDeliberate,
+  createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
   forbiddenDataKey,
   isUnsupportedActionDomain,
@@ -32,7 +34,31 @@ export type Break =
   | "queue"
   | "targets"
   | "group"
-  | "loading";
+  | "loading"
+  // Sources that check the confirmation themselves and forget one property:
+  | "lockonly" // guards only locks and ignores the shared rule
+  | "intent-entity"
+  | "intent-service"
+  | "intent-data"
+  | "intent-future"
+  | "intent-nonfinite"
+  | "intent-old"
+  | "intent-reuse"
+  | "toggle"
+  | "fresh";
+
+/** The properties of a confirmation that a hand-written check can forget. */
+export const WEAK_DEFECTS: readonly Break[] = [
+  "intent-entity",
+  "intent-service",
+  "intent-data",
+  "intent-future",
+  "intent-nonfinite",
+  "intent-old",
+  "intent-reuse",
+  "toggle",
+  "fresh",
+];
 
 const HOUR = 3_600_000;
 
@@ -62,12 +88,73 @@ function entity(
   };
 }
 
-const FLIP: Record<string, string> = {
-  on: "off",
-  off: "on",
-  locked: "unlocked",
-  unlocked: "locked",
-};
+/** The state a service leaves an entity in. Undefined: the service does not apply. */
+function applied(target: Entity, service: string): string | undefined {
+  const value = target.state?.value ?? "";
+  if (target.domain === "light" || target.domain === "switch") {
+    if (service === "turn_on") return "on";
+    if (service === "turn_off") return "off";
+    if (service === "toggle") return value === "on" ? "off" : "on";
+  }
+  if (target.domain === "lock") {
+    if (service === "lock") return "locked";
+    if (service === "unlock") return "unlocked";
+    if (service === "toggle") return value === "locked" ? "unlocked" : "locked";
+  }
+  if (target.domain === "cover") {
+    if (service === "open_cover") return "open";
+    if (service === "close_cover") return "closed";
+    if (service === "toggle") return value === "open" ? "closed" : "open";
+  }
+  if (target.domain === "alarm_control_panel") {
+    if (service === "alarm_disarm") return "disarmed";
+    if (service === "alarm_arm_home") return "armed_home";
+    if (service === "alarm_arm_away") return "armed_away";
+  }
+  if (target.domain === "scene" && service === "turn_on") return "scening";
+  return undefined;
+}
+
+/**
+ * A hand-written check, the way a source might do it without the shared
+ * function. It does every part except the one that `defect` leaves out.
+ */
+function weakCheckFactory(time: () => number, getFreshness: () => Freshness) {
+  const used = new Set<string>();
+  return function weakCheck(
+    action: ActionRequest,
+    target: Entity,
+    find: (id: string) => Entity | undefined,
+    defect: Break,
+  ): void {
+    if (!requiresDeliberateAction(target, find)) return;
+    if (defect !== "fresh" && getFreshness() !== "live") {
+      throw new HomeSourceError("not_connected", "stale");
+    }
+    if (defect !== "toggle" && action.service === "toggle") {
+      throw new HomeSourceError("invalid", "toggle");
+    }
+    const d = action.deliberate;
+    const refuse = () => new HomeSourceError("deliberate_required", "needs a deliberate step");
+    if (!d) throw refuse();
+    if (defect !== "intent-entity" && d.entityId !== action.entityId) throw refuse();
+    if (defect !== "intent-service" && d.service !== action.service) throw refuse();
+    if (
+      defect !== "intent-data" &&
+      JSON.stringify(d.data ?? {}) !== JSON.stringify(action.data ?? {})
+    ) {
+      throw refuse();
+    }
+    const age = time() - d.confirmedAt;
+    if (defect !== "intent-nonfinite" && !Number.isFinite(d.confirmedAt)) throw refuse();
+    if (defect !== "intent-future" && age < 0) throw refuse();
+    if (defect !== "intent-old" && age > DELIBERATE_MAX_AGE_MS) throw refuse();
+    if (defect !== "intent-reuse") {
+      if (used.has(d.id)) throw refuse();
+      used.add(d.id);
+    }
+  };
+}
 
 export function createReferenceHarness(broken?: Break, empty = false): HomeSourceHarness {
   const time = 1_800_000_000_000;
@@ -75,6 +162,11 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
   let connection: ConnectionState = "connected";
   let freshness: Freshness = "loading";
   let staleSince: number | null = null;
+  const ledger = createIntentLedger();
+  const weakCheck = weakCheckFactory(
+    () => time,
+    () => freshness,
+  );
   let entities = new Map<string, Entity>();
   const loadable = empty
     ? []
@@ -85,6 +177,11 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
         entity("sensor.temperature", "Temperature", "21", { unit_of_measurement: "C" }),
         entity("group.all_lights", "All lights", "on", {
           entity_id: ["light.lamp", "light.other"],
+        }),
+        entity("cover.garage_door", "Garage door", "closed", { device_class: "garage" }),
+        entity("alarm_control_panel.home", "Home alarm", "disarmed"),
+        entity("scene.good_night", "Good night", "2026-01-01T00:00:00+00:00", {
+          entity_id: ["light.lamp", "lock.door"],
         }),
       ];
   const listeners = new Map<object, { fn: (home: HomeSnapshot) => void; last: number }>();
@@ -169,19 +266,19 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
         throw new HomeSourceError("not_connected", "offline");
       const target = lookup(action.entityId);
       if (!target) throw new HomeSourceError("unknown_entity", "unknown");
-      if (broken !== "deliberate" && requiresDeliberateAction(target, (id) => entities.get(id))) {
-        const d = action.deliberate;
-        if (
-          !d ||
-          d.entityId !== action.entityId ||
-          d.service !== action.service ||
-          time - d.confirmedAt > DELIBERATE_MAX_AGE_MS
-        ) {
-          throw new HomeSourceError("deliberate_required", "needs a deliberate step");
-        }
+      const find = (id: string) => entities.get(id);
+      const context = { now: time, freshness, ledger };
+      if (broken === "deliberate") {
+        // a source that forgot the deliberate step altogether
+      } else if (broken === "lockonly") {
+        if (target.domain === "lock") assertDeliberate(action, target, find, context);
+      } else if (broken !== undefined && WEAK_DEFECTS.includes(broken)) {
+        weakCheck(action, target, find, broken);
+      } else {
+        assertDeliberate(action, target, find, context);
       }
-      const next = FLIP[target.state?.value ?? ""];
-      if (next === undefined) throw new HomeSourceError("rejected", "cannot toggle");
+      const next = applied(target, action.service);
+      if (next === undefined) throw new HomeSourceError("rejected", "cannot apply");
       const changed = entity(target.id, target.name, next);
       entities = new Map(
         broken === "identity"
@@ -265,6 +362,9 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
           numeric: "sensor.temperature",
           spans: "light.lamp",
           group: "group.all_lights",
+          garage: "cover.garage_door",
+          alarm: "alarm_control_panel.home",
+          scene: "scene.good_night",
         },
     dispose() {
       for (const handle of timers) clearTimeout(handle);
