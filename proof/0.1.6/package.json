@@ -1,0 +1,23 @@
+{
+  "name": "snugboard-proof-0-1-6",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Measurement 0.1.6: bundle size of one room tile at HA's legacy browser floor and higher floors. Not shipped.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-floors.mjs",
+    "measure": "node scripts/build-floors.mjs && node scripts/run-chrome.mjs"
+  },
+  "dependencies": {
+    "@mdi/js": "7.4.47",
+    "htm": "3.1.1",
+    "lit": "3.3.3",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@mdn/browser-compat-data": "7.2.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

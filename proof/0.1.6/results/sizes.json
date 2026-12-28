@@ -1,0 +1,320 @@
+{
+  "esbuild": "0.28.2",
+  "node": "v26.15.1",
+  "generated": "2026-12-28T18:11:12.448Z",
+  "floors": [
+    {
+      "id": "a-ha-legacy",
+      "label": "HA legacy floor (browserslist [legacy])",
+      "target": "chrome67,edge79,firefox98,ios15.4,safari15.4"
+    },
+    {
+      "id": "b-ha-latest",
+      "label": "HA latest-build gate (UA regex in index.html, approximated)",
+      "target": "chrome132,edge132,firefox134,ios18.3,safari18.3"
+    },
+    {
+      "id": "c-chrome90-safari14",
+      "label": "Chrome 90 / Safari 14",
+      "target": "chrome90,safari14"
+    },
+    {
+      "id": "c2-chrome90-safari14.1",
+      "label": "Chrome 90 / Safari 14.1 (substitute: esbuild cannot lower destructuring for safari14)",
+      "target": "chrome90,safari14.1"
+    },
+    {
+      "id": "d-chrome109-safari16.4",
+      "label": "Chrome 109 / Safari 16.4",
+      "target": "chrome109,safari16.4"
+    },
+    {
+      "id": "e-chrome120-safari17",
+      "label": "Chrome 120 / Safari 17",
+      "target": "chrome120,safari17"
+    },
+    {
+      "id": "f-esnext",
+      "label": "esnext (no lowering)",
+      "target": "esnext"
+    }
+  ],
+  "rows": [
+    {
+      "lib": "vanilla",
+      "floor": "a-ha-legacy",
+      "label": "HA legacy floor (browserslist [legacy])",
+      "target": "chrome67,edge79,firefox98,ios15.4,safari15.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "a-ha-legacy",
+      "label": "HA legacy floor (browserslist [legacy])",
+      "target": "chrome67,edge79,firefox98,ios15.4,safari15.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 20473,
+        "gzip9": 8231,
+        "brotli11": 7356
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "a-ha-legacy",
+      "label": "HA legacy floor (browserslist [legacy])",
+      "target": "chrome67,edge79,firefox98,ios15.4,safari15.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16867,
+        "gzip9": 7541,
+        "brotli11": 6715
+      },
+      "modules": 8
+    },
+    {
+      "lib": "vanilla",
+      "floor": "b-ha-latest",
+      "label": "HA latest-build gate (UA regex in index.html, approximated)",
+      "target": "chrome132,edge132,firefox134,ios18.3,safari18.3",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "b-ha-latest",
+      "label": "HA latest-build gate (UA regex in index.html, approximated)",
+      "target": "chrome132,edge132,firefox134,ios18.3,safari18.3",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "b-ha-latest",
+      "label": "HA latest-build gate (UA regex in index.html, approximated)",
+      "target": "chrome132,edge132,firefox134,ios18.3,safari18.3",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "modules": 8
+    },
+    {
+      "lib": "vanilla",
+      "floor": "c-chrome90-safari14",
+      "label": "Chrome 90 / Safari 14",
+      "target": "chrome90,safari14",
+      "ok": false,
+      "error": "Build failed with 1 error:\n../0.1.5/src/tiles/vanilla.js:38:10: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet"
+    },
+    {
+      "lib": "lit",
+      "floor": "c-chrome90-safari14",
+      "label": "Chrome 90 / Safari 14",
+      "target": "chrome90,safari14",
+      "ok": false,
+      "error": "Build failed with 13 errors:\nnode_modules/@lit/reactive-element/reactive-element.js:6:8: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:1189: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:1957: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:2026: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:4336: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\n..."
+    },
+    {
+      "lib": "preact",
+      "floor": "c-chrome90-safari14",
+      "label": "Chrome 90 / Safari 14",
+      "target": "chrome90,safari14",
+      "ok": false,
+      "error": "Build failed with 1 error:\n../0.1.5/src/tiles/preact.js:35:10: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet"
+    },
+    {
+      "lib": "vanilla",
+      "floor": "c2-chrome90-safari14.1",
+      "label": "Chrome 90 / Safari 14.1 (substitute: esbuild cannot lower destructuring for safari14)",
+      "target": "chrome90,safari14.1",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "c2-chrome90-safari14.1",
+      "label": "Chrome 90 / Safari 14.1 (substitute: esbuild cannot lower destructuring for safari14)",
+      "target": "chrome90,safari14.1",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 19666,
+        "gzip9": 7946,
+        "brotli11": 7113
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "c2-chrome90-safari14.1",
+      "label": "Chrome 90 / Safari 14.1 (substitute: esbuild cannot lower destructuring for safari14)",
+      "target": "chrome90,safari14.1",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "modules": 8
+    },
+    {
+      "lib": "vanilla",
+      "floor": "d-chrome109-safari16.4",
+      "label": "Chrome 109 / Safari 16.4",
+      "target": "chrome109,safari16.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "d-chrome109-safari16.4",
+      "label": "Chrome 109 / Safari 16.4",
+      "target": "chrome109,safari16.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "d-chrome109-safari16.4",
+      "label": "Chrome 109 / Safari 16.4",
+      "target": "chrome109,safari16.4",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "modules": 8
+    },
+    {
+      "lib": "vanilla",
+      "floor": "e-chrome120-safari17",
+      "label": "Chrome 120 / Safari 17",
+      "target": "chrome120,safari17",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "e-chrome120-safari17",
+      "label": "Chrome 120 / Safari 17",
+      "target": "chrome120,safari17",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "e-chrome120-safari17",
+      "label": "Chrome 120 / Safari 17",
+      "target": "chrome120,safari17",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "modules": 8
+    },
+    {
+      "lib": "vanilla",
+      "floor": "f-esnext",
+      "label": "esnext (no lowering)",
+      "target": "esnext",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "modules": 6
+    },
+    {
+      "lib": "lit",
+      "floor": "f-esnext",
+      "label": "esnext (no lowering)",
+      "target": "esnext",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "modules": 12
+    },
+    {
+      "lib": "preact",
+      "floor": "f-esnext",
+      "label": "esnext (no lowering)",
+      "target": "esnext",
+      "ok": true,
+      "warnings": [],
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "modules": 8
+    }
+  ]
+}

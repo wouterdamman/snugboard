@@ -1,0 +1,215 @@
+{
+  "browser": "Google Chrome (installed, channel \"chrome\"), headless",
+  "version": "159.0.8154.113",
+  "note": "One modern Chrome build. Not an old browser: says nothing about Chrome 67 or Safari 15.4.",
+  "generated": "2026-12-28T18:19:08.634Z",
+  "results": [
+    {
+      "file": "dist/lit.a-ha-legacy.js",
+      "lib": "lit",
+      "floor": "a-ha-legacy",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": "Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/lit.b-ha-latest.js",
+      "lib": "lit",
+      "floor": "b-ha-latest",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": "Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/lit.f-esnext.js",
+      "lib": "lit",
+      "floor": "f-esnext",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": "Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/preact.a-ha-legacy.js",
+      "lib": "preact",
+      "floor": "a-ha-legacy",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/preact.b-ha-latest.js",
+      "lib": "preact",
+      "floor": "b-ha-latest",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/preact.f-esnext.js",
+      "lib": "preact",
+      "floor": "f-esnext",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/vanilla.a-ha-legacy.js",
+      "lib": "vanilla",
+      "floor": "a-ha-legacy",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/vanilla.b-ha-latest.js",
+      "lib": "vanilla",
+      "floor": "b-ha-latest",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    },
+    {
+      "file": "dist/vanilla.f-esnext.js",
+      "lib": "vanilla",
+      "floor": "f-esnext",
+      "ok": true,
+      "before": {
+        "pressed": "false",
+        "label": "Living room",
+        "text": ":host { display: inline-block; font: 14px system-ui, sans-serif; } button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 12px; border-radius: 16px; background: #e9eef2; color: #1d2730; cursor: pointer; } button.on { background: #ffb74d; } button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; } svg { width: 32px; height: 32px; fill: currentColor; } .name { font-weight: 600; } .temp { opacity: 0.8; } Living room 20.5°"
+      },
+      "afterClick": {
+        "pressed": "true",
+        "cls": true
+      },
+      "afterSecondClick": "false",
+      "buttonBox": {
+        "width": 120,
+        "height": 102
+      },
+      "rendered": true,
+      "toggles": true,
+      "errors": []
+    }
+  ]
+}

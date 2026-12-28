@@ -1,0 +1,931 @@
+{
+  "source": "@mdn/browser-compat-data (npm), pinned in package.json",
+  "bcdVersion": "7.2.1",
+  "note": "version_added as given by BCD. \"true\" means the BCD cannot give a number. flags/prefix/partial shown when set.",
+  "rows": [
+    {
+      "feature": "custom elements v1",
+      "path": "api.CustomElementRegistry",
+      "chrome": {
+        "added": "54",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "10.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "54",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "54",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "10.3",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "shadow DOM (attachShadow)",
+      "path": "api.Element.attachShadow",
+      "chrome": {
+        "added": "53",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "10",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "53",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "53",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "10",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "constructable stylesheets (new CSSStyleSheet)",
+      "path": "api.CSSStyleSheet.CSSStyleSheet",
+      "chrome": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "16.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "16.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "adoptedStyleSheets",
+      "path": "api.Document.adoptedStyleSheets",
+      "chrome": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "16.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "73",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "16.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "CSS custom properties (var())",
+      "path": "css.properties.custom-property",
+      "chrome": {
+        "added": "49",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "9.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "49",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "49",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "9.3",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "focus-visible selector",
+      "path": "css.selectors.focus-visible",
+      "chrome": {
+        "added": "86",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "86",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "86",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "inset property",
+      "path": "css.properties.inset",
+      "chrome": {
+        "added": "87",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "14.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "87",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "87",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "14.5",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "aspect-ratio property",
+      "path": "css.properties.aspect-ratio",
+      "chrome": {
+        "added": "88",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "88",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "88",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "gap in flexbox",
+      "path": "css.properties.gap.flex_context",
+      "chrome": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "14.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "14.5",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "env() function",
+      "path": "css.types.env",
+      "chrome": {
+        "added": "69",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "11.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "69",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "69",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "11.3",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "prefers-reduced-motion media feature",
+      "path": "css.at-rules.media.prefers-reduced-motion",
+      "chrome": {
+        "added": "74",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "10.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "74",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "74",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "10.3",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "optional chaining",
+      "path": "javascript.operators.optional_chaining",
+      "chrome": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "13.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "13.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "nullish coalescing",
+      "path": "javascript.operators.nullish_coalescing",
+      "chrome": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "13.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "80",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "13.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "public class fields",
+      "path": "javascript.classes.public_class_fields",
+      "chrome": {
+        "added": "72",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "16",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "72",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "72",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "16",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "private methods",
+      "path": "javascript.classes.private_class_methods",
+      "chrome": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "84",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "structuredClone",
+      "path": "api.structuredClone",
+      "chrome": {
+        "added": "98",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "98",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "98",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "ResizeObserver",
+      "path": "api.ResizeObserver",
+      "chrome": {
+        "added": "64",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "13.1",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "64",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "64",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "13.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "container queries (@container)",
+      "path": "css.at-rules.container",
+      "chrome": {
+        "added": "105",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "16",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "105",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "105",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "16",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "Array.prototype.findLast (HA modern gate)",
+      "path": "javascript.builtins.Array.findLast",
+      "chrome": {
+        "added": "97",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "97",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "97",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "BigInt (HA legacy gate)",
+      "path": "javascript.builtins.BigInt",
+      "chrome": {
+        "added": "67",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "14",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "67",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "67",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "14",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    },
+    {
+      "feature": "HTMLDialogElement.showModal (HA legacy gate)",
+      "path": "api.HTMLDialogElement.showModal",
+      "chrome": {
+        "added": "37",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "chrome_android": {
+        "added": "37",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "webview_android": {
+        "added": "37",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      },
+      "safari_ios": {
+        "added": "15.4",
+        "removed": null,
+        "flags": false,
+        "prefix": false,
+        "partial": false,
+        "notes": null
+      }
+    }
+  ]
+}

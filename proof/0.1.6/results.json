@@ -1,0 +1,478 @@
+{
+  "measurement": "0.1.6 lowest supported browsers (bundle size only; no real old browsers tested)",
+  "esbuild": "0.28.2",
+  "node": "v26.15.1",
+  "floors": [
+    {
+      "id": "a-ha-legacy",
+      "label": "HA legacy floor (browserslist [legacy])",
+      "target": "chrome67,edge79,firefox98,ios15.4,safari15.4"
+    },
+    {
+      "id": "b-ha-latest",
+      "label": "HA latest-build gate (UA regex in index.html, approximated)",
+      "target": "chrome132,edge132,firefox134,ios18.3,safari18.3"
+    },
+    {
+      "id": "c-chrome90-safari14",
+      "label": "Chrome 90 / Safari 14",
+      "target": "chrome90,safari14"
+    },
+    {
+      "id": "c2-chrome90-safari14.1",
+      "label": "Chrome 90 / Safari 14.1 (substitute: esbuild cannot lower destructuring for safari14)",
+      "target": "chrome90,safari14.1"
+    },
+    {
+      "id": "d-chrome109-safari16.4",
+      "label": "Chrome 109 / Safari 16.4",
+      "target": "chrome109,safari16.4"
+    },
+    {
+      "id": "e-chrome120-safari17",
+      "label": "Chrome 120 / Safari 17",
+      "target": "chrome120,safari17"
+    },
+    {
+      "id": "f-esnext",
+      "label": "esnext (no lowering)",
+      "target": "esnext"
+    }
+  ],
+  "files": [
+    {
+      "file": "dist/lit.a-ha-legacy.js",
+      "lib": "lit",
+      "floor": "a-ha-legacy",
+      "sha256": "4e7d5bcda02a8ad5f58c8c0fd6dd09903fc48ba2a1df309861c51eed8e0e40ce",
+      "bytes": {
+        "raw": 20473,
+        "gzip9": 8231,
+        "brotli11": 7356
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 26,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/lit.b-ha-latest.js",
+      "lib": "lit",
+      "floor": "b-ha-latest",
+      "sha256": "85c450eb2d8dccc0ffefa4e40278fc0a643c8cf094ccc14d0edb3c9ba81da1b9",
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "features": {
+        "optionalChain": 39,
+        "nullish": 19,
+        "arrow": 24,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/lit.c2-chrome90-safari14.1.js",
+      "lib": "lit",
+      "floor": "c2-chrome90-safari14.1",
+      "sha256": "f7acf191d7925b1248defe433e1312c61683208c02c0b4bad1cf99e743ee953b",
+      "bytes": {
+        "raw": 19666,
+        "gzip9": 7946,
+        "brotli11": 7113
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 19,
+        "arrow": 24,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/lit.d-chrome109-safari16.4.js",
+      "lib": "lit",
+      "floor": "d-chrome109-safari16.4",
+      "sha256": "85c450eb2d8dccc0ffefa4e40278fc0a643c8cf094ccc14d0edb3c9ba81da1b9",
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "features": {
+        "optionalChain": 39,
+        "nullish": 19,
+        "arrow": 24,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/lit.e-chrome120-safari17.js",
+      "lib": "lit",
+      "floor": "e-chrome120-safari17",
+      "sha256": "85c450eb2d8dccc0ffefa4e40278fc0a643c8cf094ccc14d0edb3c9ba81da1b9",
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "features": {
+        "optionalChain": 39,
+        "nullish": 19,
+        "arrow": 24,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/lit.f-esnext.js",
+      "lib": "lit",
+      "floor": "f-esnext",
+      "sha256": "85c450eb2d8dccc0ffefa4e40278fc0a643c8cf094ccc14d0edb3c9ba81da1b9",
+      "bytes": {
+        "raw": 18862,
+        "gzip9": 7728,
+        "brotli11": 6890
+      },
+      "features": {
+        "optionalChain": 39,
+        "nullish": 19,
+        "arrow": 24,
+        "classKeyword": 15,
+        "asyncKeyword": 1,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 19
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.a-ha-legacy.js",
+      "lib": "preact",
+      "floor": "a-ha-legacy",
+      "sha256": "857ed749ae3366384a9c8b5eacbcc9984d8bc82c9897a78bcbf7db7617e24b9f",
+      "bytes": {
+        "raw": 16867,
+        "gzip9": 7541,
+        "brotli11": 6715
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 3,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.b-ha-latest.js",
+      "lib": "preact",
+      "floor": "b-ha-latest",
+      "sha256": "30a8ed96b4182aad73fe14bfb46314b310265a2fbb7ac9df19e08f314ec2daea",
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 1,
+        "arrow": 1,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.c2-chrome90-safari14.1.js",
+      "lib": "preact",
+      "floor": "c2-chrome90-safari14.1",
+      "sha256": "30a8ed96b4182aad73fe14bfb46314b310265a2fbb7ac9df19e08f314ec2daea",
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 1,
+        "arrow": 1,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.d-chrome109-safari16.4.js",
+      "lib": "preact",
+      "floor": "d-chrome109-safari16.4",
+      "sha256": "30a8ed96b4182aad73fe14bfb46314b310265a2fbb7ac9df19e08f314ec2daea",
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 1,
+        "arrow": 1,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.e-chrome120-safari17.js",
+      "lib": "preact",
+      "floor": "e-chrome120-safari17",
+      "sha256": "30a8ed96b4182aad73fe14bfb46314b310265a2fbb7ac9df19e08f314ec2daea",
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 1,
+        "arrow": 1,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/preact.f-esnext.js",
+      "lib": "preact",
+      "floor": "f-esnext",
+      "sha256": "30a8ed96b4182aad73fe14bfb46314b310265a2fbb7ac9df19e08f314ec2daea",
+      "bytes": {
+        "raw": 16680,
+        "gzip9": 7448,
+        "brotli11": 6626
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 1,
+        "arrow": 1,
+        "classKeyword": 4,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 8
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.a-ha-legacy.js",
+      "lib": "vanilla",
+      "floor": "a-ha-legacy",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.b-ha-latest.js",
+      "lib": "vanilla",
+      "floor": "b-ha-latest",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.c2-chrome90-safari14.1.js",
+      "lib": "vanilla",
+      "floor": "c2-chrome90-safari14.1",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.d-chrome109-safari16.4.js",
+      "lib": "vanilla",
+      "floor": "d-chrome109-safari16.4",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.e-chrome120-safari17.js",
+      "lib": "vanilla",
+      "floor": "e-chrome120-safari17",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    },
+    {
+      "file": "dist/vanilla.f-esnext.js",
+      "lib": "vanilla",
+      "floor": "f-esnext",
+      "sha256": "c3e4a806111cbb7d977ba14c259f6905b132f5173abfdf6898f87232fba77247",
+      "bytes": {
+        "raw": 4795,
+        "gzip9": 2276,
+        "brotli11": 1902
+      },
+      "features": {
+        "optionalChain": 0,
+        "nullish": 0,
+        "arrow": 1,
+        "classKeyword": 3,
+        "asyncKeyword": 0,
+        "exponent": 0,
+        "privateName": 2,
+        "staticBlock": 0,
+        "templateLiteral": 6
+      },
+      "warnings": []
+    }
+  ],
+  "failedBuilds": [
+    {
+      "lib": "vanilla",
+      "floor": "c-chrome90-safari14",
+      "target": "chrome90,safari14",
+      "error": "Build failed with 1 error:\n../0.1.5/src/tiles/vanilla.js:38:10: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet"
+    },
+    {
+      "lib": "lit",
+      "floor": "c-chrome90-safari14",
+      "target": "chrome90,safari14",
+      "error": "Build failed with 13 errors:\nnode_modules/@lit/reactive-element/reactive-element.js:6:8: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:1189: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:1957: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:2026: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\nnode_modules/@lit/reactive-element/reactive-element.js:6:4336: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet\n..."
+    },
+    {
+      "lib": "preact",
+      "floor": "c-chrome90-safari14",
+      "target": "chrome90,safari14",
+      "error": "Build failed with 1 error:\n../0.1.5/src/tiles/preact.js:35:10: ERROR: Transforming destructuring to the configured target environment (\"chrome90\", \"safari14\") is not supported yet"
+    }
+  ]
+}
