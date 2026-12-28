@@ -20,7 +20,7 @@ const HOUR = 3_600_000;
 const NOW = 1_800_000_000_000;
 const DEFAULT_SEED = 2000;
 /** FNV-1a (32 bit) of the serialized house without its history. Recorded once, must not change. */
-const EXPECTED_HASH = "6d3de97d";
+const EXPECTED_HASH = "fac15a99";
 const BOUND_MS = 2000;
 const CHANGES = 200;
 
@@ -28,7 +28,7 @@ const CHANGES = 200;
 const EXPECTED_DOMAINS: Readonly<Record<string, number>> = {
   light: 460,
   switch: 220,
-  sensor: 620,
+  sensor: 616,
   binary_sensor: 360,
   cover: 120,
   climate: 40,
@@ -39,6 +39,7 @@ const EXPECTED_DOMAINS: Readonly<Record<string, number>> = {
   fan: 60,
   vacuum: 10,
   group: 6,
+  scene: 4,
 };
 
 function fnv(text: string): string {
@@ -143,12 +144,30 @@ function targetsOf(house: DemoHouse): HarnessTargets {
       e.domain === "sensor" && available(e) && attributeOf(e, "device_class") === "temperature",
   );
   const group = firstWhere(house, "a group", (e) => e.domain === "group");
+  const garage = firstWhere(
+    house,
+    "an available garage door",
+    (e) =>
+      e.domain === "cover" &&
+      available(e) &&
+      attributeOf(e, "device_class") === "garage" &&
+      (e.state?.value === "open" || e.state?.value === "closed"),
+  );
+  const alarm = firstWhere(
+    house,
+    "an available alarm panel",
+    (e) => e.domain === "alarm_control_panel" && available(e),
+  );
+  const scene = firstWhere(house, "a scene", (e) => e.domain === "scene");
   return {
     routine: onOffLight.id,
     deliberate: lock.id,
     numeric: sensor.id,
     spans: onOffLight.id,
     group: group.id,
+    garage: garage.id,
+    alarm: alarm.id,
+    scene: scene.id,
   };
 }
 

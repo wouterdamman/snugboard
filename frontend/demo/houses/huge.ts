@@ -18,7 +18,7 @@ const DEVICE_COUNT = 300;
 const DEVICE_SHARE = 0.7;
 const AREA_SHARE = 0.3;
 /** Domains whose states must stay usable, so the targets of the contract always exist. */
-const KEPT_AVAILABLE: readonly string[] = ["lock", "alarm_control_panel", "group"];
+const KEPT_AVAILABLE: readonly string[] = ["lock", "alarm_control_panel", "group", "scene"];
 
 interface Plan {
   readonly domain: string;
@@ -31,7 +31,7 @@ interface Plan {
 const PLAN: readonly Plan[] = [
   { domain: "light", count: 460, label: "Light" },
   { domain: "switch", count: 220, label: "Plug" },
-  { domain: "sensor", count: 620, label: "Sensor" },
+  { domain: "sensor", count: 616, label: "Sensor" },
   { domain: "binary_sensor", count: 360, label: "Contact" },
   { domain: "cover", count: 120, label: "Blind" },
   { domain: "climate", count: 40, label: "Thermostat" },
@@ -42,6 +42,7 @@ const PLAN: readonly Plan[] = [
   { domain: "fan", count: 60, label: "Fan" },
   { domain: "vacuum", count: 10, label: "Vacuum" },
   { domain: "group", count: 6, label: "Group" },
+  { domain: "scene", count: 4, label: "Scene" },
 ];
 
 /** What one entity looks like before its placement and special states are chosen. */
@@ -143,7 +144,19 @@ function groupShape(rng: Random, lightIds: readonly string[]): Shape {
   return plain(onOff(rng), { entity_id: members }, "mdi:lightbulb-group");
 }
 
-function shapeOf(rng: Random, domain: string, index: number, lightIds: readonly string[]): Shape {
+/** A scene that switches on two lamps and sets a lock. */
+function sceneShape(rng: Random, lightIds: readonly string[], lockIds: readonly string[]): Shape {
+  const members = [rng.pick(lightIds), rng.pick(lightIds), rng.pick(lockIds)];
+  return plain("2026-01-01T00:00:00+00:00", { entity_id: members }, "mdi:weather-night");
+}
+
+function shapeOf(
+  rng: Random,
+  domain: string,
+  index: number,
+  lightIds: readonly string[],
+  lockIds: readonly string[],
+): Shape {
   switch (domain) {
     case "light": {
       const on = rng.next() < 0.4;
@@ -210,6 +223,8 @@ function shapeOf(rng: Random, domain: string, index: number, lightIds: readonly 
       );
     case "group":
       return groupShape(rng, lightIds);
+    case "scene":
+      return sceneShape(rng, lightIds, lockIds);
     default:
       throw new RangeError(`no shape for domain ${domain}`);
   }
@@ -254,12 +269,13 @@ function makeDevices(rng: Random): Device[] {
 function makeEntities(rng: Random): Entity[] {
   const entities: Entity[] = [];
   const lightIds: string[] = [];
+  const lockIds: string[] = [];
   let number = 0;
   for (const plan of PLAN) {
     for (let index = 0; index < plan.count; index += 1) {
       number += 1;
       const id = `${plan.domain}.${plan.label.toLowerCase()}_${number}`;
-      const shape = shapeOf(rng, plan.domain, index, lightIds);
+      const shape = shapeOf(rng, plan.domain, index, lightIds, lockIds);
       // Every roll is drawn, in the same order, so a seed always gives the same house.
       const special = rng.next();
       const hasDevice = rng.next() < DEVICE_SHARE;
@@ -278,6 +294,7 @@ function makeEntities(rng: Random): Entity[] {
       const attributes = value === "unavailable" || value === "unknown" ? {} : shape.attributes;
 
       if (plan.domain === "light") lightIds.push(id);
+      if (plan.domain === "lock") lockIds.push(id);
       entities.push({
         id,
         domain: plan.domain,
