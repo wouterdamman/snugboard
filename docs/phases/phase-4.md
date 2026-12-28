@@ -15,8 +15,8 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 | 4.3 | Live demo | The demo house online, including the pencil, without installation | 0.5, Phase 2 |
 | 4.4 | README and media | Clear first line, screenshots, short video, supported versions and tablets | 4.2, 4.3 |
 | 4.5 | Community | Discussions, public roadmap, translation guide, device report form | 4.1 |
-| 4.6 | Quiet release | Public repository, installed by hand through the Marketplace, small group of testers | 4.1, 4.4 |
-| 4.7 | Final check | Fable: full security, privacy, accessibility and license review, including the git history | 4.6 |
+| 4.6 | Final check | Fable: full security, privacy, accessibility and license review, including the git history | 4.1, 4.4 |
+| 4.7 | Quiet release | Public repository, installed by hand through the Marketplace, small group of testers | 4.6 |
 | 4.8 | Default list and announcement | Request for the Marketplace's default list. Posts for Reddit and other platforms, as drafts for Wouter | 4.7 |
 
 **Supported tablets** has two lists: **tested by us**, and **reported by users**. Users add a device through a pull request with a fixed form: device, browser, Home Assistant version and how it runs.

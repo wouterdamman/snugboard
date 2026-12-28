@@ -4,31 +4,29 @@ Last updated: 2026-12-28
 
 ## Current phase
 
-Before phase 0. Step 2, planning.
+Phase 0, wave 1. See [phase 0](phases/phase-0.md).
 
 | Step | State |
 |---|---|
-| 1. Project files | Done, approved by Wouter on 2026-12-28 |
-| 2. Plan for phase 0 | Next |
-| 3. Phase 0 | Not started, needs Wouter's approval of step 2 |
+| 1. Project files | Done |
+| 2. Plan for phase 0 | Approved by Wouter on 2026-12-28 |
+| 3. Phase 0 | Started with 0.1 and 0.2 |
 
 ## Running
 
-Nothing.
+- Phase owner for phase 0, with 0.1 and 0.2
 
 ## Blocked
 
-Nothing.
+- Branch protection: waits until GitHub Pro is active on Wouter's account. The merge script is used until then.
 
 ## Questions for Wouter
 
-None right now.
-
-Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
+None right now. Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-Step 2: list contradictions, gaps and risks, research the [verify] items in section 3.5, and work out [phase 0](phases/phase-0.md). Then wait for Wouter's approval.
+Merge 0.1 and 0.2, then start wave 2. Stop at the end of phase 0 for Fable's report and Wouter's gate.
 
 ## Good to know
 

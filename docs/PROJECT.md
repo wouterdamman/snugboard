@@ -48,12 +48,13 @@ Wouter has a beautiful dashboard for phone and wall tablet, but it is written by
 | Topic | Decision |
 |---|---|
 | Name | Snugboard. No GitHub repository with this name was found. Domain and trademark are not checked yet |
-| Form | One package: a custom integration that ships its own dashboard frontend. The integration is needed for the setup menu |
+| Form | One package: a custom integration that ships its own dashboard frontend as a custom panel. The integration is needed for the setup menu. See [decision 0002](decisions/0002-custom-panel.md) |
 | Cards | All our own. No `button-card`, Bubble Card, Browser Mod or other add-ons |
 | Screens | Phone, tablet and desktop, chosen by screen size, with an override per device |
 | Settings | Three layers: automatic, house, user |
 | Languages | English first, Dutch second, others through contributions |
-| Accessibility | Target WCAG 2.2 level AA |
+| Accessibility | Target WCAG 2.2 level AA. Colours of the current design that fail are shifted as little as possible. See [decision 0003](decisions/0003-themes-and-contrast.md) |
+| Themes | Black (default), Grey, White and Pastel |
 | Network | No outside calls. Works fully offline |
 | License | AGPL-3.0. It has to stay open source |
 | Distribution | Home Assistant Marketplace (formerly HACS, built in since 2026.11) |
@@ -78,6 +79,7 @@ Rules:
 - Layers 2 and 3 store **only the differences** from the layer below. A new lamp therefore appears by itself.
 - A new user gets the house version without doing anything.
 - Every layer can be reset separately.
+- The screen type override is kept in the browser of that device. It is not a settings layer.
 - A wall tablet can have its own Home Assistant user, so that it gets its own layout.
 - **[proposal]** Within a user, room order is stored per screen type, because one person can use both a phone and a desktop.
 - Permission to change the house layer is checked **in the integration**, not only hidden in the interface.
@@ -104,6 +106,8 @@ The setup menu under Integrations runs once, for the administrator. It cannot as
 Ask about **needs, not conditions**. "Which of these colours are hard to tell apart?" with samples to tap, not "are you colour-blind?". Store only the resulting display settings, never a condition. Both steps can be skipped and run again from the gear menu.
 
 ### 3.5 To check first **[verify]**
+
+Answered in the [plan review](reviews/2026-12-28-plan-review.md), section 4. Sub-phase 0.1 delivers the working proofs.
 
 1. The best way for an integration to offer a dashboard: a dashboard strategy, a custom panel, or both. Compare them on edit mode, per-user storage and upgrade safety.
 2. How per-user settings are stored for users without administrator rights.
@@ -224,8 +228,9 @@ Overview:
 | 0.5 | Demo house | Invented home that runs in a browser without Home Assistant. Also has slow, offline, empty and huge variants | 0.1 |
 | 0.6 | Design system | Colours, type, spacing, themes and states as tokens, taken from the current design. Contrast checked | 0.2 |
 | 0.7 | Installation route for Wouter | A way to load private builds in his Home Assistant next to the current dashboard | 0.4 |
+| 0.8 | Integration | Proof that a change on a branch is built, tested and visible in the demo house | 0.4, 0.5, 0.6 |
 
-**In parallel:** 0.1 and 0.2 first. Then 0.3 to 0.6. Then 0.7.
+**In parallel:** 0.1 and 0.2 first. Then 0.3 to 0.6. Then 0.7 and 0.8.
 
 **Done when:** a change on a branch is built, tested and visible in the demo house without manual work, and one sample tile matches the current design in all themes.
 
@@ -243,7 +248,7 @@ Overview:
 | 1.6 | Fallback card | A decent generic card for every type without its own card | 1.3 |
 | 1.7 | History pop-up | Lamp and door history, temperature and humidity graph. Averages in the line, real highest and lowest values in the table | 1.3 |
 | 1.8 | Layouts | Phone, tablet and desktop, with an override per device | 0.6 |
-| 1.9 | Pages | Home, room page, lamps, climate and security. Security shows only security: locks, garage, alarms and outside doors | 1.2, 1.4, 1.5, 1.8 |
+| 1.9 | Pages | Home, room page, lamps, climate and security. Security shows only security: locks, garage, alarms and outside doors | 1.2, 1.4, 1.5, 1.6, 1.7, 1.8 |
 | 1.10 | Hardening | Speed, accessibility, lost connection and large houses | 1.9 |
 
 **In parallel:** 1.1, 1.2 and 1.8. After 1.3: 1.4 to 1.7 at the same time. 1.4 and 1.5 are the heaviest and may need two leads each.
@@ -303,8 +308,8 @@ Overview:
 | 4.3 | Live demo | The demo house online, including the pencil, without installation | 0.5, Phase 2 |
 | 4.4 | README and media | Clear first line, screenshots, short video, supported versions and tablets | 4.2, 4.3 |
 | 4.5 | Community | Discussions, public roadmap, translation guide, device report form | 4.1 |
-| 4.6 | Quiet release | Public repository, installed by hand through the Marketplace, small group of testers | 4.1, 4.4 |
-| 4.7 | Final check | Fable: full security, privacy, accessibility and license review, including the git history | 4.6 |
+| 4.6 | Final check | Fable: full security, privacy, accessibility and license review, including the git history | 4.1, 4.4 |
+| 4.7 | Quiet release | Public repository, installed by hand through the Marketplace, small group of testers | 4.6 |
 | 4.8 | Default list and announcement | Request for the Marketplace's default list. Posts for Reddit and other platforms, as drafts for Wouter | 4.7 |
 
 **Supported tablets** has two lists: **tested by us**, and **reported by users**. Users add a device through a pull request with a fixed form: device, browser, Home Assistant version and how it runs.

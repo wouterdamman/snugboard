@@ -18,7 +18,7 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 | 1.6 | Fallback card | A decent generic card for every type without its own card | 1.3 |
 | 1.7 | History pop-up | Lamp and door history, temperature and humidity graph. Averages in the line, real highest and lowest values in the table | 1.3 |
 | 1.8 | Layouts | Phone, tablet and desktop, with an override per device | 0.6 |
-| 1.9 | Pages | Home, room page, lamps, climate and security. Security shows only security: locks, garage, alarms and outside doors | 1.2, 1.4, 1.5, 1.8 |
+| 1.9 | Pages | Home, room page, lamps, climate and security. Security shows only security: locks, garage, alarms and outside doors | 1.2, 1.4, 1.5, 1.6, 1.7, 1.8 |
 | 1.10 | Hardening | Speed, accessibility, lost connection and large houses | 1.9 |
 
 **In parallel:** 1.1, 1.2 and 1.8. After 1.3: 1.4 to 1.7 at the same time. 1.4 and 1.5 are the heaviest and may need two leads each.
