@@ -43,3 +43,6 @@ Thumbs.db
 # Built frontend (pnpm build). Never committed, the package job builds it.
 custom_components/snugboard/frontend/*
 !custom_components/snugboard/frontend/.gitkeep
+
+# Pinned tools downloaded by scripts/fetch-tool.mjs. Never committed.
+.tools/
