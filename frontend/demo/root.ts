@@ -77,6 +77,7 @@ export class DemoRoot extends LitElement {
 
   /** What the tiles see: calls pass through, and listeners can watch them. */
   private readonly watched: HomeSource = {
+    // floor-ok: subscribe is our own HomeSource method, not the browser one
     subscribe: (listener) => this.source?.subscribe(listener) ?? (() => undefined),
     call: (action) => {
       this.dispatchEvent(
@@ -84,6 +85,7 @@ export class DemoRoot extends LitElement {
       );
       return this.source ? this.source.call(action) : Promise.reject(new Error("no source"));
     },
+    // floor-ok: connection is our own HomeSource method, not the browser one
     connection: () => this.source?.connection() ?? "offline",
     history: (request) =>
       this.source ? this.source.history(request) : Promise.reject(new Error("no source")),
@@ -212,7 +214,7 @@ export class DemoRoot extends LitElement {
     </form>`;
   }
 
-  private tile(areaId: string): TemplateResult {
+  private roomTile(areaId: string): TemplateResult {
     return html`<li>
       <snugboard-room-tile
         .home=${this.home}
@@ -228,14 +230,14 @@ export class DemoRoot extends LitElement {
     const home = this.home;
     if (home === undefined || home.freshness === "loading") {
       // No rooms are known yet: loading bars, so the page shows that it waits.
-      const bars = Array.from({ length: PLACEHOLDER_TILES }, () => this.tile(""));
+      const bars = Array.from({ length: PLACEHOLDER_TILES }, () => this.roomTile(""));
       return html`<ul class="grid">${bars}</ul>`;
     }
-    if (home.areas.size === 0) return html`<ul class="grid">${this.tile("")}</ul>`;
+    if (home.areas.size === 0) return html`<ul class="grid">${this.roomTile("")}</ul>`;
     return html`${groupByFloor(home, t.otherFloor).map(
       (group) => html`<section>
         <h2 dir="auto">${group.name}</h2>
-        <ul class="grid">${group.areas.map(([id]) => this.tile(id))}</ul>
+        <ul class="grid">${group.areas.map(([id]) => this.roomTile(id))}</ul>
       </section>`,
     )}`;
   }

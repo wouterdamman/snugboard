@@ -29,6 +29,7 @@ function draw(root: HTMLElement, search: string): void {
   const params = parseDemoParams(search);
   const house = HOUSES[params.house]();
   const source = createDemoSource(house, params.network, systemClock);
+  // floor-ok: dispose is our own DemoSource method, not the browser one
   stop = () => source.dispose();
   document.documentElement.lang = params.lang;
   addPageStyle(params.view);
