@@ -4,21 +4,27 @@ Last updated: 2026-12-28
 
 ## Current phase
 
-Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md).
+Phase 0. Waves 1 and 2 are finished, wave 3 (0.7 and 0.8) is running. See [phase 0](phases/phase-0.md).
 
 | Step | State |
 |---|---|
 | 1. Project files | Done |
 | 2. Plan for phase 0 | Approved by Wouter on 2026-12-28 |
 | 3. Phase 0, wave 1 | 0.1 and 0.2 are done. Results in decisions [0005 to 0011](decisions/) and the [contract](contracts/0.1-interfaces.md) |
-| 4. Phase 0, wave 2 | Running: 0.3, 0.4, 0.5 and 0.6 |
+| 4. Phase 0, wave 2 | Done: 0.3, 0.4, 0.5 and 0.6 |
+| 5. Phase 0, wave 3 | Running: 0.7 and 0.8 |
+
+## Finished in wave 2
+
+- 0.3 Threat model: [threat model](security/threat-model.md). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
+- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation waits until the repository is public, because HACS refuses private repositories.
+- 0.5 Demo house: five houses, four networks and the demo page (`pnpm demo`). A tap on a room tile opens a placeholder room page, and a separate lamp button switches the lights.
+- 0.6 Design system: the [design guide](design-guide.md) and a sample room tile.
 
 ## Running
 
-- 0.3 Threat model: done ([threat model](security/threat-model.md)). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: checks, browser tests, container tests, scans, the browser floor check and the lint repair are on main, and the first workflows run on every pull request. The release package is on main too: the same commit gives the same bytes, and the container tests run on the unzipped package. The scans workflow is next.
-- 0.5 Demo house: five houses, four networks and the demo page with room tiles are on main (`pnpm demo`). The tap and the lamp button of decision 0013 are next.
-- 0.6 Design system: done. The [design guide](design-guide.md) and a sample room tile are on main.
+- 0.7 Installation route: the install script, a rehearsal in a throwaway Home Assistant and a short guide.
+- 0.8 Integration: one colour change that goes through the whole pipeline.
 
 ## Blocked
 
@@ -35,13 +41,13 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Finish 0.3 to 0.6 and report wave 2 to the product owner. Then 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
+Finish 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
 
 ## Not proven yet
 
 - The real companion apps, a real wall tablet and a device with a notch. The apps were only simulated in a browser.
 - Any browser near the chosen floor ([0008](decisions/0008-browser-floor.md)). The floor is a target until then.
-- A Home Assistant beta that is newer than stable. The beta image equals 2026.12.3 today.
+- The HACS validation (see 0.4), and whether a webhook that allows GET can be fired by a picture (F14 in the threat model; we assume it can).
 
 ## Good to know
 
