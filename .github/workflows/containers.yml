@@ -206,10 +206,11 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           if [ "$WHICH" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
           scripts/build-rehearsal-packages.sh "$RUNNER_TEMP/rehearsal-packages"
-          export SNUGBOARD_PKG_A="$RUNNER_TEMP/rehearsal-packages/a.zip"
-          export SNUGBOARD_PKG_A_SHA="$(sha256sum "$SNUGBOARD_PKG_A" | cut -d' ' -f1)"
-          export SNUGBOARD_PKG_B="$RUNNER_TEMP/rehearsal-packages/b.zip"
-          export SNUGBOARD_PKG_B_SHA="$(sha256sum "$SNUGBOARD_PKG_B" | cut -d' ' -f1)"
+          SNUGBOARD_PKG_A="$RUNNER_TEMP/rehearsal-packages/a.zip"
+          SNUGBOARD_PKG_A_SHA=$(sha256sum "$SNUGBOARD_PKG_A" | cut -d' ' -f1)
+          SNUGBOARD_PKG_B="$RUNNER_TEMP/rehearsal-packages/b.zip"
+          SNUGBOARD_PKG_B_SHA=$(sha256sum "$SNUGBOARD_PKG_B" | cut -d' ' -f1)
+          export SNUGBOARD_PKG_A SNUGBOARD_PKG_A_SHA SNUGBOARD_PKG_B SNUGBOARD_PKG_B_SHA
           uv run pytest tests/container/test_install_rehearsal.py --ha-version "$version" --rehearsal -s -q
         env:
           WHICH: ${{ matrix.which }}

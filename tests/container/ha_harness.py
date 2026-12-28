@@ -183,7 +183,7 @@ class HaInstance:
             token=token,
         )
 
-    def restart(self, timeout: float = 420) -> None:
+    def restart(self, timeout: float = 240) -> None:
         """Restart our own container (a Home Assistant restart) and wait until HTTP answers."""
         result = subprocess.run(
             [CONTAINER_CLI, "restart", "-t", "30", self.name],
@@ -193,12 +193,16 @@ class HaInstance:
         )
         if result.returncode != 0:
             raise HarnessError(f"restart failed: {result.stderr.strip()}")
-        wait_for(
-            lambda: self.rest("GET", "/api/onboarding") is not None,
-            timeout=timeout,
-            interval=3,
-            what=f"HTTP on {self.base_url} after a restart",
-        )
+
+        # After onboarding /api/onboarding is gone (404), so ask for /api/: 401 means "up".
+        def up() -> bool:
+            try:
+                self.rest("GET", "/api/")
+            except HttpError as err:
+                return err.status in (401, 403)
+            return True
+
+        wait_for(up, timeout=timeout, interval=3, what=f"HTTP on {self.base_url} after a restart")
 
     def read_storage(self, name: str) -> str | None:
         """Read /config/.storage/<name> inside the container (root owns it). None if absent."""

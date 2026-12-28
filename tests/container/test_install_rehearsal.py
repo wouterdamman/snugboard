@@ -65,6 +65,7 @@ class Report:
 
     def __init__(self) -> None:
         self.failures: list[str] = []
+        self.crashed = False
 
     def say(self, text: str) -> None:
         print(f"[rehearsal] {text}", flush=True)
@@ -77,6 +78,9 @@ class Report:
             self.failures.append(f"{label} {detail}".strip())
 
     def step(self, label: str, action: Callable[[], None]) -> None:
+        if self.crashed:
+            self.say(f"SKIPPED {label} (an earlier step crashed, what follows would only wait)")
+            return
         self.say(f"--- {label}")
         try:
             action()
@@ -86,6 +90,7 @@ class Report:
             self.say(f"CRASHED {label}: {err!r}")
             traceback.print_exc()
             self.failures.append(f"{label} crashed: {err!r}")
+            self.crashed = True
 
 
 def package(which: str) -> tuple[Path, str]:
