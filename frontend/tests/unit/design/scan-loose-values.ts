@@ -26,6 +26,9 @@ const HEX_COLOUR =
 const COLOUR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?)\(/gi;
 // A number with one of the units the design system replaces. Not %, fr, ms or s.
 const LENGTH = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)(px|rem|em|vw|vh)(?![\w-])/g;
+const ONLY_LENGTH = /^\s*-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|vw|vh)\s*$/;
+// `property: value` inside a style attribute or a string.
+const DECLARATION = /(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;"'`}<>]*)/g;
 // A plain token reference such as var(--sb-space-3). A fallback inside var() is still scanned.
 const TOKEN_REFERENCE = /var\(\s*--sb-[a-z0-9-]+\s*\)/g;
 
@@ -40,9 +43,9 @@ function stripCssComments(body: string): string {
 }
 
 /** Finds the css`` and unsafeCSS`` bodies and the quoted string literals of a source file. */
-function findSpans(source: string): { css: Span[]; quoted: Span[] } {
+function findSpans(source: string): { css: Span[]; other: Span[] } {
   const css: Span[] = [];
-  const quoted: Span[] = [];
+  const other: Span[] = [];
   const n = source.length;
   let i = 0;
   while (i < n) {
@@ -63,7 +66,7 @@ function findSpans(source: string): { css: Span[]; quoted: Span[] } {
       while (j < n && source.charAt(j) !== c && source.charAt(j) !== "\n") {
         j += source.charAt(j) === "\\" ? 2 : 1;
       }
-      quoted.push({ start: i + 1, end: Math.min(j, n) });
+      other.push({ start: i + 1, end: Math.min(j, n) });
       i = j + 1;
       continue;
     }
@@ -75,13 +78,16 @@ function findSpans(source: string): { css: Span[]; quoted: Span[] } {
       const end = Math.min(j, n);
       if (/(?:^|[^\w$])(?:css|unsafeCSS)\s*$/.test(source.slice(Math.max(0, i - 40), i))) {
         css.push({ start: i + 1, end });
+      } else {
+        // html``, svg`` and plain templates can carry style attributes and colours too.
+        other.push({ start: i + 1, end });
       }
       i = j + 1;
       continue;
     }
     i += 1;
   }
-  return { css, quoted };
+  return { css, other };
 }
 
 function lineStarts(source: string): number[] {
@@ -110,7 +116,7 @@ function lineOf(starts: readonly number[], offset: number): number {
 export function scanLooseValues(source: string, file: string): Finding[] {
   const starts = lineStarts(source);
   const lines = source.split("\n");
-  const { css, quoted } = findSpans(source);
+  const { css, other } = findSpans(source);
   const findings: Finding[] = [];
 
   const report = (offset: number, match: string, reason: string) => {
@@ -139,8 +145,23 @@ export function scanLooseValues(source: string, file: string): Finding[] {
     }
   }
 
-  for (const span of quoted) {
-    scanColours(source.slice(span.start, span.end), span.start);
+  // Every other string or template: colours anywhere, and lengths only where they are styles:
+  // a string that is only a length (`el.style.padding = "13px"`), or a `property: value`
+  // declaration (a style="" attribute). Icon paths and viewBox values never match.
+  for (const span of other) {
+    const body = blankOut(source.slice(span.start, span.end), TOKEN_REFERENCE);
+    scanColours(body, span.start);
+    if (ONLY_LENGTH.test(body)) report(span.start, body.trim(), "loose length");
+    for (const d of body.matchAll(DECLARATION)) {
+      for (const m of (d[2] ?? "").matchAll(LENGTH)) {
+        if (Number.parseFloat(m[1] ?? "") === 0) continue;
+        report(
+          span.start + (d.index ?? 0) + (d[0].length - (d[2] ?? "").length) + (m.index ?? 0),
+          m[0],
+          "loose length",
+        );
+      }
+    }
   }
 
   return findings.sort((a, b) => a.line - b.line);

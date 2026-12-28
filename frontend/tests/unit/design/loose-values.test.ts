@@ -16,6 +16,11 @@ const MUST_FIND: readonly string[] = [
   css("margin: 1.5em;"),
   css("border: 1px solid var(--sb-line);"),
   'const colour = "#00ff00";',
+  'const t = html`<div style="color:#ff0000;padding:13px">x</div>`;',
+  'const t = html`<div style="padding: 13px">x</div>`;',
+  'const t = svg`<path fill="#ff0000"/>`;',
+  'el.style.padding = "13px";',
+  "const w = '1.5rem';",
 ];
 
 const MUST_NOT_FIND: readonly string[] = [
@@ -25,6 +30,11 @@ const MUST_NOT_FIND: readonly string[] = [
   "/* #fff */\nconst a = 1;",
   "// color: #fff\nconst b = 2;",
   css("height: calc(var(--sb-height-control) * 2);"),
+  'const t = svg`<svg viewBox="0 -960 960 960"><path d="M480-80q-33 0-56.5 23.5z"/></svg>`;',
+  'const t = html`<div style="padding: var(--sb-space-3)">x</div>`;',
+  'el.style.padding = "var(--sb-space-3)";',
+  'const label = "Time: 5 minutes";',
+  'el.style.width = "0";',
 ];
 
 test("planted loose values are reported", () => {
