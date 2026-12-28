@@ -344,6 +344,7 @@ def start_ha(
     scratch_dir: Path,
     timeout: float = 420,
     extra_configuration: str = "",
+    http_configuration: str = "",
 ) -> HaInstance:
     """Start a disposable HA container for `version` and wait until HTTP answers.
 
@@ -362,7 +363,10 @@ def start_ha(
     if config_dir.exists():
         shutil.rmtree(config_dir)
     config_dir.mkdir(parents=True)
-    (config_dir / "configuration.yaml").write_text(MINIMAL_CONFIGURATION + extra_configuration)
+    configuration = MINIMAL_CONFIGURATION
+    if http_configuration:
+        configuration = configuration.replace("http:\n", "http:\n" + http_configuration)
+    (config_dir / "configuration.yaml").write_text(configuration + extra_configuration)
 
     port = free_port()
     inst = HaInstance(version=version, name=name, port=port, config_dir=config_dir, lock_fd=lock_fd)
@@ -506,6 +510,7 @@ class WsClient:
         self._sock = socket.create_connection((host, port), timeout=60)
         self._buf = b""
         self._next_id = 0
+        self.events: list[dict[str, Any]] = []
         key = base64.b64encode(os.urandom(16)).decode()
         request = (
             "GET /api/websocket HTTP/1.1\r\n"
@@ -537,6 +542,8 @@ class WsClient:
         self._send_json({"id": message_id, "type": type_, **fields})
         while True:
             message = self._recv_json()
+            if message.get("type") == "event":
+                self.events.append(message)
             if message.get("type") == "result" and message.get("id") == message_id:
                 if not message.get("success"):
                     raise HarnessError(f"{type_} failed: {message.get('error')}")
@@ -549,8 +556,24 @@ class WsClient:
         self._send_json({"id": message_id, **payload})
         while True:
             message = self._recv_json()
+            if message.get("type") == "event":
+                self.events.append(message)
             if message.get("type") == "result" and message.get("id") == message_id:
                 return message
+
+    def drain(self, seconds: float) -> None:
+        """Collect events that arrive within `seconds`. Stops early if the socket closes."""
+        deadline = time.monotonic() + seconds
+        try:
+            while time.monotonic() < deadline:
+                self._sock.settimeout(max(0.05, deadline - time.monotonic()))
+                message = self._recv_json()
+                if message.get("type") == "event":
+                    self.events.append(message)
+        except TimeoutError, OSError, HarnessError:
+            pass
+        finally:
+            self._sock.settimeout(60)
 
     def close(self) -> None:
         with contextlib.suppress(OSError):
