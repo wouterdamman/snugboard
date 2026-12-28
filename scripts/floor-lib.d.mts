@@ -23,4 +23,19 @@ export function unsupportedBrowsers(
 export function isUnsupportedAtFloor(support: unknown): boolean;
 export function buildIndex(data: unknown): FloorIndex;
 export function floorIndex(): FloorIndex;
-export function scan(text: string, kind: "ts" | "css", index?: FloorIndex): FloorHit[];
+export interface ScanOptions {
+  /** Names declared in any of our files (see declaredNamesIn). */
+  declaredMembers?: ReadonlySet<string>;
+}
+export function declaredNamesIn(text: string): Set<string>;
+export function scan(
+  text: string,
+  kind: "ts" | "css",
+  index?: FloorIndex,
+  options?: ScanOptions,
+): FloorHit[];
+export function nodeOnlyProblems(list: unknown): string[];
+export function nodeOnlyLeaks(
+  metafile: { inputs: Readonly<Record<string, unknown>> },
+  listed: readonly string[],
+): string[];

@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isUnsupportedAtFloor, scan } from "../../../scripts/floor-lib.mjs";
+import { build } from "esbuild";
+import {
+  isUnsupportedAtFloor,
+  nodeOnlyLeaks,
+  nodeOnlyProblems,
+  scan,
+} from "../../../scripts/floor-lib.mjs";
 
 const names = (text: string, kind: "ts" | "css") => scan(text, kind).map((hit) => hit.name);
+const nodeOnly: unknown = JSON.parse(
+  readFileSync(new URL("../../../scripts/floor-node-only.json", import.meta.url), "utf8"),
+);
 
 test("planted JavaScript APIs newer than the floor are reported", () => {
   assert.deepEqual(names("[1].flatMap(x => x)", "ts"), ["flatMap"]);
@@ -115,4 +125,75 @@ test("a removal at or below the floor is unsupported", () => {
     isUnsupportedAtFloor({ chrome: { version_added: "1", version_removed: "67" } }),
     true,
   );
+});
+
+test("a member declared in our file and only read is not reported", () => {
+  const source = [
+    "interface Row { at: number; flatMap: string; }",
+    "const r = {} as Row;",
+    "const a = r.at + 1;",
+    "const b = r.flatMap;",
+  ].join("\n");
+  assert.deepEqual(scan(source, "ts"), []);
+});
+
+test("a read of a too-new name that nothing declares is still reported", () => {
+  assert.deepEqual(names("const b = r.flatMap;", "ts"), ["flatMap"]);
+});
+
+test("a method call is reported even when our file declares the name", () => {
+  const source = "interface List { at(i: number): number; }\nconst v = list.at(0);";
+  assert.deepEqual(names(source, "ts"), ["at"]);
+  assert.deepEqual(names("const v = list.flatMap?.((x) => x);", "ts"), ["flatMap"]);
+});
+
+test("a name declared in another of our files is a read that is not reported", () => {
+  const declaredMembers = new Set(["at"]);
+  assert.deepEqual(scan("const a = r.at;", "ts", undefined, { declaredMembers }), []);
+  assert.deepEqual(
+    scan("const a = r.at(0);", "ts", undefined, { declaredMembers }).map((hit) => hit.name),
+    ["at"],
+  );
+});
+
+test("an imported name is ours, so calling it is not reported", () => {
+  const source = 'import { structuredClone } from "./util.ts";\nconst v = structuredClone(x);';
+  assert.deepEqual(scan(source, "ts"), []);
+});
+
+test("the node-only list is well formed", () => {
+  assert.deepEqual(nodeOnlyProblems(nodeOnly), []);
+  assert.notDeepEqual(nodeOnlyProblems([{ file: "a.ts", reason: " " }]), []);
+  assert.notDeepEqual(nodeOnlyProblems([{ file: "a.js", reason: "why" }]), []);
+});
+
+test("the leak check reports a listed file that the bundle includes", () => {
+  const metafile = {
+    inputs: { "frontend/src/index.ts": {}, "frontend/src/design/generate.ts": {} },
+  };
+  assert.deepEqual(nodeOnlyLeaks(metafile, ["frontend/src/design/generate.ts"]), [
+    "frontend/src/design/generate.ts",
+  ]);
+  assert.deepEqual(
+    nodeOnlyLeaks({ inputs: { "frontend/src/index.ts": {} } }, ["frontend/src/design/generate.ts"]),
+    [],
+  );
+});
+
+test("no node-only file is bundled into the browser entry", async () => {
+  const root = new URL("../../../", import.meta.url);
+  const result = await build({
+    entryPoints: ["frontend/src/index.ts"],
+    absWorkingDir: root.pathname,
+    bundle: true,
+    write: false,
+    metafile: true,
+    format: "esm",
+    logLevel: "silent",
+  });
+  if (!result.metafile) throw new Error("esbuild returned no metafile");
+  // The bundle must really contain the entry, or an empty bundle would pass the check.
+  assert.ok(Object.keys(result.metafile.inputs).includes("frontend/src/index.ts"));
+  const listed = (nodeOnly as { file: string }[]).map((entry) => entry.file);
+  assert.deepEqual(nodeOnlyLeaks(result.metafile, listed), []);
 });

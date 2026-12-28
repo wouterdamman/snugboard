@@ -1,0 +1,6 @@
+[
+  {
+    "file": "frontend/src/design/generate.ts",
+    "reason": "Build script that reads and writes files with node:fs and runs under Node (node frontend/src/design/generate.ts). The browser bundle never imports it, so the browser floor does not apply."
+  }
+]

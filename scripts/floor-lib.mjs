@@ -473,6 +473,15 @@ function declaredNames(code) {
     addParams(m[1]);
   for (const m of code.matchAll(/\(([^()]*)\)\s*(?::\s*[^=;{()]+)?=>/g)) addParams(m[1]);
   for (const m of code.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) names.add(m[1]);
+  // Import bindings: import X, { a, b as c, type D } from, import * as ns from.
+  for (const m of code.matchAll(/\bimport\s+([^;]*?)\s+from\b/g)) {
+    for (const piece of m[1].replace(/[{}]/g, ",").split(",")) {
+      const p = piece.trim().replace(/^type\s+/, "");
+      const alias = /\bas\s+([A-Za-z_$][\w$]*)$/.exec(p);
+      const id = alias ? alias[1] : /^[A-Za-z_$][\w$]*$/.test(p) ? p : null;
+      if (id) names.add(id);
+    }
+  }
   for (const m of code.matchAll(
     /([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(([^()]*)\)\s*(?::\s*[^{;=()]+)?\{/g,
   )) {
@@ -491,19 +500,28 @@ function declaredNames(code) {
   return names;
 }
 
-function scanTs(text, index) {
+// A call of a method (x.name( or x?.name?.( or x.name<T>() is always checked.
+const CALL_AFTER = /\s*(?:\?\.\s*)?(?:<[^()]*>\s*)?\(/y;
+
+function scanTs(text, index, options) {
   const { code, comments, templates } = lexTs(text);
   const { ok, problems } = floorOk(comments);
   const lineOf = makeLineOf(code, 1);
   const candidates = [];
   const declared = declaredNames(code);
 
-  // Member names: x.name and x?.name. A name the file declares itself is skipped.
+  // Member names: x.name and x?.name. A plain read (no call) is skipped when a file of ours
+  // declares the name as a key, member or binding, because then the file defines its own meaning
+  // for it. A call is never skipped, so x.at(0) and x.flatMap(f) are still reported.
   for (const m of code.matchAll(/(?:\?\.|(?<!\.)\.(?!\.))\s*([A-Za-z_$][\w$]*)/g)) {
     const name = m[1];
-    if (!index.js.has(name) || declared.has(name)) continue;
-    const at = m.index + m[0].length - name.length;
-    candidates.push({ line: lineOf(at), name, browsers: index.js.get(name) });
+    if (!index.js.has(name)) continue;
+    const end = m.index + m[0].length;
+    CALL_AFTER.lastIndex = end;
+    const isCall = CALL_AFTER.test(code);
+    const declaredHere = declared.has(name) || options.declaredMembers.has(name);
+    if (!isCall && declaredHere) continue;
+    candidates.push({ line: lineOf(end - name.length), name, browsers: index.js.get(name) });
   }
 
   // Bare identifiers (globals), minus local declarations, keywords and object keys.
@@ -716,14 +734,59 @@ function scanCss(text, startLine, index) {
 }
 
 /**
+ * The names a TypeScript file declares as keys, members, bindings and variables. The floor check
+ * passes the union over all our files as `declaredMembers`, so a member declared in one file and
+ * read in another is not reported.
+ */
+export function declaredNamesIn(text) {
+  return declaredNames(lexTs(text).code);
+}
+
+/**
  * Scans source text for APIs and CSS newer than the floor.
  * kind "ts" for TypeScript (css templates are scanned as CSS), "css" for stylesheets.
+ * options.declaredMembers: names declared in any of our files (see declaredNamesIn).
  * Returns [{line, name, browsers, message}], sorted by line.
  */
-export function scan(text, kind, index = floorIndex()) {
+export function scan(text, kind, index = floorIndex(), options = {}) {
   if (kind === "css") {
     return scanCss(text, 1, index).sort((a, b) => a.line - b.line);
   }
-  if (kind === "ts") return scanTs(text, index);
+  if (kind === "ts") {
+    return scanTs(text, index, { declaredMembers: options.declaredMembers ?? new Set() });
+  }
   throw new Error(`scan: unknown kind "${kind}"`);
+}
+
+/**
+ * Checks the entries of scripts/floor-node-only.json (shape only): an array of
+ * { file, reason } with a .ts file and a non-empty reason, each file listed once.
+ * Returns one message per problem.
+ */
+export function nodeOnlyProblems(list) {
+  if (!Array.isArray(list)) return ["floor-node-only.json must be an array"];
+  const problems = [];
+  const seen = new Set();
+  for (const [i, entry] of list.entries()) {
+    const where = `entry ${i + 1}`;
+    if (!isObject(entry) || typeof entry.file !== "string" || !entry.file.endsWith(".ts")) {
+      problems.push(`${where}: needs a "file" that ends in .ts`);
+      continue;
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim() === "") {
+      problems.push(`${where} (${entry.file}): needs a non-empty "reason"`);
+    }
+    if (seen.has(entry.file)) problems.push(`${where}: ${entry.file} is listed twice`);
+    seen.add(entry.file);
+  }
+  return problems;
+}
+
+/**
+ * The listed Node-only files that a bundle includes. `metafile` is esbuild's metafile
+ * (its inputs are keyed by path relative to the working directory).
+ */
+export function nodeOnlyLeaks(metafile, listed) {
+  const bundled = new Set(Object.keys(metafile.inputs));
+  return listed.filter((file) => bundled.has(file));
 }
