@@ -43,6 +43,17 @@ jobs:
           node-version-file: .node-version
       - name: Secret scan (tree and history)
         run: node scripts/scan-secrets.mjs
+      # Private data without the word list: private addresses, MAC addresses, token-like text,
+      # coordinates and e-mail addresses in the tree, the commits this change adds and the pull
+      # request title and body. Prints file, line and rule, never the value. Title and body come
+      # in through env, never through an expression inside run. Not run on "edited": a changed
+      # title or body is read at the next push.
+      - name: Private data patterns (tree, added commits, pull request text)
+        env:
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/scan-private-patterns.mjs
       - name: Scan self-test (the scans turn red on planted fixtures)
         if: always()
         run: node scripts/scan-selftest.mjs
