@@ -8,7 +8,6 @@ Nothing in here talks to any other Home Assistant.
 
 from __future__ import annotations
 
-import subprocess
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -49,18 +48,11 @@ class Ha:
     entry_id: str
 
 
-def _cleanup(name: str) -> None:
-    subprocess.run(
-        [h.CONTAINER_CLI, "rm", "-f", "--volumes", name], capture_output=True, check=False
-    )
-
-
 @pytest.fixture(scope="session")
 def ha(request: pytest.FixtureRequest) -> Iterator[Ha]:
     version = request.config.getoption("--ha-version")
     if not version:
         pytest.skip("needs --ha-version")
-    name = h.CONTAINER_PREFIX + version.replace(".", "-")
     owner_ws: h.WsClient | None = None
     inst: h.HaInstance | None = None
     with tempfile.TemporaryDirectory(prefix="snugboard-ha-") as scratch:
@@ -84,4 +76,3 @@ def ha(request: pytest.FixtureRequest) -> Iterator[Ha]:
                 owner_ws.close()
             if inst is not None:
                 inst.stop()
-            _cleanup(name)

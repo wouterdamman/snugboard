@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import fcntl
 import json
 import os
 import shutil
@@ -64,6 +65,15 @@ http:
 """
 
 
+# Safeguards for a machine that other people also use (the podman machine has about 2 GiB).
+CONTAINER_NAME_PREFIX = "snugboard-"  # any container with this prefix counts as "ours"
+MEMORY_LIMIT = "800m"  # a limit for our container, without extra swap
+OOM_SCORE_ADJ = "1000"  # if memory runs out, ours is killed first, never somebody else's
+# Free memory (MemAvailable) that must be there before a start: the limit above plus a margin.
+MIN_AVAILABLE_BYTES = 1200 * 1024 * 1024
+LOCK_FILE = Path.home() / ".cache" / "snugboard" / "ha-containers.lock"
+
+
 class HarnessError(RuntimeError):
     """Raised when a harness step fails."""
 
@@ -94,6 +104,7 @@ class HaInstance:
     name: str
     port: int
     config_dir: Path
+    lock_fd: int | None = None
 
     @property
     def base_url(self) -> str:
@@ -176,6 +187,9 @@ class HaInstance:
             check=False,
         )
         shutil.rmtree(self.config_dir, ignore_errors=True)
+        if self.lock_fd is not None:
+            os.close(self.lock_fd)  # closing the file frees the lock
+            self.lock_fd = None
 
 
 def http_request(
@@ -238,14 +252,112 @@ def wait_for(
     raise HarnessError(f"timed out waiting for {what}; last error: {last_error}")
 
 
+def check_can_start(
+    running_names: list[str], available_bytes: int | None, min_bytes: int | None = None
+) -> None:
+    """Refuse to start a container. Pure decision, tested without containers.
+
+    - Any running container whose name starts with "snugboard-" blocks the start. It may be
+      someone else's run, and we never remove a running container.
+    - Too little available memory blocks the start. `None` means it could not be measured,
+      which also blocks: a start without knowing is how another container got killed.
+    """
+    min_bytes = MIN_AVAILABLE_BYTES if min_bytes is None else min_bytes
+    running = sorted(n for n in running_names if n.startswith(CONTAINER_NAME_PREFIX))
+    if running:
+        raise HarnessError(
+            "refusing to start: another snugboard container is running "
+            f"({', '.join(running)}). Wait until that run is done, and ask whoever started it."
+        )
+    if available_bytes is None:
+        raise HarnessError("refusing to start: the available memory could not be measured.")
+    if available_bytes < min_bytes:
+        raise HarnessError(
+            f"refusing to start: {available_bytes // 2**20} MiB memory available, "
+            f"at least {min_bytes // 2**20} MiB needed. Another container may be using it."
+        )
+
+
+def _podman_machine_name() -> str | None:
+    if CONTAINER_CLI != "podman":
+        return None
+    result = subprocess.run(
+        ["podman", "machine", "list", "--format", "{{.Name}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    names = result.stdout.split()
+    return names[0].rstrip("*") if result.returncode == 0 and names else None
+
+
+def available_memory_bytes() -> int | None:
+    """MemAvailable of the machine that runs the containers.
+
+    With a podman machine (macOS) that is the virtual machine, read with a read-only
+    command. Otherwise (a Linux CI runner) it is the host.
+    """
+    machine = _podman_machine_name()
+    if machine:
+        command = ["podman", "machine", "ssh", machine, "cat", "/proc/meminfo"]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        text = result.stdout if result.returncode == 0 else ""
+    else:
+        try:
+            text = Path("/proc/meminfo").read_text()
+        except OSError:
+            return None
+    for line in text.splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) * 1024
+    return None
+
+
+def running_container_names() -> list[str]:
+    result = subprocess.run(
+        [CONTAINER_CLI, "ps", "--format", "{{.Names}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise HarnessError(f"cannot list containers: {result.stderr.strip()}")
+    return result.stdout.split()
+
+
+def acquire_run_lock() -> int:
+    """Take an exclusive lock for the whole run. The system frees it when the process dies."""
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise HarnessError(
+            f"refusing to start: another run holds the container lock ({LOCK_FILE})."
+        ) from None
+    return fd
+
+
 def start_ha(
     version: str,
     scratch_dir: Path,
     timeout: float = 420,
     extra_configuration: str = "",
 ) -> HaInstance:
-    """Start a disposable HA container for `version` and wait until HTTP answers."""
+    """Start a disposable HA container for `version` and wait until HTTP answers.
+
+    Refuses, and changes nothing, when another snugboard container runs, when another run
+    holds the lock, or when memory is short (see check_can_start). It never removes a
+    running container.
+    """
     name = CONTAINER_PREFIX + version.replace(".", "-")
+    lock_fd = acquire_run_lock()
+    try:
+        check_can_start(running_container_names(), available_memory_bytes())
+    except BaseException:
+        os.close(lock_fd)
+        raise
     config_dir = Path(scratch_dir) / f"config-{name}"
     if config_dir.exists():
         shutil.rmtree(config_dir)
@@ -253,15 +365,22 @@ def start_ha(
     (config_dir / "configuration.yaml").write_text(MINIMAL_CONFIGURATION + extra_configuration)
 
     port = free_port()
-    inst = HaInstance(version=version, name=name, port=port, config_dir=config_dir)
-    # Remove a leftover container with the same name, if any, before starting.
-    subprocess.run([CONTAINER_CLI, "rm", "-f", name], capture_output=True, check=False)
+    inst = HaInstance(version=version, name=name, port=port, config_dir=config_dir, lock_fd=lock_fd)
+    # Nothing of ours runs now (checked above), so a container with this exact name is a
+    # stopped leftover. Remove only that one, and never with force.
+    subprocess.run([CONTAINER_CLI, "rm", "--volumes", name], capture_output=True, check=False)
     command = [
         CONTAINER_CLI,
         "run",
         "-d",
         "--name",
         name,
+        "--memory",
+        MEMORY_LIMIT,
+        "--memory-swap",
+        MEMORY_LIMIT,
+        "--oom-score-adj",
+        OOM_SCORE_ADJ,
         "-p",
         f"127.0.0.1:{port}:8123",
         "-e",
@@ -277,12 +396,16 @@ def start_ha(
         inst.stop()
         raise HarnessError(f"podman run failed: {result.stderr.strip()}")
 
-    wait_for(
-        lambda: inst.rest("GET", "/api/onboarding") is not None,
-        timeout=timeout,
-        interval=3,
-        what=f"HTTP on {inst.base_url}",
-    )
+    try:
+        wait_for(
+            lambda: inst.rest("GET", "/api/onboarding") is not None,
+            timeout=timeout,
+            interval=3,
+            what=f"HTTP on {inst.base_url}",
+        )
+    except BaseException:
+        inst.stop()  # our own container, started a moment ago, and the lock
+        raise
     return inst
 
 
