@@ -9,7 +9,7 @@ import { createHostileHouse } from "./houses/hostile.ts";
 import { createHugeHouse } from "./houses/huge.ts";
 import { createSmallHouse } from "./houses/small.ts";
 import { addPageStyle, renderHome } from "./page.ts";
-import { parseDemoParams } from "./params.ts";
+import { parseDemoParams, parseRoom } from "./params.ts";
 import { DemoRoot } from "./root.ts";
 import { createDemoSource } from "./source.ts";
 import type { DemoHouse, DemoHouseId } from "./types.ts";
@@ -23,9 +23,20 @@ const HOUSES: Readonly<Record<DemoHouseId, () => DemoHouse>> = {
 };
 
 let stop: (() => void) | null = null;
+/** The page that is drawn now, so that the back button can change only the room. */
+let current: { readonly search: string; readonly page: DemoRoot } | null = null;
+
+const KEYS = ["house", "network", "theme", "lang", "view"] as const;
+
+function sameChoices(a: string, b: string): boolean {
+  const left = parseDemoParams(a);
+  const right = parseDemoParams(b);
+  return KEYS.every((key) => left[key] === right[key]);
+}
 
 function draw(root: HTMLElement, search: string): void {
   stop?.();
+  current = null;
   const params = parseDemoParams(search);
   const house = HOUSES[params.house]();
   const source = createDemoSource(house, params.network, systemClock);
@@ -43,12 +54,23 @@ function draw(root: HTMLElement, search: string): void {
   page.theme = params.theme;
   page.params = params;
   page.source = source;
+  page.room = parseRoom(search);
   // A choice changes the address and draws the page again. The page is never reloaded.
   page.navigate = (next) => {
     history.pushState(null, "", next);
     draw(root, next);
   };
+  // Opening or leaving a room is a new history entry; the houses and the connection stay as they are.
+  page.pushRoom = (room) => {
+    const next = new URLSearchParams();
+    for (const key of KEYS) next.set(key, params[key]);
+    if (room !== null) next.set("room", room);
+    const address = `?${next.toString()}`;
+    history.pushState(null, "", address);
+    if (current) current = { search: address, page };
+  };
   root.appendChild(page);
+  current = { search, page };
   // floor-ok: subscribe is our own HomeSource method, not the browser one
   source.subscribe((home) => {
     page.home = home;
@@ -57,10 +79,19 @@ function draw(root: HTMLElement, search: string): void {
 
 /**
  * Never throws for an address: an unknown house or network falls back to the default.
- * `?view=list` shows the plain list of every name, the default is the room tiles. The back button
- * works: the page is drawn again for the address it returns to.
+ * `?view=list` shows the plain list of every name, the default is the room tiles.
+ * `?room=<id>` opens the placeholder page of a room. The back button works: the page is drawn
+ * again for the address it returns to, and only the room changes when nothing else did.
  */
 export function mountDemo(root: HTMLElement, search: string): void {
   draw(root, search);
-  window.addEventListener("popstate", () => draw(root, location.search));
+  window.addEventListener("popstate", () => {
+    const now = location.search;
+    if (current && sameChoices(current.search, now)) {
+      current = { search: now, page: current.page };
+      current.page.showRoom(parseRoom(now));
+      return;
+    }
+    draw(root, now);
+  });
 }

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { build } from "esbuild";
+import type { Area, Entity, EntityState, HomeSnapshot } from "../../../src/home/types.ts";
 import { expect, test } from "../fixtures.ts";
 
 const THEMES = ["black", "grey", "white", "pastel"] as const;
@@ -114,56 +115,414 @@ test("every state differs by more than colour", async ({ page, baseURL }) => {
   expect(new Set(rows.map((r) => `${r.word}|${r.icon}`)).size).toBe(rows.length);
 });
 
-test("Tab visits every tile in order, shows the shared focus ring, and a key press switches a light", async ({
+test("Tab visits every tile and then its lamp, with the shared focus ring; Enter and Space work on both", async ({
   page,
   baseURL,
 }) => {
   await openPreview(page, baseURL, "black");
+  const controls = (): Promise<string[]> =>
+    page.evaluate(() => {
+      const out: string[] = [];
+      for (const scene of [
+        "on",
+        "off",
+        "attention",
+        "alarm",
+        "unavailable",
+        "loading",
+        "empty",
+        "stale",
+        "offline",
+        "hostile",
+      ]) {
+        const tile = window.__tile(scene);
+        tile?.shadowRoot?.querySelectorAll(".main, .lamp").forEach((control) => {
+          out.push(`${scene}:${control.classList.contains("main") ? "main" : "lamp"}`);
+        });
+      }
+      return out;
+    });
+  // Where a lamp exists: every room with lights, but not a room that is loading or empty.
+  const expected = [
+    "on:main",
+    "on:lamp",
+    "off:main",
+    "off:lamp",
+    "attention:main",
+    "attention:lamp",
+    "alarm:main",
+    "alarm:lamp",
+    "unavailable:main",
+    "unavailable:lamp",
+    "loading:main",
+    "empty:main",
+    "stale:main",
+    "stale:lamp",
+    "offline:main",
+    "offline:lamp",
+    "hostile:main",
+    "hostile:lamp",
+  ];
+  expect(await controls()).toEqual(expected);
   const order: string[] = [];
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < expected.length; i += 1) {
     await page.keyboard.press("Tab");
     order.push(
       await page.evaluate(() => {
         const host = document.querySelector("snugboard-preview-root")?.shadowRoot?.activeElement;
-        return host?.getAttribute("data-scene") ?? "none";
+        const control = host?.shadowRoot?.activeElement;
+        return `${host?.getAttribute("data-scene") ?? "none"}:${control?.classList.contains("main") ? "main" : control?.classList.contains("lamp") ? "lamp" : "none"}`;
       }),
     );
   }
-  expect(order).toEqual([
-    "on",
-    "off",
-    "attention",
-    "alarm",
-    "unavailable",
-    "loading",
-    "empty",
-    "stale",
-    "offline",
-    "hostile",
-  ]);
-  // Keyboard focus shows a ring.
-  const ring = await page.evaluate(() => {
-    const tile = window.__tile("on")?.shadowRoot?.querySelector(".tile") as HTMLElement;
-    tile.focus();
-    const style = getComputedStyle(tile);
-    return { style: style.outlineStyle, width: style.outlineWidth };
-  });
-  expect(ring).toEqual({ style: "solid", width: "2px" });
-  // Space on the lit room turns its light off. A room that is unavailable does nothing.
-  await page.locator('snugboard-room-tile[data-scene="on"] .tile').focus();
-  await page.keyboard.press("Space");
-  const calls = await page.evaluate(() => window.__calls);
-  expect(calls.length).toBeGreaterThan(0);
-  for (const call of calls) {
-    expect(call.entityId).toMatch(/^light\./);
-    expect(call.service).toBe("turn_off");
+  expect(order).toEqual(expected);
+  // Keyboard focus shows a ring on both controls.
+  for (const selector of [".main", ".lamp"]) {
+    const ring = await page.evaluate((sel) => {
+      const control = window.__tile("on")?.shadowRoot?.querySelector(sel) as HTMLElement;
+      control.focus();
+      const style = getComputedStyle(control);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    }, selector);
+    expect(ring, selector).toEqual({ style: "solid", width: "2px" });
   }
+  // Enter and Space on the lamp of the lit room turn its lights off and do not open the room.
+  for (const key of ["Enter", "Space"]) {
+    await page.evaluate(() => {
+      window.__calls.length = 0;
+      window.__navigations.length = 0;
+    });
+    await page.locator('snugboard-room-tile[data-scene="on"] .lamp').focus();
+    await page.keyboard.press(key);
+    const calls = await page.evaluate(() => window.__calls);
+    expect(calls.length, key).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.entityId).toMatch(/^light\./);
+      expect(call.service).toBe("turn_off");
+    }
+    expect(await page.evaluate(() => window.__navigations.length), key).toBe(0);
+  }
+  // Enter and Space on the tile open the room and switch nothing.
+  for (const key of ["Enter", "Space"]) {
+    await page.evaluate(() => {
+      window.__calls.length = 0;
+      window.__navigations.length = 0;
+    });
+    await page.locator('snugboard-room-tile[data-scene="on"] .main').focus();
+    await page.keyboard.press(key);
+    expect(await page.evaluate(() => window.__navigations), key).toEqual([
+      { page: "room", areaId: "living-room" },
+    ]);
+    expect(await page.evaluate(() => window.__calls.length), key).toBe(0);
+  }
+  // Looking is always allowed: an unavailable room and a room without lights open too. A room that
+  // is loading does not. An unavailable room does not switch its lights.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+  });
+  // The corner of the tile belongs to the lamp, so a tap on the tile goes to the top left.
+  const corner = { position: { x: 12, y: 12 } };
+  await page.locator('snugboard-room-tile[data-scene="unavailable"] .main').click(corner);
+  await page.locator('snugboard-room-tile[data-scene="empty"] .main').click(corner);
+  await page
+    .locator('snugboard-room-tile[data-scene="loading"] .main')
+    .click({ ...corner, force: true });
+  expect((await page.evaluate(() => window.__navigations)).length).toBe(2);
   await page.evaluate(() => {
     window.__calls.length = 0;
   });
-  await page.locator('snugboard-room-tile[data-scene="unavailable"] .tile').click({ force: true });
+  await page.locator('snugboard-room-tile[data-scene="unavailable"] .lamp').click({ force: true });
+  await page.locator('snugboard-room-tile[data-scene="offline"] .lamp').click({ force: true });
   expect(await page.evaluate(() => window.__calls.length)).toBe(0);
 });
+
+test("a tap on the pill opens the room when the pill is not the lamp; a tap on the lamp only switches", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  const tapCentre = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`no box for ${selector}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  // The pill of an alarm room, an unavailable room and a room without lights is no lamp: the tap
+  // goes through to the main control, which covers the tile.
+  for (const scene of ["alarm", "unavailable", "empty"]) {
+    await page.evaluate(() => {
+      window.__navigations.length = 0;
+      window.__calls.length = 0;
+    });
+    await tapCentre(`snugboard-room-tile[data-scene="${scene}"] .state-pill`);
+    expect((await page.evaluate(() => window.__navigations)).length, scene).toBe(1);
+    expect(await page.evaluate(() => window.__calls.length), scene).toBe(0);
+  }
+  // The lamp icon next to the pill is a lamp: it switches and does not open.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+    window.__calls.length = 0;
+  });
+  await tapCentre('snugboard-room-tile[data-scene="attention"] .lamp-icon');
+  expect(await page.evaluate(() => window.__navigations.length)).toBe(0);
+  const calls = await page.evaluate(() => window.__calls);
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls) expect(call.entityId).toMatch(/^light\./);
+  // The pill of a lit room is the lamp.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+    window.__calls.length = 0;
+  });
+  await tapCentre('snugboard-room-tile[data-scene="on"] .lamp-pill');
+  expect(await page.evaluate(() => window.__navigations.length)).toBe(0);
+  expect((await page.evaluate(() => window.__calls)).length).toBeGreaterThan(0);
+});
+
+// The lamp icon (attention, alarm, unavailable) sits in the bottom right corner, in the row of the
+// name and the humidity. Its glyph must not lie on the temperature, the pill, the name text or the
+// meta text, whatever the font: a font that is wider than ours only cuts the name.
+const WIDE = [
+  { label: "normal font", wide: false },
+  // A font that is wider than ours: this Mac shows what a wider runner font or an Android tablet
+  // font would do.
+  { label: "wide font", wide: true },
+];
+const VARIANTS = [
+  { label: "as is" },
+  { label: "a name of two lines", name: "A living room with a very long name that wraps" },
+  { label: "offline", connection: "offline" as const },
+  { label: "old data", freshness: "stale" as const },
+  {
+    label: "two lines and offline",
+    name: "A living room with a very long name that wraps",
+    connection: "offline" as const,
+  },
+];
+
+for (const language of ["en", "nl"]) {
+  for (const font of WIDE) {
+    test(`the lamp icon never covers anything, ${font.label} (${language})`, async ({
+      page,
+      baseURL,
+    }) => {
+      await openPreview(page, baseURL, "black");
+      await page.evaluate(
+        ({ lang, wide }) => {
+          const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+            language: string;
+          };
+          root.language = lang;
+          if (wide) {
+            root.style.setProperty("--sb-font-family", "Verdana, sans-serif");
+            root.style.letterSpacing = "0.08em";
+          }
+        },
+        { lang: language, wide: font.wide },
+      );
+      await page.waitForTimeout(100);
+      const measure = (scene: string, variant: (typeof VARIANTS)[number]) =>
+        page.evaluate(
+          ({ id, v }) => {
+            const tile = window.__tile(id) as HTMLElement & {
+              home: HomeSnapshot;
+              updateComplete: Promise<unknown>;
+            };
+            const original = tile.home;
+            const areaId = tile.getAttribute("area-id") as string;
+            const next = { ...original };
+            if (v.connection) next.connection = v.connection;
+            if (v.freshness) next.freshness = v.freshness;
+            if (v.name) {
+              const areas = new Map(original.areas);
+              areas.set(areaId, { ...(areas.get(areaId) as Area), name: v.name });
+              next.areas = areas;
+            }
+            tile.home = next;
+            return tile.updateComplete.then(() => {
+              const root = tile.shadowRoot as ShadowRoot;
+              const textBox = (el: Element | null) => {
+                if (!el) return undefined;
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return range.getBoundingClientRect();
+              };
+              const hit = (a?: DOMRect, b?: DOMRect) =>
+                !!a &&
+                !!b &&
+                b.width > 0 &&
+                a.left < b.right &&
+                a.right > b.left &&
+                a.top < b.bottom &&
+                a.bottom > b.top;
+              const glyph = root.querySelector(".lamp-icon .sb-icon")?.getBoundingClientRect();
+              const target = root.querySelector(".lamp-icon")?.getBoundingClientRect();
+              const names = {
+                temperature: hit(glyph, textBox(root.querySelector(".temp"))),
+                pill: hit(glyph, root.querySelector(".state-pill")?.getBoundingClientRect()),
+                name: hit(glyph, textBox(root.querySelector(".name"))),
+                meta: hit(glyph, textBox(root.querySelector(".meta"))),
+              };
+              const result = {
+                hasGlyph: !!glyph,
+                names,
+                w: target ? Math.round(target.width) : 0,
+                h: target ? Math.round(target.height) : 0,
+              };
+              tile.home = original;
+              return result;
+            });
+          },
+          { id: scene, v: variant },
+        );
+      for (const scene of ["attention", "alarm", "unavailable"]) {
+        for (const variant of VARIANTS) {
+          const m = await measure(scene, variant);
+          const where = `${scene}, ${variant.label}`;
+          expect(m.hasGlyph, where).toBe(true);
+          expect(m.names, `${where}: the lamp glyph lies on something`).toEqual({
+            temperature: false,
+            pill: false,
+            name: false,
+            meta: false,
+          });
+          expect(m.w, where).toBeGreaterThanOrEqual(44);
+          expect(m.h, where).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+  }
+
+  test(`the pill and the temperature stay where they are, and Open is not cut (${language})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPreview(page, baseURL, "black");
+    await page.evaluate((lang) => {
+      (
+        document.querySelector("snugboard-preview-root") as HTMLElement & { language: string }
+      ).language = lang;
+    }, language);
+    await page.waitForTimeout(100);
+    const measure = (scene: string) =>
+      page.evaluate((id) => {
+        const root = window.__tile(id)?.shadowRoot;
+        const box = root?.querySelector(".tile")?.getBoundingClientRect();
+        const pill = root?.querySelector(".state-pill") as HTMLElement | null;
+        const pillBox = pill?.getBoundingClientRect();
+        const main = root?.querySelector(".main");
+        const tileEl = root?.querySelector(".tile");
+        // Where the pill sat before the lamp: the border and the padding of the tile.
+        const oldTop =
+          main && tileEl
+            ? Math.round(
+                parseFloat(getComputedStyle(tileEl).borderTopWidth) +
+                  parseFloat(getComputedStyle(main).paddingTop),
+              )
+            : null;
+        return {
+          oldTop,
+          pillTop: box && pillBox ? Math.round(pillBox.top - box.top) : null,
+          pillHeight: pillBox ? Math.round(pillBox.height) : null,
+          pillRight: box && pillBox ? Math.round(box.right - pillBox.right) : null,
+          pillCut: pill ? pill.scrollWidth > pill.clientWidth : null,
+        };
+      }, scene);
+    const off = await measure("off");
+    expect(off.pillTop, "an off tile: the pill sits where it sat before the lamp").toBe(off.oldTop);
+    for (const scene of ["attention", "alarm", "unavailable"]) {
+      const m = await measure(scene);
+      expect(m.pillTop, `${scene}: as high as on an off tile`).toBe(off.pillTop);
+      expect(m.pillHeight, scene).toBe(off.pillHeight);
+      expect(m.pillRight, `${scene}: as far right as on an off tile`).toBe(off.pillRight);
+    }
+    expect((await measure("attention")).pillCut).toBe(false);
+  });
+}
+
+// A silent smoke or door sensor in a room with a real temperature: "Check sensor" is long. The pill
+// is cut with an ellipsis and never covers the temperature, whatever the font or the language.
+for (const language of ["en", "nl"]) {
+  for (const font of WIDE) {
+    test(`a long state word never covers the temperature, ${font.label} (${language})`, async ({
+      page,
+      baseURL,
+    }) => {
+      await openPreview(page, baseURL, "black");
+      await page.evaluate(
+        ({ lang, wide }) => {
+          const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+            language: string;
+          };
+          root.language = lang;
+          if (wide) {
+            root.style.setProperty("--sb-font-family", "Verdana, sans-serif");
+            root.style.letterSpacing = "0.08em";
+          }
+        },
+        { lang: language, wide: font.wide },
+      );
+      await page.waitForTimeout(100);
+      for (const temperature of ["19.6", "-10.5", "100.0"]) {
+        const m = await page.evaluate(
+          ({ temp }) => {
+            const tile = window.__tile("attention") as HTMLElement & {
+              home: HomeSnapshot;
+              updateComplete: Promise<unknown>;
+            };
+            const original = tile.home;
+            const area = original.areas.get("bedroom-1") as Area;
+            const entities = new Map(original.entities);
+            const sensor = entities.get("binary_sensor.bedroom_1_window") as Entity;
+            entities.set(sensor.id, {
+              ...sensor,
+              state: {
+                ...(sensor.state as EntityState),
+                value: "unavailable",
+                availability: "unavailable",
+              },
+            });
+            const sensorId = area.temperatureEntityId as string;
+            const thermometer = entities.get(sensorId) as Entity;
+            entities.set(sensorId, {
+              ...thermometer,
+              state: { ...(thermometer.state as EntityState), value: temp },
+            });
+            tile.home = { ...original, entities };
+            return tile.updateComplete.then(() => {
+              const root = tile.shadowRoot as ShadowRoot;
+              const tempEl = root.querySelector(".temp") as Element;
+              const range = document.createRange();
+              range.selectNodeContents(tempEl);
+              const t = range.getBoundingClientRect();
+              const pill = root.querySelector(".state-pill") as HTMLElement;
+              const p = pill.getBoundingClientRect();
+              const result = {
+                word: pill.getAttribute("title"),
+                temperatureText: tempEl.textContent,
+                pillLeft: Math.round(p.left),
+                temperatureRight: Math.round(t.right),
+                overlap:
+                  p.left < t.right && p.right > t.left && p.top < t.bottom && p.bottom > t.top,
+                nameHasWord: (root.querySelector(".main")?.textContent ?? "").includes(
+                  pill.getAttribute("title") ?? "\u0000",
+                ),
+              };
+              tile.home = original;
+              return result;
+            });
+          },
+          { temp: temperature },
+        );
+        const where = `${temperature}: ${JSON.stringify(m)}`;
+        expect(m.word, where).toMatch(/Check sensor|Controleer sensor/);
+        expect(m.temperatureText, where).toContain(
+          temperature.replace(".", language === "nl" ? "," : "."),
+        );
+        expect(m.overlap, `the pill covers the temperature: ${where}`).toBe(false);
+        expect(m.nameHasWord, `the word is in the name of the tile: ${where}`).toBe(true);
+      }
+    });
+  }
+}
 
 test("only the root sets the theme: a tile in a grey root gets the grey card", async ({
   page,

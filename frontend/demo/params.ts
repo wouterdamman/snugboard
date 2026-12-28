@@ -39,3 +39,11 @@ export function parseDemoParams(search: string): DemoParams {
     view: pick(query.get("view"), VIEWS, "tiles"),
   };
 }
+
+/**
+ * The room page of the demo: `?room=<area id>`. The id is data from the address, so it is never
+ * trusted: the page looks it up in the snapshot and shows "not found" for an id it does not know.
+ */
+export function parseRoom(search: string): string | null {
+  return new URLSearchParams(search).get("room");
+}

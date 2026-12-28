@@ -54,10 +54,10 @@ test("lamps, blinds and switches do not", () => {
 });
 
 test("a cover needs it unless it is visibly harmless", () => {
-  for (const device_class of ["door", "garage", "gate", "window", "shutter", "unknown_class", ""]) {
+  for (const device_class of ["door", "garage", "gate", "window", "unknown_class", ""]) {
     assert.equal(check(make("cover.x", { device_class })), true, device_class);
   }
-  for (const device_class of ["awning", "blind", "curtain", "damper", "shade"]) {
+  for (const device_class of ["awning", "blind", "curtain", "damper", "shade", "shutter"]) {
     assert.equal(check(make("cover.x", { device_class })), false, device_class);
   }
   assert.equal(check(make("cover.plain")), true, "no device class");
