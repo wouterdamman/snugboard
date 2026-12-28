@@ -9,11 +9,14 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const HTML = "text/html; charset=utf-8";
 const JS = "text/javascript; charset=utf-8";
+// [file, content type, strict policy]. The panel test page (/) comes without the policy on
+// purpose: Home Assistant sends none (fact F2), so that is the honest test of the panel, and a
+// policy there would hide outside requests from the guard in fixtures.ts.
 const files = new Map([
-  ["/", ["frontend/tests/browser/page.html", HTML]],
-  ["/snugboard-panel.js", ["custom_components/snugboard/frontend/snugboard-panel.js", JS]],
-  ["/demo.html", ["frontend/demo/index.html", HTML]],
-  ["/demo.js", ["dist/demo/demo.js", JS]],
+  ["/", ["frontend/tests/browser/page.html", HTML, false]],
+  ["/snugboard-panel.js", ["custom_components/snugboard/frontend/snugboard-panel.js", JS, false]],
+  ["/demo.html", ["frontend/demo/index.html", HTML, true]],
+  ["/demo.js", ["dist/demo/demo.js", JS, true]],
 ]);
 
 // Strict policy (finding 17): nothing from outside, no inline script, no framing. Inline style
@@ -40,12 +43,12 @@ export function portFrom(env) {
 
 export function startServer(port) {
   const server = createServer(async (req, res) => {
+    const entry = files.get(new URL(req.url ?? "/", "http://localhost").pathname);
     const headers = {
-      "content-security-policy": CSP,
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",
     };
-    const entry = files.get(new URL(req.url ?? "/", "http://localhost").pathname);
+    if (!entry || entry[2]) headers["content-security-policy"] = CSP;
     if (!entry) {
       res.writeHead(404, headers).end("not found");
       return;

@@ -50,6 +50,31 @@ export const test = base.extend<{ outsideRequests: OutsideRequest[] }>({
         socket.close();
       });
 
+      // A page with a Content-Security-Policy makes the browser block an outside request before
+      // context.route can see it. The browser reports that as a securitypolicyviolation event;
+      // an init script in every page and frame passes it on, and it counts as an outside
+      // request. A blocked inline script ("inline", "eval") is not a request and does not count.
+      await context.exposeFunction(
+        "__snugboardPolicyViolation",
+        (blocked: string, directive: string) => {
+          const parsed = parse(blocked);
+          if (!parsed || LOCAL_PROTOCOLS.has(parsed.protocol) || parsed.origin === baseOrigin)
+            return;
+          outside.push({ url: blocked, type: `blocked by policy (${directive})` });
+        },
+      );
+      await context.addInitScript(() => {
+        document.addEventListener(
+          "securitypolicyviolation",
+          (event) => {
+            const report = (window as unknown as Record<string, unknown>)
+              .__snugboardPolicyViolation;
+            if (typeof report === "function") report(event.blockedURI, event.effectiveDirective);
+          },
+          true,
+        );
+      });
+
       await use(outside);
 
       if (outside.length > 0 && !allowed.has(testInfo)) {

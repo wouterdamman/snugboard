@@ -106,3 +106,42 @@ test("the real panel page records nothing", async ({ page, outsideRequests }) =>
   await expect(page.locator("snugboard-panel h1")).toHaveText("Snugboard");
   expect(outsideRequests).toEqual([]);
 });
+
+test("a page with a policy that blocks outside requests is still caught", async ({
+  page,
+  baseURL,
+  outsideRequests,
+}) => {
+  allowOutsideRequests();
+  await page.route(`${baseURL}/__fixture/with-policy.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      headers: {
+        "content-security-policy":
+          "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'",
+      },
+      body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Policy</title></head>
+<body><img src="https://img.invalid.example/pixel.png" alt="">
+<iframe srcdoc="<img src='https://frame.invalid.example/p.png'>"></iframe>
+<script src="/__fixture/local.js"></script></body></html>`,
+    }),
+  );
+  await page.route(`${baseURL}/__fixture/local.js`, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: 'fetch("https://api.invalid.example/ping").catch(() => {});',
+    }),
+  );
+  await page.goto("/__fixture/with-policy.html");
+  await expect
+    .poll(() => outsideRequests.map((request) => request.url).sort())
+    .toEqual(
+      expect.arrayContaining([
+        "https://api.invalid.example/ping",
+        "https://img.invalid.example/pixel.png",
+      ]),
+    );
+  expect(outsideRequests.every((request) => request.type.startsWith("blocked by policy"))).toBe(
+    true,
+  );
+});
