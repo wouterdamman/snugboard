@@ -1,11 +1,18 @@
 # Secret scan config, read by scripts/scan-secrets.mjs. Extends the default gitleaks rules.
-# The only exception is the fixture folder, which holds planted fake secrets for the self-test
-# (scripts/scan-selftest.mjs). Nothing else is ignored here.
+# Two narrow exceptions, nothing else is ignored.
 title = "snugboard secret scan"
 
 [extend]
 useDefault = true
 
-[allowlist]
+# Planted fake secrets for the scan self-test (scripts/scan-selftest.mjs).
+[[allowlists]]
 description = "Planted fake secrets for the scan self-test"
 paths = ['''(^|/)scans/fixtures/''']
+
+# The test harness uses invented passwords for throwaway Home Assistant containers. They all
+# contain "-pass-invented-", which no real secret would. Only that exact shape is allowed.
+[[allowlists]]
+description = "Invented passwords of the disposable container harness"
+regexTarget = "match"
+regexes = ['''-pass-invented-[0-9]''']
