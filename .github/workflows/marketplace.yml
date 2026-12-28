@@ -51,7 +51,10 @@ jobs:
           persist-credentials: false
       - id: changed
         run: scripts/ci-changed.sh --only '^(custom_components/|hacs\.json|README\.md|\.github/workflows/marketplace\.yml)'
-      - if: steps.changed.outputs.run == 'true'
+      # The HACS action refuses a private repository ("can only validate public repositories",
+      # seen on the first run). It runs as soon as the repository is public; until then this job
+      # reports green with the step skipped. That is NOT a passed HACS check.
+      - if: steps.changed.outputs.run == 'true' && !github.event.repository.private
         uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # v0.0.0 main 2026-06-08
         with:
           category: integration
