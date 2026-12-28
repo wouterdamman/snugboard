@@ -1,8 +1,8 @@
 # 0005: Frontend library and bundler
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** a vote
+- **Status:** accepted
+- **Decided by:** a vote of three independent agents
 
 ## Question
 
@@ -52,14 +52,24 @@ Other facts that matter:
 
 | Voter | Angle | Choice | Reason | Strongest argument against |
 |---|---|---|---|---|
-| 1 | Simplicity and upkeep | | | |
-| 2 | Security and failure | | | |
-| 3 | User and existing conventions | | | |
+| 1 | Simplicity and upkeep | Lit, esbuild | Vanilla means owning rendering, escaping and updates for every card. esbuild is one small tool with the smallest Lit bundle | Vanilla has no dependency that can break. esbuild is still 0.x, and Vite has a ready dev server |
+| 2 | Security and failure | Lit, esbuild | Text is escaped by default, so one slip in one card is not a script injection. Half of Vite's package tree and no plugins | Lit puts four third-party packages in every browser. esbuild is a native binary with an install script |
+| 3 | User and existing conventions | Lit, esbuild | Home Assistant's frontend uses the same Lit version, so contributors and agents know it. Users notice no difference between bundlers | Lit's first animation frame was slower at 4x throttling (51 ms, vanilla 32 ms). Home Assistant itself uses rspack and Vite |
 
 ## Result
 
-Open until the vote has been held.
+**Lit 3.3.3 with esbuild 0.28.2**, both 3 to 0.
+
+Conditions:
+
+- Bundle our own pinned Lit, never borrow the copy of Home Assistant.
+- A lint rule bans `unsafeHTML`, `unsafeSVG`, `unsafeStatic`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `eval`.
+- Escaping does not make an address or a style safe: every `href`, `src` or `style` with data from Home Assistant goes through one allowlist helper.
+- Use `static properties`, no decorators.
+- esbuild does not check types and adds no polyfills: a type check and a check on browser APIs run separately (0.4).
+- 0.4 proves that the build works from the frozen lock file with install scripts off.
+- Measure again with a full page of cards on a slowed-down browser (1.10).
 
 ## Reason
 
-Open.
+Names and states from Home Assistant are hostile input, and Lit escapes them by default for a fixed cost of about 5 KB brotli. The best argument of the losing side: vanilla is smaller, has no dependency, and was faster in the throttled measurement.

@@ -1,8 +1,8 @@
 # 0006: Test tools for the frontend
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** a vote
+- **Status:** accepted
+- **Decided by:** a vote of three independent agents
 
 ## Question
 
@@ -31,14 +31,20 @@ Not checked: the full `@playwright/test` runner and an accessibility scanner (ph
 
 | Voter | Angle | Choice | Reason | Strongest argument against |
 |---|---|---|---|---|
-| 1 | Simplicity and upkeep | | | |
-| 2 | Security and failure | | | |
-| 3 | User and existing conventions | | | |
+| 1 | Simplicity and upkeep | 1 | No extra packages, and one clear rule: logic in `node --test`, everything with a page in Playwright | Vitest has richer mocks, watch mode and TypeScript |
+| 2 | Security and failure | 1 | Test tools run next to the source, so fewer packages means fewer ways in. The tests that matter for security need a real browser anyway | Tests that are awkward to write do not get written |
+| 3 | User and existing conventions | 2 | Home Assistant's frontend uses Vitest and Playwright, so contributors know them | 84 more packages, while `node --test` passed the same tests |
 
 ## Result
 
-Open until the vote has been held.
+**Option 1: `node --test` for logic, Playwright for the browser**, 2 to 1.
+
+Conditions, all for 0.4:
+
+- Prove that `node --test` runs our TypeScript, directly or after a build with esbuild. The proof used JavaScript only.
+- Record the package count of `@playwright/test` before adopting that runner. The proof used `playwright-core`.
+- Pin Node, Playwright and the browser version. Keep logic in modules that do not touch the page.
 
 ## Reason
 
-Open.
+The same tests pass without 84 extra packages. The best argument of the losing side: Vitest is what Home Assistant's contributors know, and it handles TypeScript and mocks out of the box.

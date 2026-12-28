@@ -1,8 +1,8 @@
 # 0009: Per-user settings store and the action route for AI agents
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** a vote
+- **Status:** accepted
+- **Decided by:** a vote of three independent agents
 
 ## Question
 
@@ -17,7 +17,7 @@ Proofs on Home Assistant 2026.11.0 and 2026.12.3, both green, rerun by the lead 
 - Actions `snugboard.validate_settings` and `snugboard.save_settings` use the caller's own Home Assistant access. The code contains no token handling (AST check of the integration, and none of four token values appears in the container log). Invalid input returns `<path>: <reason>` lines (REST 400, WebSocket `service_validation_error`).
 - Home Assistant's own admin helper for services lets a call without a user id through (`if call.context.user_id:`, `helpers/service.py`). Snugboard therefore checks the administrator itself. An automation without a user, calling `save_settings` for the user layer, was refused.
 
-Not tested: ban behaviour after repeated 401s on the REST route, a script started by a user, an administrator-less automation on the house layer (covered by code, not run), reload of the actions.
+Not tested: ban behaviour after repeated 401s on the REST route, a script started by a user, reload of the actions.
 
 ## Options (for the open point: a call without a user id)
 
@@ -31,14 +31,27 @@ Not tested: ban behaviour after repeated 401s on the REST route, a script starte
 
 | Voter | Angle | Choice | Reason | Strongest argument against |
 |---|---|---|---|---|
-| 1 | Simplicity and upkeep | | | |
-| 2 | Security and failure | | | |
-| 3 | User and existing conventions | | | |
+| 1 | Simplicity and upkeep | 1 | One rule without exceptions, already built and proven | Automations cannot change Snugboard settings |
+| 2 | Security and failure | 1 | It fails closed. Home Assistant's own helper lets a call without a user through | People may store an administrator token in a script instead |
+| 3 | User and existing conventions | 1 | An agent with its own access has a user, so the intended route works. Allowing it later breaks nobody | Changing the house theme at sunset is a reasonable wish that this blocks |
 
 ## Result
 
-Open until the vote has been held. The rest of this decision (own store, user from the connection, house layer checked in the integration, actions through Home Assistant's own access) follows the plan review and the proofs.
+**Option 1: a call without a user is refused for both layers**, 3 to 0. All three said that option 2 breaks the hard requirement: the write is not traceable and not limited to administrators.
+
+Proven after the vote by the phase owner on 2026.11.0 and 2026.12.3 (`proof/0.1.4/no_user_house.py`): an automation without a user tried to write the house layer every minute. It was refused each time, and the house layer stayed as the administrator had set it.
+
+The rest is accepted as proven: our own store, the user from the connection, the house layer checked in the integration, and actions through the caller's own access.
+
+Conditions for phase 2.1, and input for the threat model (0.3):
+
+- The refusal says why, and what to do instead.
+- Check that the user exists and is active, for the user layer too. The proof only checks that there is a user id.
+- Test a script started by an administrator and by a normal user. It is not known which user such a call carries.
+- Log the user id and the layer of each house write, without the settings.
+- Set a limit on the size and depth of `settings`. Every user can write to the store.
+- Decide whether `validate_settings` may run without a user. It stores nothing.
 
 ## Reason
 
-Open.
+Refusing is safe and can be relaxed later, the reverse would break people. The best argument of the losing side: automations that change a theme are a reasonable wish. A narrow action could serve that later.

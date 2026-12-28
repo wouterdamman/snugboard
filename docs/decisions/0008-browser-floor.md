@@ -1,8 +1,8 @@
 # 0008: Lowest supported browsers
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** a vote
+- **Status:** accepted
+- **Decided by:** a vote of three independent agents
 
 ## Question
 
@@ -48,16 +48,30 @@ Only the size difference was measured. The size argument is weak either way: the
 
 ## Votes
 
+The first round (2 to 1 for option 2) does not count. The text then said that no source was found about old wall tablets, which was wrong. All three voted again on the corrected text, without seeing each other's votes.
+
 | Voter | Angle | Choice | Reason | Strongest argument against |
 |---|---|---|---|---|
-| 1 | Simplicity and upkeep | | | |
-| 2 | Security and failure | | | |
-| 3 | User and existing conventions | | | |
+| 1 | Simplicity and upkeep | 2 | Option 1 limits every card for years, and mistakes do not show in the browser that agents test with | Option 2 drops named devices that Home Assistant supports on purpose |
+| 2 | Security and failure | 1 (was 2) | Under option 2 such a tablet loses the whole panel. The known gaps of option 1 can be fixed in shared styles | Newer features can fail silently, and nobody has run a real old browser |
+| 3 | User and existing conventions | 1 | Someone whose tablet runs Home Assistant expects this dashboard to work there too | No numbers of users, and the tablets may be too slow anyway |
 
 ## Result
 
-Open until the vote has been held.
+**Option 1: Home Assistant's legacy floor**, 2 to 1. Chrome and Android WebView 67, Edge 79, Firefox 98, Safari and iOS 15.4, Samsung Internet 9.
+
+It is a **target, not a claim**, until a real browser near Chrome 67 to 70 and Safari 15.4 has been tested.
+
+Conditions:
+
+- Focus: one shared style with a plain `:focus` ring that only `:focus:not(:focus-visible)` removes. Never put `:focus-visible` in a list with other selectors. Without a proven fallback this option fails WCAG 2.2 AA.
+- Motion: animate only inside `@media (prefers-reduced-motion: no-preference)`, because Chrome below 74 does not know the setting.
+- Spacing: grid `gap` or margins instead of flex `gap`. Tap targets stay large enough.
+- CI checks CSS and browser APIs against this floor (0.4). esbuild cannot target Samsung Internet, so that needs its own check.
+- Below the floor, or when the bundle does not load: a readable message from a small loader in old syntax, never an empty page.
+- Old browsers may lose blur or animation, never controls, readable text or focus.
+- If a real test shows a problem that shared styles cannot fix, vote again. Option 2 is the fallback.
 
 ## Reason
 
-Open.
+Old wall tablets are a target of the plan, and Home Assistant keeps this floor for the same devices. The best argument of the losing side: it restricts every card for years, and nobody has shown a working test on such a browser yet.

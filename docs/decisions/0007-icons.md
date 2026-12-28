@@ -1,8 +1,8 @@
 # 0007: Icons
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** a vote
+- **Status:** accepted
+- **Decided by:** a vote of three independent agents
 
 ## Question
 
@@ -42,16 +42,36 @@ Home Assistant's own icon names (`mdi:lightbulb`) come from users' entities; the
 
 ## Votes
 
+**Source of the icons**
+
 | Voter | Angle | Choice | Reason | Strongest argument against |
 |---|---|---|---|---|
-| 1 | Simplicity and upkeep | | | |
-| 2 | Security and failure | | | |
-| 3 | User and existing conventions | | | |
+| 1 | Simplicity and upkeep | 4 | One license, recorded once. With `@mdi/js` every new icon needs research | Icons look slightly different from the rest of Home Assistant |
+| 2 | Security and failure | 4 | An author field is not a license. One record covers the whole set | A wrong mapping can put a misleading icon on a lock or alarm |
+| 3 | User and existing conventions | 4 | Meets the hard requirement, and the coverage of home icons looks good | Home Assistant uses `mdi:` names everywhere, so we maintain a mapping |
+
+**A name that is not in our set**
+
+| Voter | Angle | Choice | Reason | Strongest argument against |
+|---|---|---|---|---|
+| 1 | Simplicity and upkeep | A | B needs A as its fallback, so it is purely extra code on an undocumented element | A user who chose an icon sees it ignored |
+| 2 | Security and failure | A | `ha-icon` can change in any update and fails silently | The same, it can look like a bug |
+| 3 | User and existing conventions | B | People expect to see the icon they chose | Undocumented, and the demo house never shows this path |
 
 ## Result
 
-Open until the vote has been held.
+**Option 4: Google's Material icons**, 3 to 0. **A: always our own icon for the type**, 2 to 1.
+
+Use the **Material Symbols** set. The phase owner compared 48 names for the types and rooms of phase 1 with Google's lists: Material Symbols has all 48, the older Material Icons misses 10, for example smoke, CO, vacuum and motion. Only names were compared, not how they look.
+
+Conditions:
+
+- Copy only the paths we use from one pinned commit, with the license text and a source list that CI checks.
+- A gap is filled with our own drawing, recorded as project code.
+- One lookup function that only accepts names in our own list, so that B can be added later without touching the cards.
+- The limitation is documented. Phase 2.5 can offer a choice from our own set.
+- Locks, garage doors and alarms always have text next to the icon.
 
 ## Reason
 
-Open.
+One license for the whole set meets the hard requirement without research per icon. The best argument of the losing side: people who chose an icon in Home Assistant expect to see it, and `ha-icon` does work inside the panel today.
