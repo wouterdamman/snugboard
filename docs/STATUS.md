@@ -15,9 +15,9 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 
 ## Running
 
-- 0.3 Threat model: written and attacked by an independent reviewer. The findings are being processed.
+- 0.3 Threat model: done ([threat model](security/threat-model.md)). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
 - 0.4 Pipeline: the frontend toolchain, the accessibility scan and the block on outside requests are on main. The backend, the first workflow and a check on the browser floor are next.
-- 0.5 Demo house: the `HomeSource` contract, the fake source, the default house and the four networks are on main. A repair of the lock rule comes first, then the other houses.
+- 0.5 Demo house: the `HomeSource` contract, the fake source, the default house, the four networks and the repaired lock rule are on main. The other houses are next.
 - 0.6 Design system: colours, sizes, motion and icons are on main. The states, the guide and the sample tile are next.
 
 ## Blocked
@@ -28,7 +28,8 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 
 The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Choices made as a placeholder, for Wouter to confirm or change:
 
-- **Roller shutters** ask for a confirmation, like a garage door. To undo: remove `shutter` from the list in `frontend/src/home/deliberate.ts`.
+- **Roller shutters** ask for a confirmation, like a garage door. To undo: add `shutter` to `HARMLESS_COVER_CLASSES` in `frontend/src/home/deliberate.ts`.
+- **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
 Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
 
