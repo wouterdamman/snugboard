@@ -12,8 +12,8 @@ import { build } from "esbuild";
 import {
   checkPackages,
   jsPackageInfo,
-  shippedProblems,
   pyPackageInfo,
+  shippedProblems,
   summariseCounts,
 } from "./check-licenses-lib.mjs";
 
