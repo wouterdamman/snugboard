@@ -25,3 +25,35 @@ export function repoFiles(cwd) {
 
 export const unitFiles = (files) => files.filter((f) => UNIT_RE.test(f)).sort();
 export const browserFiles = (files) => files.filter((f) => BROWSER_RE.test(f)).sort();
+
+const BROWSER_DIR = "frontend/tests/browser/";
+const FIXTURES = `${BROWSER_DIR}fixtures.ts`;
+const ALLOW_USERS = new Set([FIXTURES, `${BROWSER_DIR}outside-calls.spec.ts`]);
+
+/**
+ * Browser specs must take `test` from ./fixtures.ts, which carries the guard against outside
+ * requests. Returns one message per file that could bypass it:
+ * - any use of "@playwright/test" in a spec other than a type-only import;
+ * - any use of allowOutsideRequests outside fixtures.ts and outside-calls.spec.ts.
+ * `read(path)` returns the text of a file.
+ */
+export function findGuardBypasses(files, read) {
+  const problems = [];
+  for (const file of files) {
+    if (!file.startsWith(BROWSER_DIR) || !/\.ts$/.test(file)) continue;
+    const text = read(file);
+    if (BROWSER_RE.test(file)) {
+      for (const [index, line] of text.split("\n").entries()) {
+        if (line.includes("@playwright/test") && !/^\s*import\s+type\b/.test(line)) {
+          problems.push(
+            `${file}:${index + 1} uses @playwright/test directly. Import test and expect from ./fixtures.ts, so the outside-request guard runs. Only "import type" is allowed`,
+          );
+        }
+      }
+    }
+    if (!ALLOW_USERS.has(file) && text.includes("allowOutsideRequests")) {
+      problems.push(`${file} uses allowOutsideRequests, which only outside-calls.spec.ts may use`);
+    }
+  }
+  return problems;
+}
