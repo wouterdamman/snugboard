@@ -1,7 +1,6 @@
 # Scripts
 
 Checks and build helpers for the Snugboard repository.
-Filled in by a later phase of docs/phases/.
 
 ## Private data check
 
@@ -39,10 +38,11 @@ are ignored.
   line with invalid UTF-8 is still checked on its valid parts. The same goes for
   staged file names and commit messages.
 - Staged content is read with `git show :<path>` (the index, not the working tree).
-  Only Added, Copied, Renamed and Type-changed paths are checked.
+  Added, copied, modified, renamed and type-changed paths are checked, deleted paths
+  are not.
 
 **Paths under `docs/private/`.** Any staged path under `docs/private/` (added,
-copied, renamed or type-changed; a force-added file counts) blocks the commit with
+copied, modified, renamed or type-changed; a force-added file counts) blocks the commit with
 exit 1. This does not need the list: it works when no list exists, and also with
 `--require`. The output is `file #<n>` only, never the path.
 
