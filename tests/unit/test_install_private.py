@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -840,7 +840,7 @@ def test_a_malformed_checksum_argument_is_refused(
 def test_the_checksum_argument_is_required(cfg: Path, pkgs: dict[str, Pkg]) -> None:
     with pytest.raises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
         mod.main(["install", str(pkgs["1.0.0"].path), "--config", str(cfg)])
-    assert raised.value.code == 2  # argparse: a missing argument
+    assert raised.value.code == 1  # wrong usage is a refusal; 2 means half done
 
 
 def test_a_sha256_file_next_to_the_zip_is_not_proof(
@@ -920,7 +920,7 @@ def test_a_missing_config_folder_is_refused(tmp_path: Path, pkgs: dict[str, Pkg]
 def test_the_config_folder_argument_is_required(pkgs: dict[str, Pkg]) -> None:
     with pytest.raises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
         mod.main(["install", str(pkgs["1.0.0"].path), "--sha256", pkgs["1.0.0"].sha])
-    assert raised.value.code == 2
+    assert raised.value.code == 1
 
 
 @pytest.mark.parametrize(
@@ -1448,3 +1448,158 @@ def test_the_version_string_in_messages_cannot_carry_control_characters() -> Non
     assert mod.SAFE_VERSION.match("1.0.0")
     assert not mod.SAFE_VERSION.match("1.0\x1b[31m")
     assert not mod.SAFE_VERSION.match("1.0\n")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["frobnicate"],
+        ["install"],
+        ["install", "x.zip", "--config", "c"],  # no checksum
+        ["rollback"],  # no config folder
+        ["remove", "--config"],
+        ["status", "--config", "c", "--nonsense"],
+    ],
+)
+def test_wrong_usage_exits_1_not_2(argv: list[str]) -> None:
+    err = io.StringIO()
+    with pytest.raises(SystemExit) as raised, contextlib.redirect_stderr(err):
+        mod.main(argv)
+    assert raised.value.code == 1
+    assert "refused, nothing was changed" in err.getvalue()
+
+
+def test_help_still_exits_0() -> None:
+    with pytest.raises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
+        mod.main(["install", "--help"])
+    assert raised.value.code == 0
+
+
+def writable_dirs_matter() -> bool:
+    return os.geteuid() != 0
+
+
+@contextlib.contextmanager
+def read_only(path: Path) -> Iterator[None]:
+    path.chmod(0o555)
+    try:
+        yield
+    finally:
+        path.chmod(0o755)
+
+
+def argv_for(command: str, pkg: Pkg, cfg: Path) -> list[str]:
+    if command == "install":
+        return ["install", str(pkg.path), "--config", str(cfg), "--sha256", pkg.sha]
+    return [command, "--config", str(cfg)]
+
+
+def assert_clean_failure(result: Result, before: Snapshot, cfg: Path) -> None:
+    assert "Traceback" not in result.err
+    assert len(result.err.strip().splitlines()) == 1, result.err
+    assert result.code in (1, 2), result.text
+    if result.code == 1:
+        assert "nothing was changed" in result.err
+        assert snap(cfg) == before
+    else:
+        assert "run the same command again" in result.err
+
+
+@pytest.mark.skipif(not writable_dirs_matter(), reason="root may write everywhere")
+@pytest.mark.parametrize("command", ["install", "remove"])
+def test_a_config_folder_that_cannot_be_written_gives_a_message(
+    command: str, tmp_path: Path, pkgs: dict[str, Pkg]
+) -> None:
+    cfg = make_config(tmp_path)
+    if command == "remove":
+        folder = cfg / "custom_components" / "snugboard"
+        folder.mkdir()
+        (folder / "__init__.py").write_text("# by hand\n")
+    before = snap(cfg)
+    argv = argv_for(command, pkgs["1.0.0"], cfg)
+    if command == "remove":
+        argv.append("--discard-changes")
+    with read_only(cfg):
+        result = run(*argv)
+    assert_clean_failure(result, before, cfg)
+    assert "Permission denied" in result.err
+
+
+@pytest.mark.skipif(not writable_dirs_matter(), reason="root may write everywhere")
+@pytest.mark.parametrize("command", ["install", "rollback", "remove"])
+def test_an_install_folder_that_cannot_be_written_gives_a_message(
+    command: str, two_versions: Path, pkgs: dict[str, Pkg]
+) -> None:
+    before = snap(two_versions)
+    argv = argv_for(command, pkgs["1.1.0"], two_versions)
+    with read_only(two_versions / "snugboard-install"):
+        result = run(*argv)
+    assert_clean_failure(result, before, two_versions)
+    assert result.code == 1  # nothing was done before the failure
+    # Once the permissions are back, the same command works.
+    assert run(*argv).code == 0
+
+
+@pytest.mark.skipif(not writable_dirs_matter(), reason="root may write everywhere")
+@pytest.mark.parametrize("command", ["rollback", "remove"])
+def test_a_custom_components_folder_that_cannot_be_written_gives_a_message(
+    command: str, two_versions: Path, pkgs: dict[str, Pkg]
+) -> None:
+    before = snap(two_versions)
+    argv = argv_for(command, pkgs["1.1.0"], two_versions)
+    with read_only(two_versions / "custom_components"):
+        result = run(*argv)
+    assert_clean_failure(result, before, two_versions)
+    assert run(*argv).code == 0
+
+
+@pytest.mark.parametrize("where", ["create the folder", "open the lock"])
+@pytest.mark.parametrize("command", ["install", "remove"])
+def test_a_full_disk_while_taking_the_lock_gives_a_message(
+    command: str, where: str, tmp_path: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = make_config(tmp_path)
+    if command == "remove":
+        folder = cfg / "custom_components" / "snugboard"
+        folder.mkdir()
+        (folder / "__init__.py").write_text("# by hand\n")
+    before = snap(cfg)
+    real_open = os.open
+
+    def full_open(path: Any, flags: int, *rest: Any) -> int:
+        if str(path).endswith("/lock") and flags & os.O_CREAT:
+            raise OSError(28, "No space left on device", str(path))
+        return real_open(path, flags, *rest)
+
+    def full_mkdir(path: str) -> None:
+        raise OSError(28, "No space left on device", path)
+
+    if where == "create the folder":
+        monkeypatch.setattr(mod, "make_dir", full_mkdir)
+    else:
+        monkeypatch.setattr(os, "open", full_open)
+    argv = argv_for(command, pkgs["1.0.0"], cfg)
+    if command == "remove":
+        argv.append("--discard-changes")
+    result = run(*argv)
+    monkeypatch.undo()
+    assert_clean_failure(result, before, cfg)
+    assert "No space left" in result.err
+
+
+def test_a_full_disk_in_the_middle_of_the_swap_puts_everything_back(
+    two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = snap(two_versions)
+    real = mod.write_file_fsync
+
+    def full(path: str, data: bytes) -> None:
+        if path.endswith("journal.json.tmp"):
+            raise OSError(28, "No space left on device", path)
+        real(path, data)
+
+    monkeypatch.setattr(mod, "write_file_fsync", full)
+    for command in ("install", "rollback", "remove"):
+        result = run(*argv_for(command, pkgs["1.1.0"], two_versions))
+        assert_clean_failure(result, before, two_versions)

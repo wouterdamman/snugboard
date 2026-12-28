@@ -1182,8 +1182,16 @@ def _on_signal(signum, _frame):
     raise Interrupted("stopped by signal %d" % signum)
 
 
+class Parser(argparse.ArgumentParser):
+    """Wrong usage exits 1 (refused), because exit 2 means "half done" for this script."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, "%s: refused, nothing was changed: %s\n" % (NAME, message))
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="install-private.py",
         description="Install Snugboard into a Home Assistant config folder, keep one previous "
         "version, and put it back. Exit 0 ok, 1 refused (nothing changed), 2 half done (read "
@@ -1237,6 +1245,25 @@ def main(argv=None):
     except HalfDone as err:
         print("%s: HALF DONE: %s" % (NAME, err), file=sys.stderr)
         return 2
+    except OSError as err:
+        # A disk or permission problem that no command handled. Say whether anything is half done.
+        where = " (%s)" % err.filename if err.filename else ""
+        journal = os.path.join(os.path.abspath(args.config), "snugboard-install", "journal.json")
+        if os.path.lexists(journal):
+            print(
+                "%s: HALF DONE: %s%s. An earlier step is recorded in snugboard-install/journal.json. "
+                "Fix the problem (free space, permissions), then run the same command again; it "
+                "puts everything back or finishes." % (NAME, err.strerror or err, where),
+                file=sys.stderr,
+            )
+            return 2
+        print(
+            "%s: refused, nothing was changed: %s%s. Check that you may write in the config "
+            "folder (run the script as the user that owns it) and that the disk is not full, "
+            "then try again." % (NAME, err.strerror or err, where),
+            file=sys.stderr,
+        )
+        return 1
     except Interrupted as err:
         print(
             "%s: HALF DONE: %s. Run the same command again; it puts everything back or "
