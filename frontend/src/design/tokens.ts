@@ -80,7 +80,10 @@ function rules(
   bgs: readonly ColorToken[],
   kind: ContrastKind,
 ): ContrastRule[] {
-  return fgs.flatMap((fg) => bgs.map((bg) => ({ fg, bg, kind })));
+  // No flatMap: it needs Chrome 69, and this runs when the module loads (decision 0008).
+  const out: ContrastRule[] = [];
+  for (const fg of fgs) for (const bg of bgs) out.push({ fg, bg, kind });
+  return out;
 }
 
 export const CONTRAST_RULES: readonly ContrastRule[] = [
