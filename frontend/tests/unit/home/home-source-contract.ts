@@ -414,9 +414,19 @@ export function defineHomeSourceContract(
   tt("a garage door, an alarm panel and a scene with a lock need a confirmation too", async (h) => {
     const c = collect(h.source);
     await h.settle();
+    const stateOf = (id: string) => c.last().entities.get(id)?.state?.value;
+    // The service depends on the state, so that the call always changes something.
     const cases = [
-      { id: h.targets.garage, service: "open_cover", changes: true },
-      { id: h.targets.alarm, service: "alarm_arm_home", changes: true },
+      {
+        id: h.targets.garage,
+        service: stateOf(h.targets.garage) === "open" ? "close_cover" : "open_cover",
+        changes: true,
+      },
+      {
+        id: h.targets.alarm,
+        service: stateOf(h.targets.alarm) === "armed_home" ? "alarm_disarm" : "alarm_arm_home",
+        changes: true,
+      },
       { id: h.targets.scene, service: "turn_on", changes: false },
     ];
     for (const { id, service, changes } of cases) {
