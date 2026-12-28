@@ -1,9 +1,11 @@
 // Guard: fails when a test file exists that no runner picks up, or a runner has no tests.
 // Unit tests: frontend/tests/unit/**/*.test.ts. Browser tests: frontend/tests/browser/**/*.spec.ts.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   BROWSER_RE,
   browserFiles,
+  findGuardBypasses,
   LOOKS_LIKE_TEST_RE,
   repoFiles,
   UNIT_RE,
@@ -22,6 +24,10 @@ for (const file of files) {
     );
     failed += 1;
   }
+}
+for (const problem of findGuardBypasses(files, (file) => readFileSync(root + file, "utf8"))) {
+  console.error(`check-tests: ${problem}`);
+  failed += 1;
 }
 for (const [name, list] of [
   ["unit", unitFiles(files)],

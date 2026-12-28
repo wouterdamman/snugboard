@@ -9,7 +9,9 @@ export default defineConfig({
   timeout: 30_000,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: "http://127.0.0.1:4173" },
+  // A service worker can answer requests without context.route seeing them. Playwright
+  // recommends "block" when requests are intercepted.
+  use: { baseURL: "http://127.0.0.1:4173", serviceWorkers: "block" },
   webServer: {
     command: "node scripts/serve.mjs",
     cwd: "../../..",
