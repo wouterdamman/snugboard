@@ -1,0 +1,81 @@
+"""The Snugboard integration: a custom dashboard panel for Home Assistant."""
+
+from __future__ import annotations
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+
+from .const import (
+    DOMAIN,
+    FRONTEND_DIR,
+    MODULE_URL,
+    PANEL_ICON,
+    PANEL_TITLE,
+    PANEL_URL_PATH,
+    PANEL_WEBCOMPONENT,
+    STATIC_URL_PATH,
+)
+from .services import async_register_services, async_remove_services
+from .store import SettingsStore
+from .websocket_api import STORE_KEY, async_register_commands
+
+# hass.data key: static paths cannot be unregistered, so they are added once
+# per Home Assistant run and survive reloads of the entry.
+_STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+# hass.data key: websocket commands are registered once per Home Assistant run.
+_COMMANDS_REGISTERED = f"{DOMAIN}_commands_registered"
+# hass.data key: the actions are registered while the entry is set up.
+_SERVICES_REGISTERED = f"{DOMAIN}_services_registered"
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Serve the frontend files, register the Snugboard panel and the settings API."""
+    data = hass.data.setdefault(DOMAIN, {})
+    if not data.get(_STATIC_REGISTERED):
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL_PATH, str(FRONTEND_DIR), False)]
+        )
+        data[_STATIC_REGISTERED] = True
+
+    # Every setup loads the settings from disk, so a reload keeps what was saved.
+    store = SettingsStore(hass)
+    await store.async_load()
+    data[STORE_KEY] = store
+
+    if not data.get(_COMMANDS_REGISTERED):
+        async_register_commands(hass)
+        data[_COMMANDS_REGISTERED] = True
+
+    if not data.get(_SERVICES_REGISTERED):
+        async_register_services(hass)
+        data[_SERVICES_REGISTERED] = True
+
+    # A panel left behind by an earlier run would make registration fail.
+    if frontend.async_panel_exists(hass, PANEL_URL_PATH):
+        frontend.async_remove_panel(hass, PANEL_URL_PATH)
+
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_WEBCOMPONENT,
+        module_url=MODULE_URL,
+        sidebar_title=PANEL_TITLE,
+        sidebar_icon=PANEL_ICON,
+        require_admin=False,
+        handle_safe_area=True,
+    )
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Remove the panel and the actions so a reload does not register them twice."""
+    frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    data = hass.data.get(DOMAIN, {})
+    if data.pop(_SERVICES_REGISTERED, False):
+        async_remove_services(hass)
+    store = data.pop(STORE_KEY, None)
+    if store is not None:
+        store.async_close()
+    return True
