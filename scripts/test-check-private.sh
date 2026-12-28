@@ -1,6 +1,6 @@
 #!/bin/bash
 # test-check-private.sh: tests for check-private.sh, the git hooks and install-hooks.sh.
-# Uses an invented blocklist term ('zorblax-test') in temporary repositories only.
+# Uses invented blocklist terms ('zorblax-test', 'zorbleton', 'Zorbléton') in temporary repositories only.
 # Run with: /bin/bash scripts/test-check-private.sh
 set -u
 
@@ -66,6 +66,7 @@ mkrepo() {
   printf 'docs/private/\n' > "$r/.gitignore"
   mkdir -p "$r/scripts/hooks"
   cp "$SRC" "$r/scripts/check-private.sh"
+  cp "$HERE/check_private.py" "$r/scripts/check_private.py"
   cp "$HOOKS_SRC/pre-commit" "$HOOKS_SRC/commit-msg" "$r/scripts/hooks/"
   cp "$INSTALL" "$r/scripts/install-hooks.sh"
   if [ "${2:-}" != "nolist" ]; then
@@ -217,6 +218,124 @@ printf 'has %s\n' "$WORD" > "$T/w-wt/wt.txt"; git -C "$T/w-wt" add wt.txt
 out=$(cd "$T/w-wt" && bash "$T/w-wt/scripts/check-private.sh" staged 2>&1); rc=$?
 expect_rc "worktree still blocks via the main checkout's list" 1 "$rc"
 expect_has "worktree hit prints path:line" "$out" "BLOCKED content hit at wt.txt:1"
+
+echo "== check-private.sh: word boundaries (underscore, digits, non-ASCII)"
+
+# Second invented list: one ASCII term and one accented term.
+ZL="$T/list-zorbleton.txt"
+printf 'zorbleton\nZorbléton\n' > "$ZL"
+
+CASE_N=0
+# new_case: a fresh temp repo for one case; sets $r
+new_case() {
+  CASE_N=$((CASE_N + 1))
+  r="$T/case-$CASE_N"
+  mkrepo "$r"
+}
+
+# zb_case TEXT: stage TEXT as one line of f.txt; sets $out and $rc
+zb_case() {
+  new_case
+  printf '%s\n' "$1" > "$r/f.txt"; git -C "$r" add f.txt
+  out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" staged 2>&1); rc=$?
+}
+
+zb_case 'light.zorbleton_lamp'
+expect_rc "underscore is a boundary: light.zorbleton_lamp is a hit" 1 "$rc"
+zb_case 'sensor.zorbleton_temp'
+expect_rc "underscore is a boundary: sensor.zorbleton_temp is a hit" 1 "$rc"
+zb_case 'a_zorbleton_b'
+expect_rc "underscore on both sides: a_zorbleton_b is a hit" 1 "$rc"
+zb_case 'zorbleton-1'
+expect_rc "digit-free hyphen neighbour: zorbleton-1 is a hit" 1 "$rc"
+zb_case 'xzorbleton'
+expect_rc "letter before the term: xzorbleton is not a hit" 0 "$rc"
+zb_case 'zorbletons'
+expect_rc "letter after the term: zorbletons is not a hit" 0 "$rc"
+zb_case 'zorbleton2'
+expect_rc "digit after the term: zorbleton2 is not a hit" 0 "$rc"
+zb_case 'ZORBLETON'
+expect_rc "ASCII matching stays case-insensitive" 1 "$rc"
+zb_case 'zorbléton'
+expect_rc "non-ASCII term: lower case is a hit" 1 "$rc"
+zb_case 'ZORBLÉTON'
+expect_rc "non-ASCII term: upper case is a hit (case-insensitive)" 1 "$rc"
+zb_case 'xZORBLÉTON'
+expect_rc "non-ASCII term: letter before the term is not a hit" 0 "$rc"
+
+echo "== check-private.sh: invalid UTF-8 bytes"
+
+new_case
+printf '\377\376 bad zorbleton\n' > "$r/bytes.txt"; git -C "$r" add bytes.txt
+out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" staged 2>&1); rc=$?
+expect_rc "invalid UTF-8 line with a term is a hit" 1 "$rc"
+expect_has "invalid UTF-8 hit prints path:line" "$out" "BLOCKED content hit at bytes.txt:1"
+expect_lacks "invalid UTF-8 hit does not print the term" "$out" "zorbleton"
+
+new_case
+printf '\377\376 clean line\n' > "$r/bytes2.txt"; git -C "$r" add bytes2.txt
+out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" staged 2>&1); rc=$?
+expect_rc "invalid UTF-8 line without a term passes" 0 "$rc"
+
+new_case
+BN=$(printf 'n\377 zorbleton.md')
+# macOS (APFS) refuses to create such a file, so the name goes into the index directly.
+SHA=$(printf 'clean\n' | git -C "$r" hash-object -w --stdin)
+git -C "$r" update-index --add --cacheinfo "100644,$SHA,$BN"
+out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" staged 2>&1); rc=$?
+expect_rc "file name with invalid UTF-8 and a term is a hit" 1 "$rc"
+expect_has "invalid UTF-8 file name hit prints index" "$out" "BLOCKED file name hit in staged file #1"
+
+new_case
+msg="$T/msg-bytes"; printf 'feat: bad \377\376 zorbleton\n' > "$msg"
+out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" message "$msg" 2>&1); rc=$?
+expect_rc "commit message with invalid UTF-8 and a term is a hit" 1 "$rc"
+expect_has "invalid UTF-8 message hit prints line" "$out" "BLOCKED commit message line 1"
+
+echo "== check-private.sh: unreadable input fails closed"
+
+new_case
+git -C "$r" update-index --add --cacheinfo 100644,0123456789abcdef0123456789abcdef01234567,ghost.txt
+out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" staged 2>&1); rc=$?
+expect_rc "staged blob that cannot be read exits 2" 2 "$rc"
+expect_lacks "unreadable staged blob prints no file name" "$out" "ghost.txt"
+
+if [ "$(id -u)" = "0" ]; then
+  pass "unreadable commit message exits 2 (skipped: running as root)"
+else
+  new_case
+  msg="$T/msg-unreadable"; printf 'feat: fine\n' > "$msg"; chmod 000 "$msg"
+  out=$(cd "$r" && SNUGBOARD_BLOCKLIST="$ZL" bash "$SRC" message "$msg" 2>&1); rc=$?
+  expect_rc "unreadable commit message exits 2" 2 "$rc"
+  chmod 644 "$msg"
+fi
+
+echo "== check-private.sh: docs/private/ paths are blocked"
+
+new_case
+mkdir -p "$r/docs/private"; printf 'plain\n' > "$r/docs/private/x.txt"
+git -C "$r" add -f docs/private/x.txt
+out=$(staged_run "$r"); rc=$?
+expect_rc "force-added docs/private file blocks" 1 "$rc"
+expect_has "docs/private block prints file #n" "$out" "file #1"
+expect_lacks "docs/private block does not print the name" "$out" "x.txt"
+
+CASE_N=$((CASE_N + 1)); r="$T/case-$CASE_N"; mkrepo "$r" nolist
+mkdir -p "$r/docs/private"; printf 'plain\n' > "$r/docs/private/x.txt"
+git -C "$r" add -f docs/private/x.txt
+out=$(cd "$r" && bash "$SRC" staged 2>&1); rc=$?
+expect_rc "docs/private block applies even when no list exists (would skip)" 1 "$rc"
+out=$(cd "$r" && bash "$SRC" staged --require 2>&1); rc=$?
+expect_rc "docs/private block applies with --require and no list" 1 "$rc"
+
+new_case
+mkdir -p "$r/docs/private"; printf 'plain\n' > "$r/docs/private/t.txt"
+git -C "$r" add -f docs/private/t.txt; git -C "$r" commit -q -m "chore: private"
+rm "$r/docs/private/t.txt"; ln -s /nonexistent "$r/docs/private/t.txt"
+git -C "$r" add -f docs/private/t.txt
+out=$(staged_run "$r"); rc=$?
+expect_rc "type change under docs/private/ blocks" 1 "$rc"
+expect_lacks "type change block does not print the name" "$out" "t.txt"
 
 echo "== install-hooks.sh"
 
