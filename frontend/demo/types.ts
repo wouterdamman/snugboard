@@ -1,0 +1,59 @@
+// Contract of the demo house, see docs/contracts/0.1-interfaces.md section 3.
+// Types only.
+import type {
+  Area,
+  Device,
+  Entity,
+  Floor,
+  HistoryRequest,
+  HistoryResult,
+} from "../src/home/types.ts";
+
+export type DemoHouseId = "default" | "small" | "empty" | "huge" | "hostile";
+
+/**
+ * How the fake connection behaves.
+ * - normal: connected within 100 ms, actions and history answer within 100 ms.
+ * - slow: the first data arrives after 3 s (freshness "loading" until then),
+ *   an action takes 1.5 s, history takes 2 s.
+ * - offline: never connects. Connection "offline", freshness "loading", every
+ *   call and every history request rejects with "not_connected".
+ * - dropping: connected, then drops after 8 s of live data: "reconnecting"
+ *   for 5 s (freshness "stale"), then live again for 20 s, and so on.
+ * The numbers are the contract of 0.5.5. A test uses a `Clock` and never waits.
+ */
+export type DemoNetwork = "normal" | "slow" | "offline" | "dropping";
+
+export type DemoTheme = "black" | "grey" | "white" | "pastel";
+export type DemoLanguage = "en" | "nl";
+
+/** The address: `?house=huge&network=slow&theme=black&lang=nl`. */
+export interface DemoParams {
+  readonly house: DemoHouseId;
+  readonly network: DemoNetwork;
+  readonly theme: DemoTheme;
+  readonly lang: DemoLanguage;
+}
+
+/**
+ * An invented house. The same `id` and `seed` always give the same house.
+ * Entities carry their first state. `history` answers from the same seed and
+ * is a pure function of the request and `now`, so the same request gives the
+ * same answer.
+ */
+export interface DemoHouse {
+  readonly id: DemoHouseId;
+  readonly seed: number;
+  readonly floors: readonly Floor[];
+  readonly areas: readonly Area[];
+  readonly devices: readonly Device[];
+  readonly entities: readonly Entity[];
+  history(request: HistoryRequest, now: number): HistoryResult;
+}
+
+/** Time for the demo source, so that tests can control it. */
+export interface Clock {
+  now(): number;
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}

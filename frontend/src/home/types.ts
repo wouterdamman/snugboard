@@ -1,0 +1,210 @@
+// Contract of HomeSource, see docs/contracts/0.1-interfaces.md section 3.
+// Types only. Every string that comes from Home Assistant (names, states,
+// attributes, ids) is hostile input: never insert it as HTML.
+
+/** Connection state of the source. Same values as the 0.1 contract. */
+export type ConnectionState = "connected" | "reconnecting" | "offline";
+
+/**
+ * Whether the data in a snapshot may be shown as live.
+ * - "loading": the source has never had a complete set of data.
+ * - "live": the connection is up and the data is complete and current.
+ * - "stale": data was received before, but the connection was lost. The data
+ *   is the last known copy and must be shown as old.
+ * After a reconnect the freshness stays "stale" until the new data has
+ * arrived, even when `connection` already says "connected".
+ */
+export type Freshness = "loading" | "live" | "stale";
+
+export interface Floor {
+  readonly id: string;
+  readonly name: string;
+  /** Home Assistant floor level, for sorting. Null when not set. */
+  readonly level: number | null;
+}
+
+export interface Area {
+  readonly id: string;
+  readonly name: string;
+  /** Null for an area without a floor. May name a floor that does not exist. */
+  readonly floorId: string | null;
+  /** Sensors the user picked for the room. May be missing or dangling. */
+  readonly temperatureEntityId: string | null;
+  readonly humidityEntityId: string | null;
+}
+
+export interface Device {
+  readonly id: string;
+  /** The name the user gave, else the name of the device. Null if neither. */
+  readonly name: string | null;
+  readonly areaId: string | null;
+}
+
+export type EntityCategory = "config" | "diagnostic";
+
+export type Availability = "available" | "unavailable" | "unknown";
+
+export interface EntityState {
+  /** The raw state, for example "on", "21.5", "unavailable". Never trust it. */
+  readonly value: string;
+  /** "unavailable" and "unknown" are the two special states of Home Assistant. */
+  readonly availability: Availability;
+  /** A Map, so that keys such as `__proto__` and `constructor` are plain data. */
+  readonly attributes: ReadonlyMap<string, unknown>;
+  /** Milliseconds since the epoch. */
+  readonly lastChanged: number;
+}
+
+export interface Entity {
+  /** `domain.object_id`. The key of the map it lives in. */
+  readonly id: string;
+  /** The part of the id before the first dot. */
+  readonly domain: string;
+  /** The display name, chosen by the source. Never empty. */
+  readonly name: string;
+  readonly deviceId: string | null;
+  /**
+   * The area set on the entity itself. Null means: follow the device. The data
+   * layer (phase 1.2) works out the effective area. May be dangling.
+   */
+  readonly areaId: string | null;
+  /** Hidden by the user or the integration. Still present, the data layer decides. */
+  readonly hidden: boolean;
+  readonly category: EntityCategory | null;
+  /** False for an entity that has a state but no registry entry. */
+  readonly registered: boolean;
+  /** The icon name from Home Assistant, such as `mdi:lamp`. Data only (decision 0007). */
+  readonly iconName: string | null;
+  /** Null when the registry lists the entity but Home Assistant has no state. */
+  readonly state: EntityState | null;
+}
+
+/**
+ * Everything the cards see. Immutable: never change it. Disabled entities are
+ * not in it, because Home Assistant does not send them. Groups are entities
+ * whose state has an attribute `entity_id` with a list of member ids.
+ *
+ * Collections are Maps in the order Home Assistant gives them (floors by
+ * registry order, areas by registry order). References between them can dangle.
+ *
+ * An entity object that did not change keeps its identity between snapshots, so
+ * a card re-renders only when `home.entities.get(id) !== previous`. The maps
+ * themselves are new objects on every revision.
+ */
+export interface HomeSnapshot {
+  /** Starts at 1 and rises with every delivered snapshot. */
+  readonly revision: number;
+  readonly connection: ConnectionState;
+  readonly freshness: Freshness;
+  /** Milliseconds since the epoch of the last moment the data was live. Null unless stale. */
+  readonly staleSince: number | null;
+  readonly floors: ReadonlyMap<string, Floor>;
+  readonly areas: ReadonlyMap<string, Area>;
+  readonly devices: ReadonlyMap<string, Device>;
+  readonly entities: ReadonlyMap<string, Entity>;
+}
+
+/** Service data for an action. Built by our own cards, never by the house. */
+export type ActionData = Readonly<
+  Record<string, string | number | boolean | null | readonly (string | number)[]>
+>;
+
+/**
+ * Proof that a person confirmed an action that needs a deliberate step: locks,
+ * alarm panels and garage doors, gates and doors. Made only by the
+ * confirmation step of a card. It guards against a wrong tap or a wrong
+ * handler. It is not a security border against code in the page: Home
+ * Assistant checks who is allowed to do what.
+ */
+export interface DeliberateIntent {
+  readonly entityId: string;
+  readonly service: string;
+  /** Milliseconds since the epoch. A source refuses an intent older than 15 seconds. */
+  readonly confirmedAt: number;
+}
+
+/**
+ * One service call on one entity. The domain is always the domain of the
+ * entity, so a card can never call another domain. `service` is the Home
+ * Assistant service name, for example "turn_on", "toggle" or "unlock".
+ */
+export interface ActionRequest {
+  readonly entityId: string;
+  readonly service: string;
+  readonly data?: ActionData;
+  /** Required when `requiresDeliberateAction` says so. */
+  readonly deliberate?: DeliberateIntent;
+}
+
+export type HistoryShape = "spans" | "numeric";
+
+export interface HistoryRequest {
+  readonly entityId: string;
+  /** Milliseconds since the epoch. `start` < `end`. */
+  readonly start: number;
+  readonly end: number;
+  /** "spans" for lamps and doors, "numeric" for temperature and humidity. */
+  readonly shape: HistoryShape;
+  /** Wanted number of buckets for "numeric". The source clamps it to 1..500. */
+  readonly buckets?: number;
+  readonly signal?: AbortSignal;
+}
+
+/** A period in which the entity had one state. Spans are in order and do not overlap. */
+export interface HistorySpan {
+  readonly from: number;
+  readonly to: number;
+  readonly value: string;
+  readonly availability: Availability;
+}
+
+/**
+ * One bucket of a numeric history. `mean` is for the line. `min` and `max` are
+ * the real extremes inside the bucket, for the table: a longer period can
+ * never show a lower peak than a shorter one inside it.
+ */
+export interface HistoryBucket {
+  readonly from: number;
+  readonly to: number;
+  readonly mean: number;
+  readonly min: number;
+  readonly max: number;
+  readonly count: number;
+}
+
+export type HistoryResult =
+  | {
+      readonly shape: "spans";
+      readonly entityId: string;
+      readonly start: number;
+      readonly end: number;
+      readonly spans: readonly HistorySpan[];
+    }
+  | {
+      readonly shape: "numeric";
+      readonly entityId: string;
+      readonly start: number;
+      readonly end: number;
+      readonly unit: string | null;
+      /** Buckets with no data are left out. */
+      readonly buckets: readonly HistoryBucket[];
+    };
+
+export interface HomeSource {
+  /**
+   * Calls `listener` with the current snapshot soon after, never during this
+   * call, and then after every change. Snapshots may be combined, so a
+   * listener can miss a revision but never sees one go back. Returns an
+   * unsubscribe function that is safe to call twice. A listener that throws
+   * does not stop the others.
+   */
+  subscribe(listener: (home: HomeSnapshot) => void): () => void;
+  /**
+   * Resolves when Home Assistant accepted the call. Rejects with a
+   * `HomeSourceError`. Never queues a call while the connection is down.
+   */
+  call(action: ActionRequest): Promise<void>;
+  connection(): ConnectionState;
+  /** Rejects with a `HomeSourceError` (also when aborted, code "aborted"). */
+  history(request: HistoryRequest): Promise<HistoryResult>;
+}
