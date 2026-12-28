@@ -25,6 +25,9 @@ const planted: Record<string, string> = {
   "bad-run-expression.yml": "run-expression",
   "bad-pin-tag.yml": "pin",
   "bad-pin-no-comment.yml": "pin",
+  "bad-upload-no-reason.yml": "publish",
+  "bad-upload-retention.yml": "publish",
+  "bad-upload-no-retention.yml": "publish",
 };
 
 test("the good workflow is clean", () => {
@@ -38,7 +41,7 @@ test("every planted bad workflow is reported with its rule", () => {
 });
 
 test("every fixture has an expected rule, so a new fixture cannot go untested", () => {
-  const files = readdirSync(fixtures).filter((f) => f !== "good.yml");
+  const files = readdirSync(fixtures).filter((f) => !f.startsWith("good"));
   assert.deepEqual(files.sort(), Object.keys(planted).sort());
 });
 
@@ -148,4 +151,20 @@ test("the CLI exits 1 on the planted workflows", () => {
 test("the real workflows pass", () => {
   const result = spawnSync(process.execPath, [cli], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the one allowed upload is clean with a reason and a short retention", () => {
+  assert.deepEqual(checkWorkflow("good-upload.yml", read("good-upload.yml")), []);
+});
+
+test("an upload is reported without a reason, with a long retention or without retention", () => {
+  for (const name of [
+    "bad-upload-no-reason.yml",
+    "bad-upload-retention.yml",
+    "bad-upload-no-retention.yml",
+  ]) {
+    const problems = checkWorkflow(name, read(name));
+    assert.equal(problems.length, 1, name);
+    assert.equal(problems[0]?.rule, "publish", name);
+  }
 });

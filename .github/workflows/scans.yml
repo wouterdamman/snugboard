@@ -1,8 +1,13 @@
-# 0.4.3: scans for secrets, vulnerable dependencies, workflow files, licences and lock files.
-# Every job always runs and reports, so a required check never stays pending; a docs-only
-# change skips the steps (scripts/ci-changed.sh). Also once a week, because new advisories
-# appear for code that did not change. The scans read only this repository; osv-scanner asks
-# the public osv.dev advisory service about package names and versions, nothing else leaves.
+# 0.4.3: scans for secrets and for the supply chain (dependencies, workflow files, licences, lock
+# files). Two jobs, so a push costs two billed minutes, not five:
+# - Scans / secrets always runs, also on a docs-only change: a key pasted in a document is
+#   exactly what it must catch.
+# - Scans / supply chain skips its steps on a docs-only change (scripts/ci-changed.sh) and still
+#   reports green. Its checks are separate steps that all run even when one fails, and the job is
+#   red when any of them is.
+# Also once a week, because new advisories appear for code that did not change. The scans read
+# only this repository; osv-scanner asks the public osv.dev advisory service about package names
+# and versions, nothing else leaves.
 name: Scans
 
 on:
@@ -33,65 +38,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: changed
-        run: scripts/ci-changed.sh
-      - if: steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - if: steps.changed.outputs.run == 'true'
+      - name: Secret scan (tree and history)
         run: node scripts/scan-secrets.mjs
-      - if: steps.changed.outputs.run == 'true'
+      - name: Scan self-test (the scans turn red on planted fixtures)
+        if: always()
         run: node scripts/scan-selftest.mjs
 
-  dependencies:
-    name: Scans / dependencies
+  supplychain:
+    name: Scans / supply chain
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changed
-        run: scripts/ci-changed.sh
-      - if: steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - if: steps.changed.outputs.run == 'true'
-        run: node scripts/scan-deps.mjs
-
-  workflows:
-    name: Scans / workflows
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changed
-        run: scripts/ci-changed.sh
-      - if: steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - if: steps.changed.outputs.run == 'true'
-        run: python3 -m pip install --user uv==0.14.0
-      - if: steps.changed.outputs.run == 'true'
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          uv sync --frozen
-          node scripts/check-workflows.mjs
-          node scripts/scan-workflows.mjs
-          # --offline: zizmor never calls the GitHub API and needs no token.
-          uv run zizmor --offline --pedantic .github/workflows
-
-  licenses:
-    name: Scans / licenses
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,25 +69,22 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: python3 -m pip install --user uv==0.14.0
       - if: steps.changed.outputs.run == 'true'
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          uv sync --frozen
-          node scripts/check-licenses.mjs
-
-  lockfiles:
-    name: Scans / lockfiles
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changed
-        run: scripts/ci-changed.sh
-      - if: steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-      - if: steps.changed.outputs.run == 'true'
+        run: ~/.local/bin/uv sync --frozen
+      - name: Dependencies (osv-scanner)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: node scripts/scan-deps.mjs
+      - name: Workflow files (actionlint)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: node scripts/scan-workflows.mjs
+      - name: Workflow files (our pin check)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: node scripts/check-workflows.mjs
+      - name: Workflow files (zizmor, offline, no GitHub API and no token)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: ~/.local/bin/uv run zizmor --offline --pedantic .github/workflows
+      - name: Licences
+        if: always() && steps.changed.outputs.run == 'true'
+        run: node scripts/check-licenses.mjs
+      - name: Lock files
+        if: always() && steps.changed.outputs.run == 'true'
         run: node scripts/check-lockfile.mjs

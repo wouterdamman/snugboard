@@ -6,6 +6,9 @@
 const PIN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}$/;
 const VERSION_COMMENT = /^#\s*v\d+(?:\.\d+)*(?![\w.])/;
 const WRITE_REASON = /#\s*write:\s*\S/;
+const UPLOAD_REASON = /#[^\n]*#\s*upload:\s*\S|^#\s*upload:\s*\S/;
+const UPLOAD_ACTION = /^actions\/upload-artifact@/;
+const MAX_RETENTION_DAYS = 7;
 const WRITE_VALUE = /:\s*write(?:-all)?\b/;
 
 // Publishing steps: we publish nothing from CI. Cache writes are allowed on purpose.
@@ -19,7 +22,6 @@ const PUBLISH = [
   ["actions/upload-pages-artifact", /actions\/upload-pages-artifact\b/],
   ["actions/deploy-pages", /actions\/deploy-pages\b/],
   ["softprops/action-gh-release", /softprops\/action-gh-release\b/],
-  ["actions/upload-artifact", /actions\/upload-artifact\b/],
 ];
 
 // Event fields that anyone can write to (titles, bodies, branch names, commit messages).
@@ -138,6 +140,7 @@ export function checkWorkflow(file, text) {
         add(n, "pin", `uses: ${value} must be owner/repo@<40 hex chars> (no ./ local actions)`);
       else if (!VERSION_COMMENT.test(comment.trim()))
         add(n, "pin", `uses: ${value} needs a \`# v<version>\` comment on the same line`);
+      if (UPLOAD_ACTION.test(value)) checkUpload(i, indent, comment);
     }
 
     for (const [label, pattern] of PUBLISH)
@@ -159,6 +162,33 @@ export function checkWorkflow(file, text) {
 
   if (!hasTopPermissions)
     add(1, "top-permissions", "no top-level permissions: key (set contents: read at the top)");
+
+  // The one allowed upload (the demo house, inside this repository): it needs a reason on the
+  // same line (`# v7.0.2 # upload: <reason>`) and `retention-days` of at most 7 in the step.
+  function checkUpload(at, indent, comment) {
+    const n = at + 1;
+    if (!UPLOAD_REASON.test(comment.trim()))
+      add(
+        n,
+        "publish",
+        "actions/upload-artifact needs a `# upload: <reason>` comment on the same line",
+      );
+    const itemIndent = /^\s*-\s/.test(lines[at]) ? indent : indent - 2;
+    let days = null;
+    for (let j = at + 1; j < lines.length; j++) {
+      const { code } = splitComment(lines[j]);
+      if (code.trim() === "") continue;
+      if (indentOf(code) <= itemIndent) break;
+      const m = /^\s*retention-days\s*:\s*['"]?(\d+)['"]?\s*$/.exec(code);
+      if (m) days = Number(m[1]);
+    }
+    if (days === null || days > MAX_RETENTION_DAYS)
+      add(
+        n,
+        "publish",
+        `actions/upload-artifact needs retention-days of at most ${MAX_RETENTION_DAYS} in its with: block`,
+      );
+  }
 
   function checkRunExpressions(raw, n) {
     for (const m of raw.matchAll(/\$\{\{([\s\S]*?)\}\}/g)) {
