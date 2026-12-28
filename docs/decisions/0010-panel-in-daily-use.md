@@ -1,12 +1,12 @@
 # 0010: Panel in daily use (default page, companion apps, wall tablet)
 
 - **Date:** 2026-12-28
-- **Status:** proposed
-- **Decided by:** the findings below; no vote needed unless the product owner wants one
+- **Status:** accepted
+- **Decided by:** the findings below, no vote. The product owner agreed
 
 ## Question
 
-Do the claims of decision 0002 hold in daily use? Written result per item, from branch `proof/0.1.2-daily-use` (`proof/0.1.2/RESULTS.md`), on Home Assistant 2026.11.0 and 2026.12.3, headless Chrome, rerun by the lead for the default-page item.
+Do the claims of decision 0002 hold in daily use? Written result per item, from branch `proof/0.1.2-daily-use` (`proof/0.1.2/RESULTS.md`), on Home Assistant 2026.11.0 and 2026.12.3, headless Chrome. The phase owner repeated the whole run on both versions: the same landing page in all nine default-page scenarios, and kiosk mode confirmed on a screenshot.
 
 ## Findings
 

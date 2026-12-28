@@ -28,6 +28,8 @@ The cost of the legacy floor over the modern one is small: +1,611 bytes raw for 
 
 Runtime features of the tile and where they first work (from `@mdn/browser-compat-data` 7.2.1): custom elements Chrome 54 and Safari 10.1, shadow DOM 53 and 10, flex `gap` 84 and 14.1, `:focus-visible` 86 and 15.4. On Chrome 67 to 85 the focus ring rule is dropped and flex `gap` is ignored, which would fail the accessibility requirement (visible focus) unless the design uses a fallback.
 
+The phase owner rebuilt all targets and got the same sizes. Two corrections to the plan's assumptions: Safari 14.1 is below Home Assistant's own floor of 15.4, so a Safari floor under 15.4 has no use. How many wall tablets are stuck on which browser version is not known, no source was found or searched.
+
 Built bundles for the legacy and modern targets ran in current Chrome only (render, click toggles, no console errors).
 
 **Not tested:** any real old browser (Chrome 67, Safari 15.4, Samsung Internet, an old Android WebView), BrowserStack or a real wall tablet.
@@ -35,8 +37,10 @@ Built bundles for the legacy and modern targets ran in current Chrome only (rend
 ## Options
 
 1. **Home Assistant's legacy floor** (Chrome 67, Safari 15.4). Everything Home Assistant itself runs on. Costs about 1.6 KB for Lit and needs fallbacks for `gap` and `:focus-visible` on Chrome below 86.
-2. **A higher floor** such as Chrome 90 and Safari 14.1. Saves little code (about 0.8 KB for Lit), drops tablets that Home Assistant still supports.
-3. **Home Assistant's modern gate** (Chrome 132, Safari 18.3). Nothing lowered, but drops every tablet that is more than about two years old, the group the plan names as a target.
+2. **A middle floor: Chrome 90 and Safari 15.4.** Flex `gap` and `:focus-visible` work without fallbacks, Safari stays at Home Assistant's floor. Saves at most 0.8 KB for Lit, drops devices with Chrome 67 to 89 that Home Assistant still supports.
+3. **Home Assistant's modern gate** (Chrome 132, Safari 18.3). Nothing lowered, but drops every device whose browser is older than Chrome 132 or Safari 18.3, the group the plan names as a target.
+
+With every option, a real browser at the floor has to be tested in phase 0.4 or later. Until then the floor is a target, not a proven claim.
 
 Only the size difference was measured. The size argument is weak either way: the whole difference is under 2 KB raw.
 

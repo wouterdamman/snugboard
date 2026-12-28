@@ -10,7 +10,7 @@ How are house and user settings stored and written, and how does an AI agent wri
 
 ## Facts
 
-Proofs on Home Assistant 2026.11.0 and 2026.12.3, both green, rerun by the lead: branches `proof/0.1.3-store` (store and WebSocket commands) and `proof/0.1.4-actions` (actions). The contract is in [0.1-interfaces.md](../contracts/0.1-interfaces.md).
+Proofs on Home Assistant 2026.11.0 and 2026.12.3, both green, rerun by the lead and by the phase owner (34 and 28 checks, 0 failed): branches `proof/0.1.3-store` (store and WebSocket commands) and `proof/0.1.4-actions` (actions). The contract is in [0.1-interfaces.md](../contracts/0.1-interfaces.md).
 
 - The store is a Home Assistant `Store` (`snugboard.settings`, version 1, `{house, users: {<user id>: ...}}`). It survives a reload of the integration.
 - The user is `connection.user.id`; message schemas reject extra fields, so a message cannot name another user (`invalid_format`). `save_house` is wrapped in `require_admin` (non-administrator gets `unauthorized`), and the house layer stayed unchanged.
@@ -20,6 +20,8 @@ Proofs on Home Assistant 2026.11.0 and 2026.12.3, both green, rerun by the lead:
 Not tested: ban behaviour after repeated 401s on the REST route, a script started by a user, an administrator-less automation on the house layer (covered by code, not run), reload of the actions.
 
 ## Options (for the open point: a call without a user id)
+
+**Hard requirement, not open to the vote:** a call without a user never writes the house layer, unless the option shows how the write stays traceable and limited to administrators.
 
 1. **Refuse both layers** (implemented). Simple and safe; an automation cannot configure Snugboard.
 2. **Allow the house layer for calls without a user.** Lets automations and blueprints set house settings; any automation author then writes the house layer, and the log cannot say who.

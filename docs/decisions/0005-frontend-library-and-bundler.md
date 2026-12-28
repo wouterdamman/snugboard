@@ -30,6 +30,8 @@ One room tile (name, icon, on/off, temperature, click toggle, 10 Hz update for 2
 
 Output sizes by bundler: vanilla 4,795 (esbuild), 4,947 (Vite), 4,687 (Rollup), 4,655 (Rolldown); Lit 18,862 (esbuild), 23,254 (Vite), 19,176 (Rollup), 19,189 (Rolldown).
 
+The phase owner rebuilt the four library tiles and got the same raw sizes to the byte. A Svelte build with production conditions is 73,374 bytes, so its size is not a development build. The start times were not repeated. A library is a fixed cost that every card shares: the difference per card gets smaller as the panel grows, and that was not measured.
+
 Licenses of everything that ends up in a bundle: MIT, BSD-3-Clause or Apache-2.0, all compatible with AGPL-3.0. Lit has 2 transitive runtime dependencies, Preact none, Svelte 4.
 
 Other facts that matter:
