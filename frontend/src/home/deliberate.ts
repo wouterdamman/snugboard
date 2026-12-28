@@ -246,6 +246,7 @@ export function assertDeliberate(
   if (typeof at !== "number" || !Number.isFinite(at) || age < 0 || age > DELIBERATE_MAX_AGE_MS) {
     throw refuse("the confirmation is too old or not valid");
   }
+  // floor-ok: use is the method of our own ledger
   if (!context.ledger.use(intent.id, at, context.now)) {
     throw refuse("the confirmation was used already");
   }

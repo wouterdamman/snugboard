@@ -57,6 +57,7 @@ export function createManualClock(start: number): ManualClock {
         if (next === undefined || nextKey === undefined) break;
         pending.delete(nextKey);
         time = next.due;
+        // floor-ok: callback is a field of our own fake clock
         next.callback();
       }
       time = target;
