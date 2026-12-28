@@ -121,6 +121,50 @@ jobs:
           left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
           if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
 
+  rehearsal:
+    name: Containers / rehearsal
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh --only '^(custom_components/|frontend/src/|LICENSE|pyproject\.toml|uv\.lock|package\.json|pnpm-lock\.yaml|tests/container/|tests/unit/test_install_private\.py|scripts/(build|package|package-lib|ci-changed|install-private|build-rehearsal-packages)[.-]|\.github/workflows/containers\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: npm install --global --ignore-scripts pnpm@9.15.9
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build the two packages (A from this commit, B from a temporary clone with another version)
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          scripts/build-rehearsal-packages.sh "$RUNNER_TEMP/rehearsal-packages"
+          {
+            echo "SNUGBOARD_PKG_A=$RUNNER_TEMP/rehearsal-packages/a.zip"
+            echo "SNUGBOARD_PKG_A_SHA=$(sha256sum "$RUNNER_TEMP/rehearsal-packages/a.zip" | cut -d' ' -f1)"
+            echo "SNUGBOARD_PKG_B=$RUNNER_TEMP/rehearsal-packages/b.zip"
+            echo "SNUGBOARD_PKG_B_SHA=$(sha256sum "$RUNNER_TEMP/rehearsal-packages/b.zip" | cut -d' ' -f1)"
+          } >> "$GITHUB_ENV"
+      - name: Install, upgrade, roll back and remove in a throwaway Home Assistant
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          python3 -m pip install --user uv==0.14.0
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          echo "Home Assistant $HA_CURRENT"
+          uv run pytest tests/container/test_install_rehearsal.py --ha-version "$HA_CURRENT" --rehearsal -s -q
+      - name: Containers left (must be none)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: |
+          left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
+          if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
+
   matrix:
     name: Containers / matrix ${{ matrix.which }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -157,6 +201,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/unpacked/snugboard"
           unzip -q dist/snugboard-*.zip -d "$RUNNER_TEMP/unpacked/snugboard"
           SNUGBOARD_COMPONENT_DIR="$RUNNER_TEMP/unpacked/snugboard" uv run pytest tests/container --ha-version "$HA_FLOOR" -q
+      - name: The install rehearsal in this Home Assistant version
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ "$WHICH" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
+          scripts/build-rehearsal-packages.sh "$RUNNER_TEMP/rehearsal-packages"
+          SNUGBOARD_PKG_A="$RUNNER_TEMP/rehearsal-packages/a.zip"
+          SNUGBOARD_PKG_A_SHA=$(sha256sum "$SNUGBOARD_PKG_A" | cut -d' ' -f1)
+          SNUGBOARD_PKG_B="$RUNNER_TEMP/rehearsal-packages/b.zip"
+          SNUGBOARD_PKG_B_SHA=$(sha256sum "$SNUGBOARD_PKG_B" | cut -d' ' -f1)
+          export SNUGBOARD_PKG_A SNUGBOARD_PKG_A_SHA SNUGBOARD_PKG_B SNUGBOARD_PKG_B_SHA
+          uv run pytest tests/container/test_install_rehearsal.py --ha-version "$version" --rehearsal -s -q
+        env:
+          WHICH: ${{ matrix.which }}
       - name: Containers left (must be none)
         if: always()
         run: |

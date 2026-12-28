@@ -183,6 +183,49 @@ class HaInstance:
             token=token,
         )
 
+    def restart(self, timeout: float = 240) -> None:
+        """Restart our own container (a Home Assistant restart) and wait until HTTP answers."""
+        result = subprocess.run(
+            [CONTAINER_CLI, "restart", "-t", "30", self.name],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise HarnessError(f"restart failed: {result.stderr.strip()}")
+
+        # After onboarding /api/onboarding is gone (404), so ask for /api/: 401 means "up".
+        def up() -> bool:
+            try:
+                self.rest("GET", "/api/")
+            except HttpError as err:
+                return err.status in (401, 403)
+            return True
+
+        wait_for(up, timeout=timeout, interval=3, what=f"HTTP on {self.base_url} after a restart")
+
+    def read_storage(self, name: str) -> str | None:
+        """Read /config/.storage/<name> inside the container (root owns it). None if absent."""
+        if "/" in name or name.startswith("."):
+            raise HarnessError(f"not a storage file name: {name}")
+        result = subprocess.run(
+            [CONTAINER_CLI, "exec", self.name, "cat", f"/config/.storage/{name}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.stdout if result.returncode == 0 else None
+
+    def list_storage(self) -> list[str]:
+        """File names in /config/.storage inside the container."""
+        result = subprocess.run(
+            [CONTAINER_CLI, "exec", self.name, "ls", "-1", "/config/.storage"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.stdout.split() if result.returncode == 0 else []
+
     def stop(self) -> None:
         """Remove the container and its scratch config directory."""
         subprocess.run(
@@ -350,6 +393,8 @@ def start_ha(
     timeout: float = 420,
     extra_configuration: str = "",
     http_configuration: str = "",
+    mount_component: bool = True,
+    extra_env: tuple[str, ...] = (),
 ) -> HaInstance:
     """Start a disposable HA container for `version` and wait until HTTP answers.
 
@@ -396,10 +441,13 @@ def start_ha(
         "TZ=UTC",
         "-v",
         f"{config_dir}:/config",
-        "-v",
-        f"{REPO_COMPONENT}:/config/custom_components/snugboard:ro",
-        IMAGE_TEMPLATE.format(version=version),
     ]
+    for assignment in extra_env:
+        command += ["-e", assignment]
+    if mount_component:
+        # The rehearsal (0.7.2) leaves this out: the install script puts the integration there.
+        command += ["-v", f"{REPO_COMPONENT}:/config/custom_components/snugboard:ro"]
+    command.append(IMAGE_TEMPLATE.format(version=version))
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         inst.stop()
