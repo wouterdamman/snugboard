@@ -135,3 +135,85 @@ test("garbage is not a package", () => {
     /not a zip/,
   );
 });
+
+// selectFiles: what may go into the package.
+import { selectFiles } from "../../../scripts/package-lib.mjs";
+
+const SELECT = {
+  tracked: ["manifest.json", "__init__.py", "frontend/.gitkeep"],
+  onDisk: [
+    "manifest.json",
+    "__init__.py",
+    "frontend/.gitkeep",
+    "frontend/snugboard-panel.js",
+    "frontend/snugboard-panel.js.LEGAL.txt",
+  ],
+  build: ["frontend/snugboard-panel.js", "frontend/snugboard-panel.js.LEGAL.txt"],
+  exclude: ["frontend/.gitkeep"],
+  ignoredDirs: ["__pycache__"],
+};
+
+test("tracked files and the exact build output are selected", () => {
+  const { include, problems } = selectFiles(SELECT);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(include, [
+    "__init__.py",
+    "frontend/snugboard-panel.js",
+    "frontend/snugboard-panel.js.LEGAL.txt",
+    "manifest.json",
+  ]);
+});
+
+test("an untracked file is refused by name, not skipped", () => {
+  const { problems } = selectFiles({ ...SELECT, onDisk: [...SELECT.onDisk, "notes.txt"] });
+  assert.deepEqual(problems, ["not tracked by git and not build output: notes.txt"]);
+});
+
+test("an extra file in frontend/ is refused by name", () => {
+  const { problems } = selectFiles({
+    ...SELECT,
+    onDisk: [...SELECT.onDisk, "frontend/settings-copy.json"],
+  });
+  assert.deepEqual(problems, [
+    "not tracked by git and not build output: frontend/settings-copy.json",
+  ]);
+});
+
+test("a missing build output and a missing tracked file are reported", () => {
+  const onDisk = SELECT.onDisk.filter(
+    (p) => p !== "frontend/snugboard-panel.js" && p !== "__init__.py",
+  );
+  const text = selectFiles({ ...SELECT, onDisk }).problems.join("\n");
+  assert.match(text, /build output missing, run the build: frontend\/snugboard-panel.js/);
+  assert.match(text, /tracked but missing on disk: __init__.py/);
+});
+
+test("python cache folders are ignored, nothing else is", () => {
+  const { problems } = selectFiles({
+    ...SELECT,
+    onDisk: [...SELECT.onDisk, "__pycache__/a.cpython-314.pyc"],
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("verify with an exact list: an extra file in the zip and a missing file are reported", () => {
+  const files = goodFiles();
+  const expected = files.map((f) => f.path).filter((p) => p !== "LICENSE");
+  assert.deepEqual(verifyPackage(zipOf(files), { expected }), []);
+  const extra = [...files, { path: "extra.py", data: text("x") }];
+  assert.match(
+    verifyPackage(zipOf(extra), { expected }).join("\n"),
+    /not expected in the package: extra.py/,
+  );
+  assert.match(
+    verifyPackage(zipOf(files), { expected: [...expected, "store.py"] }).join("\n"),
+    /expected but missing: store.py/,
+  );
+});
+
+test("a local header name that differs from the central name is refused", () => {
+  const zip = Buffer.from(zipOf(goodFiles()));
+  const at = zip.indexOf("__init__.py"); // the first occurrence is the local header
+  zip.write("__initx.py__".slice(0, "__init__.py".length), at, "utf8");
+  assert.match(verifyPackage(zip).join("\n"), /local header/);
+});

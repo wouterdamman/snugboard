@@ -167,6 +167,12 @@ export function readZip(buf) {
       throw new Error(`zip: bad local header for ${path}`);
     const localName = buf.readUInt16LE(localOffset + 26);
     const localExtra = buf.readUInt16LE(localOffset + 28);
+    const localPath = buf.subarray(localOffset + 30, localOffset + 30 + localName).toString("utf8");
+    if (localPath !== path) {
+      throw new Error(
+        `zip: the name in the local header (${localPath}) differs from the central name (${path})`,
+      );
+    }
     const start = localOffset + 30 + localName + localExtra;
     const data = buf.subarray(start, start + size);
     if (crc32(data) !== crc) throw new Error(`zip: bad CRC for ${path}`);
@@ -176,8 +182,41 @@ export function readZip(buf) {
   return files;
 }
 
-/** @returns {string[]} problems; empty means the package is good */
-export function verifyPackage(buf) {
+/**
+ * What may go into the package: the files git tracks in the component folder, the exact build
+ * output, and nothing else. Anything else on disk is refused by name (never skipped silently).
+ * @param {{tracked: string[], onDisk: string[], build: string[], exclude: string[], ignoredDirs: string[]}} input
+ *   paths relative to the component folder
+ * @returns {{include: string[], problems: string[]}}
+ */
+export function selectFiles({ tracked, onDisk, build, exclude, ignoredDirs }) {
+  const include = new Set([
+    ...tracked.filter((p) => !exclude.includes(p)),
+    ...build.filter((p) => onDisk.includes(p)),
+  ]);
+  const problems = [];
+  for (const need of build) {
+    if (!onDisk.includes(need)) problems.push(`build output missing, run the build: ${need}`);
+  }
+  const known = new Set([...tracked, ...build]);
+  for (const path of onDisk) {
+    if (known.has(path)) continue;
+    if (ignoredDirs.some((dir) => path.split("/").includes(dir))) continue;
+    problems.push(`not tracked by git and not build output: ${path}`);
+  }
+  for (const path of tracked) {
+    if (!onDisk.includes(path)) problems.push(`tracked but missing on disk: ${path}`);
+  }
+  return { include: [...include].sort(), problems };
+}
+
+/**
+ * @param {Buffer} buf
+ * @param {{expected?: string[]}} [options] expected: the exact list of file names (without
+ *   package-info.json and LICENSE, which are always expected) the package must hold
+ * @returns {string[]} problems; empty means the package is good
+ */
+export function verifyPackage(buf, options = {}) {
   const problems = [];
   let files;
   try {
@@ -194,6 +233,13 @@ export function verifyPackage(buf) {
     }
   }
   for (const need of REQUIRED) if (!names.includes(need)) problems.push(`missing: ${need}`);
+  if (options.expected) {
+    const expected = new Set([...options.expected, "LICENSE", INFO_NAME]);
+    for (const name of names)
+      if (!expected.has(name)) problems.push(`not expected in the package: ${name}`);
+    for (const name of expected)
+      if (!names.includes(name)) problems.push(`expected but missing: ${name}`);
+  }
   const infoFile = files.find((f) => f.path === INFO_NAME);
   const manifestFile = files.find((f) => f.path === "manifest.json");
   if (!infoFile) return problems;
