@@ -5,7 +5,8 @@ language js
 or {
   `unsafeHTML($...)`,
   `unsafeSVG($...)`,
-  `unsafeStatic($...)`
+  `unsafeStatic($...)`,
+  `unsafeCSS($...)`
 } as $call where {
-  register_diagnostic(span=$call, message="unsafeHTML, unsafeSVG and unsafeStatic are banned (decision 0005).", severity="error")
+  register_diagnostic(span=$call, message="unsafeHTML, unsafeSVG, unsafeStatic and unsafeCSS are banned (decision 0005).", severity="error")
 }

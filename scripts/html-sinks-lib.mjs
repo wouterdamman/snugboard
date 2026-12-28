@@ -1,0 +1,231 @@
+import { readFileSync } from "node:fs";
+
+// Second net for decision 0005, for what GritQL cannot see: text inside Lit templates, names
+// written as template literals, setAttribute with a dangerous name, string timers and
+// suppression comments for our security rules. A net for mistakes, not a wall: a name built at
+// run time (`el[name]`) or code written to get around it is not caught.
+
+// The names live in a JSON file so that this file does not trip the lint rule that bans them.
+const { sinkNames: SINK_NAMES, urlAttributes: URL_ATTRS } = JSON.parse(
+  readFileSync(new URL("./html-sinks-names.json", import.meta.url), "utf8"),
+);
+
+/** Remove comments, keep everything else (strings and templates) and keep line breaks. */
+export function stripComments(text) {
+  let out = "";
+  let i = 0;
+  const n = text.length;
+  const templateStack = []; // brace depths of open ${ } inside templates
+  let mode = "code";
+  let depth = 0;
+  let quote = "";
+  while (i < n) {
+    const c = text[i];
+    const d = text[i + 1];
+    if (mode === "code") {
+      if (c === "/" && d === "/") {
+        while (i < n && text[i] !== "\n") i++;
+        continue;
+      }
+      if (c === "/" && d === "*") {
+        i += 2;
+        while (i < n && !(text[i] === "*" && text[i + 1] === "/")) {
+          if (text[i] === "\n") out += "\n";
+          i++;
+        }
+        i += 2;
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        mode = "string";
+        quote = c;
+      } else if (c === "`") {
+        mode = "template";
+      } else if (c === "{") {
+        depth++;
+      } else if (c === "}") {
+        if (templateStack.length && templateStack[templateStack.length - 1] === depth) {
+          templateStack.pop();
+          mode = "template";
+        } else depth--;
+      }
+      out += c;
+      i++;
+    } else if (mode === "string") {
+      out += c;
+      if (c === "\\") {
+        out += d ?? "";
+        i += 2;
+        continue;
+      }
+      if (c === quote) mode = "code";
+      i++;
+    } else {
+      // template
+      out += c;
+      if (c === "\\") {
+        out += d ?? "";
+        i += 2;
+        continue;
+      }
+      if (c === "`") mode = "code";
+      else if (c === "$" && d === "{") {
+        out += "{";
+        i += 2;
+        templateStack.push(depth);
+        mode = "code";
+        continue;
+      }
+      i++;
+    }
+  }
+  return out;
+}
+
+/** Bodies of html`...` and svg`...` templates, with the line of their start. */
+export function litTemplates(text) {
+  const found = [];
+  const re = /\b(?:html|svg)\s*`/g;
+  for (;;) {
+    const m = re.exec(text);
+    if (!m) break;
+    let i = re.lastIndex;
+    let depth = 0; // inside ${ }
+    const start = i;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === "\\") i += 2;
+      else if (c === "$" && text[i + 1] === "{") {
+        depth++;
+        i += 2;
+      } else if (c === "}" && depth > 0) {
+        depth--;
+        i++;
+      } else if (c === "`" && depth === 0) break;
+      else i++;
+    }
+    found.push({ body: text.slice(start, i), line: text.slice(0, start).split("\n").length });
+    re.lastIndex = i + 1;
+  }
+  return found;
+}
+
+const lineOf = (text, index) => text.slice(0, index).split("\n").length;
+
+/** @returns {{line: number, message: string}[]} */
+export function scan(rawText) {
+  const text = stripComments(rawText);
+  const problems = [];
+  const add = (index, message) => problems.push({ line: lineOf(text, index), message });
+
+  // 1. Lit templates: sink bindings and attributes with data, event handler attributes.
+  for (const { body, line } of litTemplates(text)) {
+    const base = line - 1;
+    const addIn = (idx, message) =>
+      problems.push({ line: base + body.slice(0, idx).split("\n").length, message });
+    const sinks = new RegExp(`(?:^|[\\s"'])\\.?(${SINK_NAMES.join("|")})\\s*=`, "gi");
+    for (const m of body.matchAll(sinks)) addIn(m.index, `${m[1]} binding in a template`);
+    const urls = new RegExp(
+      `(?:^|[\\s"'])\\.?(${URL_ATTRS.join("|")})\\s*=\\s*["']?[^>]*?\\$\\{`,
+      "gi",
+    );
+    for (const m of body.matchAll(urls))
+      addIn(
+        m.index,
+        `${m[1]} binding with data in a template: use the checked helper, not a raw binding`,
+      );
+    for (const m of body.matchAll(/(?:^|[\s"'])(on[a-z]+)\s*=/gi))
+      addIn(m.index, `${m[1]} text attribute in a template: use @event bindings`);
+  }
+
+  // 2. Names written as strings or template literals in brackets.
+  const bracket = new RegExp(
+    `\\[\\s*["'\`](${[...SINK_NAMES, "write", "writeln"].join("|")})["'\`]\\s*\\]`,
+    "g",
+  );
+  for (const m of text.matchAll(bracket)) add(m.index, `${m[1]} written as a key`);
+
+  // 3. document.write on any document-like receiver.
+  for (const m of text.matchAll(
+    /\b(?:document|ownerDocument|contentDocument|doc)\s*\.\s*(write|writeln)\s*\(/g,
+  ))
+    add(m.index, `${m[1]} on a document`);
+
+  // 4. setAttribute and setAttributeNS with a dangerous or non-literal name.
+  for (const m of text.matchAll(/\.\s*setAttribute(NS)?\s*\(\s*([^,)]*?)\s*(?:,|\))/g)) {
+    let arg = m[2] ?? "";
+    if (m[1]) {
+      // setAttributeNS(ns, name, value): the name is the second argument
+      const after = text.slice(m.index ?? 0).match(/setAttributeNS\s*\(\s*[^,]*,\s*([^,)]*)/);
+      arg = after?.[1]?.trim() ?? arg;
+    }
+    const literal = /^["'`]([^"'`]*)["'`]$/.exec(arg);
+    if (!literal) add(m.index ?? 0, "setAttribute with a name that is not a plain string");
+    else {
+      const name = (literal[1] ?? "").toLowerCase();
+      const local = name.split(":").pop() ?? name;
+      if (name.startsWith("on") || URL_ATTRS.includes(local))
+        add(m.index ?? 0, `setAttribute("${name}") is banned`);
+    }
+  }
+
+  // 5. Timers: allow only a function expression, an arrow function or a plain identifier.
+  // Not caught: an identifier that holds a string, or a string built elsewhere.
+  for (const m of text.matchAll(/\b(setTimeout|setInterval)\s*\(\s*/g)) {
+    const rest = text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 200);
+    const ok =
+      /^(async\s+)?function\b/.test(rest) ||
+      /^(async\s*)?\([^)]*\)\s*(:[^=]*)?=>/.test(rest) ||
+      /^(async\s+)?[A-Za-z_$][\w$]*\s*=>/.test(rest) ||
+      /^[A-Za-z_$][\w$.]*\s*[,):]/.test(rest);
+    if (!ok) add(m.index ?? 0, `${m[1]} with something that is not a function`);
+  }
+
+  // 5b. Direct assignment of an address or a style text, navigation, and a renamed template tag.
+  // A plain string as the whole value is fine. `x.src === y` is a comparison, not an assignment.
+  for (const m of text.matchAll(
+    /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)(?!\s*(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
+  ))
+    add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
+  for (const m of text.matchAll(
+    /\blocation\s*=(?!=)|\blocation\s*\.\s*(?:assign|replace)\s*\(|\bwindow\s*\.\s*open\s*\(/g,
+  ))
+    add(m.index ?? 0, "navigation from code: use the checked helper");
+  for (const m of text.matchAll(/\b(?:html|svg)\s+as\s+(?!html\b|svg\b)[\w$]+/g))
+    add(m.index ?? 0, "html and svg may not be renamed: this check looks for their names");
+
+  // 6. Suppressions. Only one named rule outside our security rules may be suppressed, so
+  // `biome-ignore lint:` (every rule at once) is refused too.
+  for (const m of rawText.matchAll(/biome-ignore\b(?!-)([^\n]*)/g))
+    if (!/^\s+lint\/(?!plugin\b|security\b)\w+\/\w+/.test(m[1] ?? ""))
+      problems.push({
+        line: lineOf(rawText, m.index ?? 0),
+        message: "a suppression must name one rule, and never a security rule",
+      });
+  for (const m of rawText.matchAll(
+    /biome-ignore(?:-all|-start)?[^\n]*(?:plugin|security|noRestrictedImports|noGlobalEval)/g,
+  ))
+    problems.push({
+      line: lineOf(rawText, m.index ?? 0),
+      message: "suppression of a security rule",
+    });
+  for (const m of rawText.matchAll(/biome-ignore-(?:all|start)\b/g))
+    problems.push({
+      line: lineOf(rawText, m.index ?? 0),
+      message: "a file-wide or range suppression is not allowed",
+    });
+
+  const seen = new Set();
+  return problems.filter((p) => {
+    const key = `${p.line}:${p.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Every grit rule file must be listed in the biome config, or a rule could be dropped silently. */
+export function unlistedPlugins(grits, biomeJsonText) {
+  const plugins = JSON.parse(biomeJsonText).plugins ?? [];
+  return grits.filter((g) => !plugins.includes(`./${g}`));
+}

@@ -10,7 +10,7 @@
     "node": "26.15.1"
   },
   "scripts": {
-    "lint": "biome check . && node scripts/lint-selftest.mjs",
+    "lint": "biome check . && node scripts/lint-selftest.mjs && node scripts/check-html-sinks.mjs",
     "typecheck": "tsc --noEmit",
     "test:unit": "node scripts/run-unit.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",

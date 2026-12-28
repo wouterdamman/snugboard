@@ -1,0 +1,9 @@
+language js
+
+// Decision 0005: document.write and document.writeln are banned.
+or {
+  `document.write($...)`,
+  `document.writeln($...)`
+} as $m where {
+  register_diagnostic(span=$m, message="document.write and document.writeln are banned (decision 0005).", severity="error")
+}

@@ -1,0 +1,12 @@
+{
+  "sinkNames": [
+    "innerHTML",
+    "outerHTML",
+    "insertAdjacentHTML",
+    "srcdoc",
+    "setHTMLUnsafe",
+    "parseHTMLUnsafe",
+    "createContextualFragment"
+  ],
+  "urlAttributes": ["src", "href", "style", "action", "formaction", "xlink:href", "data", "srcdoc"]
+}

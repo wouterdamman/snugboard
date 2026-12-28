@@ -1,23 +1,31 @@
 language js
 
-// Decision 0005: innerHTML, outerHTML and insertAdjacentHTML are banned, read or write.
+// Decision 0005: HTML sinks are banned by name wherever the name appears: as a member, as an
+// object key, in brackets, in a string, in Object.assign or Reflect.set. This is a net for
+// mistakes, not protection against someone who wants to get around it.
 or {
-  `$obj.innerHTML` as $m,
-  `$obj.outerHTML` as $m,
-  `$obj.insertAdjacentHTML($...)` as $m,
-  `$obj.innerHTML = $_` as $m,
-  `$obj.outerHTML = $_` as $m,
-  `$obj["innerHTML"]` as $m,
-  `$obj["outerHTML"]` as $m,
-  `$obj["insertAdjacentHTML"]` as $m,
-  `$obj["innerHTML"] = $_` as $m,
-  `$obj["outerHTML"] = $_` as $m,
-  `$obj[$key]($...)` as $m where {
-    $key <: or {
-      `"insertAdjacentHTML"`,
-      `'insertAdjacentHTML'`
-    }
-  }
-} where {
-  register_diagnostic(span=$m, message="innerHTML, outerHTML and insertAdjacentHTML are banned (decision 0005). Render through Lit templates, which escape text.", severity="error")
+  `innerHTML`,
+  `outerHTML`,
+  `insertAdjacentHTML`,
+  `srcdoc`,
+  `setHTMLUnsafe`,
+  `parseHTMLUnsafe`,
+  `createContextualFragment`,
+  `DOMParser`,
+  `"innerHTML"`,
+  `"outerHTML"`,
+  `"insertAdjacentHTML"`,
+  `"srcdoc"`,
+  `"setHTMLUnsafe"`,
+  `"parseHTMLUnsafe"`,
+  `"createContextualFragment"`,
+  `'innerHTML'`,
+  `'outerHTML'`,
+  `'insertAdjacentHTML'`,
+  `'srcdoc'`,
+  `'setHTMLUnsafe'`,
+  `'parseHTMLUnsafe'`,
+  `'createContextualFragment'`
+} as $m where {
+  register_diagnostic(span=$m, message="innerHTML, outerHTML, insertAdjacentHTML, srcdoc, setHTMLUnsafe, createContextualFragment and DOMParser are banned (decision 0005). Render through Lit templates, which escape text.", severity="error")
 }

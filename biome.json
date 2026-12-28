@@ -49,6 +49,7 @@
   "plugins": [
     "./lint/no-unsafe-html-members.grit",
     "./lint/no-unsafe-names.grit",
-    "./lint/no-function-constructor.grit"
+    "./lint/no-function-constructor.grit",
+    "./lint/no-document-write.grit"
   ]
 }
