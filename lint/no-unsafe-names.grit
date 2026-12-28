@@ -1,0 +1,11 @@
+language js
+
+// Decision 0005: the Lit directives that bypass escaping are banned by name too,
+// so a re-export or a local copy cannot hide them.
+or {
+  `unsafeHTML($...)`,
+  `unsafeSVG($...)`,
+  `unsafeStatic($...)`
+} as $call where {
+  register_diagnostic(span=$call, message="unsafeHTML, unsafeSVG and unsafeStatic are banned (decision 0005).", severity="error")
+}

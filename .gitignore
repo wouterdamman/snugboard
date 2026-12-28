@@ -39,3 +39,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Built frontend (pnpm build). Never committed, the package job builds it.
+custom_components/snugboard/frontend/*
+!custom_components/snugboard/frontend/.gitkeep

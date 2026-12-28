@@ -1,0 +1,32 @@
+{
+  "name": "snugboard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Snugboard: a Home Assistant dashboard that builds itself from the rooms in a home.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": "26.15.1"
+  },
+  "scripts": {
+    "lint": "biome check . && node scripts/lint-selftest.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node scripts/run-unit.mjs",
+    "check:tests": "node scripts/check-tests.mjs",
+    "check": "pnpm check:tests && pnpm lint && pnpm typecheck && pnpm test:unit",
+    "build": "node scripts/build.mjs",
+    "demo": "node scripts/demo.mjs",
+    "test:browser": "playwright test --config frontend/tests/browser/playwright.config.ts"
+  },
+  "dependencies": {
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

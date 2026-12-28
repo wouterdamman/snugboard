@@ -1,0 +1,23 @@
+language js
+
+// Decision 0005: innerHTML, outerHTML and insertAdjacentHTML are banned, read or write.
+or {
+  `$obj.innerHTML` as $m,
+  `$obj.outerHTML` as $m,
+  `$obj.insertAdjacentHTML($...)` as $m,
+  `$obj.innerHTML = $_` as $m,
+  `$obj.outerHTML = $_` as $m,
+  `$obj["innerHTML"]` as $m,
+  `$obj["outerHTML"]` as $m,
+  `$obj["insertAdjacentHTML"]` as $m,
+  `$obj["innerHTML"] = $_` as $m,
+  `$obj["outerHTML"] = $_` as $m,
+  `$obj[$key]($...)` as $m where {
+    $key <: or {
+      `"insertAdjacentHTML"`,
+      `'insertAdjacentHTML'`
+    }
+  }
+} where {
+  register_diagnostic(span=$m, message="innerHTML, outerHTML and insertAdjacentHTML are banned (decision 0005). Render through Lit templates, which escape text.", severity="error")
+}

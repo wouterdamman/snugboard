@@ -1,0 +1,33 @@
+// Builds the panel into custom_components/snugboard/frontend/ (not committed).
+// Same command locally and in CI: pnpm build. No timestamps, so the same commit
+// gives the same bytes.
+
+import { readdir, rm } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const outdir = `${root}custom_components/snugboard/frontend`;
+
+// Browser floor of decision 0008: Chrome and WebView 67, Edge 79, Firefox 98,
+// Safari and iOS 15.4. esbuild cannot target Samsung Internet; a separate check
+// covers the floor.
+export const TARGETS = ["chrome67", "edge79", "firefox98", "safari15.4"];
+
+// Clear earlier output, but keep dot files such as .gitkeep.
+for (const name of await readdir(outdir)) {
+  if (!name.startsWith(".")) await rm(`${outdir}/${name}`, { recursive: true, force: true });
+}
+await build({
+  entryPoints: { "snugboard-panel": `${root}frontend/src/index.ts` },
+  outdir,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: TARGETS,
+  minify: true,
+  sourcemap: false,
+  // Licence notices of bundled libraries go to a separate file next to the bundle.
+  legalComments: "external",
+  logLevel: "info",
+});
