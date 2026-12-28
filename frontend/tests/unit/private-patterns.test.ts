@@ -131,6 +131,32 @@ test("the CLI reports tree, range and pull request text, and prints no value", (
   }
 });
 
+test("the CLI reads title and body from the event file, as the runner provides it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "private-patterns-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "a.md"), "clean\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "base");
+    const event = join(dir, "event.json");
+    const value = dot(10, 99, 99, 99);
+    writeFileSync(event, JSON.stringify({ pull_request: { title: "t", body: `at ${value}` } }));
+    const run = () =>
+      spawnSync(process.execPath, [cli, "--root", dir], {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH ?? "", GITHUB_EVENT_PATH: event },
+      });
+    const red = run();
+    assert.equal(red.status, 1);
+    assert.match(red.stdout, /private-ipv4 pull request body:1/);
+    assert.equal((red.stdout + red.stderr).includes("99"), false);
+    writeFileSync(event, JSON.stringify({ pull_request: { title: "t", body: null } }));
+    assert.equal(run().status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the CLI is green on a clean repository", () => {
   const dir = mkdtempSync(join(tmpdir(), "private-patterns-"));
   try {

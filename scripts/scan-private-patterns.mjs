@@ -119,8 +119,21 @@ function main(argv) {
       console.log("private-patterns: base commit not available, only the tree was scanned");
     }
   }
-  if (!treeOnly && (process.env.PR_TITLE !== undefined || process.env.PR_BODY !== undefined)) {
-    findings.push(...scanPullRequestText(process.env.PR_TITLE, process.env.PR_BODY));
+  // The title and body come from the event file the runner writes (GITHUB_EVENT_PATH), not from
+  // env: a step's env is printed in the job log, and that would print the value. PR_TITLE and
+  // PR_BODY stay as an override for tests only.
+  let title = process.env.PR_TITLE;
+  let prBody = process.env.PR_BODY;
+  const eventPath = process.env.GITHUB_EVENT_PATH;
+  if (title === undefined && prBody === undefined && eventPath && existsSync(eventPath)) {
+    const pr = JSON.parse(readFileSync(eventPath, "utf8")).pull_request;
+    if (pr) {
+      title = pr.title ?? "";
+      prBody = pr.body ?? "";
+    }
+  }
+  if (!treeOnly && (title !== undefined || prBody !== undefined)) {
+    findings.push(...scanPullRequestText(title, prBody));
     scopes += ", the pull request title and body";
   }
   for (const f of findings) console.log(`private-patterns: ${f.rule} ${f.where}`);
