@@ -1,4 +1,10 @@
 # Frontend demo
 
-Demo house and fake connection for running the Snugboard frontend without Home Assistant.
-Empty for now; filled in by a later phase of docs/phases/.
+An invented house and a fake connection, so the Snugboard frontend runs without Home Assistant.
+
+- `source.ts`: the demo `HomeSource`. `network.ts` gives it a slow, offline or dropping connection. `clock.ts` is its time.
+- `houses/`: `default`, `small`, `empty`, `huge` (2,000 entities) and `hostile` (text that tries to break a dashboard). Invented data only.
+- `params.ts`: reads `?house=`, `?network=`, `?theme=`, `?lang=`. An unknown value falls back to the default.
+- `main.ts`: `mountDemo(root, location.search)`, the entry of the demo page. `page.ts` is its plain page. Names, states and attributes are hostile input: the page writes them with `textContent` only.
+
+The hostile house is proven in a real browser by `frontend/tests/browser/hostile-house.spec.ts`. Demo code never goes into `custom_components/`.
