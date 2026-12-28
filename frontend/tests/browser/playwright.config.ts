@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { BROWSER_RE } from "../../../scripts/test-layout.mjs";
 
 // Phone, tablet and desktop. One browser (Chromium) on branches; more later (0.4.2).
+const port = Number(process.env.PORT ?? 4173);
+const origin = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: ".",
   // Same definition as the guard. Playwright matches against the absolute path.
@@ -11,11 +14,11 @@ export default defineConfig({
   reporter: [["list"]],
   // A service worker can answer requests without context.route seeing them. Playwright
   // recommends "block" when requests are intercepted.
-  use: { baseURL: "http://127.0.0.1:4173", serviceWorkers: "block" },
+  use: { baseURL: origin, serviceWorkers: "block" },
   webServer: {
     command: "node scripts/serve.mjs",
     cwd: "../../..",
-    url: "http://127.0.0.1:4173/",
+    url: `${origin}/`,
     reuseExistingServer: false,
     timeout: 15_000,
   },
