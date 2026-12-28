@@ -18,3 +18,15 @@ Snugboard is in early development and does not accept outside contributions yet.
   Required status checks are not part of the ruleset yet. They are added in phase 0.4, once the check names exist. Until then GitHub enforces nothing about checks: run them yourself, write each command and its result in the pull request, and never merge with a failed check.
 - **Decisions:** larger choices are recorded in [docs/decisions/](docs/decisions/).
 - **Security problems:** follow [SECURITY.md](SECURITY.md), never a public issue.
+
+## Commands
+
+The same commands run locally and in CI. Node and pnpm versions are pinned in `.node-version` and `package.json`.
+
+```sh
+pnpm install --frozen-lockfile   # install scripts of dependencies are off (.npmrc)
+pnpm check                       # lint, types and unit tests of the frontend
+pnpm build                       # builds the frontend into custom_components/snugboard/frontend/
+pnpm test:browser                # panel in Chromium at phone, tablet and desktop size
+pnpm demo                        # opens the demo house (from sub-phase 0.5)
+```

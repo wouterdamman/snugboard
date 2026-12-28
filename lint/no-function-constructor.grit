@@ -1,0 +1,9 @@
+language js
+
+// Decision 0005: eval is banned; so is the Function constructor, which is eval by another name.
+or {
+  `new Function($...)`,
+  `Function($...)`
+} as $call where {
+  register_diagnostic(span=$call, message="The Function constructor is banned (decision 0005), it is eval by another name.", severity="error")
+}

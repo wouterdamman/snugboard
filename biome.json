@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "frontend/**",
+      "scripts/**",
+      "lint/*.grit",
+      "*.json",
+      "!pnpm-lock.yaml",
+      "!**/node_modules"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "security": {
+        "noGlobalEval": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "lit/directives/unsafe-*",
+                  "lit/static-html*",
+                  "lit-html/directives/unsafe-*",
+                  "lit-html/static.js"
+                ],
+                "message": "unsafeHTML, unsafeSVG and unsafeStatic are banned (decision 0005). Names and states from Home Assistant are hostile input."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "plugins": [
+    "./lint/no-unsafe-html-members.grit",
+    "./lint/no-unsafe-names.grit",
+    "./lint/no-function-constructor.grit"
+  ]
+}
