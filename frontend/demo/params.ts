@@ -1,0 +1,26 @@
+import type { DemoLanguage, DemoNetwork, DemoParams, DemoHouseId, DemoTheme } from "./types.ts";
+
+const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "hostile"];
+const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping"];
+const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
+const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
+
+function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
+  // `includes` on a fixed list: an address such as `?house=__proto__` falls back.
+  return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+/**
+ * Reads the address of the demo page. Never throws: a missing, unknown or
+ * repeated value falls back to the default (the first one wins).
+ * `search` is `location.search`.
+ */
+export function parseDemoParams(search: string): DemoParams {
+  const query = new URLSearchParams(search);
+  return {
+    house: pick(query.get("house"), HOUSES, "default"),
+    network: pick(query.get("network"), NETWORKS, "normal"),
+    theme: pick(query.get("theme"), THEMES, "black"),
+    lang: pick(query.get("lang"), LANGUAGES, "en"),
+  };
+}

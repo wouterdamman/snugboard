@@ -1,0 +1,310 @@
+// The contract test that every HomeSource must pass: the demo source (0.5.1)
+// and the real source (1.2). Each one gives a harness; this file does the rest.
+// Run with `node --test`. Needs Node with type stripping (22.18 or newer).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { HomeSourceError } from "../src/home/errors.ts";
+import { DELIBERATE_MAX_AGE_MS } from "../src/home/deliberate.ts";
+import type {
+  HistoryResult,
+  HomeSnapshot,
+  HomeSource,
+} from "../src/home/types.ts";
+
+/**
+ * What a source must hand over to be tested. The harness owns the fake world
+ * behind the source (a demo clock, or a fake Home Assistant connection).
+ */
+export interface HomeSourceHarness {
+  readonly source: HomeSource;
+  /** Lets everything that is waiting finish: first load, deliveries, actions. */
+  settle(): Promise<void>;
+  /** Cuts the connection. The source must notice. Call `settle` afterwards. */
+  dropConnection(): Promise<void>;
+  restoreConnection(): Promise<void>;
+  /** The time the source uses, in milliseconds since the epoch. */
+  now(): number;
+  readonly targets: {
+    /** An entity that accepts service "toggle" and has states "on" and "off". */
+    readonly routine: string;
+    /** An entity that needs a deliberate action (a lock), and accepts "toggle" too. */
+    readonly deliberate: string;
+    /** An entity with a numeric history, such as a temperature sensor. */
+    readonly numeric: string;
+    /** An entity with a history of states, such as a lamp. */
+    readonly spans: string;
+  };
+  dispose(): void;
+}
+
+export type HarnessFactory = () => Promise<HomeSourceHarness> | HomeSourceHarness;
+
+const HOUR = 3_600_000;
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  assert.fail("expected the promise to reject");
+}
+
+function code(error: unknown): string {
+  assert.ok(error instanceof HomeSourceError, `expected HomeSourceError, got ${String(error)}`);
+  return error.code;
+}
+
+/** Collects every snapshot the source delivers. */
+function collect(source: HomeSource) {
+  const seen: HomeSnapshot[] = [];
+  const unsubscribe = source.subscribe((home) => seen.push(home));
+  return {
+    seen,
+    unsubscribe,
+    last(): HomeSnapshot {
+      const home = seen[seen.length - 1];
+      assert.ok(home, "no snapshot was delivered");
+      return home;
+    },
+  };
+}
+
+function checkSnapshot(home: HomeSnapshot): void {
+  for (const [id, entity] of home.entities) {
+    assert.equal(entity.id, id, "entity id must equal its map key");
+    assert.equal(entity.domain, id.split(".")[0], `domain of ${id}`);
+    assert.ok(entity.name.length > 0, `name of ${id} must not be empty`);
+    assert.ok(entity.category === null || ["config", "diagnostic"].includes(entity.category));
+    if (entity.state !== null) {
+      assert.equal(typeof entity.state.value, "string");
+      const special = { unavailable: "unavailable", unknown: "unknown" } as Record<string, string>;
+      const expected = Object.prototype.hasOwnProperty.call(special, entity.state.value)
+        ? special[entity.state.value]
+        : "available";
+      assert.equal(entity.state.availability, expected, `availability of ${id}`);
+      assert.ok(entity.state.attributes instanceof Map, "attributes must be a Map");
+    }
+  }
+  for (const [id, floor] of home.floors) assert.equal(floor.id, id);
+  for (const [id, area] of home.areas) assert.equal(area.id, id);
+  for (const [id, device] of home.devices) assert.equal(device.id, id);
+  // A snapshot may only say "live" while the connection is up.
+  if (home.freshness === "live") assert.equal(home.connection, "connected");
+  if (home.freshness === "stale") assert.notEqual(home.staleSince, null);
+  else assert.equal(home.staleSince, null);
+  if (home.freshness === "loading") assert.equal(home.entities.size, 0);
+}
+
+function checkHistory(result: HistoryResult, start: number, end: number): void {
+  assert.equal(result.start, start);
+  assert.equal(result.end, end);
+  if (result.shape === "spans") {
+    let previousTo = start;
+    for (const span of result.spans) {
+      assert.ok(span.from >= previousTo, "spans are in order and do not overlap");
+      assert.ok(span.to >= span.from && span.to <= end && span.from >= start);
+      previousTo = span.to;
+    }
+  } else {
+    let previousTo = start;
+    for (const bucket of result.buckets) {
+      assert.ok(bucket.from >= previousTo, "buckets are in order and do not overlap");
+      assert.ok(bucket.to >= bucket.from && bucket.to <= end && bucket.from >= start);
+      assert.ok(bucket.min <= bucket.mean && bucket.mean <= bucket.max, "min <= mean <= max");
+      assert.ok(bucket.count >= 1);
+      previousTo = bucket.to;
+    }
+  }
+}
+
+function peak(result: HistoryResult): number {
+  assert.equal(result.shape, "numeric");
+  return Math.max(...result.buckets.map((b) => b.max));
+}
+
+/** Registers the whole contract under `name`. Call it once per source. */
+export function defineHomeSourceContract(name: string, factory: HarnessFactory): void {
+  async function withHarness(run: (h: HomeSourceHarness) => Promise<void>): Promise<void> {
+    const harness = await factory();
+    try {
+      await run(harness);
+    } finally {
+      harness.dispose();
+    }
+  }
+  const t = (title: string, run: (h: HomeSourceHarness) => Promise<void>) =>
+    test(`${name}: ${title}`, () => withHarness(run));
+
+  t("delivers a snapshot after subscribe, never during it", async (h) => {
+    let during = false;
+    let calls = 0;
+    let inside = true;
+    const stop = h.source.subscribe(() => {
+      calls += 1;
+      if (inside) during = true;
+    });
+    inside = false;
+    assert.equal(calls, 0, "no call before subscribe returned");
+    await h.settle();
+    assert.equal(during, false);
+    assert.ok(calls >= 1, "at least one snapshot after subscribe");
+    stop();
+  });
+
+  t("reaches live and connected, and every snapshot is well formed", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    for (const home of c.seen) checkSnapshot(home);
+    assert.equal(c.last().freshness, "live");
+    assert.equal(c.last().connection, "connected");
+    assert.equal(h.source.connection(), "connected");
+  });
+
+  t("revisions only go up", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    await h.source.call({ entityId: h.targets.routine, service: "toggle" });
+    await h.settle();
+    const revisions = c.seen.map((s) => s.revision);
+    assert.ok(revisions.length >= 2);
+    for (let i = 1; i < revisions.length; i += 1) {
+      assert.ok(revisions[i]! > revisions[i - 1]!, `revision ${revisions[i]} after ${revisions[i - 1]}`);
+    }
+  });
+
+  t("unsubscribe stops deliveries and may be called twice", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    c.unsubscribe();
+    c.unsubscribe();
+    const count = c.seen.length;
+    await h.source.call({ entityId: h.targets.routine, service: "toggle" });
+    await h.settle();
+    assert.equal(c.seen.length, count);
+  });
+
+  t("a listener that throws does not stop another one", async (h) => {
+    h.source.subscribe(() => {
+      throw new Error("listener failure");
+    });
+    const c = collect(h.source);
+    await h.settle();
+    await h.source.call({ entityId: h.targets.routine, service: "toggle" });
+    await h.settle();
+    assert.ok(c.seen.length >= 2);
+  });
+
+  t("an action changes that entity only and keeps the others identical", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    const before = c.last();
+    const id = h.targets.routine;
+    const was = before.entities.get(id)?.state?.value;
+    assert.ok(was === "on" || was === "off", `routine target starts on or off, was ${was}`);
+    await h.source.call({ entityId: id, service: "toggle" });
+    await h.settle();
+    const after = c.last();
+    assert.notEqual(after.entities.get(id)?.state?.value, was);
+    assert.ok(after.revision > before.revision);
+    for (const [other, entity] of before.entities) {
+      if (other !== id) assert.equal(after.entities.get(other), entity, `${other} must keep its identity`);
+    }
+  });
+
+  t("a deliberate action needs a matching and recent intent", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    const id = h.targets.deliberate;
+    const was = c.last().entities.get(id)?.state?.value;
+    const attempt = (deliberate?: { entityId: string; service: string; confirmedAt: number }) =>
+      h.source.call({ entityId: id, service: "toggle", ...(deliberate ? { deliberate } : {}) });
+    assert.equal(code(await rejection(attempt())), "deliberate_required");
+    const now = h.now();
+    assert.equal(
+      code(await rejection(attempt({ entityId: h.targets.routine, service: "toggle", confirmedAt: now }))),
+      "deliberate_required",
+      "an intent for another entity",
+    );
+    assert.equal(
+      code(await rejection(attempt({ entityId: id, service: "lock", confirmedAt: now }))),
+      "deliberate_required",
+      "an intent for another service",
+    );
+    assert.equal(
+      code(await rejection(attempt({ entityId: id, service: "toggle", confirmedAt: now - DELIBERATE_MAX_AGE_MS - 1 }))),
+      "deliberate_required",
+      "an old intent",
+    );
+    await h.settle();
+    assert.equal(c.last().entities.get(id)?.state?.value, was, "nothing changed yet");
+    await attempt({ entityId: id, service: "toggle", confirmedAt: h.now() });
+    await h.settle();
+    assert.notEqual(c.last().entities.get(id)?.state?.value, was);
+  });
+
+  t("unknown entities and hostile ids reject with unknown_entity", async (h) => {
+    await h.settle();
+    for (const entityId of ["light.does_not_exist", "__proto__", "constructor", "toString", "light.__proto__", ""]) {
+      assert.equal(code(await rejection(h.source.call({ entityId, service: "toggle" }))), "unknown_entity", entityId);
+    }
+  });
+
+  t("a lost connection is shown as stale and calls are not queued", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    const live = c.last();
+    await h.dropConnection();
+    await h.settle();
+    assert.notEqual(h.source.connection(), "connected");
+    const stale = c.last();
+    assert.equal(stale.freshness, "stale");
+    assert.notEqual(stale.staleSince, null);
+    assert.equal(stale.entities.size, live.entities.size, "the last known data stays");
+    for (const home of c.seen) checkSnapshot(home);
+    assert.equal(code(await rejection(h.source.call({ entityId: h.targets.routine, service: "toggle" }))), "not_connected");
+    const end = h.now();
+    assert.equal(
+      code(await rejection(h.source.history({ entityId: h.targets.numeric, start: end - HOUR, end, shape: "numeric" }))),
+      "not_connected",
+    );
+    await h.restoreConnection();
+    await h.settle();
+    assert.equal(h.source.connection(), "connected");
+    assert.equal(c.last().freshness, "live");
+    const value = h.source.call({ entityId: h.targets.routine, service: "toggle" });
+    await value;
+  });
+
+  t("numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak", async (h) => {
+    await h.settle();
+    const end = h.now();
+    const short = await h.source.history({ entityId: h.targets.numeric, start: end - 6 * HOUR, end, shape: "numeric", buckets: 24 });
+    const long = await h.source.history({ entityId: h.targets.numeric, start: end - 48 * HOUR, end, shape: "numeric", buckets: 24 });
+    checkHistory(short, end - 6 * HOUR, end);
+    checkHistory(long, end - 48 * HOUR, end);
+    assert.ok(peak(long) >= peak(short), "peak of the longer period >= peak of the shorter");
+    assert.ok(short.shape === "numeric" && short.buckets.length > 0);
+    const clamped = await h.source.history({ entityId: h.targets.numeric, start: end - 6 * HOUR, end, shape: "numeric", buckets: 100000 });
+    assert.ok(clamped.shape === "numeric" && clamped.buckets.length <= 500, "buckets are clamped to 500");
+  });
+
+  t("span history: ordered, inside the period", async (h) => {
+    await h.settle();
+    const end = h.now();
+    const result = await h.source.history({ entityId: h.targets.spans, start: end - 24 * HOUR, end, shape: "spans" });
+    checkHistory(result, end - 24 * HOUR, end);
+    assert.ok(result.shape === "spans" && result.spans.length > 0);
+  });
+
+  t("history refuses a wrong request and a stopped one", async (h) => {
+    await h.settle();
+    const end = h.now();
+    assert.equal(code(await rejection(h.source.history({ entityId: h.targets.numeric, start: end, end: end - HOUR, shape: "numeric" }))), "invalid");
+    assert.equal(code(await rejection(h.source.history({ entityId: "__proto__", start: end - HOUR, end, shape: "numeric" }))), "unknown_entity");
+    const controller = new AbortController();
+    const pending = h.source.history({ entityId: h.targets.numeric, start: end - HOUR, end, shape: "numeric", signal: controller.signal });
+    controller.abort();
+    assert.equal(code(await rejection(pending)), "aborted");
+  });
+}
