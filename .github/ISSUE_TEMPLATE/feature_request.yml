@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a new feature or an improvement to Snugboard.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit, read this.**
+
+        - Never post tokens, passwords, access tokens, screenshots or logs that show your home, addresses, names of residents, network details or real entity ids. Use the demo house or invented values instead.
+        - Security problems must not be reported here. Report them privately as described in `SECURITY.md` (private vulnerability reporting).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve?
+      description: Describe the situation and why the current behaviour gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe what you would like Snugboard to do. Alternatives you considered are welcome too.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed tokens, addresses, names and real entity ids from this report
+          required: true
+        - label: This is not a security problem
+          required: true
