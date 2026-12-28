@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changed
-        run: scripts/ci-changed.sh '^(frontend/|lint/|scripts/|package\.json|pnpm-lock\.yaml|tsconfig\.json|biome\.json|\.node-version|\.npmrc|custom_components/|\.github/workflows/checks\.yml)'
+        run: scripts/ci-changed.sh
       - if: steps.changed.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -53,7 +53,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changed
-        run: scripts/ci-changed.sh '^(custom_components/|tests/|pyproject\.toml|uv\.lock|\.python-version|scripts/(check-py-tests|test-layout)\.|\.github/workflows/checks\.yml)'
+        run: scripts/ci-changed.sh
       - if: steps.changed.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -80,7 +80,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changed
-        run: scripts/ci-changed.sh '^(scripts/|\.github/workflows/checks\.yml)'
+        run: scripts/ci-changed.sh --only '^(scripts/|\.github/workflows/checks\.yml)'
       # The word list never goes to CI. This only tests the check itself, with invented terms.
       - if: steps.changed.outputs.run == 'true'
         run: /bin/bash scripts/test-check-private.sh

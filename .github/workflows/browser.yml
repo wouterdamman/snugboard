@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changed
-        run: scripts/ci-changed.sh '^(frontend/|scripts/|package\.json|pnpm-lock\.yaml|tsconfig\.json|\.node-version|\.npmrc|\.github/workflows/browser\.yml)'
+        run: scripts/ci-changed.sh
       - if: steps.changed.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
