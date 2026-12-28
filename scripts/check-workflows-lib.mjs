@@ -48,7 +48,7 @@ const indentOf = (text) => text.search(/\S/);
 /**
  * Checks one workflow file. Returns problems as { file, line, rule, message }.
  * Rules: pin, pull-request-target, top-permissions, write-permission, secrets, publish,
- * timeout, run-expression.
+ * timeout, run-expression, runs-on.
  */
 export function checkWorkflow(file, text) {
   const problems = [];
@@ -99,13 +99,25 @@ export function checkWorkflow(file, text) {
       if (jobsIndent === null) jobsIndent = indent;
       const id = /^([\w-]+):\s*$/.exec(body);
       if (indent === jobsIndent && id) {
-        job = { id: id[1], line: n, bodyIndent: null, hasTimeout: false };
+        job = {
+          id: id[1],
+          line: n,
+          bodyIndent: null,
+          hasTimeout: false,
+          runsOn: null,
+          runsOnLine: n,
+        };
         jobs.push(job);
       } else if (job && job.bodyIndent === null && indent > jobsIndent) {
         job.bodyIndent = indent;
       }
       if (job && indent === job.bodyIndent && /^timeout-minutes\s*:/.test(body))
         job.hasTimeout = true;
+      const runsOn = /^runs-on\s*:(.*)$/.exec(body);
+      if (job && indent === job.bodyIndent && runsOn) {
+        job.runsOn = runsOn[1].trim();
+        job.runsOnLine = n;
+      }
     }
 
     const permKey = /^(?:-\s+)?permissions\s*:/.exec(body);
@@ -159,6 +171,18 @@ export function checkWorkflow(file, text) {
   // Every job needs a timeout.
   for (const j of jobs)
     if (!j.hasTimeout) add(j.line, "timeout", `job ${j.id} has no timeout-minutes`);
+
+  // Only GitHub's own Linux runners with a version: never self-hosted, a label list, an
+  // expression or "latest" (T38).
+  for (const j of jobs) {
+    const value = j.runsOn === null ? null : j.runsOn.replace(/\s+#.*$/, "");
+    if (value === null || !/^ubuntu-\d{2}\.\d{2}$/.test(value))
+      add(
+        j.runsOnLine,
+        "runs-on",
+        `job ${j.id}: runs-on must be exactly ubuntu-<version> (for example ubuntu-24.04), never self-hosted, a label list or an expression`,
+      );
+  }
 
   if (!hasTopPermissions)
     add(1, "top-permissions", "no top-level permissions: key (set contents: read at the top)");

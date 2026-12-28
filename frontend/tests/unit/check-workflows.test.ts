@@ -23,6 +23,10 @@ const planted: Record<string, string> = {
   "bad-publish.yml": "publish",
   "bad-no-timeout.yml": "timeout",
   "bad-run-expression.yml": "run-expression",
+  "bad-runs-on-self-hosted.yml": "runs-on",
+  "bad-runs-on-list.yml": "runs-on",
+  "bad-runs-on-expression.yml": "runs-on",
+  "bad-runs-on-latest.yml": "runs-on",
   "bad-pin-tag.yml": "pin",
   "bad-pin-no-comment.yml": "pin",
   "bad-upload-no-reason.yml": "publish",
@@ -56,6 +60,7 @@ test("every rule has a planted case", () => {
     "publish",
     "timeout",
     "run-expression",
+    "runs-on",
   ]) {
     assert.ok(rules.has(rule), rule);
   }
@@ -68,7 +73,8 @@ test("problems carry the file and the line", () => {
 });
 
 test("a uses line needs a 40 hex pin and a version comment", () => {
-  const head = "permissions:\n  contents: read\njobs:\n  a:\n    timeout-minutes: 5\n    steps:\n";
+  const head =
+    "permissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n";
   const ok = `${head}      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\n`;
   assert.deepEqual(checkWorkflow("a.yml", ok), []);
   const quoted = `${head}      - uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # v7.2.0\n`;
@@ -83,6 +89,7 @@ test("a job-level write with an empty reason is reported", () => {
     "  contents: read",
     "jobs:",
     "  a:",
+    "    runs-on: ubuntu-24.04",
     "    timeout-minutes: 5",
     "    permissions:",
     "      contents: write # write:",
@@ -91,7 +98,8 @@ test("a job-level write with an empty reason is reported", () => {
 });
 
 test("a write-all at top level is reported even with a reason comment", () => {
-  const text = "permissions: write-all # write: because\njobs:\n  a:\n    timeout-minutes: 5\n";
+  const text =
+    "permissions: write-all # write: because\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n";
   assert.deepEqual(rulesOf("w.yml", text), ["write-permission"]);
 });
 
@@ -101,6 +109,7 @@ test("publishing text inside a run block is reported", () => {
     "  contents: read",
     "jobs:",
     "  a:",
+    "    runs-on: ubuntu-24.04",
     "    timeout-minutes: 5",
     "    steps:",
     "      - run: |",
@@ -113,15 +122,16 @@ test("publishing text inside a run block is reported", () => {
 
 test("a secrets key is reported, a secrets word in a plain value is not", () => {
   const key =
-    "permissions:\n  contents: read\njobs:\n  a:\n    timeout-minutes: 5\n    secrets: inherit\n";
+    "permissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    secrets: inherit\n";
   assert.deepEqual(rulesOf("s.yml", key), ["secrets"]);
   const word =
-    "permissions:\n  contents: read\njobs:\n  a:\n    timeout-minutes: 5\n    steps:\n      - run: cat secrets.txt\n";
+    "permissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: cat secrets.txt\n";
   assert.deepEqual(rulesOf("s.yml", word), []);
 });
 
 test("an attacker-controlled expression is fine in env and reported in run", () => {
-  const head = "permissions:\n  contents: read\njobs:\n  a:\n    timeout-minutes: 5\n    steps:\n";
+  const head =
+    "permissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n";
   const viaEnv = `${head}      - env:\n          T: \${{ github.event.issue.title }}\n        run: echo "$T"\n`;
   assert.deepEqual(checkWorkflow("e.yml", viaEnv), []);
   const inRun = `${head}      - run: |\n          echo \${{ github.event.commits[0].message }}\n`;

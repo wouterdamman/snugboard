@@ -8,6 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
+import { bundleProblems } from "./bundle-check-lib.mjs";
 
 export const INFO_NAME = "package-info.json";
 // 1980-01-01 00:00:00, the earliest time a zip can hold.
@@ -266,6 +267,14 @@ export function verifyPackage(buf, options = {}) {
       problems.push(`version differs: manifest ${manifest.version}, info ${info.version}`);
     }
     if (manifest.domain !== "snugboard") problems.push(`unexpected domain ${manifest.domain}`);
+  }
+  for (const f of files) {
+    if (
+      f.path === "frontend/snugboard-panel.js" ||
+      f.path === "frontend/snugboard-panel.js.LEGAL.txt"
+    ) {
+      problems.push(...bundleProblems(f.path, f.data.toString("utf8")));
+    }
   }
   const panel = files.find((f) => f.path === "frontend/snugboard-panel.js");
   if (panel && panel.data.length < 1000) problems.push("the panel bundle is suspiciously small");

@@ -35,7 +35,24 @@
     ["location href", "window.location.href = x;"],
     ["location assign", "location.assign(x);"],
     ["window open", "window.open(x);"],
-    ["renamed html", "import { html as h } from \"lit\";"]
+    ["renamed html", "import { html as h } from \"lit\";"],
+    ["login: member auth", "const t = this.hass.auth.data;"],
+    ["login: optional auth", "const t = hass?.auth;"],
+    ["login: bracket auth", "const t = hass[\"auth\"];"],
+    ["login: destructured auth", "const { auth } = hass;"],
+    ["login: destructured auth renamed", "const { auth: a, states } = hass;"],
+    ["login: accessToken", "const x = accessToken;"],
+    ["login: access_token", "const x = o.access_token;"],
+    ["login: refresh_token", "const x = 'refresh_token';"],
+    ["login: hassTokens", "const x = localStorage.getItem('hassTokens');"],
+    ["storage: localStorage", "localStorage.setItem('a','b');"],
+    ["storage: sessionStorage", "sessionStorage.clear();"],
+    ["storage: indexedDB", "indexedDB.open('x');"],
+    ["storage: cookie", "document.cookie = 'a=b';"],
+    [
+      "login: not silenced by a comment",
+      "// biome-ignore lint/suspicious/noExplicitAny: x\nconst t = hass.auth;"
+    ]
   ],
   "good": [
     ["escaped text", "const t = html`<p>${name}</p>`;"],
@@ -50,6 +67,12 @@
     ["suppression of one named rule", "// biome-ignore lint/style/useConst: reason\nlet a = 1;"],
     ["static src", "img.src = \"/a.png\";"],
     ["src comparison", "const same = img.src === x;"],
-    ["reading the address", "mountDemo(root, location.search);"]
+    ["reading the address", "mountDemo(root, location.search);"],
+    ["login: author word", "const author = 1; const authority = 2; hass.authenticate();"],
+    ["login: auth in a comment", "// the hass.auth object is never read\nconst a = 1;"],
+    [
+      "login: states and services",
+      "const { states, services } = hass; hass.callService('light','turn_on');"
+    ]
   ]
 }

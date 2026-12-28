@@ -215,6 +215,21 @@ export function scan(rawText) {
       message: "a file-wide or range suppression is not allowed",
     });
 
+  // 7. Reading the login of Home Assistant (T10, decision 0005 net). The panel gets what it needs
+  // through the hass object's data and services; the token and the browser storage are not
+  // ours to read. No exceptions today: our own storage keys come later with an exact list.
+  for (const m of text.matchAll(/\.\s*auth\b/g)) add(m.index ?? 0, "reading .auth (the login)");
+  for (const m of text.matchAll(/\[\s*["'`]auth["'`]\s*\]/g))
+    add(m.index ?? 0, 'reading ["auth"] (the login)');
+  for (const m of text.matchAll(/\{[^{}]*\bauth\b[^{}]*\}/g))
+    add(m.index ?? 0, "auth in braces: destructuring the login, or a key called auth");
+  for (const m of text.matchAll(/\b(accessToken|access_token|refresh_token|hassTokens)\b/g))
+    add(m.index ?? 0, `${m[1]}: the login tokens are not ours to read`);
+  for (const m of text.matchAll(/\b(localStorage|sessionStorage|indexedDB)\b/g))
+    add(m.index ?? 0, `${m[1]}: browser storage is not used yet`);
+  for (const m of text.matchAll(/\bdocument\s*\.\s*cookie\b|\[\s*["'`]cookie["'`]\s*\]/g))
+    add(m.index ?? 0, "document.cookie is not used");
+
   const seen = new Set();
   return problems.filter((p) => {
     const key = `${p.line}:${p.message}`;
