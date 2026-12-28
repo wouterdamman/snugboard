@@ -65,6 +65,62 @@ jobs:
           left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
           if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
 
+  package:
+    name: Containers / package
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh --only '^(custom_components/|frontend/src/|LICENSE|hacs\.json|pyproject\.toml|uv\.lock|package\.json|pnpm-lock\.yaml|tests/container/|scripts/(build|package|package-lib|ci-changed)\.|\.github/workflows/containers\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: npm install --global --ignore-scripts pnpm@9.15.9
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build the package here
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          node scripts/package.mjs
+          cp dist/snugboard-*.zip "$RUNNER_TEMP/first.zip"
+          node scripts/package.mjs --verify "$RUNNER_TEMP/first.zip"
+      - name: Build it again from a clone in another directory (same commit, same bytes)
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          git clone -q "$PWD" "$RUNNER_TEMP/second"
+          git -C "$RUNNER_TEMP/second" checkout -q "$(git rev-parse HEAD)"
+          cd "$RUNNER_TEMP/second"
+          pnpm install --frozen-lockfile --ignore-scripts
+          node scripts/package.mjs
+          first=$(sha256sum "$RUNNER_TEMP/first.zip" | cut -d' ' -f1)
+          second=$(sha256sum dist/snugboard-*.zip | cut -d' ' -f1)
+          echo "first : $first"
+          echo "second: $second"
+          [ "$first" = "$second" ] || { echo "the two builds differ"; exit 1; }
+      - name: Unzip into a clean config folder and run the container tests on it
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          python3 -m pip install --user uv==0.14.0
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/unpacked/snugboard"
+          unzip -q "$RUNNER_TEMP/first.zip" -d "$RUNNER_TEMP/unpacked/snugboard"
+          find "$RUNNER_TEMP/unpacked/snugboard" -type f | sort
+          uv sync --frozen
+          echo "Home Assistant $HA_CURRENT"
+          SNUGBOARD_COMPONENT_DIR="$RUNNER_TEMP/unpacked/snugboard" uv run pytest tests/container --ha-version "$HA_CURRENT" -q
+      - name: Containers left (must be none)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: |
+          left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
+          if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
+
   matrix:
     name: Containers / matrix ${{ matrix.which }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -91,6 +147,14 @@ jobs:
           if [ "${{ matrix.which }}" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
           echo "Home Assistant $version"
           uv run pytest --ha-version "$version" -q
+      - name: The release package installs in this Home Assistant version too (floor only)
+        if: matrix.which == 'floor'
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          node scripts/package.mjs
+          mkdir -p "$RUNNER_TEMP/unpacked/snugboard"
+          unzip -q dist/snugboard-*.zip -d "$RUNNER_TEMP/unpacked/snugboard"
+          SNUGBOARD_COMPONENT_DIR="$RUNNER_TEMP/unpacked/snugboard" uv run pytest tests/container --ha-version "$HA_FLOOR" -q
       - name: Containers left (must be none)
         if: always()
         run: |

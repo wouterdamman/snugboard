@@ -37,7 +37,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-REPO_COMPONENT = Path(__file__).resolve().parents[2] / "custom_components" / "snugboard"
+# The integration that goes into the container. Normally the one in the repository; the package
+# check points SNUGBOARD_COMPONENT_DIR at the unzipped release package instead (0.4.6).
+REPO_COMPONENT = Path(
+    os.environ.get("SNUGBOARD_COMPONENT_DIR")
+    or Path(__file__).resolve().parents[2] / "custom_components" / "snugboard"
+)
 CONTAINER_CLI = os.environ.get("SNUGBOARD_CONTAINER_CLI") or (
     "podman" if shutil.which("podman") else "docker"
 )

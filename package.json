@@ -23,6 +23,7 @@
     "check": "pnpm check:js && pnpm check:py",
     "build": "node scripts/build.mjs",
     "demo": "node scripts/demo.mjs",
+    "package": "node scripts/package.mjs",
     "test:browser": "playwright test --config frontend/tests/browser/playwright.config.ts"
   },
   "dependencies": {
