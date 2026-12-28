@@ -12,5 +12,31 @@
     "CC0-1.0",
     "CC-BY-4.0"
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "package": "axe-core@4.14.1",
+      "license": "MPL-2.0",
+      "reason": "Development tool only: it runs in tests and CI and is not part of the release package or the bundle. MPL-2.0 is file-level copyleft and compatible with AGPL-3.0; nothing is modified or shipped. Decision of the lead, reported to the product owner."
+    },
+    {
+      "package": "@axe-core/playwright@4.14.1",
+      "license": "MPL-2.0",
+      "reason": "Development tool only: it runs in tests and CI and is not part of the release package or the bundle. MPL-2.0 is file-level copyleft and compatible with AGPL-3.0; nothing is modified or shipped. Decision of the lead, reported to the product owner."
+    },
+    {
+      "package": "pathspec@1.1.1",
+      "license": "MPL-2.0",
+      "reason": "Development tool only: it runs in tests and CI and is not part of the release package or the bundle. Dependency of mypy; MPL-2.0 file-level copyleft. Decision of the lead, reported to the product owner."
+    },
+    {
+      "package": "typing_extensions@4.16.0",
+      "license": "PSF-2.0",
+      "reason": "Development tool only: it runs in tests and CI and is not part of the release package or the bundle. Dependency of mypy; PSF-2.0 is permissive. Decision of the lead, reported to the product owner."
+    },
+    {
+      "package": "zizmor@1.33.1",
+      "license": "none declared",
+      "reason": "Development tool only (workflow scan). Its metadata names no licence, but the wheel carries the MIT licence text in dist-info/licenses/LICENSE (read by the lead)."
+    }
+  ]
 }
