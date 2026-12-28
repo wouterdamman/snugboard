@@ -121,6 +121,8 @@ export class RoomTile extends LitElement {
         display: flex;
         align-items: center;
         max-width: 60%;
+        /* The main control covers the tile: only the lamp takes a tap away from it. */
+        pointer-events: none;
       }
       :host([compact]) .top {
         top: var(--sb-space-3);
@@ -140,17 +142,26 @@ export class RoomTile extends LitElement {
         border-radius: var(--sb-radius-card);
         font: inherit;
         cursor: pointer;
+        pointer-events: auto;
         -webkit-appearance: none;
         /* floor-ok: the prefixed form on the line above covers the floor */
         appearance: none;
       }
-      /* The pill keeps its look; its button is taller, so it moves up by the difference. */
+      /* The pill keeps its place, height and width. A lamp button is 44 px tall, so it takes no height
+         in the row (a negative margin) and reaches down from the top of the pill. */
       .lamp-pill {
-        margin-top: calc((var(--sb-icon-size-small) + var(--sb-space-2) - var(--sb-height-tap-min)) / 2);
-        margin-bottom: calc((var(--sb-icon-size-small) + var(--sb-space-2) - var(--sb-height-tap-min)) / 2);
+        align-items: flex-start;
+        margin-bottom: calc(var(--sb-height-tap-min) * -1);
         max-width: 100%;
+        min-width: 0;
       }
+      /* The lamp icon: only the glyph takes room in the row, the 44 by 44 px target reaches over its
+         neighbours (the pill under it is not a control), and it is centred on the pill. */
       .lamp-icon {
+        flex: none;
+        align-self: center;
+        margin: calc(var(--sb-height-tap-min) * -1)
+          calc((var(--sb-icon-size-medium) - var(--sb-height-tap-min)) / 2);
         color: var(--sb-text-secondary);
       }
       .lamp-icon .sb-icon {

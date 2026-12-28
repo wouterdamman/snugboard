@@ -235,6 +235,119 @@ test("Tab visits every tile and then its lamp, with the shared focus ring; Enter
   expect(await page.evaluate(() => window.__calls.length)).toBe(0);
 });
 
+test("a tap on the pill opens the room when the pill is not the lamp; a tap on the lamp only switches", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  const tapCentre = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`no box for ${selector}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  // The pill of an alarm room, an unavailable room and a room without lights is no lamp: the tap
+  // goes through to the main control, which covers the tile.
+  for (const scene of ["alarm", "unavailable", "empty"]) {
+    await page.evaluate(() => {
+      window.__navigations.length = 0;
+      window.__calls.length = 0;
+    });
+    await tapCentre(`snugboard-room-tile[data-scene="${scene}"] .state-pill`);
+    expect((await page.evaluate(() => window.__navigations)).length, scene).toBe(1);
+    expect(await page.evaluate(() => window.__calls.length), scene).toBe(0);
+  }
+  // The lamp icon next to the pill is a lamp: it switches and does not open.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+    window.__calls.length = 0;
+  });
+  await tapCentre('snugboard-room-tile[data-scene="attention"] .lamp-icon');
+  expect(await page.evaluate(() => window.__navigations.length)).toBe(0);
+  const calls = await page.evaluate(() => window.__calls);
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls) expect(call.entityId).toMatch(/^light\./);
+  // The pill of a lit room is the lamp.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+    window.__calls.length = 0;
+  });
+  await tapCentre('snugboard-room-tile[data-scene="on"] .lamp-pill');
+  expect(await page.evaluate(() => window.__navigations.length)).toBe(0);
+  expect((await page.evaluate(() => window.__calls)).length).toBeGreaterThan(0);
+});
+
+for (const language of ["en", "nl"]) {
+  test(`the lamp icon never covers the temperature, and the pill keeps its place (${language})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPreview(page, baseURL, "black");
+    await page.evaluate((lang) => {
+      (
+        document.querySelector("snugboard-preview-root") as HTMLElement & { language: string }
+      ).language = lang;
+    }, language);
+    await page.waitForTimeout(100);
+    const measure = (scene: string) =>
+      page.evaluate((id) => {
+        const tile = window.__tile(id);
+        const root = tile?.shadowRoot;
+        const box = root?.querySelector(".tile")?.getBoundingClientRect();
+        const pill = root?.querySelector(".state-pill") as HTMLElement | null;
+        const pillBox = pill?.getBoundingClientRect();
+        const glyph = root?.querySelector(".lamp-icon .sb-icon")?.getBoundingClientRect();
+        const target = root?.querySelector(".lamp-icon")?.getBoundingClientRect();
+        // The box of the text itself: the element spans the whole row of the tile.
+        const tempEl = root?.querySelector(".temp");
+        const range = document.createRange();
+        if (tempEl) range.selectNodeContents(tempEl);
+        const temp = tempEl ? range.getBoundingClientRect() : undefined;
+        const hit = (a?: DOMRect, b?: DOMRect) =>
+          !!a &&
+          !!b &&
+          a.left < b.right &&
+          a.right > b.left &&
+          a.top < b.bottom &&
+          a.bottom > b.top;
+        const main = root?.querySelector(".main");
+        const tileEl = root?.querySelector(".tile");
+        // Where the pill sat before the lamp: the border and the padding of the tile.
+        const oldTop =
+          main && tileEl
+            ? Math.round(
+                parseFloat(getComputedStyle(tileEl).borderTopWidth) +
+                  parseFloat(getComputedStyle(main).paddingTop),
+              )
+            : null;
+        return {
+          oldTop,
+          pillTop: box && pillBox ? Math.round(pillBox.top - box.top) : null,
+          pillHeight: pillBox ? Math.round(pillBox.height) : null,
+          pillCut: pill ? pill.scrollWidth > pill.clientWidth : null,
+          glyphOnTemp: hit(glyph, temp),
+          pillOnTemp: hit(pillBox, temp),
+          targetW: target ? Math.round(target.width) : null,
+          targetH: target ? Math.round(target.height) : null,
+          hasIconLamp: !!glyph,
+        };
+      }, scene);
+    const off = await measure("off");
+    expect(off.pillTop, "an off tile: the pill sits where it sat before the lamp").toBe(off.oldTop);
+    for (const scene of ["attention", "alarm", "unavailable"]) {
+      const m = await measure(scene);
+      expect(m.hasIconLamp, scene).toBe(true);
+      expect(m.glyphOnTemp, `${scene}: the lamp glyph is on the temperature`).toBe(false);
+      expect(m.pillOnTemp, `${scene}: the pill is on the temperature`).toBe(false);
+      expect(m.pillTop, `${scene}: the pill sits as high as on an off tile`).toBe(off.pillTop);
+      expect(m.pillHeight, scene).toBe(off.pillHeight);
+      expect(m.targetW ?? 0, scene).toBeGreaterThanOrEqual(44);
+      expect(m.targetH ?? 0, scene).toBeGreaterThanOrEqual(44);
+    }
+    // "Open" fits next to the lamp at the width of the tile.
+    expect((await measure("attention")).pillCut).toBe(false);
+  });
+}
+
 test("only the root sets the theme: a tile in a grey root gets the grey card", async ({
   page,
   baseURL,
