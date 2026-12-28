@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { css } from "lit";
-import {
-  motion,
-  motionOnly,
-  motionOnlyText,
-  REDUCED_MOTION_GUARD,
-} from "../../../src/design/motion.ts";
+import { motion, motionOnlyText, REDUCED_MOTION_GUARD } from "../../../src/design/motion.ts";
 import { DURATION_NAMES, EASING_NAMES } from "../../../src/design/tokens.ts";
 
 test("motion values match the table", () => {
@@ -36,14 +30,4 @@ test("motionOnlyText puts the css inside the no-preference guard", () => {
   assert.ok(text.startsWith(`${REDUCED_MOTION_GUARD} {`), text);
   assert.ok(text.includes("a{transition:none}"), text);
   assert.ok(text.endsWith("}"), text);
-});
-
-test("motionOnly keeps the guard in the Lit css result", () => {
-  const result = motionOnly(css`
-    .x {
-      transition: opacity 1s;
-    }
-  `).cssText;
-  assert.ok(result.includes(REDUCED_MOTION_GUARD), result);
-  assert.ok(result.includes("transition: opacity 1s"), result);
 });

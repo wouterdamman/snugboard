@@ -40,17 +40,17 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 | `state-off` | `#3a3a3a` | `#6c6c70` | `#c7c7cc` | `#d2c6b6` |
 | `text-primary` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
 | `text-soft` | `#bdbdbd` | `#d1d1d6` | `#3a3a3c` | `#4a4452` |
-| `text-secondary` | `#8f8f8f` | `#b9b9bc` | `#69696e` | `#686073` |
-| `text-muted` | `#7b7b7b` | `#a3a3a7` | `#6e6e74` | `#736a7d` |
-| `accent` | `#ff8a1f` | `#ff8a1f` | `#be5a08` | `#c25166` |
-| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(190, 90, 8, 0.12)` | `rgba(194, 81, 102, 0.14)` |
-| `accent-text` | `#ff8a1f` | `#ffa552` | `#a24d06` | `#aa3b50` |
+| `text-secondary` | `#8f8f8f` | `#bababd` | `#68686d` | `#686073` |
+| `text-muted` | `#7c7c7c` | `#a4a4a8` | `#6d6d73` | `#72697c` |
+| `accent` | `#ff8a1f` | `#ff8a1f` | `#bc5908` | `#c24f65` |
+| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(188, 89, 8, 0.12)` | `rgba(194, 79, 101, 0.14)` |
+| `accent-text` | `#ff8a1f` | `#ffa756` | `#a14c06` | `#a83b50` |
 | `on-accent` | `#000000` | `#000000` | `#ffffff` | `#ffffff` |
-| `alarm` | `#ff4d4d` | `#ff7b7b` | `#d70015` | `#c62828` |
-| `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7e37` |
+| `alarm` | `#ff4d4d` | `#ff7d7d` | `#d70015` | `#c62828` |
+| `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7d36` |
 | `signal-caution` | `#ffd60a` | `#ffd60a` | `#8a6500` | `#8a6500` |
 | `signal-warning` | `#ff8a1f` | `#ff8a1f` | `#b34700` | `#b34700` |
-| `signal-severe` | `#ff4d4d` | `#ff7b7b` | `#c4001a` | `#c4001a` |
+| `signal-severe` | `#ff4d4d` | `#ff7d7d` | `#c4001a` | `#c4001a` |
 | `focus` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
 | `scrim` | `rgba(0, 0, 0, 0.6)` | `rgba(0, 0, 0, 0.5)` | `rgba(0, 0, 0, 0.25)` | `rgba(47, 42, 54, 0.25)` |
 | `halo` | `rgba(245, 245, 245, 0.12)` | `rgba(245, 245, 245, 0.16)` | `rgba(17, 17, 17, 0.1)` | `rgba(47, 42, 54, 0.1)` |
@@ -73,22 +73,22 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `text-soft` | `surface-card` | 10.2 | 7.4 | 11.3 | 9.0 | 4.5 |
 | `text-soft` | `surface-control` | 9.2 | 5.7 | 9.3 | 7.6 | 4.5 |
 | `text-soft` | `surface-sheet` | 10.5 | 8.3 | 10.1 | 8.2 | 4.5 |
-| `text-secondary` | `surface-page` | 6.4 | 7.1 | 4.8 | 5.2 | 4.5 |
-| `text-secondary` | `surface-card` | 5.9 | 5.7 | 5.4 | 5.7 | 4.5 |
+| `text-secondary` | `surface-page` | 6.4 | 7.1 | 4.9 | 5.2 | 4.5 |
+| `text-secondary` | `surface-card` | 5.9 | 5.8 | 5.5 | 5.7 | 4.5 |
 | `text-secondary` | `surface-control` | 5.3 | 4.5 | 4.5 | 4.8 | 4.5 |
-| `text-secondary` | `surface-sheet` | 6.1 | 6.5 | 4.8 | 5.2 | 4.5 |
-| `accent-text` | `surface-page` | 8.9 | 7.1 | 5.2 | 5.3 | 4.5 |
-| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.8 | 5.8 | 4.5 |
-| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 4.9 | 4.5 |
-| `accent-text` | `surface-sheet` | 8.3 | 6.5 | 5.2 | 5.3 | 4.5 |
-| `text-muted` | `surface-page` | 4.9 | 5.5 | 4.5 | 4.5 | 4.5 |
-| `text-muted` | `surface-card` | 4.5 | 4.5 | 5.0 | 4.9 | 4.5 |
-| `text-muted` | `surface-sheet` | 4.6 | 5.0 | 4.5 | 4.5 | 4.5 |
-| `alarm` | `surface-page` | 6.4 | 5.5 | 4.8 | 4.9 | 4.5 |
+| `text-secondary` | `surface-sheet` | 6.1 | 6.6 | 4.9 | 5.2 | 4.5 |
+| `accent-text` | `surface-page` | 8.9 | 7.2 | 5.2 | 5.4 | 4.5 |
+| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.9 | 5.9 | 4.5 |
+| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 5.0 | 4.5 |
+| `accent-text` | `surface-sheet` | 8.3 | 6.6 | 5.2 | 5.4 | 4.5 |
+| `text-muted` | `surface-page` | 5.0 | 5.6 | 4.6 | 4.5 | 4.5 |
+| `text-muted` | `surface-card` | 4.5 | 4.5 | 5.1 | 5.0 | 4.5 |
+| `text-muted` | `surface-sheet` | 4.7 | 5.1 | 4.6 | 4.5 | 4.5 |
+| `alarm` | `surface-page` | 6.4 | 5.6 | 4.8 | 4.9 | 4.5 |
 | `alarm` | `surface-card` | 5.8 | 4.5 | 5.3 | 5.4 | 4.5 |
-| `alarm` | `surface-sheet` | 6.0 | 5.0 | 4.8 | 4.9 | 4.5 |
+| `alarm` | `surface-sheet` | 6.0 | 5.1 | 4.8 | 4.9 | 4.5 |
 | `signal-ok` | `surface-page` | 10.3 | 6.8 | 4.5 | 4.5 | 4.5 |
-| `signal-ok` | `surface-card` | 9.4 | 5.6 | 5.0 | 4.9 | 4.5 |
+| `signal-ok` | `surface-card` | 9.4 | 5.6 | 5.0 | 5.0 | 4.5 |
 | `signal-ok` | `surface-sheet` | 9.7 | 6.3 | 4.5 | 4.5 | 4.5 |
 | `signal-caution` | `surface-page` | 14.8 | 9.8 | 4.7 | 4.6 | 4.5 |
 | `signal-caution` | `surface-card` | 13.5 | 8.0 | 5.3 | 5.1 | 4.5 |
@@ -96,20 +96,20 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `signal-warning` | `surface-page` | 8.9 | 5.9 | 4.9 | 4.8 | 4.5 |
 | `signal-warning` | `surface-card` | 8.1 | 4.8 | 5.5 | 5.2 | 4.5 |
 | `signal-warning` | `surface-sheet` | 8.3 | 5.4 | 4.9 | 4.8 | 4.5 |
-| `signal-severe` | `surface-page` | 6.4 | 5.5 | 5.5 | 5.4 | 4.5 |
+| `signal-severe` | `surface-page` | 6.4 | 5.6 | 5.5 | 5.4 | 4.5 |
 | `signal-severe` | `surface-card` | 5.8 | 4.5 | 6.2 | 6.0 | 4.5 |
-| `signal-severe` | `surface-sheet` | 6.0 | 5.0 | 5.5 | 5.4 | 4.5 |
+| `signal-severe` | `surface-sheet` | 6.0 | 5.1 | 5.5 | 5.4 | 4.5 |
 | `text-primary` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 4.5 |
 | `text-soft` | `surface-selected` | 8.0 | 4.7 | 7.4 | 6.5 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 4.9 | 4.9 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.4 | 4.5 | 4.5 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 5.0 | 4.9 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.5 | 4.5 | 4.5 | 4.5 |
 | `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.5 | 4.5 |
 | `text-primary` | `accent-soft` over `surface-card` | 14.3 | 8.0 | 16.1 | 11.2 | 4.5 |
 | `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.5 | 4.5 |
-| `accent` | `surface-page` | 8.9 | 5.9 | 4.0 | 3.9 | 3.0 |
+| `accent` | `surface-page` | 8.9 | 5.9 | 4.1 | 4.0 | 3.0 |
 | `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.3 | 3.0 |
-| `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.6 | 3.0 |
-| `accent` | `surface-sheet` | 8.3 | 5.4 | 4.0 | 3.9 | 3.0 |
+| `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.7 | 3.0 |
+| `accent` | `surface-sheet` | 8.3 | 5.4 | 4.1 | 4.0 | 3.0 |
 | `focus` | `surface-page` | 19.2 | 12.7 | 16.9 | 12.2 | 3.0 |
 | `focus` | `surface-card` | 17.5 | 10.3 | 18.8 | 13.4 | 3.0 |
 | `focus` | `surface-control` | 15.9 | 8.0 | 15.6 | 11.3 | 3.0 |
