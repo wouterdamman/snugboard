@@ -17,6 +17,7 @@ const defects: Break[] = [
   "queue",
   "targets",
   "group",
+  "loading",
 ];
 
 for (const defect of defects) {

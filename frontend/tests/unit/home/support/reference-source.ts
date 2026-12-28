@@ -23,7 +23,16 @@ import type {
 import type { HomeSourceHarness } from "../home-source-contract.ts";
 
 export type Break =
-  "sync" | "stale" | "deliberate" | "identity" | "proto" | "peak" | "queue" | "targets" | "group";
+  | "sync"
+  | "stale"
+  | "deliberate"
+  | "identity"
+  | "proto"
+  | "peak"
+  | "queue"
+  | "targets"
+  | "group"
+  | "loading";
 
 const HOUR = 3_600_000;
 
@@ -153,7 +162,10 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
       } else if (broken === "group") {
         if (forbiddenDataKey(action.data) !== null) throw new HomeSourceError("invalid", "key");
       } else assertActionShape(action);
-      if (connection !== "connected" && broken !== "queue")
+      if (
+        (connection !== "connected" || (freshness === "loading" && broken !== "loading")) &&
+        broken !== "queue"
+      )
         throw new HomeSourceError("not_connected", "offline");
       const target = lookup(action.entityId);
       if (!target) throw new HomeSourceError("unknown_entity", "unknown");
@@ -181,7 +193,8 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
     connection: () => connection,
     async history(request: HistoryRequest): Promise<HistoryResult> {
       if (request.signal?.aborted) throw new HomeSourceError("aborted", "aborted");
-      if (connection !== "connected") throw new HomeSourceError("not_connected", "offline");
+      if (connection !== "connected" || (freshness === "loading" && broken !== "loading"))
+        throw new HomeSourceError("not_connected", "offline");
       if (!(request.start < request.end))
         throw new HomeSourceError("invalid", "start must be before end");
       if (!lookup(request.entityId)) throw new HomeSourceError("unknown_entity", "unknown");

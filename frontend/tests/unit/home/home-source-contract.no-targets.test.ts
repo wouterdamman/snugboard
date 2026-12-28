@@ -16,6 +16,7 @@ const EXPECTED_SKIPPED = [
   "a listener that throws does not stop another one",
   "an action changes that entity only and keeps the others identical",
   "calls and history are refused while the connection is down, never queued",
+  "calls and history before the first data are refused and not queued",
   "history refuses a wrong request and a stopped one",
   "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
   "revisions only go up",
