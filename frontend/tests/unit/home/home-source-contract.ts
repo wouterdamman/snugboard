@@ -167,6 +167,25 @@ export function defineHomeSourceContract(
         }),
     );
 
+  if (!hasTargets) {
+    // Guard: `{ targets: false }` is only for a house with nothing in it. A
+    // house with any entity must run the whole suite.
+    t("a house declared without targets really has no entities and no targets", async (h) => {
+      assert.equal(
+        h.targets,
+        null,
+        "targets must be null when the contract is defined with { targets: false }",
+      );
+      const c = collect(h.source);
+      await h.settle();
+      assert.equal(
+        c.last().entities.size,
+        0,
+        "this house has entities: define the contract without { targets: false }",
+      );
+    });
+  }
+
   t("delivers a snapshot after subscribe, never during it", async (h) => {
     let during = false;
     let calls = 0;
@@ -351,7 +370,7 @@ export function defineHomeSourceContract(
     }
   });
 
-  tt("a lost connection is shown as stale and calls are not queued", async (h) => {
+  t("a lost connection is shown as stale, and live again after it returns", async (h) => {
     const c = collect(h.source);
     await h.settle();
     const live = c.last();
@@ -363,6 +382,17 @@ export function defineHomeSourceContract(
     assert.notEqual(stale.staleSince, null);
     assert.equal(stale.entities.size, live.entities.size, "the last known data stays");
     for (const home of c.seen) checkSnapshot(home);
+    await h.restoreConnection();
+    await h.settle();
+    assert.equal(h.source.connection(), "connected");
+    assert.equal(c.last().freshness, "live");
+    assert.equal(c.last().staleSince, null);
+  });
+
+  tt("calls and history are refused while the connection is down, never queued", async (h) => {
+    await h.settle();
+    await h.dropConnection();
+    await h.settle();
     assert.equal(
       code(await rejection(h.source.call({ entityId: h.targets.routine, service: "toggle" }))),
       "not_connected",
@@ -383,10 +413,7 @@ export function defineHomeSourceContract(
     );
     await h.restoreConnection();
     await h.settle();
-    assert.equal(h.source.connection(), "connected");
-    assert.equal(c.last().freshness, "live");
-    const value = h.source.call({ entityId: h.targets.routine, service: "toggle" });
-    await value;
+    await h.source.call({ entityId: h.targets.routine, service: "toggle" });
   });
 
   tt(
