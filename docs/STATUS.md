@@ -16,19 +16,18 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 ## Running
 
 - 0.3 Threat model: done ([threat model](security/threat-model.md)). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: the toolchains, the backend, the container tests, the accessibility scan, the block on outside requests and the secret and dependency scans are on main. The lint repair, the workflows, the browser floor check and the package are next.
-- 0.5 Demo house: the `HomeSource` contract, the fake source, the default, small, empty and huge house, the four networks and the repaired lock rule are on main. The demo page and the hostile house are next.
+- 0.4 Pipeline: checks, browser tests, container tests, scans, the browser floor check and the lint repair are on main, and the first workflows run on every pull request. The package and the scans workflow are next.
+- 0.5 Demo house: five houses, four networks and the demo page with room tiles are on main (`pnpm demo`). The tap and the lamp button of decision 0013 are next.
 - 0.6 Design system: done. The [design guide](design-guide.md) and a sample room tile are on main.
 
 ## Blocked
 
-- Nothing. Branch protection is active (ruleset "Protect main"). Required status checks are added in 0.4, once the check names exist.
+- Nothing. Branch protection is active (ruleset "Protect main") with five required checks, listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
 
-The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Choices made as a placeholder, for Wouter to confirm or change:
+The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Wouter already judged the look, the tap on a room tile and the roller shutters ([0013](decisions/0013-look-tap-and-shutters.md)). Still open for him:
 
-- **Roller shutters** ask for a confirmation, like a garage door. To undo: add `shutter` to `HARMLESS_COVER_CLASSES` in `frontend/src/home/deliberate.ts`.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 

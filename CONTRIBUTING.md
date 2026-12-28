@@ -15,7 +15,11 @@ Snugboard is in early development and does not accept outside contributions yet.
   - review threads must be resolved before a merge;
   - no approving review is required, because all agents work under one account.
 
-  Required status checks are not part of the ruleset yet. They are added in phase 0.4, once the check names exist. Until then GitHub enforces nothing about checks: run them yourself, write each command and its result in the pull request, and never merge with a failed check.
+  Five checks are required, and only GitHub Actions can report them: `Checks / frontend`, `Checks / python`, `Checks / private-data-check`, `Browser / chromium` and `Containers / current`. They always report. When a pull request has nothing for a check to do, it skips its steps and ends green. A branch from before 2026-12-28 needs a rebase before its checks report.
+
+  Do not rename a job in `.github/workflows/`: a required check with the old name would never report, and nobody could merge. Agree on it with the product owner first, because the ruleset has to change at the same moment.
+
+  GitHub does not test the combination with a newer `main`. Whoever merges tests the branch together with the current `main` first, and writes the result in the pull request.
 - **Decisions:** larger choices are recorded in [docs/decisions/](docs/decisions/).
 - **Security problems:** follow [SECURITY.md](SECURITY.md), never a public issue.
 
