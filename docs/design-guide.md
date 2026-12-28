@@ -31,7 +31,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 | Token | Black | Grey | White | Pastel |
 |---|---|---|---|---|
 | `surface-page` | `#000000` | `#2c2c2e` | `#f2f2f7` | `#f6efe7` |
-| `surface-card` | `#0f0f0f` | `#3a3a3d` | `#ffffff` | `#fffaf4` |
+| `surface-card` | `#061018` | `#3a3a3d` | `#ffffff` | `#fffaf4` |
 | `surface-control` | `#1a1a1a` | `#4a4a4e` | `#e9e9ee` | `#f0e6da` |
 | `surface-selected` | `#262626` | `#56565b` | `#d1d1d6` | `#e3d5c4` |
 | `surface-sheet` | `#0a0a0a` | `#323235` | `#f2f2f7` | `#f6efe7` |
@@ -101,10 +101,10 @@ Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pa
 | `signal-severe` | `surface-sheet` | 6.0 | 5.1 | 5.5 | 5.4 | 4.5 |
 | `text-primary` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 4.5 |
 | `text-soft` | `surface-selected` | 8.0 | 4.7 | 7.4 | 6.5 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 5.0 | 4.9 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-card` | 6.7 | 4.5 | 5.0 | 4.9 | 4.5 |
 | `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.5 | 4.5 | 4.5 | 4.5 |
 | `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.5 | 4.5 |
-| `text-primary` | `accent-soft` over `surface-card` | 14.3 | 8.0 | 16.1 | 11.2 | 4.5 |
+| `text-primary` | `accent-soft` over `surface-card` | 14.5 | 8.0 | 16.1 | 11.2 | 4.5 |
 | `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.5 | 4.5 |
 | `accent` | `surface-page` | 8.9 | 5.9 | 4.1 | 4.0 | 3.0 |
 | `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.3 | 3.0 |

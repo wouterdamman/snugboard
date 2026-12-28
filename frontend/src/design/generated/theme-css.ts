@@ -48,7 +48,7 @@ export const themeStyles = css`
   --sb-duration-slow: 320ms;
   --sb-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --sb-surface-page: #000000;
-  --sb-surface-card: #0f0f0f;
+  --sb-surface-card: #061018;
   --sb-surface-control: #1a1a1a;
   --sb-surface-selected: #262626;
   --sb-surface-sheet: #0a0a0a;
@@ -75,7 +75,7 @@ export const themeStyles = css`
 
 [data-theme="black"], :host([data-theme="black"]) {
   --sb-surface-page: #000000;
-  --sb-surface-card: #0f0f0f;
+  --sb-surface-card: #061018;
   --sb-surface-control: #1a1a1a;
   --sb-surface-selected: #262626;
   --sb-surface-sheet: #0a0a0a;

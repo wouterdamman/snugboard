@@ -6,7 +6,7 @@ import type { Colors } from "./tokens.ts";
 export const colors = {
   black: {
     "surface-page": "#000000",
-    "surface-card": "#0f0f0f",
+    "surface-card": "#061018",
     "surface-control": "#1a1a1a",
     "surface-selected": "#262626",
     "surface-sheet": "#0a0a0a",
