@@ -7,7 +7,15 @@
 //      exit 1 and name a known advisory.
 // Exit 0 when both proofs hold, 1 otherwise.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +88,32 @@ try {
     "secrets: nothing under scans/fixtures/ is flagged",
   );
   check(!secrets.stdout.includes("FAKEFAKE"), "secrets: the matched text is not printed");
+
+  // 1b. A "gitleaks:allow" comment must not hide the planted key, and a .gitleaksignore is refused.
+  const allowRepo = join(work, "allow");
+  mkdirSync(join(allowRepo, "planted"), { recursive: true });
+  git(allowRepo, ["init", "-q"]);
+  const keyText = readFileSync(join(fixtures, "planted-fake-private-key.fixture.txt"), "utf8");
+  writeFileSync(
+    join(allowRepo, "planted/key.txt"),
+    keyText.replace(/(-----BEGIN[^\n]*)\n/, "$1 # gitleaks:allow\n"),
+  );
+  copyFileSync(join(root, ".gitleaks.toml"), join(allowRepo, ".gitleaks.toml"));
+  git(allowRepo, ["add", "-A"]);
+  git(allowRepo, ["commit", "-q", "-m", "self-test: key with an allow comment"]);
+  const allowed = run("scan-secrets.mjs", allowRepo);
+  check(
+    allowed.status === 1 && allowed.stdout.includes("planted/key.txt"),
+    `secrets: a gitleaks:allow comment does not hide the key (exit ${allowed.status})`,
+  );
+  writeFileSync(join(allowRepo, ".gitleaksignore"), "planted/key.txt:private-key:1\n");
+  git(allowRepo, ["add", "-A"]);
+  git(allowRepo, ["commit", "-q", "-m", "self-test: a gitleaksignore"]);
+  const ignored = run("scan-secrets.mjs", allowRepo);
+  check(
+    ignored.status === 2 && ignored.stderr.includes(".gitleaksignore is not allowed"),
+    `secrets: a .gitleaksignore is refused (exit ${ignored.status})`,
+  );
 
   // 2. Dependencies.
   const lockDir = join(work, "deps");

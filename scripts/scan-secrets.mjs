@@ -31,6 +31,14 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 export async function scanRepo(root) {
   const config = join(root, ".gitleaks.toml");
   if (!existsSync(config)) throw new Error(`no .gitleaks.toml in ${root}`);
+  // A .gitleaksignore (or a baseline) would let a finding be waved away by one line in a file.
+  // The only exceptions are the two narrow [[allowlists]] of .gitleaks.toml, which are reviewed.
+  const ignoreFiles = repoFiles(root).filter((name) => /(^|\/)\.gitleaksignore$/.test(name));
+  if (ignoreFiles.length > 0) {
+    throw new Error(
+      `${ignoreFiles.join(", ")}: a .gitleaksignore is not allowed, use a narrow allowlist in .gitleaks.toml`,
+    );
+  }
   const gitleaks = await toolPath("gitleaks");
   const work = mkdtempSync(join(tmpdir(), "snugboard-secrets-"));
   try {
@@ -45,7 +53,21 @@ export async function scanRepo(root) {
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(source, target);
     }
-    const shared = ["--config", config, "--redact", "--no-banner", "--log-level", "error"];
+    // --ignore-gitleaks-allow: a "gitleaks:allow" comment in a file does not hide a finding.
+    // --gitleaks-ignore-path points at an empty folder, so no .gitleaksignore is ever read.
+    const emptyIgnore = join(work, "no-ignore-file");
+    mkdirSync(emptyIgnore);
+    const shared = [
+      "--config",
+      config,
+      "--redact",
+      "--no-banner",
+      "--log-level",
+      "error",
+      "--ignore-gitleaks-allow",
+      "--gitleaks-ignore-path",
+      emptyIgnore,
+    ];
 
     const treeFindings = runGitleaks(
       gitleaks,
