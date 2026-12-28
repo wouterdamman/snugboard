@@ -17,6 +17,7 @@ from .const import (
     PANEL_WEBCOMPONENT,
     STATIC_URL_PATH,
 )
+from .services import async_register_services, async_remove_services
 from .store import SettingsStore
 from .websocket_api import STORE_KEY, async_register_commands
 
@@ -25,6 +26,8 @@ from .websocket_api import STORE_KEY, async_register_commands
 _STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 # hass.data key: websocket commands are registered once per Home Assistant run.
 _COMMANDS_REGISTERED = f"{DOMAIN}_commands_registered"
+# hass.data key: the actions are registered while the entry is set up.
+_SERVICES_REGISTERED = f"{DOMAIN}_services_registered"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -45,6 +48,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_register_commands(hass)
         data[_COMMANDS_REGISTERED] = True
 
+    if not data.get(_SERVICES_REGISTERED):
+        async_register_services(hass)
+        data[_SERVICES_REGISTERED] = True
+
     # A panel left behind by an earlier run would make registration fail.
     if frontend.async_panel_exists(hass, PANEL_URL_PATH):
         frontend.async_remove_panel(hass, PANEL_URL_PATH)
@@ -63,9 +70,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Remove the panel so a reload does not register it twice."""
+    """Remove the panel and the actions so a reload does not register them twice."""
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
-    store = hass.data.get(DOMAIN, {}).pop(STORE_KEY, None)
+    data = hass.data.get(DOMAIN, {})
+    if data.pop(_SERVICES_REGISTERED, False):
+        async_remove_services(hass)
+    store = data.pop(STORE_KEY, None)
     if store is not None:
         store.async_close()
     return True
