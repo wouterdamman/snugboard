@@ -95,9 +95,16 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
   // The accent tint sits behind a marker on a card or on the page.
   { fg: "accent-text", bg: "accent-soft", over: "surface-card", kind: "text" },
   { fg: "accent-text", bg: "accent-soft", over: "surface-page", kind: "text" },
+  { fg: "accent-text", bg: "accent-soft", over: "surface-sheet", kind: "text" },
+  // Body text inside a tile that is on, drawn over the tint.
+  { fg: "text-primary", bg: "accent-soft", over: "surface-card", kind: "text" },
   { fg: "on-accent", bg: "accent", kind: "text" },
   // Outlines, dots and fills of the accent, and the focus ring, are graphic objects.
-  ...rules(["accent"], ["surface-page", "surface-card", "surface-control"], "graphic"),
+  ...rules(
+    ["accent"],
+    ["surface-page", "surface-card", "surface-control", "surface-sheet"],
+    "graphic",
+  ),
   ...rules(["focus"], [...TEXT_SURFACES, "surface-selected"], "graphic"),
 ];
 
