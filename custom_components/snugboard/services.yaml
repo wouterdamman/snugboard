@@ -1,0 +1,48 @@
+validate_settings:
+  name: Validate settings
+  description: >-
+    Check Snugboard settings without storing them. Returns valid, and a list of
+    errors with path (JSON pointer), code and message.
+  fields:
+    layer:
+      name: Layer
+      description: The layer the settings are for, house or user.
+      required: true
+      example: user
+      selector:
+        select:
+          options:
+            - house
+            - user
+    settings:
+      name: Settings
+      description: The settings object, for example theme and text_scale.
+      required: true
+      example: '{"theme": "white", "text_scale": 120}'
+      selector:
+        object:
+
+save_settings:
+  name: Save settings
+  description: >-
+    Save Snugboard settings. The user layer is saved for the user who calls the
+    action. The house layer needs an administrator. Invalid settings raise an
+    error that lists every problem, and nothing is stored.
+  fields:
+    layer:
+      name: Layer
+      description: The layer to save, house (administrators only) or user.
+      required: true
+      example: user
+      selector:
+        select:
+          options:
+            - house
+            - user
+    settings:
+      name: Settings
+      description: The settings object, for example theme and text_scale.
+      required: true
+      example: '{"theme": "white", "text_scale": 120}'
+      selector:
+        object:

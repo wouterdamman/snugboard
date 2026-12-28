@@ -1,0 +1,104 @@
+"""Panel registration and the WebSocket settings commands (contract 0.1, sections 1, 4, 5)."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+DOMAIN = "snugboard"
+SETTINGS_PREFIX = "snugboard/settings/"
+HOUSE = {"theme": "grey"}
+GUEST = {"theme": "white", "text_scale": 120}
+
+
+def test_entry_is_loaded_and_panel_is_registered_for_every_user(ha: Any) -> None:
+    entry = ha.owner_ws.send({"type": "config_entries/get_single", "entry_id": ha.entry_id})
+    assert entry["success"], entry
+    assert entry["result"]["config_entry"]["domain"] == DOMAIN
+    assert entry["result"]["config_entry"]["state"] == "loaded"
+    assert "snugboard" in ha.owner_ws.send({"type": "get_panels"})["result"]
+    guest_ws = ha.inst.ws(ha.guest.access_token)
+    try:
+        assert "snugboard" in guest_ws.send({"type": "get_panels"})["result"]
+    finally:
+        guest_ws.close()
+
+
+def test_running_version_is_the_requested_one(ha: Any) -> None:
+    running = ha.inst.rest("GET", "/api/config", token=ha.owner.access_token)["version"]
+    if ha.version[0].isdigit():
+        assert running == ha.version
+    assert running
+
+
+def test_non_admin_saves_own_layer_and_is_refused_on_the_house_layer(ha: Any) -> None:
+    saved = ha.owner_ws.send({"type": SETTINGS_PREFIX + "save_house", "settings": HOUSE})
+    assert saved["success"], saved
+    guest_ws = ha.inst.ws(ha.guest.access_token)
+    try:
+        own = guest_ws.send({"type": SETTINGS_PREFIX + "save_user", "settings": GUEST})
+        assert own["success"], own
+        layers = guest_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
+        assert layers["user"] == GUEST
+        assert layers["house"] == HOUSE
+        refused = guest_ws.send(
+            {"type": SETTINGS_PREFIX + "save_house", "settings": {"theme": "black"}}
+        )
+        assert not refused["success"]
+        assert refused["error"]["code"] == "unauthorized"
+        # The owner does not see the guest layer, the house layer is unchanged.
+        owner_layers = ha.owner_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
+        assert owner_layers["house"] == HOUSE
+        assert owner_layers["user"] != GUEST
+    finally:
+        guest_ws.close()
+
+
+def test_a_message_cannot_name_another_user(ha: Any) -> None:
+    result = ha.owner_ws.send(
+        {"type": SETTINGS_PREFIX + "save_user", "settings": {}, "user_id": "someone-else"}
+    )
+    assert not result["success"]
+    assert result["error"]["code"] == "invalid_format"
+
+
+def test_invalid_settings_return_every_path_and_store_nothing(ha: Any) -> None:
+    before = ha.owner_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
+    result = ha.owner_ws.send(
+        {
+            "type": SETTINGS_PREFIX + "save_house",
+            "settings": {"theme": "neon", "text_scale": 5, "extra": 1},
+        }
+    )
+    assert not result["success"]
+    assert result["error"]["code"] == "invalid_settings"
+    paths = sorted(e["path"] for e in result["error"]["errors"])
+    assert paths == ["/extra", "/text_scale", "/theme"]
+    after = ha.owner_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
+    assert after == before
+
+
+def test_validate_stores_nothing(ha: Any) -> None:
+    result = ha.owner_ws.send(
+        {"type": SETTINGS_PREFIX + "validate", "layer": "user", "settings": {"theme": "neon"}}
+    )
+    assert result["success"]
+    assert result["result"]["valid"] is False
+    assert result["result"]["errors"][0]["path"] == "/theme"
+
+
+def test_settings_survive_a_reload_of_the_integration(ha: Any) -> None:
+    ha.owner_ws.send({"type": SETTINGS_PREFIX + "save_house", "settings": HOUSE})
+    ha.inst.reload_entry(ha.owner.access_token, ha.entry_id)
+    deadline = time.monotonic() + 60
+    layers = None
+    while time.monotonic() < deadline:
+        result = ha.owner_ws.send({"type": SETTINGS_PREFIX + "get"})
+        if result.get("success"):
+            layers = result["result"]
+            break
+        time.sleep(1)
+    assert layers is not None
+    assert layers["house"] == HOUSE
+    panels = ha.owner_ws.send({"type": "get_panels"})["result"]
+    assert "snugboard" in panels

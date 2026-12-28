@@ -1,0 +1,53 @@
+[project]
+name = "snugboard"
+version = "0.0.0"
+description = "Snugboard: a Home Assistant dashboard that builds itself from the rooms in a home."
+license = "AGPL-3.0-only"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy==2.5.0",
+    "pytest==9.0.3",
+    "ruff==0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["container: needs a disposable Home Assistant container (--ha-version)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+# scripts/check_private.py runs on the system python (3.9 or later), so ruff leaves it alone.
+extend-exclude = ["frontend", "node_modules", "scripts", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests may use assert, and the harness runs the container tool and plain HTTP to 127.0.0.1.
+"tests/**" = ["S101", "S603", "S607", "S310", "S105", "S106"]
+
+[tool.mypy]
+# Home Assistant is not installed here (decision 0011: tests run against a container),
+# so what comes from it is Any. These three options would only report that.
+python_version = "3.14"
+strict = true
+ignore_missing_imports = true
+disallow_subclassing_any = false
+disallow_untyped_decorators = false
+warn_return_any = false
+files = ["custom_components", "tests"]
+explicit_package_bases = true
+mypy_path = "tests/container"
+
+[[tool.mypy.overrides]]
+# ConfigFlow takes domain= as a class argument, which mypy only knows with Home Assistant installed.
+module = ["*.config_flow", "config_flow"]
+disable_error_code = ["call-arg"]

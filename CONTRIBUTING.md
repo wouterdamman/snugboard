@@ -25,7 +25,7 @@ The same commands run locally and in CI. Node and pnpm versions are pinned in `.
 
 ```sh
 pnpm install --frozen-lockfile   # install scripts of dependencies are off (.npmrc)
-pnpm check                       # lint, types and unit tests of the frontend
+pnpm check                       # lint, types and unit tests of both languages (check:js and check:py)
 pnpm build                       # builds the frontend into custom_components/snugboard/frontend/
 pnpm test:browser                # panel in Chromium at phone, tablet and desktop size
 pnpm demo                        # opens the demo house (from sub-phase 0.5)
@@ -36,3 +36,6 @@ Where tests live (one definition in `scripts/test-layout.mjs`, used by the runne
 - Unit tests: `frontend/tests/unit/**/*.test.ts`, subfolders allowed. Run with `node --test`.
 - Browser tests: `frontend/tests/browser/**/*.spec.ts`, run by Playwright.
 - A test file anywhere else, in any script extension, turns `pnpm check` red and the guard names it. So does a runner that finds zero tests.
+
+Python: `uv sync` once, then `pnpm check:py` (ruff, mypy, test guard, pytest) or `uv run pytest --ha-version 2026.12.3`
+for the tests against a Home Assistant container. `pnpm check` runs the frontend and the Python checks.
