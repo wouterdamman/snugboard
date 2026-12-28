@@ -16,9 +16,9 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 ## Running
 
 - 0.3 Threat model: done ([threat model](security/threat-model.md)). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: the frontend toolchain, the accessibility scan and the block on outside requests are on main. The backend, the first workflow and a check on the browser floor are next.
-- 0.5 Demo house: the `HomeSource` contract, the fake source, the default house, the four networks and the repaired lock rule are on main. The other houses are next.
-- 0.6 Design system: colours, sizes, motion and icons are on main. The states, the guide and the sample tile are next.
+- 0.4 Pipeline: the toolchains, the backend, the container tests, the accessibility scan, the block on outside requests and the secret and dependency scans are on main. The lint repair, the workflows, the browser floor check and the package are next.
+- 0.5 Demo house: the `HomeSource` contract, the fake source, the default, small, empty and huge house, the four networks and the repaired lock rule are on main. The demo page and the hostile house are next.
+- 0.6 Design system: done. The [design guide](design-guide.md) and a sample room tile are on main.
 
 ## Blocked
 
@@ -29,6 +29,7 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Choices made as a placeholder, for Wouter to confirm or change:
 
 - **Roller shutters** ask for a confirmation, like a garage door. To undo: add `shutter` to `HARMLESS_COVER_CLASSES` in `frontend/src/home/deliberate.ts`.
+- **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
 Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
