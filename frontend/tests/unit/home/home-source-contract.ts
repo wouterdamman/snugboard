@@ -20,19 +20,32 @@ export interface HomeSourceHarness {
   restoreConnection(): Promise<void>;
   /** The time the source uses, in milliseconds since the epoch. */
   now(): number;
-  readonly targets: {
-    /** An entity that accepts service "toggle" and has states "on" and "off". */
-    readonly routine: string;
-    /** An entity that needs a deliberate action (a lock), and accepts "toggle" too. */
-    readonly deliberate: string;
-    /** An entity with a numeric history, such as a temperature sensor. */
-    readonly numeric: string;
-    /** An entity with a history of states, such as a lamp. */
-    readonly spans: string;
-    /** An entity of the old `group` domain, which has no actions. */
-    readonly group: string;
-  };
+  /**
+   * Null when the house has nothing to act on (the empty house). The checks
+   * that need target entities are then reported as skipped, by name.
+   */
+  readonly targets: HarnessTargets | null;
   dispose(): void;
+}
+
+export interface HarnessTargets {
+  /** An entity that accepts service "toggle" and has states "on" and "off". */
+  readonly routine: string;
+  /** An entity that needs a deliberate action (a lock), and accepts "toggle" too. */
+  readonly deliberate: string;
+  /** An entity with a numeric history, such as a temperature sensor. */
+  readonly numeric: string;
+  /** An entity with a history of states, such as a lamp. */
+  readonly spans: string;
+  /** An entity of the old `group` domain, which has no actions. */
+  readonly group: string;
+}
+
+type TargetedHarness = HomeSourceHarness & { readonly targets: HarnessTargets };
+
+export interface ContractOptions {
+  /** False for a house without target entities. Default true. */
+  readonly targets?: boolean;
 }
 
 export type HarnessFactory = () => Promise<HomeSourceHarness> | HomeSourceHarness;
@@ -122,7 +135,12 @@ function peak(result: HistoryResult): number {
 }
 
 /** Registers the whole contract under `name`. Call it once per source. */
-export function defineHomeSourceContract(name: string, factory: HarnessFactory): void {
+export function defineHomeSourceContract(
+  name: string,
+  factory: HarnessFactory,
+  options: ContractOptions = {},
+): void {
+  const hasTargets = options.targets !== false;
   async function withHarness(run: (h: HomeSourceHarness) => Promise<void>): Promise<void> {
     const harness = await factory();
     try {
@@ -133,6 +151,21 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
   }
   const t = (title: string, run: (h: HomeSourceHarness) => Promise<void>) =>
     test(`${name}: ${title}`, () => withHarness(run));
+  // A check that needs target entities. Without them it is skipped, and the
+  // test output says so by name.
+  const tt = (title: string, run: (h: TargetedHarness) => Promise<void>) =>
+    test(
+      `${name}: ${title}`,
+      hasTargets ? {} : { skip: "skipped: this house has no target entities" },
+      () =>
+        withHarness(async (h) => {
+          assert.ok(
+            h.targets,
+            "the harness must give targets, or define the contract with { targets: false }",
+          );
+          await run(h as TargetedHarness);
+        }),
+    );
 
   t("delivers a snapshot after subscribe, never during it", async (h) => {
     let during = false;
@@ -159,7 +192,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.equal(h.source.connection(), "connected");
   });
 
-  t("revisions only go up", async (h) => {
+  tt("revisions only go up", async (h) => {
     const c = collect(h.source);
     await h.settle();
     await h.source.call({ entityId: h.targets.routine, service: "toggle" });
@@ -174,7 +207,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     }
   });
 
-  t("unsubscribe stops deliveries and may be called twice", async (h) => {
+  tt("unsubscribe stops deliveries and may be called twice", async (h) => {
     const c = collect(h.source);
     await h.settle();
     c.unsubscribe();
@@ -185,7 +218,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.equal(c.seen.length, count);
   });
 
-  t("a listener that throws does not stop another one", async (h) => {
+  tt("a listener that throws does not stop another one", async (h) => {
     h.source.subscribe(() => {
       throw new Error("listener failure");
     });
@@ -196,7 +229,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.ok(c.seen.length >= 2);
   });
 
-  t("an action changes that entity only and keeps the others identical", async (h) => {
+  tt("an action changes that entity only and keeps the others identical", async (h) => {
     const c = collect(h.source);
     await h.settle();
     const before = c.last();
@@ -214,7 +247,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     }
   });
 
-  t("a deliberate action needs a matching and recent intent", async (h) => {
+  tt("a deliberate action needs a matching and recent intent", async (h) => {
     const c = collect(h.source);
     await h.settle();
     const id = h.targets.deliberate;
@@ -257,7 +290,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.notEqual(c.last().entities.get(id)?.state?.value, was);
   });
 
-  t("service data may not name targets, and the group domain has no actions", async (h) => {
+  tt("service data may not name targets, and the group domain has no actions", async (h) => {
     const c = collect(h.source);
     await h.settle();
     const before = c.last();
@@ -318,7 +351,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     }
   });
 
-  t("a lost connection is shown as stale and calls are not queued", async (h) => {
+  tt("a lost connection is shown as stale and calls are not queued", async (h) => {
     const c = collect(h.source);
     await h.settle();
     const live = c.last();
@@ -356,7 +389,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     await value;
   });
 
-  t(
+  tt(
     "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
     async (h) => {
       await h.settle();
@@ -393,7 +426,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     },
   );
 
-  t("span history: ordered, inside the period", async (h) => {
+  tt("span history: ordered, inside the period", async (h) => {
     await h.settle();
     const end = h.now();
     const result = await h.source.history({
@@ -406,7 +439,7 @@ export function defineHomeSourceContract(name: string, factory: HarnessFactory):
     assert.ok(result.shape === "spans" && result.spans.length > 0);
   });
 
-  t("history refuses a wrong request and a stopped one", async (h) => {
+  tt("history refuses a wrong request and a stopped one", async (h) => {
     await h.settle();
     const end = h.now();
     assert.equal(
