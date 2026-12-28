@@ -16,7 +16,7 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 ## Running
 
 - 0.3 Threat model: done ([threat model](security/threat-model.md)). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: checks, browser tests, container tests, scans, the browser floor check and the lint repair are on main, and the first workflows run on every pull request. The package and the scans workflow are next.
+- 0.4 Pipeline: checks, browser tests, container tests, scans, the browser floor check and the lint repair are on main, and the first workflows run on every pull request. The release package is on main too: the same commit gives the same bytes, and the container tests run on the unzipped package. The scans workflow is next.
 - 0.5 Demo house: five houses, four networks and the demo page with room tiles are on main (`pnpm demo`). The tap and the lamp button of decision 0013 are next.
 - 0.6 Design system: done. The [design guide](design-guide.md) and a sample room tile are on main.
 
