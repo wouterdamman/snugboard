@@ -86,3 +86,43 @@ exists. Re-running it on an installed hook does nothing.
 - Checks only what is being committed. It does not scan history.
 - Needs `python3` on the PATH. Without it the hook stops every commit (exit 2).
 - Only the terms in the list are known. It is not a general secret scanner.
+
+## Install script
+
+`install-private.py` puts a built package (`pnpm package`) into a Home Assistant config
+folder and can put the previous version back. One file, Python 3.9 or later, standard library
+only, no network. It runs on a Mac and inside a Home Assistant container.
+
+```sh
+python3 scripts/install-private.py install dist/snugboard-<version>.zip --config <config folder> --sha256 <checksum>
+python3 scripts/install-private.py rollback --config <config folder>
+python3 scripts/install-private.py remove   --config <config folder>
+python3 scripts/install-private.py status   --config <config folder>
+```
+
+`install`, `rollback` and `remove` take `--dry-run` (show, write nothing) and
+`--discard-changes` (replace the installed folder although someone edited it).
+
+- **Exit codes.** 0 done or nothing to do, 1 refused with nothing changed, 2 something is
+  half done and the message says what to do.
+- **The checksum is required** and must come from the build log or the pull request. A
+  `.sha256` file next to the zip is not accepted as proof (T40).
+- **The config folder is required**, must hold `configuration.yaml`, and the script refuses a
+  symlink at `custom_components`, `custom_components/snugboard` or `snugboard-install`.
+- **Before anything is written** the zip is read once into memory (at most 16 MiB), hashed, and
+  checked: names, duplicates, links and special entries, encryption, sizes, the local header
+  against the directory, and every file against `package-info.json`.
+- **What it writes:** `<config>/custom_components/snugboard` and `<config>/snugboard-install/`
+  (`previous`, a `lock` and a `journal.json` while a run is in flight). Nothing else: never
+  `configuration.yaml`, never `.storage`, and it never restarts Home Assistant.
+- **The swap** is a list of renames, written to the journal before each step. A failure puts the
+  old state back (exit 1). After a crash or power cut the next `install`, `rollback` or
+  `remove` reads the journal and puts everything back first; `status` only reports it.
+- **One previous version.** `rollback` checks it against its own `package-info.json` first. A
+  second `rollback` goes forward again. Installing the same bytes again changes nothing.
+- **Edited installs** (any file that differs from `package-info.json`, `__pycache__` ignored)
+  are refused by `install`, `rollback` and `remove`, with the files named.
+- **Files** get mode 0644 and folders 0755 whatever the umask; when run as root the new files
+  belong to the owner of the config folder.
+
+Tests: `tests/unit/test_install_private.py` (run by `Checks / python`, no container).
