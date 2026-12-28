@@ -9,6 +9,12 @@ import {
   type ThemeName,
 } from "./tokens.ts";
 
+/**
+ * Safety margin on top of the WCAG minimum. Scanners such as axe round the channels of a blended
+ * background, and one pair at exactly 4.51 read 4.49 there. A pair must pass with this much to spare.
+ */
+export const CONTRAST_MARGIN = 0.05;
+
 /** A colour with channels 0..255 and alpha 0..1. */
 export interface Rgba {
   readonly r: number;
@@ -139,7 +145,7 @@ export function checkContrast(
       const fgColor = parseColor(palette[rule.fg]);
       const fgOpaque = fgColor.a < 1 ? composite(fgColor, bgOpaque) : fgColor;
       const ratio = contrastRatio(fgOpaque, bgOpaque);
-      const min = MIN_CONTRAST[rule.kind];
+      const min = MIN_CONTRAST[rule.kind] + CONTRAST_MARGIN;
       results.push({
         theme,
         fg: rule.fg,

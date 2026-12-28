@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { designTokens } from "./all.ts";
 import { type ContrastResult, checkContrast } from "./contrast.ts";
+import { STATE_CUES, STATE_NAMES } from "./states.ts";
 import {
   COLOR_TOKENS,
   CONTRAST_RULES,
@@ -310,6 +311,21 @@ function motionBlock(motion: DesignTokens["motion"]): string {
   );
 }
 
+function statesBlock(): string {
+  const rows = STATE_NAMES.map((name) => {
+    const cue = STATE_CUES[name];
+    return [
+      code(name),
+      cue.icon === null ? "none" : code(cue.icon),
+      cue.word === null ? "none" : code(cue.word),
+      cue.border,
+      cue.ring,
+      cue.skeleton ? "yes" : "no",
+    ];
+  });
+  return table(["State", "Icon", "Word", "Border", "Ring", "Placeholder bars"], rows);
+}
+
 function iconsBlock(source: IconSources): string {
   const line = `Source: ${source.repository}, pinned at commit ${source.commit}.`;
   const rows = source.icons.map((icon) => [code(icon.name), code(icon.upstream)]);
@@ -326,6 +342,7 @@ export function buildGuideBlocks(
     contrast: contrastBlock(tokens.colors),
     scales: scalesBlock(tokens.scales),
     motion: motionBlock(tokens.motion),
+    states: statesBlock(),
   };
   if (icons !== undefined) blocks.icons = iconsBlock(icons);
   return blocks;

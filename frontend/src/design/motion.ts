@@ -1,5 +1,4 @@
 // Motion tokens (contract of sub-phase 0.6, sections 1 and 4). Durations are milliseconds.
-import { type CSSResult, unsafeCSS } from "lit";
 import type { MotionTokens } from "./tokens.ts";
 
 export const motion = {
@@ -19,7 +18,5 @@ export function motionOnlyText(css: string): string {
   return `${REDUCED_MOTION_GUARD} {\n${css}\n}`;
 }
 
-/** The Lit form of `motionOnlyText`: use it for a css`...` block that holds motion. */
-export function motionOnly(inner: CSSResult): CSSResult {
-  return unsafeCSS(motionOnlyText(inner.cssText));
-}
+// Components write the guard literally inside css`...` (see states.ts). There is no CSSResult helper:
+// it would need unsafeCSS, which the lint bans (decision 0005), and the scanner already checks the literal form.

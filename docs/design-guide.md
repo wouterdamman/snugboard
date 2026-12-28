@@ -40,17 +40,17 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 | `state-off` | `#3a3a3a` | `#6c6c70` | `#c7c7cc` | `#d2c6b6` |
 | `text-primary` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
 | `text-soft` | `#bdbdbd` | `#d1d1d6` | `#3a3a3c` | `#4a4452` |
-| `text-secondary` | `#8f8f8f` | `#b9b9bc` | `#69696e` | `#686073` |
-| `text-muted` | `#7b7b7b` | `#a3a3a7` | `#6e6e74` | `#736a7d` |
-| `accent` | `#ff8a1f` | `#ff8a1f` | `#be5a08` | `#c25166` |
-| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(190, 90, 8, 0.12)` | `rgba(194, 81, 102, 0.14)` |
-| `accent-text` | `#ff8a1f` | `#ffa552` | `#a24d06` | `#aa3b50` |
+| `text-secondary` | `#8f8f8f` | `#bababd` | `#68686d` | `#686073` |
+| `text-muted` | `#7c7c7c` | `#a4a4a8` | `#6d6d73` | `#72697c` |
+| `accent` | `#ff8a1f` | `#ff8a1f` | `#bc5908` | `#c24f65` |
+| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(188, 89, 8, 0.12)` | `rgba(194, 79, 101, 0.14)` |
+| `accent-text` | `#ff8a1f` | `#ffa756` | `#a14c06` | `#a83b50` |
 | `on-accent` | `#000000` | `#000000` | `#ffffff` | `#ffffff` |
-| `alarm` | `#ff4d4d` | `#ff7b7b` | `#d70015` | `#c62828` |
-| `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7e37` |
+| `alarm` | `#ff4d4d` | `#ff7d7d` | `#d70015` | `#c62828` |
+| `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7d36` |
 | `signal-caution` | `#ffd60a` | `#ffd60a` | `#8a6500` | `#8a6500` |
 | `signal-warning` | `#ff8a1f` | `#ff8a1f` | `#b34700` | `#b34700` |
-| `signal-severe` | `#ff4d4d` | `#ff7b7b` | `#c4001a` | `#c4001a` |
+| `signal-severe` | `#ff4d4d` | `#ff7d7d` | `#c4001a` | `#c4001a` |
 | `focus` | `#f5f5f5` | `#f5f5f5` | `#111111` | `#2f2a36` |
 | `scrim` | `rgba(0, 0, 0, 0.6)` | `rgba(0, 0, 0, 0.5)` | `rgba(0, 0, 0, 0.25)` | `rgba(47, 42, 54, 0.25)` |
 | `halo` | `rgba(245, 245, 245, 0.12)` | `rgba(245, 245, 245, 0.16)` | `rgba(17, 17, 17, 0.1)` | `rgba(47, 42, 54, 0.1)` |
@@ -59,7 +59,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 
 ## Contrast
 
-Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the table does not pass.
+Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pass with a margin of 0.05 (a scanner read 4.49 for a pair that we computed as 4.51), so the table shows the required minimum, for example 4.55. A ratio below its minimum would be written in bold and would turn the check red. No ratio is bold today: every pair passes.
 
 <!-- generated:contrast -->
 
@@ -73,22 +73,22 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `text-soft` | `surface-card` | 10.2 | 7.4 | 11.3 | 9.0 | 4.5 |
 | `text-soft` | `surface-control` | 9.2 | 5.7 | 9.3 | 7.6 | 4.5 |
 | `text-soft` | `surface-sheet` | 10.5 | 8.3 | 10.1 | 8.2 | 4.5 |
-| `text-secondary` | `surface-page` | 6.4 | 7.1 | 4.8 | 5.2 | 4.5 |
-| `text-secondary` | `surface-card` | 5.9 | 5.7 | 5.4 | 5.7 | 4.5 |
+| `text-secondary` | `surface-page` | 6.4 | 7.1 | 4.9 | 5.2 | 4.5 |
+| `text-secondary` | `surface-card` | 5.9 | 5.8 | 5.5 | 5.7 | 4.5 |
 | `text-secondary` | `surface-control` | 5.3 | 4.5 | 4.5 | 4.8 | 4.5 |
-| `text-secondary` | `surface-sheet` | 6.1 | 6.5 | 4.8 | 5.2 | 4.5 |
-| `accent-text` | `surface-page` | 8.9 | 7.1 | 5.2 | 5.3 | 4.5 |
-| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.8 | 5.8 | 4.5 |
-| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 4.9 | 4.5 |
-| `accent-text` | `surface-sheet` | 8.3 | 6.5 | 5.2 | 5.3 | 4.5 |
-| `text-muted` | `surface-page` | 4.9 | 5.5 | 4.5 | 4.5 | 4.5 |
-| `text-muted` | `surface-card` | 4.5 | 4.5 | 5.0 | 4.9 | 4.5 |
-| `text-muted` | `surface-sheet` | 4.6 | 5.0 | 4.5 | 4.5 | 4.5 |
-| `alarm` | `surface-page` | 6.4 | 5.5 | 4.8 | 4.9 | 4.5 |
+| `text-secondary` | `surface-sheet` | 6.1 | 6.6 | 4.9 | 5.2 | 4.5 |
+| `accent-text` | `surface-page` | 8.9 | 7.2 | 5.2 | 5.4 | 4.5 |
+| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.9 | 5.9 | 4.5 |
+| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 5.0 | 4.5 |
+| `accent-text` | `surface-sheet` | 8.3 | 6.6 | 5.2 | 5.4 | 4.5 |
+| `text-muted` | `surface-page` | 5.0 | 5.6 | 4.6 | 4.5 | 4.5 |
+| `text-muted` | `surface-card` | 4.5 | 4.5 | 5.1 | 5.0 | 4.5 |
+| `text-muted` | `surface-sheet` | 4.7 | 5.1 | 4.6 | 4.5 | 4.5 |
+| `alarm` | `surface-page` | 6.4 | 5.6 | 4.8 | 4.9 | 4.5 |
 | `alarm` | `surface-card` | 5.8 | 4.5 | 5.3 | 5.4 | 4.5 |
-| `alarm` | `surface-sheet` | 6.0 | 5.0 | 4.8 | 4.9 | 4.5 |
+| `alarm` | `surface-sheet` | 6.0 | 5.1 | 4.8 | 4.9 | 4.5 |
 | `signal-ok` | `surface-page` | 10.3 | 6.8 | 4.5 | 4.5 | 4.5 |
-| `signal-ok` | `surface-card` | 9.4 | 5.6 | 5.0 | 4.9 | 4.5 |
+| `signal-ok` | `surface-card` | 9.4 | 5.6 | 5.0 | 5.0 | 4.5 |
 | `signal-ok` | `surface-sheet` | 9.7 | 6.3 | 4.5 | 4.5 | 4.5 |
 | `signal-caution` | `surface-page` | 14.8 | 9.8 | 4.7 | 4.6 | 4.5 |
 | `signal-caution` | `surface-card` | 13.5 | 8.0 | 5.3 | 5.1 | 4.5 |
@@ -96,20 +96,20 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `signal-warning` | `surface-page` | 8.9 | 5.9 | 4.9 | 4.8 | 4.5 |
 | `signal-warning` | `surface-card` | 8.1 | 4.8 | 5.5 | 5.2 | 4.5 |
 | `signal-warning` | `surface-sheet` | 8.3 | 5.4 | 4.9 | 4.8 | 4.5 |
-| `signal-severe` | `surface-page` | 6.4 | 5.5 | 5.5 | 5.4 | 4.5 |
+| `signal-severe` | `surface-page` | 6.4 | 5.6 | 5.5 | 5.4 | 4.5 |
 | `signal-severe` | `surface-card` | 5.8 | 4.5 | 6.2 | 6.0 | 4.5 |
-| `signal-severe` | `surface-sheet` | 6.0 | 5.0 | 5.5 | 5.4 | 4.5 |
+| `signal-severe` | `surface-sheet` | 6.0 | 5.1 | 5.5 | 5.4 | 4.5 |
 | `text-primary` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 4.5 |
 | `text-soft` | `surface-selected` | 8.0 | 4.7 | 7.4 | 6.5 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 4.9 | 4.9 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.4 | 4.5 | 4.5 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 5.0 | 4.9 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.5 | 4.5 | 4.5 | 4.5 |
 | `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.5 | 4.5 |
 | `text-primary` | `accent-soft` over `surface-card` | 14.3 | 8.0 | 16.1 | 11.2 | 4.5 |
 | `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.5 | 4.5 |
-| `accent` | `surface-page` | 8.9 | 5.9 | 4.0 | 3.9 | 3.0 |
+| `accent` | `surface-page` | 8.9 | 5.9 | 4.1 | 4.0 | 3.0 |
 | `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.3 | 3.0 |
-| `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.6 | 3.0 |
-| `accent` | `surface-sheet` | 8.3 | 5.4 | 4.0 | 3.9 | 3.0 |
+| `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.7 | 3.0 |
+| `accent` | `surface-sheet` | 8.3 | 5.4 | 4.1 | 4.0 | 3.0 |
 | `focus` | `surface-page` | 19.2 | 12.7 | 16.9 | 12.2 | 3.0 |
 | `focus` | `surface-card` | 17.5 | 10.3 | 18.8 | 13.4 | 3.0 |
 | `focus` | `surface-control` | 15.9 | 8.0 | 15.6 | 11.3 | 3.0 |
@@ -117,6 +117,25 @@ Text needs 4.5; large text and graphic objects need 3.0, and a bold ratio in the
 | `focus` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 3.0 |
 
 <!-- /generated:contrast -->
+
+## States of a tile
+
+Every state differs from every other by more than colour: an icon, a word, the shape of the border, a ring, or placeholder bars. A unit test compares these cues pairwise, and a browser test compares the rendered tiles. Focus is the shared plain `:focus` ring of `styles.ts`. Alarm, attention and unavailable always show a word and an icon. A tile switches only lights with one tap; it shows locks, covers and alarm panels but never operates them.
+
+<!-- generated:states -->
+
+| State | Icon | Word | Border | Ring | Placeholder bars |
+|---|---|---|---|---|---|
+| `on` | `light-on` | `on` | solid | none | no |
+| `off` | `light` | `off` | solid | none | no |
+| `attention` | `attention` | `attention` | solid | none | no |
+| `alarm` | `alarm` | `alarm` | solid | inner | no |
+| `unavailable` | `unavailable` | `unavailable` | dashed | none | no |
+| `loading` | `loading` | `loading` | solid | none | yes |
+| `empty` | `home` | `empty` | dotted | none | no |
+| `focus` | none | none | solid | outline | no |
+
+<!-- /generated:states -->
 
 ## Scales
 
@@ -244,10 +263,29 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 
 <!-- /generated:icons -->
 
+## Placeholders, Wouter decides
+
+These choices are not in the source of the look, or are a matter of taste. Each is a safe, easy-to-undo placeholder that lives only in the tokens or the shared styles, never loose in a card. Change the value in the file named, run `node frontend/src/design/generate.ts`, and the check keeps the contrast honest.
+
+| Placeholder | Where it lives | How to undo |
+|---|---|---|
+| Focus colour equals the main text colour of each theme | `focus` in `colors.ts` | Change the `focus` value per theme; the check needs 3.05 on every surface |
+| Durations 120, 200 and 320 ms, one standard easing | `motion.ts` | Change the numbers or the curve |
+| Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
+| Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
+| Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
+| Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
+| System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
+| No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
+| A watched sensor (smoke, CO, gas, heat, water leak, door, window) that is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `watched` branch in `summariseRoom`; the room then reads as before |
+| Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
+
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D6 | 2026-12-28 | A tile switches only lights with one tap; locks, covers and alarm panels are shown, never operated | Those need a deliberate step (home source rule) | A person may expect to tap a cover | Placeholder, Wouter decides |
+| D5 | 2026-12-28 | Every contrast pair must pass with a margin of 0.05 over WCAG | A scanner read 4.49 for a pair that we computed as 4.51 | A few colours move a little further from the reference | Lead of 0.6, Wouter decides |
 | D4 | 2026-12-28 | A colour that fails WCAG AA is shifted by the smallest lightness step that passes; surfaces never move | Accessibility from day one, and the look stays | A shifted colour differs a little from the reference | Wouter (decision 0003) |
 | D3 | 2026-12-28 | Browser floor Chrome 67 and Safari 15.4 | Old wall tablets are a target | It limits every card for years | Vote 2-1 (decision 0008) |
 | D2 | 2026-12-28 | Icons are Google's Material Symbols, only the paths we use | One license for the whole set | Names differ from mdi, so a mapping is needed | Vote 3-0 (decision 0007) |
