@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { designTokens } from "../../../src/design/all.ts";
+import { buildThemeCss, generateAll, replaceBlocks } from "../../../src/design/generate.ts";
+
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
+const SRC = join(ROOT, "frontend/src");
+const GENERATED_DIR = join(SRC, "design/generated");
+const REGENERATE = "node frontend/src/design/generate.ts";
+
+// Components may set --sb-icon-size locally (frontend/src/icons/icons.ts reads it with a fallback).
+const LOCAL_VARIABLES: ReadonlySet<string> = new Set(["icon-size"]);
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (full === GENERATED_DIR) continue;
+    if (entry.isDirectory()) out.push(...sourceFiles(full));
+    else if (entry.name.endsWith(".ts")) out.push(full);
+  }
+  return out;
+}
+
+test("the generated files match the tokens and the guide on disk", () => {
+  for (const [path, expected] of generateAll(ROOT)) {
+    const actual = readFileSync(join(ROOT, path), "utf8");
+    assert.equal(actual, expected, `${path} is out of date. Run \`${REGENERATE}\` and commit it.`);
+  }
+});
+
+test("a planted change to a colour token changes the generated CSS", () => {
+  const planted = structuredClone(designTokens);
+  const black: Record<string, string> = planted.colors.black;
+  black.accent = "#000001";
+  const css = buildThemeCss(planted);
+  assert.notEqual(css, buildThemeCss(designTokens));
+  assert.ok(css.includes("--sb-accent: #000001;"));
+});
+
+test("a guide with a missing marker pair fails the replacement", () => {
+  const guide = "# Guide\n\n<!-- generated:colors -->\n\n<!-- /generated:colors -->\n";
+  assert.throws(() => replaceBlocks(guide, { colors: "x", contrast: "y" }), /contrast/);
+  assert.throws(() => replaceBlocks("<!-- generated:colors -->\n", { colors: "x" }), /colors/);
+  assert.equal(
+    replaceBlocks(guide, { colors: "x" }),
+    "# Guide\n\n<!-- generated:colors -->\n\nx\n\n<!-- /generated:colors -->\n",
+  );
+});
+
+test("the theme CSS has the scales in :host, the default theme and one rule per theme", () => {
+  const css = buildThemeCss(designTokens);
+  assert.ok(css.startsWith(":host {\n"));
+  assert.ok(css.includes('[data-theme="grey"], :host([data-theme="grey"]) {\n'));
+  assert.ok(css.includes("--sb-surface-card: #3a3a3d;"), "grey theme keeps its own card colour");
+  for (const line of [
+    "--sb-surface-card: #0f0f0f;",
+    "--sb-space-3: 12px;",
+    "--sb-radius-round: 50%;",
+    "--sb-font-weight-strong: 600;",
+    "--sb-duration-fast: 120ms;",
+    "--sb-tracking-number: -0.02em;",
+  ]) {
+    assert.ok(css.includes(line), `missing ${line}`);
+  }
+});
+
+test("styles.ts never puts :focus-visible in a selector list and holds no unsafe helper", () => {
+  const text = readFileSync(join(SRC, "design/styles.ts"), "utf8");
+  assert.doesNotMatch(text, /,\s*:focus-visible|:focus-visible\s*,/);
+  assert.equal(text.includes("unsafe"), false);
+});
+
+test("every --sb- variable used in the sources is defined in the generated CSS", () => {
+  const css = buildThemeCss(designTokens);
+  const used = new Set<string>();
+  for (const file of sourceFiles(SRC)) {
+    for (const match of readFileSync(file, "utf8").matchAll(/--sb-([a-z0-9-]+)/g)) {
+      used.add(match[1] ?? "");
+    }
+  }
+  used.delete("");
+  assert.ok(used.size > 0, "no --sb- variables found in the sources");
+  for (const name of used) {
+    if (LOCAL_VARIABLES.has(name)) continue;
+    assert.ok(css.includes(`--sb-${name}:`), `--sb-${name} is used in the sources but not defined`);
+  }
+});
