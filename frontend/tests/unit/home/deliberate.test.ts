@@ -278,3 +278,25 @@ test("assertActionShape ignores capitals and spaces in the domain", () => {
     code: "invalid",
   });
 });
+
+test("createDeliberateIntent keeps a copy of the data, so a later change is refused", () => {
+  const lock = make("lock.front");
+  const data: Record<string, number | readonly number[]> = { position: 0, list: [1, 2] };
+  const base = { entityId: "lock.front", service: "unlock", data };
+  const intent = createDeliberateIntent(base, 1_000_000);
+  assert.notEqual(intent.data, data, "a copy, not the same object");
+  assert.ok(Object.isFrozen(intent.data));
+  assert.ok(Object.isFrozen(intent.data?.list));
+  // The person confirmed position 0. The same object is changed to 100 before the call.
+  data.position = 100;
+  assert.equal(attempt(lock, { ...base, deliberate: intent }), "deliberate_required");
+  (data.list as number[]).push(3);
+  data.position = 0;
+  assert.equal(
+    attempt(lock, { ...base, deliberate: intent }),
+    "deliberate_required",
+    "array changed",
+  );
+  (data.list as number[]).pop();
+  assert.equal(attempt(lock, { ...base, deliberate: intent }), "ok", "back to what was confirmed");
+});
