@@ -11,6 +11,26 @@ class SnugboardPanel extends HTMLElement {
     this._render();
   }
 
+  // Proof 0.1.2 only: with ?kiosk in the URL the panel asks Home Assistant
+  // for kiosk mode (hides the sidebar) and turns it off again when it is removed.
+  connectedCallback() {
+    if (new URLSearchParams(window.location.search).has("kiosk")) {
+      this._kiosk = true;
+      window.dispatchEvent(
+        new CustomEvent("hass-kiosk-mode", { detail: { enable: true } })
+      );
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._kiosk) {
+      this._kiosk = false;
+      window.dispatchEvent(
+        new CustomEvent("hass-kiosk-mode", { detail: { enable: false } })
+      );
+    }
+  }
+
   set hass(value) {
     this._received.add("hass");
     this._hass = value;
