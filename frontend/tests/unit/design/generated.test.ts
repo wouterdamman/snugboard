@@ -55,9 +55,13 @@ test("the theme CSS has the scales in :host, the default theme and one rule per 
   const css = buildThemeCss(designTokens);
   assert.ok(css.startsWith(":host {\n"));
   assert.ok(css.includes('[data-theme="grey"], :host([data-theme="grey"]) {\n'));
-  assert.ok(css.includes("--sb-surface-card: #3a3a3d;"), "grey theme keeps its own card colour");
+  // Colours come from the tokens, never written here: changing a colour must not need a test edit.
+  const card = (theme: "black" | "grey") =>
+    `--sb-surface-card: ${designTokens.colors[theme]["surface-card"]};`;
+  assert.notEqual(card("grey"), card("black"));
+  assert.ok(css.includes(card("grey")), "grey theme keeps its own card colour");
   for (const line of [
-    "--sb-surface-card: #0f0f0f;",
+    card("black"),
     "--sb-space-3: 12px;",
     "--sb-radius-round: 50%;",
     "--sb-font-weight-strong: 600;",
