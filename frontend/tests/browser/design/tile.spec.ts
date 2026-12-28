@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { build } from "esbuild";
-import type { Area, HomeSnapshot } from "../../../src/home/types.ts";
+import type { Area, Entity, EntityState, HomeSnapshot } from "../../../src/home/types.ts";
 import { expect, test } from "../fixtures.ts";
 
 const THEMES = ["black", "grey", "white", "pastel"] as const;
@@ -436,6 +436,92 @@ for (const language of ["en", "nl"]) {
     }
     expect((await measure("attention")).pillCut).toBe(false);
   });
+}
+
+// A silent smoke or door sensor in a room with a real temperature: "Check sensor" is long. The pill
+// is cut with an ellipsis and never covers the temperature, whatever the font or the language.
+for (const language of ["en", "nl"]) {
+  for (const font of WIDE) {
+    test(`a long state word never covers the temperature, ${font.label} (${language})`, async ({
+      page,
+      baseURL,
+    }) => {
+      await openPreview(page, baseURL, "black");
+      await page.evaluate(
+        ({ lang, wide }) => {
+          const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+            language: string;
+          };
+          root.language = lang;
+          if (wide) {
+            root.style.setProperty("--sb-font-family", "Verdana, sans-serif");
+            root.style.letterSpacing = "0.08em";
+          }
+        },
+        { lang: language, wide: font.wide },
+      );
+      await page.waitForTimeout(100);
+      for (const temperature of ["19.6", "-10.5", "100.0"]) {
+        const m = await page.evaluate(
+          ({ temp }) => {
+            const tile = window.__tile("attention") as HTMLElement & {
+              home: HomeSnapshot;
+              updateComplete: Promise<unknown>;
+            };
+            const original = tile.home;
+            const area = original.areas.get("bedroom-1") as Area;
+            const entities = new Map(original.entities);
+            const sensor = entities.get("binary_sensor.bedroom_1_window") as Entity;
+            entities.set(sensor.id, {
+              ...sensor,
+              state: {
+                ...(sensor.state as EntityState),
+                value: "unavailable",
+                availability: "unavailable",
+              },
+            });
+            const sensorId = area.temperatureEntityId as string;
+            const thermometer = entities.get(sensorId) as Entity;
+            entities.set(sensorId, {
+              ...thermometer,
+              state: { ...(thermometer.state as EntityState), value: temp },
+            });
+            tile.home = { ...original, entities };
+            return tile.updateComplete.then(() => {
+              const root = tile.shadowRoot as ShadowRoot;
+              const tempEl = root.querySelector(".temp") as Element;
+              const range = document.createRange();
+              range.selectNodeContents(tempEl);
+              const t = range.getBoundingClientRect();
+              const pill = root.querySelector(".state-pill") as HTMLElement;
+              const p = pill.getBoundingClientRect();
+              const result = {
+                word: pill.getAttribute("title"),
+                temperatureText: tempEl.textContent,
+                pillLeft: Math.round(p.left),
+                temperatureRight: Math.round(t.right),
+                overlap:
+                  p.left < t.right && p.right > t.left && p.top < t.bottom && p.bottom > t.top,
+                nameHasWord: (root.querySelector(".main")?.textContent ?? "").includes(
+                  pill.getAttribute("title") ?? "\u0000",
+                ),
+              };
+              tile.home = original;
+              return result;
+            });
+          },
+          { temp: temperature },
+        );
+        const where = `${temperature}: ${JSON.stringify(m)}`;
+        expect(m.word, where).toMatch(/Check sensor|Controleer sensor/);
+        expect(m.temperatureText, where).toContain(
+          temperature.replace(".", language === "nl" ? "," : "."),
+        );
+        expect(m.overlap, `the pill covers the temperature: ${where}`).toBe(false);
+        expect(m.nameHasWord, `the word is in the name of the tile: ${where}`).toBe(true);
+      }
+    });
+  }
 }
 
 test("only the root sets the theme: a tile in a grey root gets the grey card", async ({

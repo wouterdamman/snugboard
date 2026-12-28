@@ -113,20 +113,38 @@ export class RoomTile extends LitElement {
         font-weight: var(--sb-font-weight-light);
         letter-spacing: var(--sb-tracking-number);
       }
-      /* The state word and the lamp sit in the top right corner, over the main control. */
+      /* The state word and the lamp sit in the top right corner, over the main control. The row spans
+         the padding box and starts with an invisible copy of the temperature, so the pill can only
+         use what is left of the row: a long word is cut with an ellipsis, whatever the font, and the
+         temperature is never covered. */
       .top {
         position: absolute;
         top: var(--sb-space-4);
         right: var(--sb-space-5);
+        left: var(--sb-space-5);
         display: flex;
-        align-items: center;
-        max-width: 100%;
-        /* The main control covers the tile: only the lamp takes a tap away from it. */
+        align-items: flex-start;
+        justify-content: flex-end;
         pointer-events: none;
       }
       :host([compact]) .top {
         top: var(--sb-space-3);
         right: var(--sb-space-3);
+        left: var(--sb-space-3);
+      }
+      .ghost {
+        flex: none;
+        visibility: hidden;
+        margin-right: var(--sb-space-2);
+        font-size: var(--sb-font-size-number-small);
+        font-weight: var(--sb-font-weight-light);
+        letter-spacing: var(--sb-tracking-number);
+        white-space: nowrap;
+      }
+      .ghost-bar {
+        flex: none;
+        width: var(--sb-space-7);
+        margin-right: var(--sb-space-2);
       }
       .lamp {
         display: inline-flex;
@@ -342,6 +360,11 @@ export class RoomTile extends LitElement {
       </button>
       <!-- Siblings of the main control, so focus goes tile, then lamp. -->
       <span class="top">
+        ${
+          cue.skeleton
+            ? html`<span class="ghost-bar" aria-hidden="true"></span>`
+            : html`<span class="ghost" aria-hidden="true">${this.temperature(summary)}</span>`
+        }
         ${
           lamp === "pill"
             ? html`<button
