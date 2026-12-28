@@ -92,9 +92,9 @@ Depends on: nothing. The license, `AGENTS.md`, `CONTRIBUTING.md` and `SECURITY.m
 | 0.2.3 Pull request template | `.github/pull_request_template.md` | Contains the definition of done |
 | 0.2.4 Layout | The folders above, each with a short README | Matches the contract |
 | 0.2.5 Private data check | `scripts/check-private.*`, local git hook | Blocks a planted test word from `docs/private/`, also from a worktree. The word list is never printed or committed |
-| 0.2.6 Merge rule | `scripts/merge.*`, `CONTRIBUTING.md` | Refuses a pull request with a failed, missing or running check |
+| 0.2.6 Merge rule | `CONTRIBUTING.md` | The text matches the ruleset "Protect main" as GitHub reports it. Required checks are added in 0.4 |
 
-**Parallel:** 0.2.1 to 0.2.3 together. 0.2.4 before 0.2.5 and 0.2.6. 0.2.6 becomes branch protection as soon as GitHub Pro is active. Until then the script is used.
+**Parallel:** 0.2.1 to 0.2.3 together. 0.2.4 before 0.2.5 and 0.2.6. 0.2.6 documents the ruleset "Protect main", which GitHub Pro made possible. No merge script is built.
 
 ## 0.3 Threat model
 

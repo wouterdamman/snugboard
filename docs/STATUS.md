@@ -18,7 +18,7 @@ Phase 0, wave 1. See [phase 0](phases/phase-0.md).
 
 ## Blocked
 
-- Branch protection: waits until GitHub Pro is active on Wouter's account. The merge script is used until then.
+- Nothing. Branch protection is active (ruleset "Protect main"). Required status checks are added in 0.4, once the check names exist.
 
 ## Questions for Wouter
 

@@ -8,5 +8,13 @@ Snugboard is in early development and does not accept outside contributions yet.
 - **Privacy:** no addresses, names of residents, network details, real entity ids or screenshots of a real home. Use the demo house.
 - **Changes:** one topic per branch and pull request. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), for example `feat: add lamp card`.
 - **Quality:** build, lint, tests, accessibility checks and security scans must pass before a merge.
+- **Merging:** the ruleset "Protect main" on GitHub applies to everyone, with no bypass:
+  - changes reach `main` only through a pull request;
+  - only squash merges are allowed, and the history stays linear;
+  - no force pushes and no deleting `main`;
+  - review threads must be resolved before a merge;
+  - no approving review is required, because all agents work under one account.
+
+  Required status checks are not part of the ruleset yet. They are added in phase 0.4, once the check names exist. Until then GitHub enforces nothing about checks: run them yourself, write each command and its result in the pull request, and never merge with a failed check.
 - **Decisions:** larger choices are recorded in [docs/decisions/](docs/decisions/).
 - **Security problems:** follow [SECURITY.md](SECURITY.md), never a public issue.
