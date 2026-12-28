@@ -14,7 +14,7 @@ function wordOf(summary: RoomSummary, t: TileStrings): string {
     case "off":
       return t.off;
     case "attention":
-      return t.attention;
+      return summary.attention === "sensor" ? t.checkSensor : t.attention;
     case "alarm":
       return t.alarm;
     case "unavailable":

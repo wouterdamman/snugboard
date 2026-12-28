@@ -26,6 +26,8 @@ export interface Options {
   /** Entities of this area all get this state. */
   readonly areaState?: { readonly areaId: string; readonly value: string };
   readonly extraAreas?: readonly Area[];
+  /** Entities that get `hidden: true`. */
+  readonly hidden?: readonly string[];
   readonly renameArea?: { readonly areaId: string; readonly name: string };
 }
 
@@ -41,6 +43,7 @@ export function snapshotOf(options: Options = {}): HomeSnapshot {
       const area = entity.areaId ?? (entity.deviceId ? devices.get(entity.deviceId)?.areaId : null);
       if (area === options.areaState.areaId) next = withState(next, options.areaState.value);
     }
+    if (options.hidden?.includes(next.id)) next = { ...next, hidden: true };
     entities.set(next.id, next);
   }
   const areas = new Map<string, Area>();

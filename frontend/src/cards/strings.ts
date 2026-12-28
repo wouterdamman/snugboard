@@ -6,6 +6,7 @@ export interface TileStrings {
   readonly on: (count: number) => string;
   readonly off: string;
   readonly attention: string;
+  readonly checkSensor: string;
   readonly alarm: string;
   readonly unavailable: string;
   readonly loading: string;
@@ -20,6 +21,7 @@ const en: TileStrings = {
   on: (count) => `${count} on`,
   off: "Off",
   attention: "Open",
+  checkSensor: "Check sensor",
   alarm: "Alarm",
   unavailable: "Unavailable",
   loading: "Loading",
@@ -34,6 +36,7 @@ const nl: TileStrings = {
   on: (count) => `${count} aan`,
   off: "Uit",
   attention: "Open",
+  checkSensor: "Controleer sensor",
   alarm: "Alarm",
   unavailable: "Niet beschikbaar",
   loading: "Laden",

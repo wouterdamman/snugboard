@@ -277,6 +277,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
 | System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
 | No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
+| A watched sensor (smoke, CO, gas, heat, water leak, door, window) that is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `watched` branch in `summariseRoom`; the room then reads as before |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

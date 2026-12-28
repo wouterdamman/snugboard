@@ -15,11 +15,13 @@ export interface RoomSummary {
   readonly humidity: number | null;
   readonly lightsOn: number;
   readonly lightIds: readonly string[];
+  /** Why the room needs attention: something is open, or a watched sensor does not report. */
+  readonly attention: "open" | "sensor" | null;
   readonly connection: HomeSnapshot["connection"];
   readonly freshness: HomeSnapshot["freshness"];
 }
 
-const ALARM_CLASSES = ["smoke", "carbon_monoxide", "gas", "heat"];
+const ALARM_CLASSES = ["smoke", "carbon_monoxide", "gas", "heat", "moisture"];
 const OPEN_CLASSES = ["door", "window", "opening"];
 
 function deviceClass(entity: Entity): string {
@@ -33,13 +35,18 @@ function numberOf(entity: Entity | undefined): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** The entities of one area. The entity's own area wins over the area of its device. */
-export function entitiesOfArea(home: HomeSnapshot, areaId: string): Entity[] {
+/**
+ * The entities of one area. The entity's own area wins over the area of its device. Hidden and
+ * diagnostic entities are included only when `everything` is true: a hidden smoke detector that
+ * goes off must still raise the alarm, so the safety check looks at everything.
+ */
+export function entitiesOfArea(home: HomeSnapshot, areaId: string, everything = false): Entity[] {
   const found: Entity[] = [];
   home.entities.forEach((entity) => {
     const area =
       entity.areaId ?? (entity.deviceId ? home.devices.get(entity.deviceId)?.areaId : null);
-    if (area === areaId && !entity.hidden && entity.category === null) found.push(entity);
+    if (area !== areaId) return;
+    if (everything || (!entity.hidden && entity.category === null)) found.push(entity);
   });
   return found;
 }
@@ -51,6 +58,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     humidity: null,
     lightsOn: 0,
     lightIds: [] as readonly string[],
+    attention: null,
   };
   if (home === undefined || home.freshness === "loading") {
     return {
@@ -81,17 +89,33 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   };
 
   let state: RoomState;
+  let attention: RoomSummary["attention"] = null;
   const live = entities.filter((e) => e.state !== null && e.state.availability === "available");
-  const sensors = entities.filter((e) => e.domain === "binary_sensor");
-  if (area === undefined || entities.length === 0) state = "empty";
-  else if (sensors.some((e) => e.state?.value === "on" && ALARM_CLASSES.includes(deviceClass(e))))
-    state = "alarm";
-  else if (live.length === 0) state = "unavailable";
-  else if (sensors.some((e) => e.state?.value === "on" && OPEN_CLASSES.includes(deviceClass(e))))
+  // Safety sensors are judged over every entity of the room, hidden or not.
+  const sensors = entitiesOfArea(home, areaId, true).filter((e) => e.domain === "binary_sensor");
+  const watched = sensors.filter((e) => {
+    const cls = deviceClass(e);
+    return ALARM_CLASSES.includes(cls) || OPEN_CLASSES.includes(cls);
+  });
+  const reports = (e: Entity) => e.state !== null && e.state.availability === "available";
+  const alarming = sensors.some(
+    (e) => reports(e) && e.state?.value === "on" && ALARM_CLASSES.includes(deviceClass(e)),
+  );
+  if (area === undefined || entitiesOfArea(home, areaId, true).length === 0) state = "empty";
+  else if (alarming) state = "alarm";
+  else if (live.length === 0 && watched.every((e) => !reports(e))) state = "unavailable";
+  else if (watched.some((e) => !reports(e))) {
+    // A watched sensor that does not report is never "fine": the room must not say Off or on.
     state = "attention";
-  else if (lightsOn.length > 0) state = "on";
+    attention = "sensor";
+  } else if (
+    sensors.some((e) => e.state?.value === "on" && OPEN_CLASSES.includes(deviceClass(e)))
+  ) {
+    state = "attention";
+    attention = "open";
+  } else if (lightsOn.length > 0) state = "on";
   else state = "off";
-  return { ...common, state };
+  return { ...common, state, attention };
 }
 
 /** Only lights are switched from a tile. Locks, covers and alarm panels are shown, never toggled. */

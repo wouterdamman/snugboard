@@ -57,3 +57,37 @@ test("the hostile name stays plain text data", () => {
   const summary = summariseRoom(scene.home, scene.areaId);
   assert.match(summary.name, /<img/);
 });
+
+test("a hidden smoke detector that goes off still raises the alarm", () => {
+  const home = snapshotOf({
+    states: { "binary_sensor.hall_smoke": "on" },
+    hidden: ["binary_sensor.hall_smoke"],
+  });
+  assert.equal(summariseRoom(home, "hall").state, "alarm");
+});
+
+test("a water leak raises the alarm", () => {
+  const home = snapshotOf({ states: { "binary_sensor.bathroom_water_leak": "on" } });
+  assert.equal(summariseRoom(home, "bathroom").state, "alarm");
+});
+
+test("a safety sensor that is unavailable or unknown asks to check the sensor", () => {
+  for (const value of ["unavailable", "unknown"]) {
+    for (const id of ["binary_sensor.hall_smoke", "binary_sensor.front_door"]) {
+      const summary = summariseRoom(snapshotOf({ states: { [id]: value } }), "hall");
+      assert.equal(summary.state, "attention", `${id} ${value}`);
+      assert.equal(summary.attention, "sensor", `${id} ${value}`);
+    }
+  }
+  const garage = summariseRoom(
+    snapshotOf({ states: { "binary_sensor.bedroom_1_window": "unavailable" } }),
+    "bedroom-1",
+  );
+  assert.equal(garage.attention, "sensor");
+});
+
+test("an open window says open, not check sensor", () => {
+  const summary = summariseRoom(snapshotOf(), "bedroom-1");
+  assert.equal(summary.state, "attention");
+  assert.equal(summary.attention, "open");
+});
