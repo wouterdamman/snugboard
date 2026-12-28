@@ -1,0 +1,98 @@
+# 0.4.2 / decision 0011: the Python container tests against a disposable Home Assistant.
+# Containers run only here (never on a developer Mac). On a pull request and on main only the
+# current version runs, and only when a relevant file changed. The full version matrix runs
+# once a day and on request. The job always runs and reports, so a required check never stays
+# pending; with nothing relevant changed its steps are skipped and it ends green.
+name: Containers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: containers-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The one place that names the Home Assistant versions. `current` runs on every relevant pull
+  # request; `floor` is the oldest supported version (hacs.json) and runs in the daily matrix.
+  HA_CURRENT: '2026.12.3'
+  HA_FLOOR: '2026.11.0'
+  BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+  SNUGBOARD_CONTAINER_CLI: docker
+
+jobs:
+  current:
+    name: Containers / current
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci-changed.sh --only '^(custom_components/|tests/|frontend/src/|pyproject\.toml|uv\.lock|\.python-version|package\.json|pnpm-lock\.yaml|scripts/(build|check-py-tests|test-layout)\.|\.github/workflows/containers\.yml)'
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: steps.changed.outputs.run == 'true'
+        run: npm install --global --ignore-scripts pnpm@9.15.9
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm build
+      - if: steps.changed.outputs.run == 'true'
+        run: python3 -m pip install --user uv==0.14.0
+      - if: steps.changed.outputs.run == 'true'
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          echo "Home Assistant $HA_CURRENT"
+          uv run pytest --ha-version "$HA_CURRENT" -q
+      - name: Containers left (must be none)
+        if: always() && steps.changed.outputs.run == 'true'
+        run: |
+          left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
+          if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
+
+  matrix:
+    name: Containers / matrix ${{ matrix.which }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [floor, current]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm install --global --ignore-scripts pnpm@9.15.9
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      - run: python3 -m pip install --user uv==0.14.0
+      - run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          if [ "${{ matrix.which }}" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
+          echo "Home Assistant $version"
+          uv run pytest --ha-version "$version" -q
+      - name: Containers left (must be none)
+        if: always()
+        run: |
+          left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
+          if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
