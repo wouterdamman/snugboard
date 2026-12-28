@@ -1,0 +1,53 @@
+{
+  "allowlist": ["MIT", "ISC", "Apache-2.0", "0BSD", "CC-BY-4.0"],
+  "bad": [
+    ["GPL-3.0-only is not allowed", "GPL-3.0-only"],
+    ["AGPL-3.0-only is not allowed", "AGPL-3.0-only"],
+    ["MPL-2.0 is not on the list", "MPL-2.0"],
+    ["PSF-2.0 is not on the list", "PSF-2.0"],
+    ["bare BSD is unknown, not guessed", "BSD"],
+    ["Apache 2.0 with a space does not parse", "Apache 2.0"],
+    ["SEE LICENSE IN x is not an expression", "SEE LICENSE IN x"],
+    ["UNLICENSED is unknown", "UNLICENSED"],
+    ["LicenseRef is unknown", "LicenseRef-custom"],
+    ["an OR with no allowed side fails", "GPL-3.0-only OR MPL-2.0"],
+    ["an AND with a forbidden side fails", "MIT AND GPL-3.0-only"],
+    ["an unclosed parenthesis fails", "(MIT OR ISC"],
+    ["a dangling OR fails", "MIT OR"],
+    ["WITH is not evaluated, so it fails", "Apache-2.0 WITH LLVM-exception"],
+    ["lower-case operators are not SPDX", "MIT and ISC"]
+  ],
+  "good": [
+    ["a single allowed id", "MIT"],
+    ["the CC data licence is on the list", "CC-BY-4.0"],
+    ["an OR with one allowed side passes", "GPL-3.0-only OR MIT"],
+    ["an AND with both sides allowed passes", "MIT AND ISC"],
+    ["parentheses around an OR inside an AND", "(GPL-3.0-only OR MIT) AND ISC"],
+    ["the dual licence of biome passes", "MIT OR Apache-2.0"]
+  ],
+  "packageJson": [
+    ["license as a string", { "name": "a", "version": "1.0.0", "license": "MIT" }, "MIT"],
+    [
+      "old license object",
+      { "name": "b", "version": "1.0.0", "license": { "type": "ISC" } },
+      "ISC"
+    ],
+    [
+      "old licenses array becomes an OR",
+      {
+        "name": "c",
+        "version": "1.0.0",
+        "licenses": [{ "type": "GPL-3.0-only" }, { "type": "MIT" }]
+      },
+      "(GPL-3.0-only) OR (MIT)"
+    ],
+    [
+      "old licenses array of strings",
+      { "name": "d", "version": "1.0.0", "licenses": ["Apache-2.0"] },
+      "Apache-2.0"
+    ],
+    ["no licence field", { "name": "e", "version": "1.0.0" }, null],
+    ["licence object without type", { "name": "f", "version": "1.0.0", "license": {} }, null],
+    ["empty licenses array", { "name": "g", "version": "1.0.0", "licenses": [] }, null]
+  ]
+}
