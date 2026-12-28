@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 
 test("the panel registers and shows its title", async ({ page }) => {
   const failed: string[] = [];
