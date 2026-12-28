@@ -4,18 +4,19 @@ Last updated: 2026-12-28
 
 ## Current phase
 
-Phase 0. Wave 1 is finished, wave 2 has not started. See [phase 0](phases/phase-0.md).
+Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md).
 
 | Step | State |
 |---|---|
 | 1. Project files | Done |
 | 2. Plan for phase 0 | Approved by Wouter on 2026-12-28 |
 | 3. Phase 0, wave 1 | 0.1 and 0.2 are done. Results in decisions [0005 to 0011](decisions/) and the [contract](contracts/0.1-interfaces.md) |
-| 4. Phase 0, wave 2 | Waits for the product owner |
+| 4. Phase 0, wave 2 | Started on 2026-12-28 with 0.4 and 0.5. Then 0.3 and 0.6 |
 
 ## Running
 
-Nothing.
+- 0.4 Pipeline
+- 0.5 Demo house
 
 ## Blocked
 
@@ -27,7 +28,7 @@ None right now. Open questions that do not block phase 0 are in [PROJECT.md](PRO
 
 ## Next
 
-Start wave 2 (0.3 to 0.6) after the product owner's go. The lead of 0.5 first defines `HomeSnapshot` and `ActionRequest`. Stop at the end of phase 0 for Fable's report and Wouter's gate.
+Start 0.3 and 0.6 when the first contracts of 0.4 and 0.5 are merged. Report wave 2 to the product owner before 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
 
 ## Not proven yet
 
