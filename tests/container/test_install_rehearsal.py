@@ -42,7 +42,7 @@ BUNDLE_URL = "/snugboard_static/snugboard-panel.js"
 HOUSE = {"theme": "grey"}
 OWNER_LAYER = {"theme": "black"}
 GUEST_LAYER = {"theme": "white", "text_scale": 120}
-LOCATION = "Invented Rehearsal Home"
+LANGUAGE = "nl"
 DASHBOARD_URL = "invented-wall"
 INVENTED_RESOURCE = "/local/invented-card.js"
 CARDS = {
@@ -188,7 +188,7 @@ class Rehearsal:
         )
         ws.call("lovelace/config/save", url_path=DASHBOARD_URL, config=WALL)
         ws.call("lovelace/resources/create", res_type="module", url=INVENTED_RESOURCE)
-        ws.call("config/core/update", location_name=LOCATION)
+        ws.call("config/core/update", language=LANGUAGE)
 
     def capture(self) -> dict[str, Any]:
         """What must not change, as the API shows it and as .storage holds it."""
@@ -211,7 +211,7 @@ class Rehearsal:
                 ),
                 key=lambda u: str(u["id"]),
             ),
-            "location": self.inst.rest("GET", "/api/config", token=self.token)["location_name"],
+            "language": self.inst.rest("GET", "/api/config", token=self.token)["language"],
         }
         files: dict[str, Any] = {}
         for name in sorted(self.inst.list_storage()):
@@ -223,7 +223,7 @@ class Rehearsal:
         if auth and provider and core:
             files["users"] = lib.users_from_auth_file(auth)
             files["usernames"] = lib.usernames_from_provider_file(provider)
-            files["location"] = lib.location_from_core_config(core)
+            files["language"] = lib.language_from_core_config(core)
         return {"api": api, "files": files}
 
     def baseline(self) -> dict[str, Any]:
@@ -237,7 +237,7 @@ class Rehearsal:
                 return None
             if "users" not in files or len(files["users"]) < 2:
                 return None
-            if files.get("location") != LOCATION:
+            if files.get("language") != LANGUAGE:
                 return None
             if not any(n.startswith("lovelace.") for n in files):
                 return None
@@ -335,7 +335,15 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
     scratch = tempfile.mkdtemp(prefix="snugboard-rehearsal-")
     inst: h.HaInstance | None = None
     try:
-        inst = h.start_ha(version, Path(scratch), mount_component=False)
+        # No bytecode files: Home Assistant runs as root, this test (and the script) does not, and a
+        # root-owned __pycache__ could not be deleted by the script. A real home may differ; the
+        # script then says which file to delete (see permission_hint).
+        inst = h.start_ha(
+            version,
+            Path(scratch),
+            mount_component=False,
+            extra_env=("PYTHONDONTWRITEBYTECODE=1",),
+        )
         owner = h.onboard(inst)
         r = Rehearsal(inst, report)
         r.token = owner.access_token
@@ -348,12 +356,33 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
         r.plant()
         base = r.baseline()
         report.say(f"planted state: {sorted(base['files'])}")
+
+        # Home Assistant moves some of its own files at a restart (for example the default
+        # dashboard to another file name). Restart without Snugboard until the state is stable,
+        # and use that as the baseline, so that only what Snugboard does can show up later.
+        def settle() -> dict[str, Any]:
+            nonlocal base
+            for round_ in range(1, 4):
+                r.restart()
+                now = r.capture()
+                problems = lib.diff_states(base, now)
+                report.say(
+                    f"control restart {round_} without Snugboard, Home Assistant's own changes: "
+                    f"{problems}"
+                )
+                base = now
+                if not problems:
+                    return base
+            report.check("control restarts: the state becomes stable", False, "still changing")
+            return base
+
+        base = settle()
         report.check(
             "planted state has cards, resource, two users and the setting",
             len(base["api"]["dashboard_default"]["views"][0]["cards"]) == 2
             and len(base["api"]["resources"]) == 1
             and len(base["api"]["users"]) >= 2
-            and base["api"]["location"] == LOCATION,
+            and base["api"]["language"] == LANGUAGE,
         )
 
         # The comparison itself must be able to fail: plant a change, see it, undo it.

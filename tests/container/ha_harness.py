@@ -394,6 +394,7 @@ def start_ha(
     extra_configuration: str = "",
     http_configuration: str = "",
     mount_component: bool = True,
+    extra_env: tuple[str, ...] = (),
 ) -> HaInstance:
     """Start a disposable HA container for `version` and wait until HTTP answers.
 
@@ -441,6 +442,8 @@ def start_ha(
         "-v",
         f"{config_dir}:/config",
     ]
+    for assignment in extra_env:
+        command += ["-e", assignment]
     if mount_component:
         # The rehearsal (0.7.2) leaves this out: the install script puts the integration there.
         command += ["-v", f"{REPO_COMPONENT}:/config/custom_components/snugboard:ro"]

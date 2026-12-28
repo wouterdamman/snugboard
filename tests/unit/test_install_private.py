@@ -1603,3 +1603,27 @@ def test_a_full_disk_in_the_middle_of_the_swap_puts_everything_back(
     for command in ("install", "rollback", "remove"):
         result = run(*argv_for(command, pkgs["1.1.0"], two_versions))
         assert_clean_failure(result, before, two_versions)
+
+
+def test_files_that_another_user_made_give_a_hint_and_the_command_can_be_repeated(
+    two_versions: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Home Assistant often runs as another user, so its __pycache__ cannot be deleted by you."""
+    real = shutil.rmtree
+
+    def refuse(path: Any, *rest: Any, **named: Any) -> None:
+        if str(path).endswith("/old"):
+            raise PermissionError(13, "Permission denied", f"{path}/__pycache__")
+        real(path, *rest, **named)
+
+    monkeypatch.setattr(mod.shutil, "rmtree", refuse)
+    result = run("remove", "--config", str(two_versions))
+    assert result.code == 2, result.text
+    assert "Permission denied" in result.err
+    assert "another user" in result.err
+    assert "__pycache__" in result.err  # the file to delete is named
+    assert "Run this script as that user" in result.err
+    monkeypatch.undo()
+    again = run("remove", "--config", str(two_versions))
+    assert again.code == 0, again.text
+    assert not (two_versions / "snugboard-install").exists()

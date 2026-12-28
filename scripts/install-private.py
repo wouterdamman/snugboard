@@ -803,8 +803,8 @@ class Target:
             raise
         except Exception as err:
             raise HalfDone(
-                "the %s is done, but cleaning up failed (%s). Run the same command again; it "
-                "finishes the cleanup." % (op, err)
+                "the %s is done, but cleaning up failed (%s).%s Run the same command again; "
+                "it finishes the cleanup." % (op, err, permission_hint(err))
             )
 
     def undo_after_failure(self, op, err):
@@ -829,6 +829,17 @@ class Target:
 # ---------------------------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------------------------
+
+
+def permission_hint(err):
+    """Files that Home Assistant made (often as another user) cannot always be deleted by you."""
+    if isinstance(err, PermissionError):
+        where = err.filename or "the folder named above"
+        return (
+            " Some files were made by another user, usually the one Home Assistant runs as. Run "
+            "this script as that user (or with sudo), or delete %s yourself as that user." % where
+        )
+    return ""
 
 
 def say(message):
@@ -1253,7 +1264,8 @@ def main(argv=None):
             print(
                 "%s: HALF DONE: %s%s. An earlier step is recorded in snugboard-install/journal.json. "
                 "Fix the problem (free space, permissions), then run the same command again; it "
-                "puts everything back or finishes." % (NAME, err.strerror or err, where),
+                "puts everything back or finishes.%s"
+                % (NAME, err.strerror or err, where, permission_hint(err)),
                 file=sys.stderr,
             )
             return 2

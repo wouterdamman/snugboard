@@ -1,8 +1,9 @@
 """Pure helpers of the install rehearsal (0.7.2), tested without a container.
 
 A "state" is what must not change while Snugboard is installed, upgraded, rolled back and
-removed: the existing dashboards, their resources, the users and one Home Assistant setting,
-once as the API shows them and once as the files in .storage hold them.
+removed: the existing dashboards, their resources, the users and one setting of Home Assistant
+(the language; configuration.yaml sets the name, not this). Each is taken once from the API and
+once from the files in .storage.
 """
 
 from __future__ import annotations
@@ -30,8 +31,8 @@ def usernames_from_provider_file(text: str) -> list[str]:
     return sorted(str(u["username"]) for u in users)
 
 
-def location_from_core_config(text: str) -> str:
-    return str(json.loads(text)["data"]["location_name"])
+def language_from_core_config(text: str) -> str:
+    return str(json.loads(text)["data"]["language"])
 
 
 def diff_states(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
