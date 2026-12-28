@@ -25,7 +25,7 @@ function parse(url: string): URL | undefined {
 
 export const test = base.extend<{ outsideRequests: OutsideRequest[] }>({
   outsideRequests: [
-    async ({ context, page, baseURL }, use, testInfo) => {
+    async ({ context, baseURL }, use, testInfo) => {
       if (!baseURL) throw new Error("outside-calls guard: baseURL is not set");
       const baseOrigin = new URL(baseURL).origin;
       const outside: OutsideRequest[] = [];
@@ -40,9 +40,14 @@ export const test = base.extend<{ outsideRequests: OutsideRequest[] }>({
         return route.abort("blockedbyclient");
       });
 
-      page.on("websocket", (websocket) => {
-        const url = websocket.url();
-        if (parse(url)?.origin !== baseOrigin) outside.push({ url, type: "websocket" });
+      // A WebSocket to the test server goes through. Any other one is recorded and closed.
+      await context.routeWebSocket(/.*/, (socket) => {
+        if (parse(socket.url())?.host === new URL(baseURL).host) {
+          socket.connectToServer();
+          return;
+        }
+        outside.push({ url: socket.url(), type: "websocket" });
+        socket.close();
       });
 
       await use(outside);
