@@ -1,30 +1,67 @@
-// Tiny static server for the browser tests: the test page plus the built bundle.
-// Binds to 127.0.0.1 only. Serves two folders and nothing else.
+// Tiny static server for the browser tests and the demo house: the test page, the demo page
+// and the built bundles. Binds to 127.0.0.1 only. Serves a fixed list of files and nothing else.
+// PORT comes from the environment (default 4173).
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const HTML = "text/html; charset=utf-8";
+const JS = "text/javascript; charset=utf-8";
+// [file, content type, strict policy]. The panel test page (/) comes without the policy on
+// purpose: Home Assistant sends none (fact F2), so that is the honest test of the panel, and a
+// policy there would hide outside requests from the guard in fixtures.ts.
 const files = new Map([
-  ["/", ["frontend/tests/browser/page.html", "text/html; charset=utf-8"]],
-  [
-    "/snugboard-panel.js",
-    ["custom_components/snugboard/frontend/snugboard-panel.js", "text/javascript; charset=utf-8"],
-  ],
+  ["/", ["frontend/tests/browser/page.html", HTML, false]],
+  ["/snugboard-panel.js", ["custom_components/snugboard/frontend/snugboard-panel.js", JS, false]],
+  ["/demo.html", ["frontend/demo/index.html", HTML, true]],
+  ["/demo.js", ["dist/demo/demo.js", JS, true]],
 ]);
-const port = Number(process.env.PORT ?? 4173);
 
-createServer(async (req, res) => {
-  const entry = files.get(new URL(req.url ?? "/", "http://localhost").pathname);
-  if (!entry) {
-    res.writeHead(404).end("not found");
-    return;
+// Strict policy (finding 17): nothing from outside, no inline script, no framing. Inline style
+// is allowed because the demo page writes one <style> element; script is never inline.
+export const CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+export const DEFAULT_PORT = 4173;
+export function portFrom(env) {
+  const port = Number(env.PORT ?? DEFAULT_PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`PORT must be a whole number from 1 to 65535, got "${env.PORT}"`);
   }
-  try {
-    const body = await readFile(root + entry[0]);
-    res.writeHead(200, { "content-type": entry[1], "cache-control": "no-store" }).end(body);
-  } catch {
-    res.writeHead(500).end("missing file, run pnpm build first");
-  }
-}).listen(port, "127.0.0.1");
+  return port;
+}
+
+export function startServer(port) {
+  const server = createServer(async (req, res) => {
+    const entry = files.get(new URL(req.url ?? "/", "http://localhost").pathname);
+    const headers = {
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    };
+    if (!entry || entry[2]) headers["content-security-policy"] = CSP;
+    if (!entry) {
+      res.writeHead(404, headers).end("not found");
+      return;
+    }
+    try {
+      const body = await readFile(root + entry[0]);
+      res.writeHead(200, { ...headers, "content-type": entry[1] }).end(body);
+    } catch {
+      res.writeHead(500, headers).end("missing file, run pnpm build first");
+    }
+  });
+  server.listen(port, "127.0.0.1");
+  return server;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) startServer(portFrom(process.env));

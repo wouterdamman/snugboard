@@ -31,3 +31,29 @@ await build({
   legalComments: "external",
   logLevel: "info",
 });
+
+// The demo page for pnpm demo and the browser tests. It goes to dist/demo/ (ignored by git)
+// and never into custom_components/. The entry is generated here so that no file in the
+// repository exists only to call mountDemo.
+const demoOut = `${root}dist/demo`;
+await rm(demoOut, { recursive: true, force: true });
+await build({
+  stdin: {
+    contents:
+      'import { mountDemo } from "./frontend/demo/main.ts";\n' +
+      'const root = document.getElementById("root");\n' +
+      "if (root) mountDemo(root, location.search);\n",
+    resolveDir: root,
+    sourcefile: "demo-entry.ts",
+    loader: "ts",
+  },
+  outfile: `${demoOut}/demo.js`,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: TARGETS,
+  minify: false,
+  sourcemap: false,
+  legalComments: "none",
+  logLevel: "info",
+});
