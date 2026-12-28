@@ -60,7 +60,14 @@ def ha(request: pytest.FixtureRequest) -> Iterator[Ha]:
     # not remove, and a failed cleanup must not turn a green test red.
     scratch = tempfile.mkdtemp(prefix="snugboard-ha-")
     try:
-        inst = h.start_ha(version, Path(scratch), extra_configuration=NO_USER_AUTOMATION)
+        inst = h.start_ha(
+            version,
+            Path(scratch),
+            extra_configuration=NO_USER_AUTOMATION,
+            # Bans an address after 3 failed logins, so a test notices any refusal that counts
+            # as one (fact F11). Every test below must still pass with it on.
+            http_configuration="  login_attempts_threshold: 3\n",
+        )
         owner = h.onboard(inst)
         owner_ws = inst.ws(owner.access_token)
         entry_id = inst.add_integration(owner.access_token, DOMAIN)

@@ -11,11 +11,7 @@ from typing import Any, Final
 
 import probatio
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
-from homeassistant.exceptions import (
-    HomeAssistantError,
-    ServiceValidationError,
-    Unauthorized,
-)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .const import DOMAIN, SETTINGS_VERSION
 from .store import SettingsStore
@@ -74,7 +70,10 @@ async def _async_save(call: ServiceCall) -> dict[str, Any]:
     if not user.is_active:
         raise ServiceValidationError("This user is not active.")
     if layer == "house" and not user.is_admin:
-        raise Unauthorized(context=call.context)
+        # Not Unauthorized: over REST that answers 401, and Home Assistant counts a 401 as a
+        # failed login. With login_attempts_threshold set, a few refused writes would ban the
+        # address, the owner's included (fact F11). A validation error answers 400.
+        raise ServiceValidationError("Only an administrator can change the house layer.")
 
     errors = validate_settings(layer, settings)
     if errors:
