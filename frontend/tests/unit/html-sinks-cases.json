@@ -24,7 +24,18 @@
     ["setInterval template", "setInterval(`go(${x})`, 1);"],
     ["suppression", "// biome-ignore lint/plugin: reason\nel.x = 1;"],
     ["suppression of a security rule", "// biome-ignore lint/security/noGlobalEval: reason\nx;"],
-    ["file-wide suppression", "// biome-ignore-all lint: reason\n"]
+    ["file-wide suppression", "// biome-ignore-all lint: reason\n"],
+    ["suppression of every rule", "// biome-ignore lint: reason\nel.x = 1;"],
+    ["suppression of a group", "// biome-ignore lint/style: reason\nel.x = 1;"],
+    ["src assignment", "img.src = x;"],
+    ["href assignment", "a.href = x;"],
+    ["href assignment that starts with a string", "a.href = \"/a\" + x;"],
+    ["cssText assignment", "el.style.cssText = x;"],
+    ["location assignment", "location = x;"],
+    ["location href", "window.location.href = x;"],
+    ["location assign", "location.assign(x);"],
+    ["window open", "window.open(x);"],
+    ["renamed html", "import { html as h } from \"lit\";"]
   ],
   "good": [
     ["escaped text", "const t = html`<p>${name}</p>`;"],
@@ -35,6 +46,10 @@
     ["setTimeout arrow", "setTimeout(() => go(), 1);"],
     ["setTimeout identifier", "setTimeout(go, 1);"],
     ["word in a comment", "// innerHTML and setTimeout('x') are banned\nconst a = 1;"],
-    ["no sink word in a comment block", "/* document.write(x) */\nconst a = 1;"]
+    ["no sink word in a comment block", "/* document.write(x) */\nconst a = 1;"],
+    ["suppression of one named rule", "// biome-ignore lint/style/useConst: reason\nlet a = 1;"],
+    ["static src", "img.src = \"/a.png\";"],
+    ["src comparison", "const same = img.src === x;"],
+    ["reading the address", "mountDemo(root, location.search);"]
   ]
 }

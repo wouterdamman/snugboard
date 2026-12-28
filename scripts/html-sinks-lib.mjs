@@ -181,7 +181,27 @@ export function scan(rawText) {
     if (!ok) add(m.index ?? 0, `${m[1]} with something that is not a function`);
   }
 
-  // 6. Suppressions of our security rules.
+  // 5b. Direct assignment of an address or a style text, navigation, and a renamed template tag.
+  // A plain string as the whole value is fine. `x.src === y` is a comparison, not an assignment.
+  for (const m of text.matchAll(
+    /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)\s*(?!(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
+  ))
+    add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
+  for (const m of text.matchAll(
+    /\blocation\s*=(?!=)|\blocation\s*\.\s*(?:assign|replace)\s*\(|\bwindow\s*\.\s*open\s*\(/g,
+  ))
+    add(m.index ?? 0, "navigation from code: use the checked helper");
+  for (const m of text.matchAll(/\b(?:html|svg)\s+as\s+(?!html\b|svg\b)[\w$]+/g))
+    add(m.index ?? 0, "html and svg may not be renamed: this check looks for their names");
+
+  // 6. Suppressions. Only one named rule outside our security rules may be suppressed, so
+  // `biome-ignore lint:` (every rule at once) is refused too.
+  for (const m of rawText.matchAll(/biome-ignore\b(?!-)([^\n]*)/g))
+    if (!/^\s+lint\/(?!plugin\b|security\b)\w+\/\w+/.test(m[1] ?? ""))
+      problems.push({
+        line: lineOf(rawText, m.index ?? 0),
+        message: "a suppression must name one rule, and never a security rule",
+      });
   for (const m of rawText.matchAll(
     /biome-ignore(?:-all|-start)?[^\n]*(?:plugin|security|noRestrictedImports|noGlobalEval)/g,
   ))
