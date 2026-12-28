@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { build } from "esbuild";
+import type { Area, HomeSnapshot } from "../../../src/home/types.ts";
 import { expect, test } from "../fixtures.ts";
 
 const THEMES = ["black", "grey", "white", "pastel"] as const;
@@ -276,8 +277,121 @@ test("a tap on the pill opens the room when the pill is not the lamp; a tap on t
   expect((await page.evaluate(() => window.__calls)).length).toBeGreaterThan(0);
 });
 
+// The lamp icon (attention, alarm, unavailable) sits in the bottom right corner, in the row of the
+// name and the humidity. Its glyph must not lie on the temperature, the pill, the name text or the
+// meta text, whatever the font: a font that is wider than ours only cuts the name.
+const WIDE = [
+  { label: "normal font", wide: false },
+  // A font that is wider than ours: this Mac shows what a wider runner font or an Android tablet
+  // font would do.
+  { label: "wide font", wide: true },
+];
+const VARIANTS = [
+  { label: "as is" },
+  { label: "a name of two lines", name: "A living room with a very long name that wraps" },
+  { label: "offline", connection: "offline" as const },
+  { label: "old data", freshness: "stale" as const },
+  {
+    label: "two lines and offline",
+    name: "A living room with a very long name that wraps",
+    connection: "offline" as const,
+  },
+];
+
 for (const language of ["en", "nl"]) {
-  test(`the lamp icon never covers the temperature, and the pill keeps its place (${language})`, async ({
+  for (const font of WIDE) {
+    test(`the lamp icon never covers anything, ${font.label} (${language})`, async ({
+      page,
+      baseURL,
+    }) => {
+      await openPreview(page, baseURL, "black");
+      await page.evaluate(
+        ({ lang, wide }) => {
+          const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+            language: string;
+          };
+          root.language = lang;
+          if (wide) {
+            root.style.setProperty("--sb-font-family", "Verdana, sans-serif");
+            root.style.letterSpacing = "0.08em";
+          }
+        },
+        { lang: language, wide: font.wide },
+      );
+      await page.waitForTimeout(100);
+      const measure = (scene: string, variant: (typeof VARIANTS)[number]) =>
+        page.evaluate(
+          ({ id, v }) => {
+            const tile = window.__tile(id) as HTMLElement & {
+              home: HomeSnapshot;
+              updateComplete: Promise<unknown>;
+            };
+            const original = tile.home;
+            const areaId = tile.getAttribute("area-id") as string;
+            const next = { ...original };
+            if (v.connection) next.connection = v.connection;
+            if (v.freshness) next.freshness = v.freshness;
+            if (v.name) {
+              const areas = new Map(original.areas);
+              areas.set(areaId, { ...(areas.get(areaId) as Area), name: v.name });
+              next.areas = areas;
+            }
+            tile.home = next;
+            return tile.updateComplete.then(() => {
+              const root = tile.shadowRoot as ShadowRoot;
+              const textBox = (el: Element | null) => {
+                if (!el) return undefined;
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return range.getBoundingClientRect();
+              };
+              const hit = (a?: DOMRect, b?: DOMRect) =>
+                !!a &&
+                !!b &&
+                b.width > 0 &&
+                a.left < b.right &&
+                a.right > b.left &&
+                a.top < b.bottom &&
+                a.bottom > b.top;
+              const glyph = root.querySelector(".lamp-icon .sb-icon")?.getBoundingClientRect();
+              const target = root.querySelector(".lamp-icon")?.getBoundingClientRect();
+              const names = {
+                temperature: hit(glyph, textBox(root.querySelector(".temp"))),
+                pill: hit(glyph, root.querySelector(".state-pill")?.getBoundingClientRect()),
+                name: hit(glyph, textBox(root.querySelector(".name"))),
+                meta: hit(glyph, textBox(root.querySelector(".meta"))),
+              };
+              const result = {
+                hasGlyph: !!glyph,
+                names,
+                w: target ? Math.round(target.width) : 0,
+                h: target ? Math.round(target.height) : 0,
+              };
+              tile.home = original;
+              return result;
+            });
+          },
+          { id: scene, v: variant },
+        );
+      for (const scene of ["attention", "alarm", "unavailable"]) {
+        for (const variant of VARIANTS) {
+          const m = await measure(scene, variant);
+          const where = `${scene}, ${variant.label}`;
+          expect(m.hasGlyph, where).toBe(true);
+          expect(m.names, `${where}: the lamp glyph lies on something`).toEqual({
+            temperature: false,
+            pill: false,
+            name: false,
+            meta: false,
+          });
+          expect(m.w, where).toBeGreaterThanOrEqual(44);
+          expect(m.h, where).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+  }
+
+  test(`the pill and the temperature stay where they are, and Open is not cut (${language})`, async ({
     page,
     baseURL,
   }) => {
@@ -290,25 +404,10 @@ for (const language of ["en", "nl"]) {
     await page.waitForTimeout(100);
     const measure = (scene: string) =>
       page.evaluate((id) => {
-        const tile = window.__tile(id);
-        const root = tile?.shadowRoot;
+        const root = window.__tile(id)?.shadowRoot;
         const box = root?.querySelector(".tile")?.getBoundingClientRect();
         const pill = root?.querySelector(".state-pill") as HTMLElement | null;
         const pillBox = pill?.getBoundingClientRect();
-        const glyph = root?.querySelector(".lamp-icon .sb-icon")?.getBoundingClientRect();
-        const target = root?.querySelector(".lamp-icon")?.getBoundingClientRect();
-        // The box of the text itself: the element spans the whole row of the tile.
-        const tempEl = root?.querySelector(".temp");
-        const range = document.createRange();
-        if (tempEl) range.selectNodeContents(tempEl);
-        const temp = tempEl ? range.getBoundingClientRect() : undefined;
-        const hit = (a?: DOMRect, b?: DOMRect) =>
-          !!a &&
-          !!b &&
-          a.left < b.right &&
-          a.right > b.left &&
-          a.top < b.bottom &&
-          a.bottom > b.top;
         const main = root?.querySelector(".main");
         const tileEl = root?.querySelector(".tile");
         // Where the pill sat before the lamp: the border and the padding of the tile.
@@ -323,27 +422,18 @@ for (const language of ["en", "nl"]) {
           oldTop,
           pillTop: box && pillBox ? Math.round(pillBox.top - box.top) : null,
           pillHeight: pillBox ? Math.round(pillBox.height) : null,
+          pillRight: box && pillBox ? Math.round(box.right - pillBox.right) : null,
           pillCut: pill ? pill.scrollWidth > pill.clientWidth : null,
-          glyphOnTemp: hit(glyph, temp),
-          pillOnTemp: hit(pillBox, temp),
-          targetW: target ? Math.round(target.width) : null,
-          targetH: target ? Math.round(target.height) : null,
-          hasIconLamp: !!glyph,
         };
       }, scene);
     const off = await measure("off");
     expect(off.pillTop, "an off tile: the pill sits where it sat before the lamp").toBe(off.oldTop);
     for (const scene of ["attention", "alarm", "unavailable"]) {
       const m = await measure(scene);
-      expect(m.hasIconLamp, scene).toBe(true);
-      expect(m.glyphOnTemp, `${scene}: the lamp glyph is on the temperature`).toBe(false);
-      expect(m.pillOnTemp, `${scene}: the pill is on the temperature`).toBe(false);
-      expect(m.pillTop, `${scene}: the pill sits as high as on an off tile`).toBe(off.pillTop);
+      expect(m.pillTop, `${scene}: as high as on an off tile`).toBe(off.pillTop);
       expect(m.pillHeight, scene).toBe(off.pillHeight);
-      expect(m.targetW ?? 0, scene).toBeGreaterThanOrEqual(44);
-      expect(m.targetH ?? 0, scene).toBeGreaterThanOrEqual(44);
+      expect(m.pillRight, `${scene}: as far right as on an off tile`).toBe(off.pillRight);
     }
-    // "Open" fits next to the lamp at the width of the tile.
     expect((await measure("attention")).pillCut).toBe(false);
   });
 }

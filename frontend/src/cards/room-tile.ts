@@ -120,7 +120,7 @@ export class RoomTile extends LitElement {
         right: var(--sb-space-5);
         display: flex;
         align-items: center;
-        max-width: 60%;
+        max-width: 100%;
         /* The main control covers the tile: only the lamp takes a tap away from it. */
         pointer-events: none;
       }
@@ -155,14 +155,26 @@ export class RoomTile extends LitElement {
         max-width: 100%;
         min-width: 0;
       }
-      /* The lamp icon: only the glyph takes room in the row, the 44 by 44 px target reaches over its
-         neighbours (the pill under it is not a control), and it is centred on the pill. */
+      /* The lamp icon (attention, alarm, unavailable) sits in the bottom right corner, in the row of the
+         name and the humidity. The meta keeps room for its glyph, so a wide font only cuts the name:
+         nothing can lie under the glyph. The 44 by 44 px target reaches over the padding of the tile. */
+      .corner {
+        position: absolute;
+        right: var(--sb-space-5);
+        bottom: var(--sb-space-4);
+        display: flex;
+      }
+      :host([compact]) .corner {
+        right: var(--sb-space-3);
+        bottom: var(--sb-space-3);
+      }
       .lamp-icon {
         flex: none;
-        align-self: center;
-        margin: calc(var(--sb-height-tap-min) * -1)
-          calc((var(--sb-icon-size-medium) - var(--sb-height-tap-min)) / 2);
+        margin: calc((var(--sb-icon-size-medium) - var(--sb-height-tap-min)) / 2);
         color: var(--sb-text-secondary);
+      }
+      .has-corner .meta {
+        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
       }
       .lamp-icon .sb-icon {
         --sb-icon-size: var(--sb-icon-size-medium);
@@ -304,8 +316,12 @@ export class RoomTile extends LitElement {
     const lit = summary.lightsOn > 0;
     const lampLabel = lit ? t.lightsOff(room) : t.lightsOn(room);
     const lampBlocked = this.lampBlocked(summary);
+    // With the lamp icon in the corner the meta always exists, so that it keeps room for the glyph.
+    const meta = this.meta(summary);
+    const metaOrSpace =
+      meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
     const pill = html`<span class="state-pill" title=${word}>${cue.icon ? icon(cue.icon) : nothing}${word}</span>`;
-    return html`<div class="tile" data-state=${summary.state}>
+    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${summary.state}>
       <button
         class="main"
         type="button"
@@ -322,21 +338,10 @@ export class RoomTile extends LitElement {
             ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
             : html`<span class="temp">${this.temperature(summary)}</span>`
         }
-        ${this.meta(summary)}
+        ${metaOrSpace}
       </button>
       <!-- Siblings of the main control, so focus goes tile, then lamp. -->
       <span class="top">
-        ${
-          lamp === "icon"
-            ? html`<button
-                class="lamp lamp-icon"
-                type="button"
-                aria-label=${lampLabel}
-                aria-disabled=${lampBlocked ? "true" : "false"}
-                @click=${() => this.onLamp(summary)}
-              >${icon(lit ? "light-on" : "light")}</button>`
-            : nothing
-        }
         ${
           lamp === "pill"
             ? html`<button
@@ -348,6 +353,19 @@ export class RoomTile extends LitElement {
             : pill
         }
       </span>
+      ${
+        lamp === "icon"
+          ? html`<span class="corner">
+              <button
+                class="lamp lamp-icon"
+                type="button"
+                aria-label=${lampLabel}
+                aria-disabled=${lampBlocked ? "true" : "false"}
+                @click=${() => this.onLamp(summary)}
+              >${icon(lit ? "light-on" : "light")}</button>
+            </span>`
+          : nothing
+      }
       <span class="sr-only" role="status">${this.failed ? t.failed : ""}</span>
     </div>`;
   }

@@ -278,6 +278,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
 | No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
 | A watched sensor (smoke, CO, gas, heat, water leak, door, window) that is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `watched` branch in `summariseRoom`; the room then reads as before |
+| The lamp icon of a tile whose pill is not the lamp (attention, alarm, unavailable) sits in the bottom right corner, in the row of the name and the humidity, and the name gives way to it | `.corner` and `.has-corner .meta` in `cards/room-tile.ts` | Remove the `corner` element and the `has-corner` rule; the lamp is then only the pill (on and off) and those rooms have no lamp button |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
