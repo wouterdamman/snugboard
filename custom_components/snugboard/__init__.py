@@ -17,20 +17,33 @@ from .const import (
     PANEL_WEBCOMPONENT,
     STATIC_URL_PATH,
 )
+from .store import SettingsStore
+from .websocket_api import STORE_KEY, async_register_commands
 
 # hass.data key: static paths cannot be unregistered, so they are added once
 # per Home Assistant run and survive reloads of the entry.
 _STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+# hass.data key: websocket commands are registered once per Home Assistant run.
+_COMMANDS_REGISTERED = f"{DOMAIN}_commands_registered"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Serve the frontend files and register the Snugboard panel."""
+    """Serve the frontend files, register the Snugboard panel and the settings API."""
     data = hass.data.setdefault(DOMAIN, {})
     if not data.get(_STATIC_REGISTERED):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL_PATH, str(FRONTEND_DIR), False)]
         )
         data[_STATIC_REGISTERED] = True
+
+    # Every setup loads the settings from disk, so a reload keeps what was saved.
+    store = SettingsStore(hass)
+    await store.async_load()
+    data[STORE_KEY] = store
+
+    if not data.get(_COMMANDS_REGISTERED):
+        async_register_commands(hass)
+        data[_COMMANDS_REGISTERED] = True
 
     # A panel left behind by an earlier run would make registration fail.
     if frontend.async_panel_exists(hass, PANEL_URL_PATH):
@@ -52,4 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Remove the panel so a reload does not register it twice."""
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    store = hass.data.get(DOMAIN, {}).pop(STORE_KEY, None)
+    if store is not None:
+        store.async_close()
     return True
