@@ -248,7 +248,7 @@ test("scanRepo reads the pnpm store, scoped packages and the venv metadata", () 
 
 test("a package with no licence in its metadata needs an exception that says so", () => {
   const infos = [
-    { name: "bare", version: "1.0.0", expression: null, note: "no licence", kind: "py" },
+    { name: "bare", version: "1.0.0", expression: null, note: "no licence", kind: "py" as const },
   ];
   const withException = {
     allowlist: cases.allowlist,
