@@ -1,9 +1,23 @@
-import type { DemoHouseId, DemoLanguage, DemoNetwork, DemoParams, DemoTheme } from "./types.ts";
+import type {
+  DemoHouseId,
+  DemoLanguage,
+  DemoNetwork,
+  DemoParams,
+  DemoTheme,
+  DemoView,
+} from "./types.ts";
 
 const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "hostile"];
 const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping"];
 const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
+const VIEWS: readonly DemoView[] = ["tiles", "list"];
+
+export const DEMO_HOUSES = HOUSES;
+export const DEMO_NETWORKS = NETWORKS;
+export const DEMO_THEMES = THEMES;
+export const DEMO_LANGUAGES = LANGUAGES;
+export const DEMO_VIEWS = VIEWS;
 
 function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   // `includes` on a fixed list: an address such as `?house=__proto__` falls back.
@@ -22,5 +36,6 @@ export function parseDemoParams(search: string): DemoParams {
     network: pick(query.get("network"), NETWORKS, "normal"),
     theme: pick(query.get("theme"), THEMES, "black"),
     lang: pick(query.get("lang"), LANGUAGES, "en"),
+    view: pick(query.get("view"), VIEWS, "tiles"),
   };
 }

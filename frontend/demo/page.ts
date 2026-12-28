@@ -104,7 +104,11 @@ export function renderHome(root: HTMLElement, params: DemoParams, home: HomeSnap
   root.appendChild(fragment);
 }
 
-export function addPageStyle(): void {
-  const style = element("style", STYLE);
+/** The list brings its own plain style. The tiles page only removes the margin of the body. */
+export function addPageStyle(view: "tiles" | "list"): void {
+  const style = element("style", view === "list" ? STYLE : "html,body{margin:0}");
+  style.setAttribute("data-demo-style", "");
+  const old = document.head.querySelector("style[data-demo-style]");
+  if (old) old.remove();
   document.head.appendChild(style);
 }

@@ -8,16 +8,19 @@ test("defaults", () => {
     network: "normal",
     theme: "black",
     lang: "en",
+    view: "tiles",
   });
 });
 
 test("reads every parameter", () => {
-  assert.deepEqual(parseDemoParams("?house=huge&network=slow&theme=black&lang=nl"), {
+  assert.deepEqual(parseDemoParams("?house=huge&network=slow&theme=black&lang=nl&view=list"), {
     house: "huge",
     network: "slow",
     theme: "black",
     lang: "nl",
+    view: "list",
   });
+  assert.equal(parseDemoParams("?view=__proto__").view, "tiles");
   assert.equal(parseDemoParams("?house=hostile&network=dropping&theme=pastel").house, "hostile");
 });
 
