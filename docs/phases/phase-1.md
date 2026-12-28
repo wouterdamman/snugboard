@@ -31,6 +31,14 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 
 **Done when:** a stranger's test setup gives a good dashboard with no settings, and Fable approves it on all three screen types.
 
+## Security acceptance points
+
+From the [threat model](../security/threat-model.md). Short extra points for the gate:
+
+- The confirmation step cannot be passed by a double tap or key repeat, works only on live data, never on `toggle`, and closes when the state changes (T01).
+- The Security page never says "all secure" unless every item is live, and shows the age of each silent device (T15). An alert in an alarm state is never hidden by settings (T33).
+- Every link or picture address from data passes one check with exact prefixes, and styles never come from data (T09).
+
 ## Gate
 
 Question for Wouter: **Would I be proud to show this?**
