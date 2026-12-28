@@ -1,6 +1,11 @@
 // The entry of the design preview page: a stand-in for the panel root. Like the real panel it is
 // the only element that includes the theme styles; the tiles inside never do.
 import { css, html, LitElement } from "lit";
+import {
+  NAVIGATE_EVENT,
+  type NavigateDetail,
+  navigateDetail,
+} from "../../../src/cards/navigate.ts";
 import "../../../src/cards/room-tile.ts";
 import { baseStyles, themeStyles } from "../../../src/design/styles.ts";
 import type { ActionRequest, HomeSource } from "../../../src/home/types.ts";
@@ -10,9 +15,16 @@ declare global {
   interface Window {
     __calls: ActionRequest[];
     __tile: (scene: string) => HTMLElement | null;
+    __navigations: NavigateDetail[];
   }
 }
 window.__calls = [];
+window.__navigations = [];
+// A tap on a tile asks the page to open the room. The preview only records what was asked.
+document.addEventListener(NAVIGATE_EVENT, (event) => {
+  const detail = navigateDetail(event);
+  if (detail) window.__navigations.push(detail);
+});
 
 const source = {
   subscribe: () => () => undefined,

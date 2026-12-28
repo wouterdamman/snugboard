@@ -64,7 +64,7 @@ export function cueSignature(state: StateName): string {
 
 /**
  * Colours and border shapes per state, for an element with the class `tile` that carries
- * `data-state`. Focus is not here: it is the shared focus style of styles.ts.
+ * `data-state` (the controls inside it are `.main` and `.lamp`). Focus is not here: it is the shared focus style of styles.ts.
  */
 export const stateStyles = css`
   .tile[data-state="on"] {
@@ -85,7 +85,8 @@ export const stateStyles = css`
     border-style: dotted;
     color: var(--sb-text-secondary);
   }
-  .tile[aria-disabled="true"] {
+  .main[aria-disabled="true"],
+  .lamp[aria-disabled="true"] {
     cursor: default;
   }
 

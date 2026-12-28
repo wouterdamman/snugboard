@@ -15,6 +15,9 @@ export interface TileStrings {
   readonly offline: string;
   readonly unnamed: string;
   readonly failed: string;
+  /** The label of the lamp button: what it does, with the room name. */
+  readonly lightsOff: (room: string) => string;
+  readonly lightsOn: (room: string) => string;
 }
 
 const en: TileStrings = {
@@ -30,6 +33,8 @@ const en: TileStrings = {
   offline: "Offline",
   unnamed: "Room",
   failed: "Could not switch",
+  lightsOff: (room) => `Turn off the lights in ${room}`,
+  lightsOn: (room) => `Turn on the lights in ${room}`,
 };
 
 const nl: TileStrings = {
@@ -45,6 +50,8 @@ const nl: TileStrings = {
   offline: "Offline",
   unnamed: "Kamer",
   failed: "Schakelen mislukt",
+  lightsOff: (room) => `Zet de lampen in ${room} uit`,
+  lightsOn: (room) => `Zet de lampen in ${room} aan`,
 };
 
 export function stringsFor(language: string | undefined): TileStrings {

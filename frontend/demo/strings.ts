@@ -11,6 +11,10 @@ export interface DemoStrings {
   readonly language: string;
   readonly view: string;
   readonly otherFloor: string;
+  readonly roomPlaceholder: string;
+  readonly back: string;
+  readonly roomNotFound: string;
+  readonly roomLoading: string;
   readonly houses: Readonly<Record<DemoHouseId, string>>;
   readonly networks: Readonly<Record<DemoNetwork, string>>;
   readonly themes: Readonly<Record<DemoTheme, string>>;
@@ -27,6 +31,10 @@ const en: DemoStrings = {
   language: "Language",
   view: "View",
   otherFloor: "Other rooms",
+  roomPlaceholder: "The room page comes in phase 1.",
+  back: "Back to the rooms",
+  roomNotFound: "Room not found",
+  roomLoading: "Loading",
   houses: {
     default: "Default",
     small: "Small",
@@ -49,6 +57,10 @@ const nl: DemoStrings = {
   language: "Taal",
   view: "Weergave",
   otherFloor: "Overige kamers",
+  roomPlaceholder: "De kamerpagina komt in fase 1.",
+  back: "Terug naar de kamers",
+  roomNotFound: "Kamer niet gevonden",
+  roomLoading: "Laden",
   houses: {
     default: "Standaard",
     small: "Klein",

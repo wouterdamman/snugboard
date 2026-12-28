@@ -3,6 +3,7 @@ import { STATE_CUES, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { icon, iconStyles } from "../icons/icons.ts";
+import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
 
@@ -27,9 +28,11 @@ function wordOf(summary: RoomSummary, t: TileStrings): string {
 }
 
 /**
- * The sample room tile (task 0.6.5). One button. It shows the room name, the temperature, the
- * humidity and the state as an icon with a word. One tap switches the lights of the room; it
- * never touches a lock, a cover or an alarm panel. Everything from the snapshot goes in as text.
+ * The sample room tile (task 0.6.5). A container with two sibling controls. The main control
+ * covers the tile and opens the room page (the event `snugboard-navigate`); it shows the room
+ * name, the temperature, the humidity and the state as an icon with a word. The lamp button switches
+ * the lights of the room and nothing else: never a lock, a cover or an alarm panel. Everything
+ * from the snapshot goes in as text.
  */
 export class RoomTile extends LitElement {
   static override properties = {
@@ -62,19 +65,33 @@ export class RoomTile extends LitElement {
     iconStyles,
     stateStyles,
     css`
+      /* The tile is a container with sibling controls: .main covers it and opens the room, .lamp
+         switches the lights. Never a button inside a button. */
       .tile {
-        display: grid;
-        grid-template-areas: "temp pill" "foot foot";
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: minmax(0, 1fr) auto;
+        position: relative;
         width: 100%;
         height: var(--sb-height-tile-tablet);
         margin: 0;
-        padding: var(--sb-space-4) var(--sb-space-5);
         background: var(--sb-surface-card);
         color: var(--sb-text-primary);
         border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
+      }
+      .main {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr) auto;
+        margin: 0;
+        padding: var(--sb-space-4) var(--sb-space-5);
+        background: transparent;
+        color: inherit;
+        border: 0;
+        border-radius: inherit;
         font: inherit;
         text-align: start;
         cursor: pointer;
@@ -84,19 +101,60 @@ export class RoomTile extends LitElement {
       }
       :host([compact]) .tile {
         height: var(--sb-height-tile-phone);
+      }
+      :host([compact]) .main {
         padding: var(--sb-space-3);
       }
       .temp {
-        grid-area: temp;
+        grid-row: 1;
+        grid-column: 1 / -1;
         align-self: start;
         font-size: var(--sb-font-size-number-small);
         font-weight: var(--sb-font-weight-light);
         letter-spacing: var(--sb-tracking-number);
       }
-      .pill {
-        grid-area: pill;
-        align-self: start;
+      /* The state word and the lamp sit in the top right corner, over the main control. */
+      .top {
+        position: absolute;
+        top: var(--sb-space-4);
+        right: var(--sb-space-5);
+        display: flex;
+        align-items: center;
+        max-width: 60%;
+      }
+      :host([compact]) .top {
+        top: var(--sb-space-3);
+        right: var(--sb-space-3);
+      }
+      .lamp {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--sb-height-tap-min);
+        min-height: var(--sb-height-tap-min);
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        border: 0;
+        border-radius: var(--sb-radius-card);
+        font: inherit;
+        cursor: pointer;
+        -webkit-appearance: none;
+        /* floor-ok: the prefixed form on the line above covers the floor */
+        appearance: none;
+      }
+      /* The pill keeps its look; its button is taller, so it moves up by the difference. */
+      .lamp-pill {
+        margin-top: calc((var(--sb-icon-size-small) + var(--sb-space-2) - var(--sb-height-tap-min)) / 2);
+        margin-bottom: calc((var(--sb-icon-size-small) + var(--sb-space-2) - var(--sb-height-tap-min)) / 2);
         max-width: 100%;
+      }
+      .lamp-icon {
+        color: var(--sb-text-secondary);
+      }
+      .lamp-icon .sb-icon {
+        --sb-icon-size: var(--sb-icon-size-medium);
       }
       .state-pill {
         display: inline-block;
@@ -116,16 +174,10 @@ export class RoomTile extends LitElement {
         vertical-align: middle;
         margin-right: var(--sb-space-1);
       }
-      .foot {
-        grid-area: foot;
-        align-self: end;
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        min-width: 0;
-      }
       .name {
-        flex: 1 1 auto;
+        grid-row: 2;
+        grid-column: 1;
+        align-self: end;
         min-width: 0;
         font-size: var(--sb-font-size-row-title);
         font-weight: var(--sb-font-weight-strong);
@@ -137,7 +189,9 @@ export class RoomTile extends LitElement {
         -webkit-line-clamp: 2;
       }
       .meta {
-        flex: none;
+        grid-row: 2;
+        grid-column: 2;
+        align-self: end;
         margin-left: var(--sb-space-2);
         font-size: var(--sb-font-size-meta);
         color: var(--sb-text-secondary);
@@ -149,13 +203,15 @@ export class RoomTile extends LitElement {
         vertical-align: middle;
       }
       .bar-temp {
-        grid-area: temp;
+        grid-row: 1;
+        grid-column: 1;
         align-self: start;
         width: var(--sb-space-7);
         height: var(--sb-font-size-number-small);
       }
       .bar-name {
-        grid-area: foot;
+        grid-row: 2;
+        grid-column: 1;
         align-self: end;
         width: 80%;
         height: var(--sb-font-size-row-title);
@@ -171,16 +227,31 @@ export class RoomTile extends LitElement {
     `,
   ];
 
-  private async onClick(summary: RoomSummary): Promise<void> {
+  /** Looking is always allowed: only a room that is still loading, or has no area, does not open. */
+  private cannotOpen(summary: RoomSummary): boolean {
+    return summary.state === "loading" || this.home?.areas.has(this.areaId) !== true;
+  }
+
+  private onOpen(summary: RoomSummary): void {
+    if (this.cannotOpen(summary)) return;
+    sendNavigate(this, { page: "room", areaId: this.areaId });
+  }
+
+  /** The lamp is a pill (on, off), an icon next to the pill (attention, alarm, unavailable), or absent. */
+  private lampMode(summary: RoomSummary): "pill" | "icon" | "none" {
+    if (switchableLights(summary).length === 0) return "none";
+    if (summary.state === "loading" || summary.state === "empty") return "none";
+    return summary.state === "on" || summary.state === "off" ? "pill" : "icon";
+  }
+
+  private lampBlocked(summary: RoomSummary): boolean {
+    return summary.state === "unavailable" || summary.connection !== "connected";
+  }
+
+  private async onLamp(summary: RoomSummary): Promise<void> {
+    if (this.lampBlocked(summary) || this.source === undefined) return;
     const switchable = switchableLights(summary);
-    const blocked =
-      summary.state === "loading" ||
-      summary.state === "empty" ||
-      summary.state === "unavailable" ||
-      summary.connection !== "connected" ||
-      switchable.length === 0 ||
-      this.source === undefined;
-    if (blocked || this.source === undefined) return;
+    if (switchable.length === 0) return;
     const service = summary.lightsOn > 0 ? "turn_off" : "turn_on";
     this.failed = false;
     try {
@@ -199,14 +270,14 @@ export class RoomTile extends LitElement {
     return `${text}\u00b0`;
   }
 
-  private meta(summary: RoomSummary, t: TileStrings): TemplateResult | typeof nothing {
-    if (this.failed) return html`<span class="meta" role="status">${t.failed}</span>`;
+  /** Humidity or a status word, plain text. The live announcement is the status element below. */
+  private meta(summary: RoomSummary): TemplateResult | typeof nothing {
+    const t = stringsFor(this.language);
+    if (this.failed) return html`<span class="meta">${t.failed}</span>`;
     if (summary.connection === "offline") {
-      return html`<span class="meta" role="status">${icon("unavailable")} ${t.offline}</span>`;
+      return html`<span class="meta">${icon("unavailable")} ${t.offline}</span>`;
     }
-    if (summary.freshness === "stale") {
-      return html`<span class="meta" role="status">${t.stale}</span>`;
-    }
+    if (summary.freshness === "stale") return html`<span class="meta">${t.stale}</span>`;
     if (summary.humidity === null) return nothing;
     return html`<span class="meta">${Math.round(summary.humidity)}%</span>`;
   }
@@ -216,35 +287,58 @@ export class RoomTile extends LitElement {
     const t = stringsFor(this.language);
     const cue = STATE_CUES[summary.state];
     const word = wordOf(summary, t);
-    const inert =
-      summary.state === "loading" ||
-      summary.state === "empty" ||
-      summary.state === "unavailable" ||
-      switchableLights(summary).length === 0 ||
-      summary.connection !== "connected";
-    return html`<button
-      class="tile"
-      type="button"
-      data-state=${summary.state}
-      aria-disabled=${inert ? "true" : "false"}
-      aria-busy=${summary.state === "loading" ? "true" : "false"}
-      @click=${() => this.onClick(summary)}
-    >
-      <span class="foot">
-        ${cue.skeleton ? nothing : html`<span class="name" dir="auto">${summary.name || t.unnamed}</span>`}
-        ${this.meta(summary, t)}
+    const room = summary.name || t.unnamed;
+    const blockedOpen = this.cannotOpen(summary);
+    const lamp = this.lampMode(summary);
+    const lit = summary.lightsOn > 0;
+    const lampLabel = lit ? t.lightsOff(room) : t.lightsOn(room);
+    const lampBlocked = this.lampBlocked(summary);
+    const pill = html`<span class="state-pill" title=${word}>${cue.icon ? icon(cue.icon) : nothing}${word}</span>`;
+    return html`<div class="tile" data-state=${summary.state}>
+      <button
+        class="main"
+        type="button"
+        aria-disabled=${blockedOpen ? "true" : "false"}
+        aria-busy=${summary.state === "loading" ? "true" : "false"}
+        @click=${() => this.onOpen(summary)}
+      >
+        <!-- The name of this control comes from its content, in this order: the room, the state
+             word, the temperature, then humidity or status. The grid places them. -->
+        ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : html`<span class="name" dir="auto">${room}</span>`}
+        <span class="sr-only">${word}</span>
+        ${
+          cue.skeleton
+            ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
+            : html`<span class="temp">${this.temperature(summary)}</span>`
+        }
+        ${this.meta(summary)}
+      </button>
+      <!-- Siblings of the main control, so focus goes tile, then lamp. -->
+      <span class="top">
+        ${
+          lamp === "icon"
+            ? html`<button
+                class="lamp lamp-icon"
+                type="button"
+                aria-label=${lampLabel}
+                aria-disabled=${lampBlocked ? "true" : "false"}
+                @click=${() => this.onLamp(summary)}
+              >${icon(lit ? "light-on" : "light")}</button>`
+            : nothing
+        }
+        ${
+          lamp === "pill"
+            ? html`<button
+                class="lamp lamp-pill"
+                type="button"
+                aria-disabled=${lampBlocked ? "true" : "false"}
+                @click=${() => this.onLamp(summary)}
+              >${pill}<span class="sr-only">, ${lampLabel}</span></button>`
+            : pill
+        }
       </span>
-      ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : nothing}
-      <!-- DOM order is the reading order: name and humidity, then temperature, then the state. -->
-      ${
-        cue.skeleton
-          ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
-          : html`<span class="temp">${this.temperature(summary)}</span>`
-      }
-      <span class="pill">
-        <span class="state-pill" title=${word}>${cue.icon ? icon(cue.icon) : nothing}${word}</span>
-      </span>
-    </button>`;
+      <span class="sr-only" role="status">${this.failed ? t.failed : ""}</span>
+    </div>`;
   }
 }
 

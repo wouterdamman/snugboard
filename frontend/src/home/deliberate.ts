@@ -15,11 +15,10 @@ const ALWAYS_DELIBERATE = ["lock", "alarm_control_panel", "valve", "siren"];
  * deliberate step: door, garage, gate and window, and also a cover without a
  * class, without a state, or with a class we do not know.
  *
- * `shutter` is NOT in this list: placeholder, Wouter decides (decision 0012).
- * A roller shutter can be a window or a door, so the cautious choice is to ask
- * for the deliberate step. To undo it, add "shutter" to this list: one word.
+ * `shutter` is in this list: Wouter decided on 2026-12-28 that roller shutters move
+ * without a confirmation. A cover without a class still asks.
  */
-const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade"];
+const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
 
 /** Domains whose members are listed in the attribute `entity_id`. */
 const GROUP_DOMAINS = ["group", "scene"];

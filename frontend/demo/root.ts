@@ -3,6 +3,7 @@
 // the tiles inside inherit the theme. Every name comes from the house and is hostile input: it goes
 // in through Lit text bindings only, never as markup.
 import { css, html, LitElement, type TemplateResult } from "lit";
+import { NAVIGATE_EVENT, navigateDetail } from "../src/cards/navigate.ts";
 import "../src/cards/room-tile.ts";
 import { scales } from "../src/design/scales.ts";
 import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
@@ -60,6 +61,7 @@ export class DemoRoot extends LitElement {
     source: { attribute: false },
     home: { attribute: false },
     compact: { state: true },
+    room: { state: true },
   };
 
   declare theme: string;
@@ -67,9 +69,15 @@ export class DemoRoot extends LitElement {
   declare source: HomeSource | undefined;
   declare home: HomeSnapshot | undefined;
   declare compact: boolean;
+  /** The room page that is open: an area id from the address. It is data, never trusted. */
+  declare room: string | null;
 
   /** Where the page goes when a choice changes. `mountDemo` sets it. */
   navigate: (search: string) => void = () => undefined;
+  /** Puts the open room in the address (a new history entry). `mountDemo` sets it. */
+  pushRoom: (room: string | null) => void = () => undefined;
+  /** What gets the focus after the next draw: the room heading, or the tile of a room. */
+  private focusNext: { readonly heading: true } | { readonly tile: string } | null = null;
 
   private readonly onResize = () => {
     this.compact = window.innerWidth < scales.breakpoint.tablet;
@@ -95,6 +103,11 @@ export class DemoRoot extends LitElement {
     super();
     this.theme = "black";
     this.compact = false;
+    this.room = null;
+    this.addEventListener(NAVIGATE_EVENT, (event) => {
+      const detail = navigateDetail(event);
+      if (detail !== null) this.openRoom(detail.areaId);
+    });
   }
 
   override connectedCallback(): void {
@@ -156,6 +169,28 @@ export class DemoRoot extends LitElement {
         font: inherit;
         font-size: var(--sb-font-size-body);
       }
+      .back {
+        display: inline-block;
+        min-height: var(--sb-height-control);
+        margin-top: var(--sb-space-4);
+        padding: 0 var(--sb-space-4);
+        background: var(--sb-surface-control);
+        color: var(--sb-text-primary);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+        font: inherit;
+        font-size: var(--sb-font-size-body);
+        cursor: pointer;
+      }
+      .room-title {
+        margin: var(--sb-space-4) 0 var(--sb-space-2);
+        font-size: var(--sb-font-size-page-title);
+        font-weight: var(--sb-font-weight-light);
+        letter-spacing: var(--sb-tracking-number);
+        text-transform: none;
+        color: var(--sb-text-primary);
+        overflow-wrap: anywhere;
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr));
@@ -172,6 +207,50 @@ export class DemoRoot extends LitElement {
     `,
   ];
 
+  private openRoom(areaId: string): void {
+    this.room = areaId;
+    this.focusNext = { heading: true };
+    this.pushRoom(areaId);
+  }
+
+  private closeRoom(): void {
+    const was = this.room;
+    this.room = null;
+    this.focusNext = was === null ? null : { tile: was };
+    this.pushRoom(null);
+  }
+
+  /** The browser's back and forward buttons: the address already changed, so only draw. */
+  showRoom(room: string | null): void {
+    if (room === null) {
+      const was = this.room;
+      this.room = null;
+      this.focusNext = was === null ? null : { tile: was };
+    } else {
+      this.room = room;
+      this.focusNext = { heading: true };
+    }
+  }
+
+  protected override updated(): void {
+    const next = this.focusNext;
+    if (next === null) return;
+    if ("heading" in next) {
+      const heading = this.shadowRoot?.querySelector<HTMLElement>(".room-title");
+      if (!heading) return;
+      this.focusNext = null;
+      heading.focus();
+      return;
+    }
+    const tiles = Array.from(this.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? []);
+    const tile = tiles.find((candidate) => (candidate as { areaId?: string }).areaId === next.tile);
+    if (!tile) return;
+    this.focusNext = null;
+    void (tile as { updateComplete?: Promise<unknown> }).updateComplete?.then(() => {
+      tile.shadowRoot?.querySelector<HTMLElement>(".main")?.focus();
+    });
+  }
+
   private change(key: keyof DemoParams, value: string): void {
     const params = this.params;
     if (!params) return;
@@ -179,6 +258,7 @@ export class DemoRoot extends LitElement {
     for (const name of ["house", "network", "theme", "lang", "view"] as const) {
       next.set(name, name === key ? value : params[name]);
     }
+    if (this.room !== null) next.set("room", this.room);
     this.navigate(`?${next.toString()}`);
   }
 
@@ -242,11 +322,25 @@ export class DemoRoot extends LitElement {
     )}`;
   }
 
+  private roomPage(t: DemoStrings): TemplateResult {
+    const home = this.home;
+    const id = this.room ?? "";
+    const loading = home === undefined || home.freshness === "loading";
+    // The id came from the address. Only the name found in the snapshot is shown, as text.
+    const area = home?.areas.get(id);
+    const title = loading ? t.roomLoading : area ? area.name : t.roomNotFound;
+    return html`<section>
+      <button type="button" class="back" @click=${() => this.closeRoom()}>${t.back}</button>
+      <h2 class="room-title" tabindex="-1" dir="auto">${title}</h2>
+      <p>${t.roomPlaceholder}</p>
+    </section>`;
+  }
+
   protected override render(): TemplateResult {
     const t = demoStrings(this.params?.lang ?? "en");
     return html`<main>
       <h1>${t.title}</h1>
-      ${this.bar(t)} ${this.tiles(t)}
+      ${this.bar(t)} ${this.room === null ? this.tiles(t) : this.roomPage(t)}
     </main>`;
   }
 }

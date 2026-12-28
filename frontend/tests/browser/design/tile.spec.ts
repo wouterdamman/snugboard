@@ -114,54 +114,124 @@ test("every state differs by more than colour", async ({ page, baseURL }) => {
   expect(new Set(rows.map((r) => `${r.word}|${r.icon}`)).size).toBe(rows.length);
 });
 
-test("Tab visits every tile in order, shows the shared focus ring, and a key press switches a light", async ({
+test("Tab visits every tile and then its lamp, with the shared focus ring; Enter and Space work on both", async ({
   page,
   baseURL,
 }) => {
   await openPreview(page, baseURL, "black");
+  const controls = (): Promise<string[]> =>
+    page.evaluate(() => {
+      const out: string[] = [];
+      for (const scene of [
+        "on",
+        "off",
+        "attention",
+        "alarm",
+        "unavailable",
+        "loading",
+        "empty",
+        "stale",
+        "offline",
+        "hostile",
+      ]) {
+        const tile = window.__tile(scene);
+        tile?.shadowRoot?.querySelectorAll(".main, .lamp").forEach((control) => {
+          out.push(`${scene}:${control.classList.contains("main") ? "main" : "lamp"}`);
+        });
+      }
+      return out;
+    });
+  // Where a lamp exists: every room with lights, but not a room that is loading or empty.
+  const expected = [
+    "on:main",
+    "on:lamp",
+    "off:main",
+    "off:lamp",
+    "attention:main",
+    "attention:lamp",
+    "alarm:main",
+    "alarm:lamp",
+    "unavailable:main",
+    "unavailable:lamp",
+    "loading:main",
+    "empty:main",
+    "stale:main",
+    "stale:lamp",
+    "offline:main",
+    "offline:lamp",
+    "hostile:main",
+    "hostile:lamp",
+  ];
+  expect(await controls()).toEqual(expected);
   const order: string[] = [];
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < expected.length; i += 1) {
     await page.keyboard.press("Tab");
     order.push(
       await page.evaluate(() => {
         const host = document.querySelector("snugboard-preview-root")?.shadowRoot?.activeElement;
-        return host?.getAttribute("data-scene") ?? "none";
+        const control = host?.shadowRoot?.activeElement;
+        return `${host?.getAttribute("data-scene") ?? "none"}:${control?.classList.contains("main") ? "main" : control?.classList.contains("lamp") ? "lamp" : "none"}`;
       }),
     );
   }
-  expect(order).toEqual([
-    "on",
-    "off",
-    "attention",
-    "alarm",
-    "unavailable",
-    "loading",
-    "empty",
-    "stale",
-    "offline",
-    "hostile",
-  ]);
-  // Keyboard focus shows a ring.
-  const ring = await page.evaluate(() => {
-    const tile = window.__tile("on")?.shadowRoot?.querySelector(".tile") as HTMLElement;
-    tile.focus();
-    const style = getComputedStyle(tile);
-    return { style: style.outlineStyle, width: style.outlineWidth };
-  });
-  expect(ring).toEqual({ style: "solid", width: "2px" });
-  // Space on the lit room turns its light off. A room that is unavailable does nothing.
-  await page.locator('snugboard-room-tile[data-scene="on"] .tile').focus();
-  await page.keyboard.press("Space");
-  const calls = await page.evaluate(() => window.__calls);
-  expect(calls.length).toBeGreaterThan(0);
-  for (const call of calls) {
-    expect(call.entityId).toMatch(/^light\./);
-    expect(call.service).toBe("turn_off");
+  expect(order).toEqual(expected);
+  // Keyboard focus shows a ring on both controls.
+  for (const selector of [".main", ".lamp"]) {
+    const ring = await page.evaluate((sel) => {
+      const control = window.__tile("on")?.shadowRoot?.querySelector(sel) as HTMLElement;
+      control.focus();
+      const style = getComputedStyle(control);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    }, selector);
+    expect(ring, selector).toEqual({ style: "solid", width: "2px" });
   }
+  // Enter and Space on the lamp of the lit room turn its lights off and do not open the room.
+  for (const key of ["Enter", "Space"]) {
+    await page.evaluate(() => {
+      window.__calls.length = 0;
+      window.__navigations.length = 0;
+    });
+    await page.locator('snugboard-room-tile[data-scene="on"] .lamp').focus();
+    await page.keyboard.press(key);
+    const calls = await page.evaluate(() => window.__calls);
+    expect(calls.length, key).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.entityId).toMatch(/^light\./);
+      expect(call.service).toBe("turn_off");
+    }
+    expect(await page.evaluate(() => window.__navigations.length), key).toBe(0);
+  }
+  // Enter and Space on the tile open the room and switch nothing.
+  for (const key of ["Enter", "Space"]) {
+    await page.evaluate(() => {
+      window.__calls.length = 0;
+      window.__navigations.length = 0;
+    });
+    await page.locator('snugboard-room-tile[data-scene="on"] .main').focus();
+    await page.keyboard.press(key);
+    expect(await page.evaluate(() => window.__navigations), key).toEqual([
+      { page: "room", areaId: "living-room" },
+    ]);
+    expect(await page.evaluate(() => window.__calls.length), key).toBe(0);
+  }
+  // Looking is always allowed: an unavailable room and a room without lights open too. A room that
+  // is loading does not. An unavailable room does not switch its lights.
+  await page.evaluate(() => {
+    window.__navigations.length = 0;
+  });
+  // The corner of the tile belongs to the lamp, so a tap on the tile goes to the top left.
+  const corner = { position: { x: 12, y: 12 } };
+  await page.locator('snugboard-room-tile[data-scene="unavailable"] .main').click(corner);
+  await page.locator('snugboard-room-tile[data-scene="empty"] .main').click(corner);
+  await page
+    .locator('snugboard-room-tile[data-scene="loading"] .main')
+    .click({ ...corner, force: true });
+  expect((await page.evaluate(() => window.__navigations)).length).toBe(2);
   await page.evaluate(() => {
     window.__calls.length = 0;
   });
-  await page.locator('snugboard-room-tile[data-scene="unavailable"] .tile').click({ force: true });
+  await page.locator('snugboard-room-tile[data-scene="unavailable"] .lamp').click({ force: true });
+  await page.locator('snugboard-room-tile[data-scene="offline"] .lamp').click({ force: true });
   expect(await page.evaluate(() => window.__calls.length)).toBe(0);
 });
 

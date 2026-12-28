@@ -120,7 +120,7 @@ Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pa
 
 ## States of a tile
 
-Every state differs from every other by more than colour: an icon, a word, the shape of the border, a ring, or placeholder bars. A unit test compares these cues pairwise, and a browser test compares the rendered tiles. Focus is the shared plain `:focus` ring of `styles.ts`. Alarm, attention and unavailable always show a word and an icon. A tile switches only lights with one tap; it shows locks, covers and alarm panels but never operates them.
+Every state differs from every other by more than colour: an icon, a word, the shape of the border, a ring, or placeholder bars. A unit test compares these cues pairwise, and a browser test compares the rendered tiles. Focus is the shared plain `:focus` ring of `styles.ts`. Alarm, attention and unavailable always show a word and an icon. A tap on the tile opens the room page; a lamp button on the tile switches only lights. The tile shows locks, covers and alarm panels but never operates them.
 
 <!-- generated:states -->
 
@@ -284,7 +284,9 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
-| D6 | 2026-12-28 | A tile switches only lights with one tap; locks, covers and alarm panels are shown, never operated | Those need a deliberate step (home source rule) | A person may expect to tap a cover | Placeholder, Wouter decides |
+| D8 | 2026-12-28 | Roller shutters (`shutter`) move without a confirmation. Garage doors, gates, doors, windows, locks and a cover without a class or state keep theirs | Wouter chose it after the demo | A shutter can cover a window or a door | Wouter, 2026-12-28 |
+| D7 | 2026-12-28 | A tap on a room tile opens the room page. The tile is a container with two sibling controls: the main control, and a lamp button (at least 44 by 44 px) that switches only lights. Locks, covers and alarm panels stay display only. Replaces D6 | Wouter chose it after seeing the demo: looking is always allowed, switching is a separate act | A second control per tile is one more thing to tab through | Wouter, 2026-12-28 |
+| D6 | 2026-12-28 | A tile switches only lights with one tap; locks, covers and alarm panels are shown, never operated. Replaced by D7 | Those need a deliberate step (home source rule) | A person may expect to tap a cover | Placeholder, Wouter decides |
 | D5 | 2026-12-28 | Every contrast pair must pass with a margin of 0.05 over WCAG | A scanner read 4.49 for a pair that we computed as 4.51 | A few colours move a little further from the reference | Lead of 0.6, Wouter decides |
 | D4 | 2026-12-28 | A colour that fails WCAG AA is shifted by the smallest lightness step that passes; surfaces never move | Accessibility from day one, and the look stays | A shifted colour differs a little from the reference | Wouter (decision 0003) |
 | D3 | 2026-12-28 | Browser floor Chrome 67 and Safari 15.4 | Old wall tablets are a target | It limits every card for years | Vote 2-1 (decision 0008) |
