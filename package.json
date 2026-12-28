@@ -21,6 +21,8 @@
     "check:js": "pnpm check:tests && pnpm check:floor && pnpm lint && pnpm typecheck && pnpm test:unit",
     "check:py": "node scripts/check-py-tests.mjs && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest",
     "check": "pnpm check:js && pnpm check:py",
+    "scan:workflows": "node scripts/scan-workflows.mjs",
+    "scan:licenses": "node scripts/check-licenses.mjs",
     "build": "node scripts/build.mjs",
     "demo": "node scripts/demo.mjs",
     "package": "node scripts/package.mjs",

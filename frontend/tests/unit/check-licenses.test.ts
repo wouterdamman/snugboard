@@ -9,6 +9,7 @@ import {
   checkPackages,
   configProblems,
   jsPackageInfo,
+  NONE_DECLARED,
   pyPackageInfo,
   summariseCounts,
 } from "../../../scripts/check-licenses-lib.mjs";
@@ -243,4 +244,22 @@ test("scanRepo reads the pnpm store, scoped packages and the venv metadata", () 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a package with no licence in its metadata needs an exception that says so", () => {
+  const infos = [
+    { name: "bare", version: "1.0.0", expression: null, note: "no licence", kind: "py" },
+  ];
+  const withException = {
+    allowlist: cases.allowlist,
+    exceptions: [
+      { package: "bare@1.0.0", license: NONE_DECLARED, reason: "MIT text read from it" },
+    ],
+  };
+  assert.equal(checkPackages(infos, withException).results[0]?.ok, true);
+  const wrongText = {
+    allowlist: cases.allowlist,
+    exceptions: [{ package: "bare@1.0.0", license: "MIT", reason: "x" }],
+  };
+  assert.equal(checkPackages(infos, wrongText).results[0]?.ok, false);
 });

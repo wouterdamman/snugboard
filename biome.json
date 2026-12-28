@@ -26,6 +26,9 @@
       "security": {
         "noGlobalEval": "error"
       },
+      "suspicious": {
+        "noPrototypeBuiltins": "off"
+      },
       "style": {
         "noRestrictedImports": {
           "level": "error",

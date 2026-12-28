@@ -141,10 +141,12 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
       - run: python3 -m pip install --user uv==0.14.0
-      - run: |
+      - env:
+          WHICH: ${{ matrix.which }}
+        run: |
           export PATH="$HOME/.local/bin:$PATH"
           uv sync --frozen
-          if [ "${{ matrix.which }}" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
+          if [ "$WHICH" = "floor" ]; then version="$HA_FLOOR"; else version="$HA_CURRENT"; fi
           echo "Home Assistant $version"
           uv run pytest --ha-version "$version" -q
       - name: The release package installs in this Home Assistant version too (floor only)

@@ -255,6 +255,9 @@ export function pyPackageInfo(text) {
   return { name, version, expression: mapped, note: "" };
 }
 
+/** What an exception writes in "license" for a package whose metadata names no licence. */
+export const NONE_DECLARED = "none declared";
+
 function exceptionProblem(entry) {
   if (!entry || typeof entry !== "object") return "is not an object";
   if (typeof entry.package !== "string" || !PACKAGE_RE.test(entry.package)) {
@@ -330,7 +333,8 @@ export function checkPackages(infos, config) {
     let excepted = null;
     if (!verdict.ok && !group.disagree) {
       const entry = exceptions.find(
-        (item) => item.package === group.key && item.license === group.expression,
+        (item) =>
+          item.package === group.key && item.license === (group.expression ?? NONE_DECLARED),
       );
       if (entry) {
         used.add(entry);
