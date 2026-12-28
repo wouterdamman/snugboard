@@ -11,6 +11,7 @@ import {
   jsPackageInfo,
   NONE_DECLARED,
   pyPackageInfo,
+  shippedProblems,
   summariseCounts,
 } from "../../../scripts/check-licenses-lib.mjs";
 
@@ -262,4 +263,20 @@ test("a package with no licence in its metadata needs an exception that says so"
     exceptions: [{ package: "bare@1.0.0", license: "MIT", reason: "x" }],
   };
   assert.equal(checkPackages(infos, wrongText).results[0]?.ok, false);
+});
+
+test("an excepted dev-only package that is in the bundle inputs or the licence file fails", () => {
+  const exceptions = [{ package: "axe-core@4.14.1" }, { package: "@axe-core/playwright@4.14.1" }];
+  assert.deepEqual(
+    shippedProblems(["/frontend/src/index.ts", "/node_modules/lit/index.js"], "lit\n", exceptions),
+    [],
+  );
+  assert.match(
+    shippedProblems(["/node_modules/axe-core/axe.js"], "", exceptions).join("\n"),
+    /axe-core@4\.14\.1 .* in the bundle inputs/,
+  );
+  assert.match(
+    shippedProblems([], "axe-core 4.14.1 MPL", exceptions).join("\n"),
+    /named in the bundle licence file/,
+  );
 });

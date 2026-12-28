@@ -8,9 +8,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import {
   checkPackages,
   jsPackageInfo,
+  shippedProblems,
   pyPackageInfo,
   summariseCounts,
 } from "./check-licenses-lib.mjs";
@@ -135,6 +137,33 @@ async function main(argv) {
     process.exitCode = 2;
     return;
   }
+  // The exceptions say "not shipped": bundle the panel (nothing is written) and prove it.
+  const config = JSON.parse(readFileSync(join(root, "scripts", "licenses.json"), "utf8"));
+  const bundle = await build({
+    entryPoints: [join(root, "frontend/src/index.ts")],
+    bundle: true,
+    write: false,
+    metafile: true,
+    format: "esm",
+    platform: "browser",
+    logLevel: "silent",
+  });
+  const legalFile = join(root, "custom_components/snugboard/frontend/snugboard-panel.js.LEGAL.txt");
+  const shipped = shippedProblems(
+    Object.keys(bundle.metafile.inputs).map((path) => `/${path}`),
+    existsSync(legalFile) ? readFileSync(legalFile, "utf8") : "",
+    config.exceptions,
+  );
+  for (const problem of shipped) {
+    console.log(`FAIL shipped: ${problem}`);
+  }
+  if (shipped.length > 0) {
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    `check-licenses: no excepted package is in the bundle (${Object.keys(bundle.metafile.inputs).length} bundle inputs checked)`,
+  );
   // exitCode, not process.exit: a piped stdout is not flushed by process.exit.
   process.exitCode = printSummary(scan) === 0 ? 0 : 1;
 }
