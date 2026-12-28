@@ -1,10 +1,10 @@
 // Proves the demo source: it passes the shared contract with the manual clock,
-// the clock runs timers in order, and the networks that are not built yet refuse to start.
+// and the clock runs timers in order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";
 import { createDemoSource } from "../../../demo/source.ts";
-import type { DemoHouse, DemoNetwork } from "../../../demo/types.ts";
+import type { DemoHouse } from "../../../demo/types.ts";
 import type {
   Area,
   Device,
@@ -142,15 +142,7 @@ defineHomeSourceContract("demo", () => {
   };
 });
 
-const unbuilt: DemoNetwork[] = ["slow", "offline", "dropping"];
-for (const network of unbuilt) {
-  test(`demo source: network "${network}" throws until 0.5.5`, () => {
-    assert.throws(() => createDemoSource(testHouse(), network, createManualClock(START)), {
-      name: "Error",
-      message: `network "${network}" is not implemented until 0.5.5`,
-    });
-  });
-}
+// The slow, offline and dropping networks: see demo-network.test.ts.
 
 test("manual clock runs due timers in order and never early", () => {
   const clock = createManualClock(1000);

@@ -13,7 +13,10 @@ import type { HistoryResult, HomeSnapshot, HomeSource } from "../../../src/home/
  */
 export interface HomeSourceHarness {
   readonly source: HomeSource;
-  /** Lets everything that is waiting finish: first load, deliveries, actions. */
+  /**
+   * Lets everything that is waiting finish: first load, deliveries, actions.
+   * Nothing may finish loading before the first call of `settle`.
+   */
   settle(): Promise<void>;
   /** Cuts the connection. The source must notice. Call `settle` afterwards. */
   dropConnection(): Promise<void>;
@@ -387,6 +390,40 @@ export function defineHomeSourceContract(
     assert.equal(h.source.connection(), "connected");
     assert.equal(c.last().freshness, "live");
     assert.equal(c.last().staleSince, null);
+  });
+
+  tt("calls and history before the first data are refused and not queued", async (h) => {
+    // No settle yet: the source is still loading.
+    const c = collect(h.source);
+    const id = h.targets.routine;
+    assert.equal(
+      code(await rejection(h.source.call({ entityId: id, service: "toggle" }))),
+      "not_connected",
+    );
+    const end = h.now();
+    assert.equal(
+      code(
+        await rejection(
+          h.source.history({
+            entityId: h.targets.numeric,
+            start: end - HOUR,
+            end,
+            shape: "numeric",
+          }),
+        ),
+      ),
+      "not_connected",
+    );
+    await h.settle();
+    const home = c.last();
+    assert.equal(home.freshness, "live");
+    // The refused toggle was not applied later.
+    const first = home.entities.get(id)?.state?.value;
+    await h.settle();
+    assert.equal(c.last().entities.get(id)?.state?.value, first);
+    await h.source.call({ entityId: id, service: "toggle" });
+    await h.settle();
+    assert.notEqual(c.last().entities.get(id)?.state?.value, first);
   });
 
   tt("calls and history are refused while the connection is down, never queued", async (h) => {
