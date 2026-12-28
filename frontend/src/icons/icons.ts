@@ -9,7 +9,7 @@ export const ICON_NAMES = Object.keys(ICON_PATHS) as readonly IconName[];
 export const FALLBACK_ICON: IconName = "home";
 
 export function isIconName(name: unknown): name is IconName {
-  return typeof name === "string" && Object.prototype.hasOwnProperty.call(ICON_PATHS, name);
+  return typeof name === "string" && Object.hasOwn(ICON_PATHS, name);
 }
 
 /** The one lookup: a name that is not in our own list gives the fallback, never anything else. */

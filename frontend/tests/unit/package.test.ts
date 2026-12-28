@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  buildEntries,
+  INFO_NAME,
+  readZip,
+  verifyPackage,
+  writeZip,
+} from "../../../scripts/package-lib.mjs";
+
+type File = { path: string; data: Buffer };
+const text = (s: string): Buffer => Buffer.from(s, "utf8");
+const manifest = (version: string): File => ({
+  path: "manifest.json",
+  data: text(JSON.stringify({ domain: "snugboard", version })),
+});
+
+function goodFiles(version = "1.2.3"): File[] {
+  return [
+    { path: "LICENSE", data: text("licence text") },
+    { path: "__init__.py", data: text("# init") },
+    { path: "frontend/snugboard-panel.js", data: Buffer.alloc(2000, "x") },
+    manifest(version),
+  ];
+}
+
+function zipOf(files: File[], version = "1.2.3"): Buffer {
+  return writeZip(buildEntries(files, version).entries);
+}
+
+test("a good package has no problems, and the files are listed with their checksums", () => {
+  const zip = zipOf(goodFiles());
+  assert.deepEqual(verifyPackage(zip), []);
+  const info = JSON.parse(
+    readZip(zip)
+      .find((f) => f.path === INFO_NAME)
+      ?.data.toString("utf8") ?? "{}",
+  );
+  assert.equal(info.version, "1.2.3");
+  assert.equal(info.files.length, 4);
+  assert.match(info.files[0].sha256, /^[0-9a-f]{64}$/);
+});
+
+test("the same files give the same bytes, whatever their order", () => {
+  const a = zipOf(goodFiles());
+  const b = zipOf([...goodFiles()].reverse());
+  assert.equal(a.equals(b), true);
+});
+
+test("the zip holds no time stamp from the machine", () => {
+  const zip = zipOf(goodFiles());
+  // DOS date 1980-01-01 (0x0021) at offset 12 of the first local header.
+  assert.equal(zip.readUInt16LE(12), 0x0021);
+});
+
+test("a changed byte in a file is caught", () => {
+  const zip = Buffer.from(zipOf(goodFiles()));
+  const at = zip.indexOf("licence text");
+  zip[at] = zip[at] === 0x6c ? 0x4c : 0x6c;
+  assert.match(verifyPackage(zip).join("\n"), /bad CRC/);
+});
+
+test("a file that is not listed in the info file is caught", () => {
+  const built = buildEntries(goodFiles(), "1.2.3");
+  const extra = [...built.entries, { path: "extra.py", data: text("x") }];
+  assert.match(
+    verifyPackage(writeZip(extra)).join("\n"),
+    /not listed in package-info.json: extra.py/,
+  );
+});
+
+test("a listed checksum that does not match is caught", () => {
+  const built = buildEntries(goodFiles(), "1.2.3");
+  const entries = built.entries.map((e) =>
+    e.path === "LICENSE" ? { path: e.path, data: text("another licence") } : e,
+  );
+  assert.match(
+    verifyPackage(writeZip(entries)).join("\n"),
+    /checksum or size differs: ?.*LICENSE|LICENSE/,
+  );
+});
+
+test("a version that differs from the manifest is caught", () => {
+  assert.match(verifyPackage(zipOf(goodFiles("1.2.3"), "9.9.9")).join("\n"), /version differs/);
+});
+
+test("a missing required file is caught", () => {
+  const files = goodFiles().filter((f) => f.path !== "LICENSE");
+  assert.match(verifyPackage(zipOf(files)).join("\n"), /missing: LICENSE/);
+});
+
+test("forbidden and unsafe files cannot be packaged", () => {
+  for (const path of [
+    "frontend/x.js.map",
+    ".env",
+    "__pycache__/a.pyc",
+    "docs/private/n.md",
+    "tests/a.py",
+  ]) {
+    assert.throws(
+      () => buildEntries([...goodFiles(), { path, data: text("x") }], "1.2.3"),
+      /forbidden file/,
+      path,
+    );
+  }
+  for (const path of ["../outside.py", "/abs.py", "a\\b.py", "a//b.py"]) {
+    assert.throws(
+      () => buildEntries([...goodFiles(), { path, data: text("x") }], "1.2.3"),
+      /unsafe path/,
+      path,
+    );
+  }
+});
+
+test("a zip with such a name inside is caught when verified", () => {
+  const entries = [
+    ...buildEntries(goodFiles(), "1.2.3").entries,
+    { path: "../x.py", data: text("x") },
+  ];
+  assert.match(verifyPackage(writeZip(entries)).join("\n"), /unsafe path/);
+});
+
+test("a bundle that points at a source map is caught", () => {
+  const files = goodFiles().map((f) =>
+    f.path.endsWith(".js")
+      ? { ...f, data: Buffer.from(`${"x".repeat(2000)}\n//# sourceMappingURL=a.js.map`) }
+      : f,
+  );
+  assert.match(verifyPackage(zipOf(files)).join("\n"), /source map/);
+});
+
+test("garbage is not a package", () => {
+  assert.match(
+    verifyPackage(Buffer.from("not a zip at all, not a zip at all")).join("\n"),
+    /not a zip/,
+  );
+});
