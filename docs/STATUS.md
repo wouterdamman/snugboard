@@ -15,10 +15,10 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 
 ## Running
 
-- 0.3 Threat model: first draft. An independent review follows before it is merged.
-- 0.4 Pipeline: the frontend toolchain is on main. The backend, the Python checks and the first workflow are next.
-- 0.5 Demo house: the `HomeSource` contract is on main. The fake source is next.
-- 0.6 Design system: the token contract is next.
+- 0.3 Threat model: written and attacked by an independent reviewer. The findings are being processed.
+- 0.4 Pipeline: the frontend toolchain, the accessibility scan and the block on outside requests are on main. The backend, the first workflow and a check on the browser floor are next.
+- 0.5 Demo house: the `HomeSource` contract, the fake source, the default house and the four networks are on main. A repair of the lock rule comes first, then the other houses.
+- 0.6 Design system: colours, sizes, motion and icons are on main. The states, the guide and the sample tile are next.
 
 ## Blocked
 
@@ -26,11 +26,15 @@ Phase 0. Wave 1 is finished, wave 2 is running. See [phase 0](phases/phase-0.md)
 
 ## Questions for Wouter
 
-None right now. Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
+The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Choices made as a placeholder, for Wouter to confirm or change:
+
+- **Roller shutters** ask for a confirmation, like a garage door. To undo: remove `shutter` from the list in `frontend/src/home/deliberate.ts`.
+
+Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-Finish 0.3 to 0.6. Report wave 2 to the product owner before 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
+Finish 0.3 to 0.6 and report wave 2 to the product owner. Then 0.7 and 0.8. Stop at the end of phase 0 for Fable's report and Wouter's gate.
 
 ## Not proven yet
 
