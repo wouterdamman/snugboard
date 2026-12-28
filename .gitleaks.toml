@@ -1,0 +1,11 @@
+# Secret scan config, read by scripts/scan-secrets.mjs. Extends the default gitleaks rules.
+# The only exception is the fixture folder, which holds planted fake secrets for the self-test
+# (scripts/scan-selftest.mjs). Nothing else is ignored here.
+title = "snugboard secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Planted fake secrets for the scan self-test"
+paths = ['''(^|/)scans/fixtures/''']

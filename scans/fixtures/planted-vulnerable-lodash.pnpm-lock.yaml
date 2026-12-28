@@ -1,0 +1,20 @@
+# Fixture for the dependency scan self-test (scripts/scan-deps.mjs). Not a real project.
+# It pins lodash 4.17.15, which has published advisories (prototype pollution). Do not update it.
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      lodash:
+        specifier: 4.17.15
+        version: 4.17.15
+
+packages:
+
+  lodash@4.17.15:
+    resolution: {integrity: sha512-fixture-not-a-real-integrity}
+
+snapshots:
+
+  lodash@4.17.15: {}
