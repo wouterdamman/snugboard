@@ -717,6 +717,157 @@ for (const language of ["en", "nl"]) {
   });
 }
 
+type Messaged = HTMLElement & {
+  language: string;
+  result: unknown;
+  updateComplete: Promise<unknown>;
+};
+
+/** Gives a tile a message about the lamp at a width, and waits until it is placed. */
+async function messageAt(page: Page, scene: string, width: number): Promise<void> {
+  await page.evaluate(
+    async ([id, wide]) => {
+      const tile = window.__tile(id as string) as Messaged;
+      tile.style.width = `${wide}px`;
+      tile.result = { total: 40, failed: 12, unknown: 0 };
+      await tile.updateComplete;
+    },
+    [scene, width] as const,
+  );
+}
+
+const isBelow = (page: Page, scene: string) =>
+  page.evaluate(
+    (id) => window.__tile(id)?.shadowRoot?.querySelector(".main")?.classList.contains("below"),
+    scene,
+  );
+
+test("a message about the lamp stays next to the name when there is room, and moves below when there is not", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await messageAt(page, "on", 358);
+  expect(await isBelow(page, "on"), "358 px: one row").toBe(false);
+  await messageAt(page, "on", 150);
+  expect(await isBelow(page, "on"), "150 px: under the name").toBe(true);
+  await messageAt(page, "attention", 358);
+  expect(await isBelow(page, "attention"), "358 px: one row").toBe(false);
+});
+
+test("a message about the lamp is placed again when the width of the tile changes", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await messageAt(page, "on", 358);
+  expect(await isBelow(page, "on")).toBe(false);
+  // The tile gets no update of its own: only its width changes.
+  await page.evaluate(() => {
+    (window.__tile("on") as HTMLElement).style.width = "150px";
+  });
+  await expect.poll(() => isBelow(page, "on")).toBe(true);
+  await page.evaluate(() => {
+    (window.__tile("on") as HTMLElement).style.width = "358px";
+  });
+  await expect.poll(() => isBelow(page, "on")).toBe(false);
+});
+
+test("a taller message does not start a loop: only the width counts", async ({ page, baseURL }) => {
+  await openPreview(page, baseURL, "black");
+  await messageAt(page, "on", 150);
+  const placed = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const tile = window.__tile("on") as HTMLElement;
+        const main = tile.shadowRoot?.querySelector(".main") as HTMLElement;
+        let changes = 0;
+        new MutationObserver(() => {
+          changes += 1;
+        }).observe(main, { attributes: true, attributeFilter: ["class"] });
+        // A change of height only: the width stays 150 px.
+        tile.style.minHeight = "400px";
+        setTimeout(() => resolve(changes), 500);
+      }),
+  );
+  expect(placed).toBe(0);
+});
+
+test("the width is only watched while there is a message, and not after the tile left the page", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await page.evaluate(() => {
+    const counts = { observe: 0, disconnect: 0 };
+    const proto = ResizeObserver.prototype;
+    const { observe, disconnect } = proto;
+    proto.observe = function (
+      this: ResizeObserver,
+      target: Element,
+      options?: ResizeObserverOptions,
+    ) {
+      counts.observe += 1;
+      return observe.call(this, target, options);
+    };
+    proto.disconnect = function (this: ResizeObserver) {
+      counts.disconnect += 1;
+      return disconnect.call(this);
+    };
+    (window as unknown as { __ro: typeof counts }).__ro = counts;
+  });
+  const counts = () =>
+    page.evaluate(
+      () => (window as unknown as { __ro: { observe: number; disconnect: number } }).__ro,
+    );
+  const before = await counts();
+  await messageAt(page, "on", 358);
+  expect((await counts()).observe - before.observe, "one tile with a message").toBe(1);
+  // The message goes away: nothing is watched any more.
+  await page.evaluate(async () => {
+    const tile = window.__tile("on") as Messaged;
+    tile.result = null;
+    await tile.updateComplete;
+  });
+  expect((await counts()).disconnect - before.disconnect).toBe(1);
+  // A tile that leaves the page stops watching.
+  await messageAt(page, "on", 358);
+  const shown = await counts();
+  await page.evaluate(() => {
+    const tile = window.__tile("on") as HTMLElement;
+    const held = window as unknown as { __held: HTMLElement; __home: ParentNode | null };
+    held.__held = tile;
+    held.__home = tile.parentNode;
+    tile.remove();
+  });
+  expect((await counts()).disconnect - shown.disconnect, "left the page").toBe(1);
+  // The message goes with the tile (it is dropped when the tile leaves), so back on the page there
+  // is nothing to place and nothing is watched.
+  await page.evaluate(async () => {
+    const held = window as unknown as { __held: Messaged; __home: ParentNode };
+    held.__home.append(held.__held);
+    await held.__held.updateComplete;
+  });
+  expect((await counts()).observe - shown.observe, "back on the page, no message").toBe(0);
+});
+
+test("without ResizeObserver the resize event of the window places the message again", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await page.evaluate(() => {
+    (window as unknown as { ResizeObserver: unknown }).ResizeObserver = undefined;
+  });
+  await messageAt(page, "on", 358);
+  expect(await isBelow(page, "on")).toBe(false);
+  await page.evaluate(() => {
+    (window.__tile("on") as HTMLElement).style.width = "150px";
+    window.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(() => isBelow(page, "on")).toBe(true);
+});
+
 test("one light that fails does not stop the others, and the tile says how many failed", async ({
   page,
   baseURL,
