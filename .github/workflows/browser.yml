@@ -1,6 +1,8 @@
 # 0.4.2 and 0.4.4: browser tests at phone, tablet and desktop size, with the accessibility
 # scan and the guard against outside requests. One browser (Chromium) on branches.
 # Always runs and reports. Skips its steps when no relevant file changed.
+# The tests run in three parts next to each other. "Browser / chromium" is the required check: it
+# is green only when every part is.
 name: Browser
 
 on:
@@ -19,10 +21,14 @@ env:
   BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
 jobs:
-  chromium:
-    name: Browser / chromium
+  part:
+    name: Browser part ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,12 +51,15 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: pnpm exec playwright install --with-deps chromium
       - if: steps.changed.outputs.run == 'true'
-        run: pnpm test:browser
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: pnpm test:browser "--shard=$PART/$PARTS"
       # 0.8: the demo house of this pull request, to look at with `pnpm demo:pr <number>`. It stays
       # inside this repository. Only for our own branches: a page from a stranger's fork would run
       # in the browser of whoever opens it.
       - if: >-
-          steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
+          matrix.part == 1 && steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository
         run: |
           mkdir -p "$RUNNER_TEMP/demo-house"
@@ -65,7 +74,7 @@ jobs:
           # The files that the page fetches on demand.
           cp dist/demo/chunk-*.js "$RUNNER_TEMP/demo-house/"
       - if: >-
-          steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
+          matrix.part == 1 && steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 # upload: the demo house of this pull request, inside this repository
         with:
@@ -73,3 +82,17 @@ jobs:
           path: ${{ runner.temp }}/demo-house
           if-no-files-found: error
           retention-days: 7
+
+  chromium:
+    name: Browser / chromium
+    needs: part
+    # Without this a failed part would skip this job, and a skipped required check counts as passed.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.part.result }}
+        run: |
+          echo "the parts together: $RESULT"
+          test "$RESULT" = success
