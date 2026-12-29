@@ -66,7 +66,6 @@ export class CoverCard extends ItemCard {
     if (hasFeature(item, COVER_FEATURES.open)) {
       buttons.push({
         label: t.cover.open,
-        icon: "blinds" as const,
         disabled: !usable,
         onPress: (event: Event) => this.act(event, "open_cover"),
       });
@@ -74,7 +73,6 @@ export class CoverCard extends ItemCard {
     if (moving && hasFeature(item, COVER_FEATURES.stop)) {
       buttons.push({
         label: t.cover.stop,
-        icon: "stop" as const,
         disabled: !usable,
         onPress: (event: Event) => this.act(event, "stop_cover"),
       });
@@ -82,7 +80,6 @@ export class CoverCard extends ItemCard {
     if (hasFeature(item, COVER_FEATURES.close)) {
       buttons.push({
         label: t.cover.close,
-        icon: "blinds-closed" as const,
         disabled: !usable,
         onPress: (event: Event) => this.act(event, "close_cover"),
       });

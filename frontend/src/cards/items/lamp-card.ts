@@ -39,7 +39,7 @@ export class LampCard extends ItemCard {
     ...ItemCard.styles,
     css`
       .note {
-        margin: 0;
+        margin: var(--sb-space-2) 0 0;
         color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-meta);
         overflow-wrap: break-word;
