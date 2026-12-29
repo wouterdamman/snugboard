@@ -476,10 +476,10 @@ test("a room page for a hostile room name shows it as text", async ({ page }) =>
   await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible();
   const count = await page.locator("snugboard-room-tile").count();
   for (let i = 0; i < count; i += 1) {
-    await page
-      .locator("snugboard-room-tile .main")
-      .nth(i)
-      .click({ ...CORNER, force: true });
+    const tile = page.locator("snugboard-room-tile .main").nth(i);
+    // Away from the navigation of a phone, which floats over the bottom.
+    await tile.evaluate((main) => main.scrollIntoView({ block: "center" }));
+    await tile.click({ ...CORNER, force: true });
     await expect(page.locator("snugboard-room-page")).toBeVisible();
     expect(await problems(page, seen, false)).toEqual([]);
     await page.getByRole("button", { name: "Back to the rooms" }).click();

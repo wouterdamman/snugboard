@@ -69,8 +69,11 @@ export class SnugboardGrid extends LitElement {
    * Two or more columns. The span is switched off while counting: a tile that spans two columns
    * makes the grid add an implicit second track, and that track is in the computed list, so a
    * grid that had two would never see that it has one again.
+   * Only a grid with such a tile measures: every measurement makes the browser lay out the page, and
+   * a page of a huge house has a grid for each of its rooms.
    */
   private count(): void {
+    if (!Array.from(this.children).some((tile) => tile.getAttribute("data-span") === "2")) return;
     delete this.dataset.columns;
     const tracks = getComputedStyle(this).gridTemplateColumns.split(" ");
     if (tracks.length >= 2 && tracks.every((track) => Number.parseFloat(track) > 0)) {
@@ -79,7 +82,7 @@ export class SnugboardGrid extends LitElement {
   }
 
   protected override render(): TemplateResult {
-    return html`<slot></slot>`;
+    return html`<slot @slotchange=${() => this.count()}></slot>`;
   }
 }
 
