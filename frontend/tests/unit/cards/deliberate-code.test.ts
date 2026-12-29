@@ -83,16 +83,6 @@ test("the plan carries the kind of code, and never a code", () => {
   assert.equal("code" in cover, false, "a cover has no code field");
 });
 
-test("a request that holds a code in its data is refused, so the code is never in the request", () => {
-  for (const data of [{ code: CANARY }, { code: "" }, { code: undefined }]) {
-    const plan = planDeliberate(house(), { entityId: "lock.front", service: "unlock", data: data as never });
-    assert.equal(plan.ok, false);
-    // a code that would be sent is refused for what it is; an empty one fails the rule of the data
-    assert.equal(plan.ok ? "" : plan.reason, data.code === CANARY ? "code" : "data");
-    assert.equal(JSON.stringify(plan).includes(CANARY), false);
-  }
-});
-
 test("the longest code is the one that the rule of the data lets through", () => {
   assert.equal(CODE_MAX_LENGTH, 64);
   const at = (length: number) => dataProblem({ code: "1".repeat(length) }, "lock.front", "unlock");

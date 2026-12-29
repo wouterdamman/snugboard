@@ -76,8 +76,7 @@ export type Refusal =
   | "unavailable"
   | "toggle"
   | "action"
-  | "data"
-  | "code";
+  | "data";
 
 export type Plan =
   | {
@@ -114,11 +113,6 @@ export function planDeliberate(
   if (key === null) return { ok: false, reason: "action" };
   if (dataProblem(request.data, request.entityId, request.service) !== null) {
     return { ok: false, reason: "data" };
-  }
-  // The code is typed in the field. A request that already holds one in its data is refused: the
-  // code would sit in the frozen request, the plan and the confirmation (threat T04).
-  if (request.data !== undefined && Object.prototype.hasOwnProperty.call(request.data, "code")) {
-    return { ok: false, reason: "code" };
   }
   const code = codeKindOf(request);
   return { ok: true, entity, key, kind: kindOf(entity), ...(code === undefined ? {} : { code }) };
