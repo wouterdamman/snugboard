@@ -210,6 +210,7 @@ export function securityLine(summary: SecuritySummary, words: SecurityLineMessag
       const parts: string[] = [];
       if (summary.alarm.length > 0) parts.push(words.alarm(summary.alarm.length));
       if (summary.open.length > 0) parts.push(words.open(summary.open.length));
+      // floor-ok: silent is a field of our own summary and of our own words, not a browser API
       if (summary.silent.length > 0) parts.push(words.silent(summary.silent.length));
       return parts.join(" ");
     }
