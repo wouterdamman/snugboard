@@ -214,6 +214,7 @@ export class RoomTile extends LitElement {
          in the row (a negative margin) and reaches down from the top of the pill. */
       .lamp-pill {
         align-items: flex-start;
+        justify-content: flex-end;
         margin-bottom: calc(var(--sb-height-tap-min) * -1);
         max-width: 100%;
       }

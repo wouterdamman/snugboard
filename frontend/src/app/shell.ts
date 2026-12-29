@@ -242,18 +242,24 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     if (this.askedFor === address) return;
     const parts = new Set<CardPart>();
-    if (address.page === "security") parts.add("security");
-    if (address.page === "lamps" || address.page === "climate") parts.add(address.page);
-    else {
+    const { page } = address;
+    if (page === "security" || page === "lamps" || page === "climate") parts.add(page);
+    if (page !== "lamps") {
       const home = this.home;
-      if (home === undefined || home.freshness === "loading") return;
+      if (home === undefined || home.freshness === "loading") {
+        needCardParts(Array.from(parts));
+        return;
+      }
       const model = modelOf(home);
       const items =
         address.page === "security"
           ? securityItems(model)
           : address.page === "room"
             ? model.rooms.get(address.areaId)?.items
-            : model.unassigned;
+            : address.page === "climate"
+              ? // A fan stands on this page too, and its card is in another file.
+                Array.from(model.items.values()).filter((item) => item.kind === "fan")
+              : model.unassigned;
       for (const item of items ?? []) {
         const part = partOf(item);
         if (part !== null) parts.add(part);

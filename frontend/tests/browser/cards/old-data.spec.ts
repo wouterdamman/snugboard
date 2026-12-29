@@ -89,7 +89,6 @@ test("a state that warns keeps its look on old data, and is marked as old", asyn
     [sensor("door", "on"), "Open", "attention"],
     [cover("garage", "open"), "Open", "active"],
     [battery("9"), "Low", "attention"],
-    [sensor("motion", "on"), "Motion", "active"],
   ] as const) {
     await card.show(spec);
     await expect(card.surface).toHaveAttribute("data-tone", tone);

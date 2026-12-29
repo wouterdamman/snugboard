@@ -48,4 +48,4 @@ The old form was removed first: the side navigation, the list and the buttons of
 | The same with every card | 117.5 kB | 128 kB | 125.5 kB |
 | The Cards view of the demo | 122.4 kB | 130 kB | 127.6 kB |
 
-The speed budget of 2,000 ms and the profile of the test did not change.
+More cards fit on the first screen now, so the climate page also asks for the card of a fan at once; it was 200 ms later without that. The speed budget of 2,000 ms and the profile of the test did not change.
