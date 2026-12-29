@@ -237,7 +237,7 @@ export interface CardMessages {
     readonly average: string;
     readonly highest: string;
     readonly lowest: string;
-    readonly at: (when: string) => string;
+    readonly atTime: (when: string) => string;
     readonly changes: string;
     readonly time: string;
     readonly state: string;
@@ -245,6 +245,15 @@ export interface CardMessages {
     readonly leftOut: (count: number) => string;
     readonly gap: string;
     readonly summary: (low: string, high: string) => string;
+    readonly value: string;
+    readonly averagesNote: string;
+    /** A state that is not one of the states that Home Assistant defines for the kind. */
+    readonly other: string;
+    readonly changeCount: (count: number) => string;
+    readonly daysLong: (count: number) => string;
+    readonly hoursLong: (count: number) => string;
+    readonly minutesLong: (count: number) => string;
+    readonly underMinute: string;
   };
 }
 

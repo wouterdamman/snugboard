@@ -167,7 +167,9 @@ export interface HistorySpan {
 /**
  * One bucket of a numeric history. `mean` is for the line. `min` and `max` are
  * the real extremes inside the bucket, for the table: a longer period can
- * never show a lower peak than a shorter one inside it.
+ * never show a lower peak than a shorter one inside it. A block in which nothing changed has the
+ * value that still held. A block is missing only when nothing is known: the thing was unavailable,
+ * the history starts later, or the block lies in the future.
  */
 export interface HistoryBucket {
   readonly from: number;

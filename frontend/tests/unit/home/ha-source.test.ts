@@ -762,8 +762,11 @@ test("numeric buckets keep the real minimum and maximum of the raw rows", async 
     rest.map((bucket) => [bucket.min, bucket.max, bucket.count]),
     [
       [25, 25, 1],
+      [25, 25, 1],
+      [25, 25, 1],
       [26, 26, 1],
     ],
+    "nothing while it was not a number, and 25 held until the next row",
   );
   assert.equal(result.unit, "\u00b0C");
   for (const bucket of result.buckets)
@@ -865,7 +868,7 @@ test("rows that go back in time are put in order", async () => {
   ]);
 });
 
-test("buckets are clamped to 1 to 500, and empty buckets are left out", async () => {
+test("buckets are clamped to 1 to 500, and a value holds until the next row", async () => {
   const h = await live();
   for (const [asked, most] of [
     [100_000, 500],
@@ -884,7 +887,11 @@ test("buckets are clamped to 1 to 500, and empty buckets are left out", async ()
   h.fake.historyAnswer = () =>
     Promise.resolve({ "sensor.living_room_temperature": [{ s: "20", lu: (NOW - HOUR) / 1000 }] });
   const sparse = await h.source.history({ ...numericRequest, buckets: 500 });
-  assert.equal(sparse.shape === "numeric" && sparse.buckets.length, 1);
+  // One row, an hour ago: every block from there to now has that value, and none before it.
+  const blocks = sparse.shape === "numeric" ? sparse.buckets : [];
+  assert.ok(blocks.length > 1);
+  assert.ok((blocks[0]?.to ?? 0) > NOW - HOUR && (blocks[0]?.from ?? NOW) <= NOW - HOUR);
+  assert.ok(blocks.every((block) => block.min === 20 && block.max === 20 && block.from < NOW));
 });
 
 test("a request that is wrong is invalid, before anything is sent", async () => {

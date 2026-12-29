@@ -407,6 +407,11 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Controls that make no sense while a device is off (target temperature, speed of a fan) are hidden, not disabled | `controls` in `cards/items/climate-card.ts` and `fan-card.ts` | Show them disabled |
 | A media player hides its title and picture when the data is old, and has no volume slider when no volume is known | `cards/items/media-card.ts` | Show them with the words "Old data" |
 | The buttons of a vacuum have words and no icons | `cards/items/vacuum-card.ts` | Add icons |
+| The history says "around" a time next to the highest and lowest value: it is the start of the block that holds it, about 15 minutes wide for 24 hours, 1 hour for 7 days and 4 hours for 30 days | `atTime` in `i18n/en-cards.ts` and `nl-cards.ts`, `PERIOD_BUCKETS` in `cards/history/periods.ts` | Show the block as a range, or ask for more blocks |
+| In the history, on, open, detected, unlocked and low have the accent colour, everything else is grey, and a time without a report has a dashed border | `ACTIVE` in `cards/history/spans.ts`, `history-styles.ts` | Change the list or the colours |
+| A value that did not change is drawn as a flat line, not as a gap. While Home Assistant itself was off the line goes on too, because it stores nothing about that time | `bucketsOf` in `home/ha/history.ts` | Leave the block out, which makes a steady sensor look silent |
+| The history lists at most 100 changes and says how many older ones are left out | `LIST_LIMIT` in `cards/history/spans.ts` | Change the number |
+| The fallback card shows at most 40 characters of a state and 12 of a unit | `STATE_LIMIT` and `UNIT_LIMIT` in `cards/items/fallback-card.ts` | Change the numbers |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

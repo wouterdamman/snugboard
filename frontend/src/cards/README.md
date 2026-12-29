@@ -5,8 +5,8 @@ who writes one. The contract is `docs/contracts/1.4-1.7-cards.md`; the look is i
 
 ## Making a card
 
-Every card has a file in `items/` that already exists as a stand-in. Replace its body; touch no
-shared file. The switch card (`items/switch-card.ts`) is the example.
+Every card has a file in `items/`, and `card-for.ts` says which kind gets which card. A kind without
+a card of its own gets the fallback card. The switch card (`items/switch-card.ts`) is the example.
 
 ```ts
 export class SwitchCard extends ItemCard {

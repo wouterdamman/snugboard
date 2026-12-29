@@ -81,13 +81,19 @@ interface Sum {
 /**
  * Buckets of the numbers in the rows. A row that is not a plain decimal is left out. `min` and `max`
  * are the real extremes of the rows in the bucket, and `mean` is their average, so a longer period
- * never shows a lower peak than a shorter one inside it. A bucket without a row is left out.
+ * never shows a lower peak than a shorter one inside it.
+ *
+ * Home Assistant writes a row only when the state changes, so a bucket without a row means that the
+ * last value still held, like in `spansOf`. It has that value and counts as one row. After a row
+ * that is not a number (unavailable, unknown), before the first row and after `now` nothing is
+ * known: those buckets are left out.
  */
 export function bucketsOf(
   rows: readonly Row[],
   start: number,
   end: number,
   count: number,
+  now: number,
 ): HistoryBucket[] {
   const span = end - start;
   const edge = (i: number) => start + Math.floor((i * span) / count);
@@ -109,18 +115,25 @@ export function bucketsOf(
     }
   }
   const buckets: HistoryBucket[] = [];
-  sums.forEach((sum, i) => {
-    if (sum === undefined) return;
-    // The mean of floating point numbers can fall a hair outside [min, max].
-    const mean = Math.min(sum.max, Math.max(sum.min, sum.total / sum.count));
-    buckets.push({
-      from: edge(i),
-      to: edge(i + 1),
-      mean,
-      min: sum.min,
-      max: sum.max,
-      count: sum.count,
-    });
-  });
+  let next = 0;
+  let held: number | null = null;
+  for (let i = 0; i < count; i += 1) {
+    const from = edge(i);
+    const to = edge(i + 1);
+    const sum = sums[i];
+    if (sum !== undefined) {
+      // The mean of floating point numbers can fall a hair outside [min, max].
+      const mean = Math.min(sum.max, Math.max(sum.min, sum.total / sum.count));
+      buckets.push({ from, to, mean, min: sum.min, max: sum.max, count: sum.count });
+    }
+    // The last row before the end of this bucket decides what holds from there on.
+    for (let row = rows[next]; row !== undefined && row.at < to; row = rows[next]) {
+      held = parseDecimal(row.value);
+      next += 1;
+    }
+    if (sum === undefined && held !== null && from < now && from < to) {
+      buckets.push({ from, to, mean: held, min: held, max: held, count: 1 });
+    }
+  }
   return buckets;
 }
