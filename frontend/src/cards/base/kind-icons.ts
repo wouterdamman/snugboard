@@ -1,4 +1,4 @@
-// One icon for each kind, for the fallback card and the history. A card with its own states picks
+// One icon for each kind, for the fallback card. A card with its own states picks
 // its icons itself. Names are ours (src/icons).
 import type { ItemKind } from "../../data/kinds.ts";
 import type { IconName } from "../../icons/icons.ts";
