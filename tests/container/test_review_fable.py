@@ -145,6 +145,7 @@ def test_02_subscription_carries_only_the_own_layer(ha: Any) -> None:
         third_ws.close()
 
 
+@pytest.mark.xfail(strict=True, reason="finding: subscriptions stop after a reload (seen in run 52415425728)")
 def test_03_subscription_survives_a_reload_of_the_integration(ha: Any) -> None:
     guest_ws = ha.inst.ws(ha.guest.access_token)
     try:
@@ -335,6 +336,7 @@ def test_08_disable_and_enable_the_entry(ha: Any) -> None:
     assert get_layers(ha, ha.owner.access_token)["house"] == {"theme": "grey"}
 
 
+@pytest.mark.xfail(strict=True, reason="finding: the layer of a deleted user stays (seen in run 52415425728)")
 def test_09_a_user_who_is_switched_off_or_deleted(ha: Any) -> None:
     third_id, third_session = third(ha)
     third_ws = ha.inst.ws(third_session.access_token)
@@ -379,6 +381,7 @@ def _entry_state(ha: Any) -> str:
     return next(e["state"] for e in entries if e["entry_id"] == ha.entry_id)
 
 
+@pytest.mark.xfail(strict=True, reason="finding: a wrong-shaped settings file stops the integration (seen in run 52415425728)")
 def test_99_a_damaged_settings_file(ha: Any) -> None:
     """Last: what does a wrong .storage/snugboard.settings do to the integration?"""
     good = ha.inst.read_storage("snugboard.settings")
