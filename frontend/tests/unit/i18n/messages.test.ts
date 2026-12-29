@@ -141,6 +141,9 @@ test("languageOf: Dutch in its usual spellings, English for everything else", ()
 // A Dutch text that is the same as the English one is almost always a word that was never
 // translated. These are the words that really are the same in both languages, and the units.
 const SAME_IN_BOTH = new Set([
+  // "Check sensor" stays English in Dutch on purpose: see the table of placeholders in the design guide.
+  "check",
+  "sensor",
   "open",
   "offline",
   "camera",
