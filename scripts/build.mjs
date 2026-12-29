@@ -58,7 +58,9 @@ await build({
   format: "esm",
   platform: "browser",
   target: TARGETS,
-  minify: false,
+  // Like the panel. The speed test loads this page, and the size of the files decides most of its
+  // result: until 2026-12-29 the demo was not minified and the test loaded about 50 % too much.
+  minify: true,
   sourcemap: false,
   legalComments: "none",
   logLevel: "info",
