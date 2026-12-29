@@ -2,7 +2,9 @@ import { css, html, LitElement, nothing, type PropertyValues, type TemplateResul
 import { STATE_CUES, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import { formatNumber } from "../i18n/format.ts";
 import { icon, iconStyles } from "../icons/icons.ts";
+import { nameStyles, renderName } from "./base/text.ts";
 import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
@@ -96,6 +98,7 @@ export class RoomTile extends LitElement {
     focusStyles,
     iconStyles,
     stateStyles,
+    nameStyles,
     css`
       /* The tile is a container with sibling controls: .main covers it and opens the room, .lamp
          switches the lights. Never a button inside a button. */
@@ -394,11 +397,7 @@ export class RoomTile extends LitElement {
 
   private temperature(summary: RoomSummary): string {
     if (summary.temperature === null) return "\u2013";
-    const text = new Intl.NumberFormat(this.language, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(summary.temperature);
-    return `${text}\u00b0`;
+    return `${formatNumber(this.language, summary.temperature, 1)}\u00b0`;
   }
 
   /** Humidity or a status word, plain text. The live announcement is the status element below. */
@@ -451,7 +450,7 @@ export class RoomTile extends LitElement {
       >
         <!-- The name of this control comes from its content, in this order: the room, the state
              word, the temperature, then humidity or status. The grid places them. -->
-        ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : html`<span class="name" dir="auto">${room}</span>`}
+        ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         <span class="sr-only">${word}</span>
         ${!cue.skeleton && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">

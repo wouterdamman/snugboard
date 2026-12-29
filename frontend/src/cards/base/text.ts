@@ -7,10 +7,13 @@ import { cleanName } from "../../home/text.ts";
 
 /**
  * The name element. `name` is anything: a text is cleaned (`cleanName`), and what is not a text,
- * or has nothing left, becomes `fallback`, which is a word of ours.
+ * or has nothing left, becomes `fallback`, which is a word of ours. `extraClass` is a class of the
+ * card itself for its own look.
  */
-export function renderName(name: unknown, fallback: string): TemplateResult {
-  return html`<span class="sb-name" dir="auto">${cleanName(name) ?? fallback}</span>`;
+export function renderName(name: unknown, fallback: string, extraClass = ""): TemplateResult {
+  const text = cleanName(name) ?? fallback;
+  // `extraClass` is a class of the card that calls, written in its own code, never from data.
+  return html`<span class=${extraClass === "" ? "sb-name" : `sb-name ${extraClass}`} dir="auto">${text}</span>`;
 }
 
 /** The look of the name element. Long words wrap and never push the layout open. */
