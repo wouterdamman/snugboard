@@ -5,7 +5,6 @@
 // read by `base/state-text.ts`. A device that
 // is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report),
 // except a button, scene and the like that was not used yet: "Not used yet".
-// is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report).
 import { domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";

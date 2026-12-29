@@ -94,6 +94,13 @@ Fable's findings on 1.9 that are repaired first, each with a test that failed be
 
 Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text were tested), the companion apps and an old browser.
 
+## Phase 1, sub-phase 1.10: hardening
+
+- **Speed:** a page fetches only the cards that it shows, and the files share two files instead of many. The first visit to every page is about 0.1 s faster in the test.
+- **A broken file** offers only the reload, because asking again gives the same file (F6). The time of Home Assistant is compared with the newest states, and without a time the panel asks less and less often (F4). A date says its year unless it is this year (F8).
+- **Look (F10):** the rows of a lamp group have one shape, no "-0", an armed alarm panel is calm, "Measurement" for a sensor without a kind of its own, and a long room name is never cut.
+- **The home of a stranger:** "Rooms" where there are no floors, no services and places on the page of things without a room, "Not used yet" for a button that nobody pressed, and a room group of a Hue or deCONZ bridge is no extra lamp. A ZHA group has no mark in Home Assistant and still counts as a lamp.
+
 ## Blocked
 
 - Nothing. GitHub Actions works again: the checks are free for a public repository. Both supported versions of Home Assistant are tested every Monday ([0014](decisions/0014-weekly-version-matrix.md)); a pull request is tested on the current one.
@@ -108,7 +115,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
-- **The size limits** are placeholders. With the pages the first load of the panel went from 38.5 to 109 kB and our own code in the first load of the demo from 57 to 73.2 kB; the other pages of the panel have a limit of 117.5 kB.
+- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 85.5 kB, or 117.5 kB with every card.
 - **New choices of 1.9**, in the same list: every door and window counts as an outside one until the settings of phase 2, the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.

@@ -2,7 +2,12 @@
 // A tablet with a wrong clock must neither hide an age nor invent one (threat T15), so every age
 // and the end of a history period use this clock. The header is a whole second, so the time is true
 // to a second. Pure: the request itself is made by the source.
-import { TIME_EARLIEST, TIME_LATEST, TIME_STATES_MARGIN_MS, TIME_STATES_QUIET_MS } from "./settings.ts";
+import {
+  TIME_EARLIEST,
+  TIME_LATEST,
+  TIME_STATES_MARGIN_MS,
+  TIME_STATES_QUIET_MS,
+} from "./settings.ts";
 
 /**
  * The time in a `Date` header, in milliseconds, or null when it is not a valid date or is far

@@ -22,6 +22,7 @@ import "../i18n/format.ts";
 import "../i18n/security-line.ts";
 import "../icons/first.ts";
 import "../layout/grid.ts";
+import "../pages/heading.ts";
 // Not in the first load.
 import "../cards/base/age.ts";
 import "../cards/base/controls.ts";
