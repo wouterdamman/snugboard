@@ -10,6 +10,8 @@ test("a normal visit does not download the houses for tests", async ({ page }) =
   });
   await page.goto("/demo.html");
   await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+  // The other pages are fetched in the first idle moment: wait until they are here too.
+  await page.waitForLoadState("networkidle");
   const all = (await Promise.all(texts)).join("\n");
   expect(all.length).toBeGreaterThan(1000);
   expect(all).not.toContain("__pwned");

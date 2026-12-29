@@ -263,6 +263,17 @@ The screen type, the page frame and the grid (contract 1.8, `frontend/src/layout
 - **The one exception to equal columns**: a tile with many controls takes two columns. Which kinds do is decided in one place, `spanOf` in `cards/card-for.ts`: the thermostat and the media player, nothing else. The owner of the grid puts `data-span="2"` on the child of those kinds. The grid measures its own columns (before the first paint and on every width change) and spans only when it has two or more, so a one-column grid, for example beside a side navigation, never gets a second column or scrolls sideways. There is no dense packing: a hole in the grid is accepted, because the order on the screen is the order of focus.
 - Safe areas of a phone with a notch: `env(safe-area-inset-*)`, each with a plain line before it for browsers without it.
 
+## Pages
+
+Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the demo share one shell, so the demo shows what the panel shows.
+
+- **Every page** has one `h1` in the page title size, light. It gets the focus when a person opens the page. Below it stands the notice about old data or no connection, once for the whole page.
+- **Sections** have a small `h2` label like the floors on the home: secondary text, capitals. A room with one section has no heading.
+- **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
+- **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
+- **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that.
+- **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
+
 ## Motion
 
 <!-- generated:motion -->
@@ -393,7 +404,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | In the demo a lock takes 1.5 s, an alarm 2 s, a cover or valve 3 s to reach its state | `LOCK_MS`, `ARM_MS`, `MOVE_MS` in `demo/services.ts` | Change the numbers |
 | The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
 | When a file of our own code does not arrive: "Part of the page could not be loaded.", with "Try again" and "Reload the page" | `load` in `i18n/en-first.ts` and `nl-first.ts`, `cards/load-failure.ts` | Change the words, or reload by itself |
-| The size limits of the first load: 36.7 kB for the panel and 55.6 kB for our own code on the demo page, today's sizes plus 5 % | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 109 kB for the first load of the panel, 128.5 kB for all its other pages, 73.2 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `OPEN_KINDS` and `NOT_CLOSED` in `cards/room-state.ts` | Take `garage_door` and `gate` out of `OPEN_KINDS`; the unit tests of the garage and gate then fail on purpose |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `RELIED_ON_KINDS` in the same file | Change the words; the rule itself is a safety rule |
@@ -421,12 +432,18 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The fallback card shows at most 40 characters of a state and 12 of a unit | `STATE_LIMIT` and `UNIT_LIMIT` in `cards/base/state-text.ts` | Change the numbers |
 | The fallback card says the states that Home Assistant defines in our words (Open, Away, Update available, Not running ...), moments in the language and zone of the person ("Last used ..." for a button or scene), numbers with the digits as reported, and other text unchanged | `cards/base/state-text.ts`, `data/state-words.ts`, `cards.states` in `i18n/en-cards.ts` and `nl-cards.ts` | Show the raw text, as before |
 | Unknown text is made readable ("not_running" becomes "Not running") only when it is lower case words with underscores, and not when the result is one of our words that say closed, locked, clear or fine: then it stays as the device wrote it | `readable` and `approvalWords` in `cards/base/state-text.ts` | Never change the text, or change it always (a sensor that says `closed` would then look like our "Closed") |
+| Every door and window counts as an outside one ([0019](decisions/0019-what-the-security-page-shows.md)) | `isInside` in `data/security.ts` | Let it read a setting (phase 2) |
+| The theme follows the device: White for a light one, Black otherwise. Grey and Pastel wait for the settings of phase 2 | `panel.ts` | Return one fixed theme |
+| The words of the pages: "Home", "Lamps", "Climate", "Security" ("Home", "Lampen", "Klimaat", "Beveiliging"), "Needs a look", "not reporting", "32 things are in no room" | `shell` in `i18n/en-first.ts` and `nl-first.ts`, `i18n/en-pages.ts`, `i18n/en-security-line.ts` and the Dutch files next to them | Change the words; the tests keep them free of claims |
+| The line on the home names at most three things | `NAMES` in `pages/home-page.ts` | Change the number |
+| A part of the page that does not arrive counts as failed after 15 seconds | `PART_TIMEOUT_MS` in `app/load-part.ts` | Change the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D12 | 2026-12-29 | The home has one quiet line, only when something needs attention, and the floors below each other. A room page has sections with headings below each other ([0018](decisions/0018-form-of-home-and-room.md)) | Rooms first, silence when nothing is wrong, and sections that stay where they are | A desktop stays half empty | Vote 3-0, twice |
 | D11 | 2026-12-29 | Thermostat and media cards have a wide form: two grid columns where the grid has two, head at the left and controls at the right, modes and presets as wrapping segments. The grid measures itself; no dense packing; one controller (`wide.ts`) with a threshold in em; no native select (decision 0017) | Every mode is visible in one tap with its full name; the segments we already had; the free width is used; at 188 px a select cut "Heat or cool" to "Heat" | Variant A (a compact single column with selects) is smaller, stays inside the card and does not touch the shared grid that every page must then set up | Vote 3-0 |
 | D10 | 2026-12-29 | Stopping a garage door or a gate that moves works with one tap. Opening and closing keep the confirmation, and so does a second stop of the same movement | A second counts when something moves | An opener with one button could start again when its state is wrong | Wouter (decision 0016) |
 | D9 | 2026-12-29 | The screen type follows the width of the panel element, with a band of 32 px around a border, and a person can override it for one device in `localStorage` key `snugboard.screen`, the one use of browser storage. The demo takes it from the address and stores nothing | Home Assistant's sidebar takes room; a scroll bar must not make the layout flip; an old wall tablet may need `tablet` on a screen that reports otherwise | Browser storage is a new place for hostile input and a new rule in the lint | Placeholder, Wouter decides (contract 1.8) |
