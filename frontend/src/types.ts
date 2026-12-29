@@ -1,8 +1,34 @@
 // What the panel gets from Home Assistant, and nothing more (contract 0.1, section 2).
 // Only the shape that Snugboard reads is typed here. Everything is hostile input.
 
+/** The message of a call to `callWS`. The source only sends the types on its allow list. */
+export interface WsMessage {
+  readonly type: string;
+  readonly [key: string]: unknown;
+}
+
+/**
+ * The part of Home Assistant's `hass` object that Snugboard reads, and nothing more: `states`,
+ * the four registries, `connected`, `callService` and `callWS` (contract 1.2, section 1). The
+ * login (`auth`, `connection`) is not typed here and is never read (threat model T10). The data
+ * fields are `unknown`: they are hostile input and the source checks them.
+ */
 export interface Hass {
   readonly language?: string;
+  readonly states?: unknown;
+  readonly entities?: unknown;
+  readonly devices?: unknown;
+  readonly areas?: unknown;
+  readonly floors?: unknown;
+  readonly connected?: unknown;
+  readonly callService?: (
+    domain: string,
+    service: string,
+    serviceData: object,
+    target: { readonly entity_id: string },
+    notifyOnError: boolean,
+  ) => Promise<unknown>;
+  readonly callWS?: (message: WsMessage) => Promise<unknown>;
 }
 
 export interface Route {

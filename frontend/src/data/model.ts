@@ -1,0 +1,188 @@
+// Sorts a snapshot into floors, rooms and typed items. Pure: no page, no Lit. Every name and state
+// in the snapshot is hostile input, and an item that did not change keeps its object, so a card
+// that compares `===` redraws only what changed (docs/contracts/1.2-data-layer.md, section 2).
+import { requiresDeliberateAction } from "../home/deliberate.ts";
+import { cleanName } from "../home/text.ts";
+import type { Area, Entity, Floor, HomeSnapshot } from "../home/types.ts";
+import { membersOf } from "./groups.ts";
+import { kindOf, SAFETY_KINDS } from "./kinds.ts";
+import type { FloorGroup, HomeModel, Item, Report, Room } from "./types.ts";
+
+function reportOf(entity: Entity): Report {
+  if (entity.state === null) return "missing";
+  return entity.state.availability === "available" ? "live" : "silent";
+}
+
+/**
+ * The room of an entity: its own area, else the area of its device. An area that does not exist
+ * counts as no area, and the entity's own area is not replaced by the device's when it dangles.
+ */
+function roomOf(snapshot: HomeSnapshot, entity: Entity): string | null {
+  let areaId = entity.areaId;
+  if (areaId === null && entity.deviceId !== null) {
+    areaId = snapshot.devices.get(entity.deviceId)?.areaId ?? null;
+  }
+  return areaId !== null && snapshot.areas.has(areaId) ? areaId : null;
+}
+
+function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameItem(a: Item, b: Item): boolean {
+  return (
+    a.entity === b.entity &&
+    a.kind === b.kind &&
+    a.name === b.name &&
+    a.roomId === b.roomId &&
+    a.deliberate === b.deliberate &&
+    a.report === b.report &&
+    sameList(a.members, b.members)
+  );
+}
+
+/**
+ * Whether the deliberate rule may depend on other entities: it reads the members of whatever has
+ * an attribute `entity_id`. Every other entity is judged by itself, so while it is unchanged its
+ * item cannot change either.
+ */
+function listsMembers(entity: Entity): boolean {
+  return entity.state?.attributes.has("entity_id") === true;
+}
+
+function itemOf(
+  entity: Entity,
+  roomId: string | null,
+  lookup: (id: string) => Entity | undefined,
+  before: Item | undefined,
+): Item {
+  if (
+    before !== undefined &&
+    before.entity === entity &&
+    before.roomId === roomId &&
+    !listsMembers(entity)
+  ) {
+    return before;
+  }
+  const next: Item = {
+    id: entity.id,
+    kind: kindOf(entity),
+    entity,
+    name: cleanName(entity.name) ?? entity.id,
+    roomId,
+    deliberate: requiresDeliberateAction(entity, lookup),
+    members: membersOf(entity),
+    report: reportOf(entity),
+  };
+  return before !== undefined && sameItem(before, next) ? before : next;
+}
+
+interface Bucket {
+  readonly items: Item[];
+  readonly safety: Item[];
+}
+
+function roomItem(items: ReadonlyMap<string, Item>, id: string | null, kind: Item["kind"]) {
+  const item = id === null ? undefined : items.get(id);
+  return item !== undefined && item.kind === kind ? item : null;
+}
+
+function roomFor(
+  area: Area,
+  snapshot: HomeSnapshot,
+  items: ReadonlyMap<string, Item>,
+  bucket: Bucket | undefined,
+  before: Room | undefined,
+): Room {
+  const name = cleanName(area.name) ?? area.id;
+  const floorId = area.floorId !== null && snapshot.floors.has(area.floorId) ? area.floorId : null;
+  const roomItems = bucket?.items ?? [];
+  const safety = bucket?.safety ?? [];
+  const temperature = roomItem(items, area.temperatureEntityId, "temperature");
+  const humidity = roomItem(items, area.humidityEntityId, "humidity");
+  if (
+    before !== undefined &&
+    before.name === name &&
+    before.floorId === floorId &&
+    before.temperature === temperature &&
+    before.humidity === humidity &&
+    sameList(before.items, roomItems) &&
+    sameList(before.safety, safety)
+  ) {
+    return before;
+  }
+  return { id: area.id, name, floorId, items: roomItems, safety, temperature, humidity };
+}
+
+/** Floors by level, a floor without a level after those that have one, the registry order on a tie. */
+function floorGroups(snapshot: HomeSnapshot, rooms: ReadonlyMap<string, Room>): FloorGroup[] {
+  const ordered: { floor: Floor; index: number }[] = [];
+  snapshot.floors.forEach((floor) => {
+    ordered.push({ floor, index: ordered.length });
+  });
+  const levelOf = (floor: Floor) =>
+    typeof floor.level === "number" && Number.isFinite(floor.level) ? floor.level : null;
+  // Array.prototype.sort is not stable before Chrome 70, so the index breaks every tie.
+  ordered.sort((a, b) => {
+    const x = levelOf(a.floor);
+    const y = levelOf(b.floor);
+    if (x !== y) {
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return x - y;
+    }
+    return a.index - b.index;
+  });
+  const byFloor = new Map<string | null, string[]>();
+  rooms.forEach((room) => {
+    const list = byFloor.get(room.floorId);
+    if (list === undefined) byFloor.set(room.floorId, [room.id]);
+    else list.push(room.id);
+  });
+  const groups: FloorGroup[] = ordered.map(({ floor }) => ({
+    id: floor.id,
+    name: cleanName(floor.name) ?? floor.id,
+    roomIds: byFloor.get(floor.id) ?? [],
+  }));
+  const loose = byFloor.get(null);
+  if (loose !== undefined) groups.push({ id: null, name: "", roomIds: loose });
+  return groups;
+}
+
+/**
+ * The model of a snapshot. Give the model of an earlier snapshot as `previous` and every item and
+ * room that did not change comes back as the same object.
+ */
+export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeModel {
+  const lookup = (id: string) => snapshot.entities.get(id);
+  const items = new Map<string, Item>();
+  const buckets = new Map<string, Bucket>();
+  const unassigned: Item[] = [];
+  const safety: Item[] = [];
+  snapshot.entities.forEach((entity, id) => {
+    const roomId = roomOf(snapshot, entity);
+    const item = itemOf(entity, roomId, lookup, previous?.items.get(id));
+    items.set(id, item);
+    const visible = !entity.hidden && entity.category === null;
+    const isSafety = SAFETY_KINDS.includes(item.kind);
+    if (isSafety) safety.push(item);
+    if (roomId === null) {
+      if (visible) unassigned.push(item);
+      return;
+    }
+    let bucket = buckets.get(roomId);
+    if (bucket === undefined) {
+      bucket = { items: [], safety: [] };
+      buckets.set(roomId, bucket);
+    }
+    if (visible) bucket.items.push(item);
+    if (isSafety) bucket.safety.push(item);
+  });
+  const rooms = new Map<string, Room>();
+  snapshot.areas.forEach((area, id) => {
+    rooms.set(id, roomFor(area, snapshot, items, buckets.get(id), previous?.rooms.get(id)));
+  });
+  return { snapshot, floors: floorGroups(snapshot, rooms), rooms, items, unassigned, safety };
+}

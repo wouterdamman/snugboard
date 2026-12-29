@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createSmallHouse } from "../../../demo/houses/small.ts";
 import {
   HUMIDITY_LIMITS,
   summariseRoom,
@@ -91,6 +92,41 @@ test("a safety sensor that is unavailable or unknown asks to check the sensor", 
   assert.equal(garage.attention, "sensor");
 });
 
+// Fable's review of wave A, M2: text that is not a state of the sensor claims nothing either.
+test("a watched sensor with text that is not a state asks to check the sensor", () => {
+  for (const value of [
+    "",
+    " ",
+    "OFF",
+    "Off",
+    "off ",
+    "0",
+    "false",
+    "none",
+    "closed",
+    "__proto__",
+  ]) {
+    for (const id of ["binary_sensor.hall_smoke", "binary_sensor.front_door"]) {
+      const summary = summariseRoom(snapshotOf({ states: { [id]: value } }), "hall");
+      assert.equal(summary.state, "attention", `${id} ${JSON.stringify(value)}`);
+      assert.equal(summary.attention, "sensor", `${id} ${JSON.stringify(value)}`);
+    }
+  }
+});
+
+test("a watched sensor that has no state at all asks to check the sensor", () => {
+  const home = snapshotOf({ states: { "light.hall": "off" } });
+  for (const id of ["binary_sensor.hall_smoke", "binary_sensor.front_door"]) {
+    const sensor = home.entities.get(id);
+    assert.ok(sensor);
+    // Its class is an attribute of the state, so nothing says any more what it watches.
+    const entities = new Map(home.entities).set(id, { ...sensor, state: null });
+    const summary = summariseRoom({ ...home, entities }, "hall");
+    assert.equal(summary.state, "attention", id);
+    assert.equal(summary.attention, "sensor", id);
+  }
+});
+
 test("an open window says open, not check sensor", () => {
   const summary = summariseRoom(snapshotOf(), "bedroom-1");
   assert.equal(summary.state, "attention");
@@ -173,4 +209,60 @@ test("a room whose lights are all silent is not Off", () => {
     );
     assert.equal(summary.state, "unavailable", value);
   }
+});
+
+test("a room whose lights say text that is not a state is not Off", () => {
+  const states = { "light.kitchen_counter": "OFF" };
+  assert.equal(summariseRoom(snapshotOf({ states }), "kitchen").state, "unavailable");
+});
+
+test("the name of a room is cleaned and cut before a tile sees it", () => {
+  const home = snapshotOf({
+    renameArea: { areaId: "kitchen", name: `Kit\u202Echen\u200b ${"x".repeat(200)}` },
+  });
+  const { name } = summariseRoom(home, "kitchen");
+  assert.ok(name.startsWith("Kitchen x"));
+  assert.ok(!/[\u202e\u200b]/.test(name));
+  assert.ok(Array.from(name).length <= 80);
+});
+
+test("a temperature sensor with a unit that is not one gives no temperature", () => {
+  const home = snapshotOf();
+  const area = home.areas.get("living-room");
+  assert.ok(area?.temperatureEntityId);
+  const sensor = home.entities.get(area.temperatureEntityId);
+  assert.ok(sensor?.state);
+  const attributes = new Map(sensor.state.attributes);
+  attributes.set("unit_of_measurement", "<b>C</b>");
+  const entities = new Map(home.entities);
+  entities.set(sensor.id, { ...sensor, state: { ...sensor.state, attributes } });
+  assert.equal(summariseRoom({ ...home, entities }, "living-room").temperature, null);
+  assert.equal(typeof summariseRoom(home, "living-room").temperature, "number");
+});
+
+test("tiles of one snapshot share one model, and a new snapshot keeps the unchanged rooms", () => {
+  const home = snapshotOf();
+  const first = summariseRoom(home, "living-room");
+  assert.deepEqual(summariseRoom(home, "living-room"), first);
+  const next = snapshotOf({ states: { "light.kitchen_counter": "on" } });
+  assert.deepEqual(summariseRoom(next, "living-room"), first);
+  assert.equal(summariseRoom(next, "kitchen").lightsOn, 1);
+});
+
+test("the tile of the small house shows its temperature and humidity", () => {
+  const house = createSmallHouse();
+  const byId = <T extends { readonly id: string }>(list: readonly T[]) =>
+    new Map(list.map((entry): [string, T] => [entry.id, entry]));
+  const summary = summariseRoom(
+    {
+      ...snapshotOf(),
+      floors: byId(house.floors),
+      areas: byId(house.areas),
+      devices: byId(house.devices),
+      entities: byId(house.entities),
+    },
+    "living-room",
+  );
+  assert.equal(summary.temperature, 21.5);
+  assert.equal(summary.humidity, 48);
 });

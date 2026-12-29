@@ -1,0 +1,57 @@
+// The model that cards see: a snapshot sorted into floors, rooms and typed items (docs/contracts/
+// 1.2-data-layer.md, section 2). Immutable. Types only.
+import type { Entity, HomeSnapshot } from "../home/types.ts";
+import type { ItemKind } from "./kinds.ts";
+
+export interface HomeModel {
+  readonly snapshot: HomeSnapshot;
+  /** Sorted by level, floors without a level last, then the rooms without a floor (id null). */
+  readonly floors: readonly FloorGroup[];
+  readonly rooms: ReadonlyMap<string, Room>;
+  /** Every entity, hidden ones too. */
+  readonly items: ReadonlyMap<string, Item>;
+  /** Visible, and no room: no area, or an area that does not exist. */
+  readonly unassigned: readonly Item[];
+  /** Everything of a safety kind, hidden or not. */
+  readonly safety: readonly Item[];
+}
+
+export interface FloorGroup {
+  /** Null for the rooms that have no floor. */
+  readonly id: string | null;
+  /** Cleaned. Empty for the group without a floor: the card picks a word. */
+  readonly name: string;
+  readonly roomIds: readonly string[];
+}
+
+export interface Room {
+  readonly id: string;
+  /** Cleaned. */
+  readonly name: string;
+  /** Null when the area has no floor, or a floor that does not exist. */
+  readonly floorId: string | null;
+  /** Visible items, no config or diagnostic ones. */
+  readonly items: readonly Item[];
+  /** Safety items of the room, hidden or not. */
+  readonly safety: readonly Item[];
+  /** The sensor the area names, only when it is a temperature. */
+  readonly temperature: Item | null;
+  readonly humidity: Item | null;
+}
+
+/** What an item reports: "live" is available, "silent" is unavailable or unknown, "missing" has no state at all. */
+export type Report = "live" | "silent" | "missing";
+
+export interface Item {
+  readonly id: string;
+  readonly kind: ItemKind;
+  readonly entity: Entity;
+  /** Cleaned. The id when nothing is left of the name. */
+  readonly name: string;
+  readonly roomId: string | null;
+  /** `requiresDeliberateAction`, worked out once. */
+  readonly deliberate: boolean;
+  /** Groups only: the ids in the attribute `entity_id`, cleaned and capped, never the item itself. */
+  readonly members: readonly string[];
+  readonly report: Report;
+}

@@ -1,5 +1,5 @@
 // Time for the demo source. The page uses the real clock; tests use the manual
-// clock, so nothing waits. Only this file touches the real timers.
+// clock, so nothing waits. The real clock is the one of the panel.
 import type { Clock } from "./types.ts";
 
 export interface ManualClock extends Clock {
@@ -8,13 +8,11 @@ export interface ManualClock extends Clock {
    * span, in order of due time (then order of creation), synchronously.
    */
   advance(ms: number): void;
+  /** Moves the time forward and runs nothing, as a device that sleeps. The next `advance` does. */
+  sleep(ms: number): void;
 }
 
-export const systemClock: Clock = {
-  now: () => Date.now(),
-  setTimeout: (callback, ms) => setTimeout(callback, ms),
-  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-};
+export { systemClock } from "../src/home/ha/clock.ts";
 
 interface PendingTimer {
   readonly due: number;
@@ -56,11 +54,15 @@ export function createManualClock(start: number): ManualClock {
         }
         if (next === undefined || nextKey === undefined) break;
         pending.delete(nextKey);
-        time = next.due;
+        time = Math.max(time, next.due);
         // floor-ok: callback is a field of our own fake clock
         next.callback();
       }
       time = target;
+    },
+    sleep(ms) {
+      if (!(ms >= 0)) throw new RangeError("sleep needs a time of zero or more");
+      time += ms;
     },
   };
 }

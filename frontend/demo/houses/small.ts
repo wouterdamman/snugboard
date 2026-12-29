@@ -110,7 +110,7 @@ function history(request: HistoryRequest): HistoryResult {
     entityId,
     start,
     end,
-    unit: "C",
+    unit: "°C",
     buckets: bucketsOf(start, end, requested, offset),
   };
 }
@@ -139,7 +139,7 @@ export function createSmallHouse(): DemoHouse {
       {
         device: "dev-living-room",
       },
-      { unit_of_measurement: "C" },
+      { device_class: "temperature", unit_of_measurement: "°C" },
     ),
     entity(
       "sensor.living_room_humidity",
@@ -148,7 +148,7 @@ export function createSmallHouse(): DemoHouse {
       {
         device: "dev-living-room",
       },
-      { unit_of_measurement: "%" },
+      { device_class: "humidity", unit_of_measurement: "%" },
     ),
     entity(
       "binary_sensor.living_room_door",
