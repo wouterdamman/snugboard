@@ -181,6 +181,51 @@ def test_the_protocol_end_to_end(fake: tuple[FakeState, str], driver: Any) -> No
     assert report["consoleErrors"] == []
 
 
+def test_a_confirmed_call_carries_an_intent_like_the_card_makes_one(
+    fake: tuple[FakeState, str], driver: Any
+) -> None:
+    state, base_url = fake
+    open_page(driver, base_url)
+    state.freshness = "live"
+    state.entities = {"lock.front": "locked"}
+    driver.wait_freshness("live", timeout=10)
+    before = time.time() * 1000
+    first = driver.call("lock.front", "unlock", {"code": "invented-code"}, confirm=True)
+    second = driver.call("lock.front", "unlock", {"code": "invented-code"}, confirm=True)
+    after = time.time() * 1000
+    assert first == {"done": True}
+    assert second == {"done": True}
+    intents = [call["deliberate"] for call in state.calls]
+    assert len(intents) == 2
+    for intent in intents:
+        assert intent["entityId"] == "lock.front"
+        assert intent["service"] == "unlock"
+        assert intent["data"] == {"code": "invented-code"}
+        assert before - 5000 <= intent["confirmedAt"] <= after + 5000
+    # One confirmation is good for one call: a source accepts an id once.
+    assert intents[0]["id"] != intents[1]["id"]
+    assert all(call["data"] == {"code": "invented-code"} for call in state.calls)
+    # Without `confirm` the same call is refused and sends nothing.
+    refused = driver.call("lock.front", "unlock", {"code": "invented-code"})
+    assert refused["done"] is False
+    assert refused["code"] == "deliberate_required"
+    assert len(state.calls) == 2
+
+
+def test_a_numeric_history_is_asked_with_its_shape_and_buckets(
+    fake: tuple[FakeState, str], driver: Any
+) -> None:
+    state, base_url = fake
+    open_page(driver, base_url)
+    state.freshness = "live"
+    driver.wait_freshness("live", timeout=10)
+    answer = driver.history("sensor.invented", shape="numeric", buckets=12)
+    assert answer["done"] is True
+    assert answer["result"]["shape"] == "numeric"
+    assert answer["result"]["unit"] == "\u00b0C"
+    assert answer["result"]["buckets"][0]["count"] == 12
+
+
 def test_a_wait_has_a_limit_and_says_what_it_expected_and_saw(
     fake: tuple[FakeState, str], driver: Any
 ) -> None:
