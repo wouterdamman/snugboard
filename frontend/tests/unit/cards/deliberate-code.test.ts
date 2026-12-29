@@ -85,7 +85,7 @@ test("the plan carries the kind of code, and never a code", () => {
 
 test("a request that holds a code in its data is refused, so the code is never in the request", () => {
   for (const data of [{ code: CANARY }, { code: "" }, { code: undefined }]) {
-    const plan = planDeliberate(house(), { entityId: "lock.front", service: "unlock", data });
+    const plan = planDeliberate(house(), { entityId: "lock.front", service: "unlock", data: data as never });
     assert.equal(plan.ok, false);
     // a code that would be sent is refused for what it is; an empty one fails the rule of the data
     assert.equal(plan.ok ? "" : plan.reason, data.code === CANARY ? "code" : "data");
