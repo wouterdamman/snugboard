@@ -17,7 +17,7 @@ export class SnugboardGrid extends LitElement {
         display: grid;
         grid-template-columns: repeat(
           auto-fill,
-          minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr)
+          minmax(var(--sb-grid-min, calc(var(--sb-height-tile-tablet) * 1.5)), 1fr)
         );
         grid-gap: var(--sb-space-3);
       }
@@ -39,6 +39,18 @@ export class SnugboardGrid extends LitElement {
   ];
 
   static override properties = { spans: {} };
+
+  /** The columns that the children use in the row that uses most: they go in order, none is moved up. */
+  private widest(columns: number): number {
+    let row = 0;
+    let most = 0;
+    for (const tile of Array.from(this.children)) {
+      const span = Math.min(spanOf(tile) || 1, columns);
+      row = row + span > columns ? span : row + span;
+      most = Math.max(most, row);
+    }
+    return most;
+  }
 
   /** The spans of the children as a text, for an owner that changes them. Only a change of it counts. */
   declare spans: string | undefined;
@@ -81,9 +93,16 @@ export class SnugboardGrid extends LitElement {
    */
   private count(): void {
     const wide = Array.from(this.children).filter((tile) => spanOf(tile) > 1) as HTMLElement[];
-    if (wide.length === 0) return;
+    if (wide.length === 0 && this.spans === undefined) return;
     delete this.dataset.columns;
-    const tracks = getComputedStyle(this).gridTemplateColumns.split(" ");
+    this.style.gridTemplateColumns = "";
+    let tracks = getComputedStyle(this).gridTemplateColumns.split(" ");
+    // A grid that says its spans fills its width: no strip stays empty that no row uses.
+    const used = this.spans === undefined ? tracks.length : this.widest(tracks.length);
+    if (used < tracks.length && used * 2 >= tracks.length) {
+      this.style.gridTemplateColumns = `repeat(${used}, minmax(0, 1fr))`;
+      tracks = tracks.slice(0, used);
+    }
     if (tracks.length >= 2 && tracks.every((track) => Number.parseFloat(track) > 0)) {
       for (const tile of wide)
         tile.style.setProperty("--sb-span", String(Math.min(spanOf(tile), tracks.length)));

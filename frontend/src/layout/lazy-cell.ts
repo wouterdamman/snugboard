@@ -26,7 +26,7 @@ export const AHEAD = 24;
 const MARGIN = "100% 0px";
 
 /** What the cell needs to know; never data of the house. */
-export type LazyCellSize = "normal" | "tall";
+export type LazyCellSize = "row" | "normal" | "tall";
 
 /** Every cell of the page in the order of the page, and the ones that wait. */
 const all = new Set<SnugboardLazyCell>();
@@ -124,7 +124,7 @@ export class SnugboardLazyCell extends LitElement {
 
   /** Makes the content. It is called when the cell is drawn, and again when the owner renders again. */
   declare content: () => TemplateResult | typeof nothing;
-  /** The room that an undrawn cell keeps. `tall` for cards that are about twice as high. */
+  /** The room that an undrawn cell keeps. `tall` for cards that are about twice as high, `row` for a line of a list. */
   declare size: LazyCellSize;
   declare drawn: boolean;
 
@@ -139,6 +139,9 @@ export class SnugboardLazyCell extends LitElement {
     }
     :host(:not([drawn])[size="tall"]) {
       min-height: calc(var(--sb-height-tile-tablet) * 2);
+    }
+    :host(:not([drawn])[size="row"]) {
+      min-height: var(--sb-height-row);
     }
   `;
 

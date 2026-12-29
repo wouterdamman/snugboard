@@ -94,7 +94,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
     <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${floors.map(
       (floor) => html`<section data-span=${floor.roomIds.length}>
           <h2 dir="auto">${floorHeading(floor, model, t)}</h2>
-          <snugboard-grid role="list">${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
+          <snugboard-grid role="list" spans=${floor.roomIds.length}>${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
         </section>`,
     )}</snugboard-grid>
     ${

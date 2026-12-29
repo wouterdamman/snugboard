@@ -9,18 +9,18 @@ import { PART_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 113_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (77.6 kB since the bigger cards and the Security page have files of their own). */
-  restFileBytes: 81_500,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (85.1 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). */
+  restFileBytes: 87_000,
   /** The same with the files of all the other cards. A page fetches only the ones that it shows. */
-  allFileBytes: 117_500,
+  allFileBytes: 128_000,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
   restFiles: 2,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (76.5 kB with 1.10, for the same reasons). */
   productBytes: 77_500,
-  /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 116.6 kB that day; the base is not counted in the first load). */
-  cardFileBytes: 122_400,
+  /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 127.3 kB with decision 0025; the base is not counted in the first load). */
+  cardFileBytes: 130_000,
   /** The files that the history dialog fetches on its first tap (25.9 kB that day, with the honest averages, gaps and time zones). */
   historyFileBytes: 27_200,
 };

@@ -70,11 +70,6 @@
       "sha256": "e5af836b317aa5863de14b19ae0ec2191189391fdef7d62166ce7c2d2c33aced"
     },
     {
-      "name": "history",
-      "upstream": "symbols/web/history/materialsymbolsoutlined/history_24px.svg",
-      "sha256": "1ea3b6c72026627b53d89680dcfd1df797b4a03398fec94668bcb8301d071baf"
-    },
-    {
       "name": "toggle-on",
       "upstream": "symbols/web/toggle_on/materialsymbolsoutlined/toggle_on_24px.svg",
       "sha256": "74cbd3bc2c2bcdbc9df1a56b9f6a2089ab72b007b0086cfc699bfd70edf5cb5d"

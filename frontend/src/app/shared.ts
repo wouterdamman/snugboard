@@ -33,5 +33,6 @@ import "../data/features.ts";
 import "../i18n/index.ts";
 import "../icons/icons.ts";
 import "../layout/lazy-cell.ts";
+import "../pages/cells.ts";
 import "../pages/quiet-order.ts";
 import "lit/directives/repeat.js";

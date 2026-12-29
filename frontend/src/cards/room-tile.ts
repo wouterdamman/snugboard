@@ -11,9 +11,6 @@ import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
 
-/** The least room for the name next to a message about the lamp, in its own font size. */
-const NAME_MIN_EM = 4.5;
-
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
   switch (summary.state) {
@@ -65,11 +62,6 @@ export class RoomTile extends LitElement {
   private lampRun = 0;
   /** Ends the message about the last tap. */
   private resultTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The width of the tile when the message was placed. */
-  private placedWidth = 0;
-  /** Stops watching the width. Set only while there is a message. */
-  private stopWidth: (() => void) | undefined;
-
   constructor() {
     super();
     this.areaId = "";
@@ -86,58 +78,7 @@ export class RoomTile extends LitElement {
     this.showResult(null);
   }
 
-  /**
-   * A message (about the lamp, "Offline" or "Old data": the element with the class `moves`) stands
-   * next to the room name, and moves under it when the name would get less than NAME_MIN_EM. Only a
-   * measurement can tell: it depends on the width of the tile, the language and the font. It is done
-   * at every update, and again when the width changes, but only while there is a message to place.
-   */
-  protected override updated(): void {
-    this.place();
-    if (this.renderRoot.querySelector(".moves") === null) this.stopWatching();
-    else this.watchWidth();
-  }
-
-  private place(): void {
-    const main = this.renderRoot.querySelector<HTMLElement>(".main");
-    const name = this.renderRoot.querySelector<HTMLElement>(".name");
-    if (main === null) return;
-    main.classList.remove("below");
-    this.placedWidth = this.getBoundingClientRect().width;
-    if (name === null || this.renderRoot.querySelector(".moves") === null) return;
-    const room = name.getBoundingClientRect().width;
-    const size = Number.parseFloat(getComputedStyle(name).fontSize);
-    main.classList.toggle("below", room < size * NAME_MIN_EM);
-  }
-
-  /**
-   * Places the message again when the width of the tile changes (a rotated tablet, the sidebar of
-   * Home Assistant, another column count). Width only: moving the message changes the height and
-   * never the width, so this cannot loop. Without ResizeObserver the resize event of the window is
-   * the best there is (as in ScreenController).
-   */
-  private watchWidth(): void {
-    if (this.stopWidth !== undefined || !this.isConnected) return;
-    const onWidth = () => {
-      if (this.getBoundingClientRect().width !== this.placedWidth) this.place();
-    };
-    if (typeof ResizeObserver === "function") {
-      const observer = new ResizeObserver(onWidth);
-      observer.observe(this);
-      this.stopWidth = () => observer.disconnect();
-    } else {
-      window.addEventListener("resize", onWidth);
-      this.stopWidth = () => window.removeEventListener("resize", onWidth);
-    }
-  }
-
-  private stopWatching(): void {
-    this.stopWidth?.();
-    this.stopWidth = undefined;
-  }
-
   override disconnectedCallback(): void {
-    this.stopWatching();
     this.showResult(null);
     super.disconnectedCallback();
   }
@@ -179,29 +120,32 @@ export class RoomTile extends LitElement {
         border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
       }
-      .main {
-        grid-row: 1;
-        grid-column: 1;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: minmax(min-content, 1fr) auto;
-        width: 100%;
-        min-width: 0;
+      .main,
+      .lamp {
         margin: 0;
-        padding: var(--sb-space-4) var(--sb-space-5);
         background: transparent;
         color: inherit;
         border: 0;
-        border-radius: inherit;
         font: inherit;
         /* A button does not inherit these by itself, and both layers must wrap alike. */
         letter-spacing: inherit;
         word-spacing: inherit;
-        text-align: start;
         cursor: pointer;
         -webkit-appearance: none;
         /* floor-ok: the prefixed form on the line above covers the floor */
         appearance: none;
+      }
+      .main {
+        grid-row: 1;
+        grid-column: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: space-between;
+        width: 100%;
+        min-width: 0;
+        padding: var(--sb-space-4) var(--sb-space-5);
+        border-radius: inherit;
+        text-align: start;
       }
       :host([compact]) .tile {
         min-height: var(--sb-height-tile-phone);
@@ -231,9 +175,10 @@ export class RoomTile extends LitElement {
         min-width: 0;
       }
       .first {
-        grid-row: 1;
-        grid-column: 1 / -1;
-        align-self: start;
+        /* On top, although the name comes first for a screen reader. */
+        order: -1;
+        flex: 0 0 100%;
+        align-self: flex-start;
       }
       .top {
         grid-row: 1;
@@ -260,21 +205,9 @@ export class RoomTile extends LitElement {
         justify-content: center;
         min-width: var(--sb-height-tap-min);
         min-height: var(--sb-height-tap-min);
-        margin: 0;
         padding: 0;
-        background: transparent;
-        color: inherit;
-        border: 0;
         border-radius: var(--sb-radius-card);
-        font: inherit;
-        /* A button does not inherit these by itself, and both layers must wrap alike. */
-        letter-spacing: inherit;
-        word-spacing: inherit;
-        cursor: pointer;
         pointer-events: auto;
-        -webkit-appearance: none;
-        /* floor-ok: the prefixed form on the line above covers the floor */
-        appearance: none;
       }
       /* The pill keeps its place, height and width. A lamp button is 44 px tall, so it takes no height
          in the row (a negative margin) and reaches down from the top of the pill. */
@@ -301,8 +234,24 @@ export class RoomTile extends LitElement {
         margin: calc((var(--sb-icon-size-medium) - var(--sb-height-tap-min)) / 2);
         color: var(--sb-text-secondary);
       }
-      .has-corner .meta {
-        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
+      .lamp-icon[data-lit] {
+        color: var(--sb-accent-text);
+      }
+      /* The pill and the dot of a room that is in use, side by side in the corner. */
+      .signs {
+        display: inline-flex;
+        align-items: flex-start;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .dot {
+        flex: none;
+        width: var(--sb-space-2);
+        height: var(--sb-space-2);
+        margin: var(--sb-space-2) var(--sb-space-1) 0 var(--sb-space-2);
+        background: var(--sb-text-primary);
+        border-radius: var(--sb-radius-round);
+        box-shadow: 0 0 0 var(--sb-space-1) var(--sb-halo);
       }
       .lamp-icon .sb-icon {
         --sb-icon-size: var(--sb-icon-size-medium);
@@ -331,41 +280,32 @@ export class RoomTile extends LitElement {
         margin-right: var(--sb-space-1);
       }
       .name {
-        grid-row: 2;
-        grid-column: 1;
-        align-self: end;
-        min-width: 0;
+        flex: 0 1 auto;
+        align-self: flex-end;
+        max-width: 100%;
         font-size: var(--sb-font-size-row-title);
         font-weight: var(--sb-font-weight-strong);
-        /* A name is never cut: a long one wraps on as many rows as it needs and the tile grows. */
+        /* A name is never cut: a long one wraps on as many rows as it needs and the tile grows. Only a
+           word that is wider than the tile is broken. */
         overflow-wrap: break-word;
-        word-break: break-word;
+        word-break: normal;
       }
+      /* Next to the name when both fit, else on a row of its own under it, and it wraps there. */
       .meta {
-        grid-row: 2;
-        grid-column: 2;
-        align-self: end;
-        margin-left: var(--sb-space-2);
+        flex: 0 1 auto;
+        align-self: flex-end;
+        max-width: 100%;
+        margin-left: auto;
+        padding-left: var(--sb-space-2);
         font-size: var(--sb-font-size-meta);
         color: var(--sb-text-secondary);
-        white-space: nowrap;
-      }
-      /* A message about the lamp that leaves too little room for the name (see updated()) goes to a row of
-         its own under the name, and wraps there. */
-      .below .name {
-        grid-column: 1 / -1;
-      }
-      /* With the lamp icon in the corner the name still keeps clear of the glyph when it has the full row. */
-      .has-corner .below .name {
-        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
-      }
-      .below .meta {
-        grid-row: 3;
-        grid-column: 1 / -1;
-        margin-left: 0;
-        white-space: normal;
         overflow-wrap: break-word;
-        word-break: break-word;
+      }
+      .has-corner .meta {
+        max-width: calc(100% - var(--sb-icon-size-medium) - var(--sb-space-1));
+        min-height: var(--sb-icon-size-medium);
+        line-height: var(--sb-icon-size-medium);
+        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
       }
       .meta .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
@@ -379,9 +319,7 @@ export class RoomTile extends LitElement {
         height: var(--sb-font-size-number-small);
       }
       .bar-name {
-        grid-row: 2;
-        grid-column: 1;
-        align-self: end;
+        align-self: flex-end;
         width: 80%;
         height: var(--sb-font-size-row-title);
       }
@@ -477,17 +415,17 @@ export class RoomTile extends LitElement {
   private meta(summary: RoomSummary): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
     if (summary.connection === "offline") {
-      return html`<span class="meta moves">${firstIcon("unavailable")} ${t.offline}</span>`;
+      return html`<span class="meta">${firstIcon("unavailable")} ${t.offline}</span>`;
     }
     if (summary.freshness === "stale") {
-      return html`<span class="meta moves">${firstIcon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
+      return html`<span class="meta">${firstIcon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
     }
-    if (this.busy) return html`<span class="meta moves lamp-message">${t.switching}</span>`;
+    if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
     const outcome = this.outcome(summary, true);
-    if (outcome !== "") return html`<span class="meta moves lamp-message">${outcome}</span>`;
+    if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
     if (summary.humidity === null) return nothing;
     return html`<span class="sr-only">${t.humidity}</span>
-      <span class="meta">${Math.round(summary.humidity)}%</span>`;
+      <span class="meta">${firstIcon("humidity")} ${Math.round(summary.humidity)}%</span>`;
   }
 
   protected override render(): TemplateResult {
@@ -499,10 +437,15 @@ export class RoomTile extends LitElement {
     const blockedOpen = this.cannotOpen(summary);
     const lamp = this.lampMode(summary);
     const lit = summary.lightsOn > 0;
+    // On old data a lamp that was on is not drawn as lit: nobody knows whether it still is.
+    const old = summary.connection !== "connected" || summary.freshness !== "live";
+    const look = summary.state === "on" && old ? "off" : summary.state;
     const lampLabel =
       switchableLights(summary).length === 0
         ? t.noLights(room)
         : [
+            // Next to a sign the lamp is an icon, so the name says how many are on.
+            ...(lamp === "icon" ? [lit ? t.on(summary.lightsOn) : t.off] : []),
             lit ? t.lightsOff(room) : t.lightsOn(room),
             ...(summary.lightsUnavailable > 0
               ? [t.lightsUnavailableLong(summary.lightsUnavailable)]
@@ -514,8 +457,10 @@ export class RoomTile extends LitElement {
     const metaOrSpace =
       meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
     const pillContent = html`${cue.icon ? firstIcon(cue.icon) : nothing}${word}`;
+    // The dot is for a sensor only: a lamp or music does not say that somebody is there.
+    const dot = summary.motion ? html`<span class="dot" aria-hidden="true"></span>` : nothing;
     const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
-    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${summary.state}>
+    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse}>
       <button
         class="main"
         type="button"
@@ -527,6 +472,8 @@ export class RoomTile extends LitElement {
              word, the temperature, then humidity or status. The grid places them. -->
         ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         <span class="sr-only">${word}</span>
+        ${summary.motion ? html`<span class="sr-only">${t.inUse}</span>` : nothing}
+        ${summary.playing ? html`<span class="sr-only">${t.playing}</span>` : nothing}
         ${!cue.skeleton && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">
           ${
@@ -534,7 +481,7 @@ export class RoomTile extends LitElement {
               ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
               : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
           }
-          <span class="pill-space" aria-hidden="true">${pillContent}</span>
+          <span class="signs ghost" aria-hidden="true"><span class="pill-space">${pillContent}</span>${dot}</span>
         </span>
         ${metaOrSpace}
       </button>
@@ -545,7 +492,7 @@ export class RoomTile extends LitElement {
             ? html`<span class="ghost-bar" aria-hidden="true"></span>`
             : html`<span class="temp ghost" aria-hidden="true">${this.temperature(summary)}</span>`
         }
-        ${
+        <span class="signs">${
           lamp === "pill"
             ? html`<button
                 class="lamp lamp-pill"
@@ -556,13 +503,14 @@ export class RoomTile extends LitElement {
                 @click=${() => this.onLamp()}
               >${pill}</button>`
             : pill
-        }
+        }${dot}</span>
       </span>
       ${
         lamp === "icon"
           ? html`<span class="corner">
               <button
                 class="lamp lamp-icon"
+                ?data-lit=${lit && !old}
                 type="button"
                 aria-label=${lampLabel}
                 aria-busy=${this.busy ? "true" : "false"}

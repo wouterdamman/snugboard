@@ -21,6 +21,8 @@ export const nlCards: CardMessages = {
     noReport: (span) => `Al minstens ${span} geen melding`,
     noReportSince: (when) => `Geen melding sinds ${when}`,
     history: (name) => `Geschiedenis van ${name}`,
+    showHistory: "Toon de geschiedenis",
+    toggle: (name) => `${name} aan- of uitzetten`,
     unnamed: "Onbekend apparaat",
     on: "Aan",
     off: "Uit",
@@ -43,13 +45,7 @@ export const nlCards: CardMessages = {
   },
   lightGroup: {
     count: (on, total) => `${on} van ${total} aan`,
-    turnAllOn: "Alles aan",
-    turnAllOff: "Alles uit",
-    members: "Lampen in deze groep",
-    memberOn: (name) => `Zet ${name} aan`,
-    memberOff: (name) => `Zet ${name} uit`,
     silentCount: (count) => (count === 1 ? "1 meldt niet" : `${count} melden niet`),
-    memberSilent: "Meldt niet",
   },
   cover: {
     open: "Open",

@@ -106,6 +106,7 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **An old browser** (T36) gets a message instead of an empty page. Tested only in a new browser with a feature taken away.
 - The manifest has an `issue_tracker`.
 - **Wouter answered four questions** ([0023](decisions/0023-floors-and-more-sensors.md)): small floors share a row when they fit, glass break and vibration sensors are on the Security page, the columns on a phone stay as they are, and every door and window counts as an outside one until phase 2.
+- **The new look** ([0025](decisions/0025-the-new-look.md)), chosen by Wouter: the navigation at the bottom of every screen, compact lamp cards with a thick slider and the value as the switch, rows for what only tells something, two columns on the room and Security pages, and a ring around a room in use. It also settles three points of the review: old data is never drawn as lit (L3), the word for humidity no longer wraps under an icon (L8), and the humidity on a tile has a water drop.
 - **The review of phase 1 by Fable** had no critical or high findings. Repaired: an old browser gets a message whenever the panel does not start, also when its file is empty, cut off or never answers (M1), and only from our own address (L1). A focus inside a page keeps the order (M2), and just after cards changed places a press does nothing ([0024](decisions/0024-focus-and-presses-when-cards-move.md)). A file that never answers offers only the reload (L5). A thermostat gets the same range as a sensor, in the unit of Home Assistant, and kelvin says "K" (L4). The presets that Home Assistant defines are translated, and its backup sensors are no longer on the page of things without a room.
 
 ## Blocked
@@ -119,10 +120,10 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 
 - **The gate of phase 0**: does the demo look like your dashboard, and may phase 1 continue? The product owner passed it for one night only.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
-- **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
+- **New choices of phase 1** that are easy to undo, in the same list: the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
-- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 81.5 kB, or 117.5 kB with every card.
+- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 87 kB, or 128 kB with every card. The last two were raised for the new look ([0025](decisions/0025-the-new-look.md)).
 - **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
@@ -132,18 +133,12 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-1. Wouter looks at pictures of a proposal for the look of the pages. Nothing of it is decided or built.
-2. Fable checks the repairs, and then comes Wouter's gate of phase 1.
-
-Left out of the repairs, because the look may change:
-
-- On old data a room tile with a lamp on keeps its lit look, while a lamp card does not (L3).
-- "Luchtvochtigheid" wraps under its icon at 1440 px (L8).
-- The humidity next to the lamp icon of a room tile can be read as brightness.
+1. Fable checks the repairs, the shared floors and the new look, and then comes Wouter's gate of phase 1.
 
 ## Not proven yet
 
 - The real companion apps, a real wall tablet and a device with a notch. The apps were only simulated in a browser.
+- A thick slider under a real finger, on iOS above all. The tests send touch events to Chromium.
 - Any browser near the chosen floor ([0008](decisions/0008-browser-floor.md)). The floor is a target until then.
 - The installation on Home Assistant OS, through its terminal or a network share. The rehearsal uses Home Assistant Container on Linux.
 - Whether a webhook that allows GET can be fired by a picture (F14 in the threat model; we assume it can).

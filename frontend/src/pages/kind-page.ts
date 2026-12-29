@@ -1,6 +1,6 @@
 // <snugboard-kind-page>: the lamps and the climate of the whole house, by floor and room (contract
 // 1.9, section 5). A room without such things is left out.
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { renderNotice } from "../cards/base/notice.ts";
 import { modelOf } from "../data/cache.ts";
 import { countedLights } from "../data/groups.ts";
@@ -10,6 +10,7 @@ import { ofKinds } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { type PageWords, pageWords } from "../i18n/pages.ts";
+import { cellCount } from "./cells.ts";
 import { floorHeading } from "./heading.ts";
 import { PageBase } from "./page-base.ts";
 
@@ -18,6 +19,22 @@ const CLIMATE: readonly ItemKind[] = ["temperature", "humidity", "fan"];
 
 export class KindPage extends PageBase {
   static override properties = { page: {} };
+
+  static override styles = [
+    ...PageBase.styles,
+    css`
+      h3 {
+        justify-content: flex-start;
+      }
+      .count {
+        margin-left: var(--sb-space-2);
+      }
+      .rooms {
+        grid-row-gap: 0;
+        align-items: start;
+      }
+    `,
+  ];
 
   declare page: "lamps" | "climate";
 
@@ -39,12 +56,15 @@ export class KindPage extends PageBase {
 
   private rooms(model: HomeModel, kinds: readonly ItemKind[], t: PageWords): TemplateResult[] {
     const lamps = this.page === "lamps";
-    const block = (name: string, items: readonly Item[]) => html`<h3>
+    const block = (
+      name: string,
+      items: readonly Item[],
+    ) => html`<div class="room" data-span=${cellCount(items)}><h3>
         <span dir="auto">${name}</span>${
           lamps ? html`<span class="count">${this.count(items, t)}</span>` : nothing
         }
       </h3>
-      ${this.cells(items)}`;
+      ${this.cells(items)}</div>`;
     const shell = firstMessagesFor(this.language).shell;
     const out: TemplateResult[] = [];
     for (const floor of model.floors) {
@@ -55,7 +75,9 @@ export class KindPage extends PageBase {
       if (rooms.length === 0) continue;
       out.push(html`<section>
         <h2 dir="auto">${floorHeading(floor, model, shell)}</h2>
-        ${rooms.map((room) => block(room.name, room.items))}
+        <snugboard-grid class="rooms" spans=${rooms.map((room) => cellCount(room.items)).join()}>${rooms.map(
+          (room) => block(room.name, room.items),
+        )}</snugboard-grid>
       </section>`);
     }
     const loose = ofKinds(model.unassigned, kinds);

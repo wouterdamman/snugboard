@@ -1,9 +1,10 @@
-// The lamp card and the lamp group card (contract 1.4, section 3). A lamp: one button that says what
-// it does, and, only while it is on, a brightness slider and a colour temperature slider when the
-// lamp has them. A group: "2 of 3 on", one button for all, and a list of the members that each
-// switch alone. A group only ever acts on members that are `light.` entities, through
-// `switchLights`, and says a partial result as the room tile does. A member that says nothing is
-// counted as "not reporting", never as off, and gets no button.
+// The lamp card and the lamp group card (contract 1.4, section 3; decision 0025). A compact card: the
+// value in the head is the switch, and under it one thick brightness slider when the lamp can dim,
+// also while it is off (dragging it turns the lamp on). The colour temperature sits behind its own
+// button. A group is one card and does not list its lamps: each has a card of its own. Its switch
+// acts on members that are `light.` entities, through `switchLights`, and says a partial result as
+// the room tile does; its slider is one call to the group. A member that says nothing is counted as
+// "not reporting", never as off, and gets no call.
 import { css, html, nothing, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
 import {
@@ -19,11 +20,9 @@ import type { ActionRequest, HomeSource } from "../../home/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { runAction } from "../base/action.ts";
-import { renderButton, renderButtonRow } from "../base/controls.ts";
-import { type Face, ItemCard } from "../base/item-card.ts";
+import { type Face, ItemCard, type Toggle } from "../base/item-card.ts";
 import "../base/slider.ts";
 import type { SliderCommit } from "../base/slider.ts";
-import { renderName } from "../base/text.ts";
 import { type LampResult, switchLights } from "../lamps.ts";
 
 /** One member of a group, as the card sees it. */
@@ -40,51 +39,31 @@ export class LampCard extends ItemCard {
   static override styles = [
     ...ItemCard.styles,
     css`
+      .controls {
+        margin-top: var(--sb-space-1);
+      }
+      .level {
+        display: flex;
+      }
+      .level > snugboard-slider {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      /* The colour temperature: its value, and behind it its slider. */
+      .white {
+        flex: none;
+        margin-left: var(--sb-space-2);
+        font-size: var(--sb-font-size-meta);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .white[aria-expanded="true"] {
+        background: var(--sb-surface-selected);
+      }
       .note {
-        margin: var(--sb-space-2) 0 0;
+        margin: 0;
         color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-meta);
         overflow-wrap: break-word;
-      }
-      .members-label {
-        margin: 0 0 var(--sb-space-1);
-        color: var(--sb-text-secondary);
-        font-size: var(--sb-font-size-meta);
-        font-weight: var(--sb-font-weight-strong);
-        overflow-wrap: break-word;
-      }
-      /* One shape for every row: the name and its state word in a column that takes what the
-         button leaves, the button beside them. A long name wraps in its column and is never cut. */
-      .rows > li {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-column-gap: var(--sb-space-2);
-        align-items: center;
-        padding: var(--sb-space-1) 0;
-      }
-      .rows > li > .sb-name {
-        grid-column: 1;
-        grid-row: 1;
-        margin-right: 0;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        word-break: break-word;
-      }
-      .rows > li > .btn {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
-      .member-state {
-        grid-column: 1;
-        grid-row: 2;
-        min-width: 0;
-        overflow-wrap: break-word;
-        color: var(--sb-text-secondary);
-        font-size: var(--sb-font-size-meta);
-      }
-      .member-state[data-state="on"] {
-        color: var(--sb-text-primary);
-        font-weight: var(--sb-font-weight-strong);
       }
     `,
   ];
@@ -146,59 +125,115 @@ export class LampCard extends ItemCard {
     return Math.max(1, Math.min(100, Math.round((raw / 255) * 100)));
   }
 
-  protected override controls(item: Item, usable: boolean): TemplateResult | typeof nothing {
-    return this.isGroup(item) ? this.groupControls(item, usable) : this.lampControls(item, usable);
+  static override properties = {
+    ...ItemCard.properties,
+    draft: { state: true },
+    whiteOpen: { state: true },
+  };
+  /** The brightness that a person drags to, for the line above the slider. */
+  declare draft: number | null;
+  /** The slider of the colour temperature is shown. */
+  declare whiteOpen: boolean;
+
+  constructor() {
+    super();
+    this.draft = null;
+    this.whiteOpen = false;
   }
 
-  private lampControls(item: Item, usable: boolean): TemplateResult {
+  protected override toggle(item: Item): Toggle {
     const t = messagesFor(this.language).cards;
     const on = meaning(item) === "on";
-    return html`${renderButtonRow([
-      {
-        label: on ? t.common.turnOff : t.common.turnOn,
-        icon: "power",
-        disabled: !usable,
-        onPress: (event) => this.act(event, on ? "turn_off" : "turn_on"),
-      },
-    ])}${on ? this.sliders(item, usable) : nothing}`;
+    if (this.isGroup(item)) {
+      const members = this.members(item);
+      const callable = members.filter((member) => member.callable);
+      const count = members.filter((member) => member.state === "on").length;
+      const anyOn = callable.some((member) => member.state === "on");
+      return {
+        on: count > 0,
+        text: t.lightGroup.count(count, members.length),
+        press: () =>
+          this.switchAll(
+            anyOn ? "turn_off" : "turn_on",
+            callable.map((member) => member.id),
+            members.length - callable.length,
+          ),
+      };
+    }
+    const level = this.draft ?? (on ? this.brightness(item) : null);
+    const percent = level === null ? null : t.common.percent(formatNumber(this.language, level));
+    return {
+      on,
+      text: percent ?? (on ? t.common.on : t.common.off),
+      press: (event) => this.act(event, on ? "turn_off" : "turn_on"),
+    };
   }
 
-  private sliders(item: Item, usable: boolean): TemplateResult {
+  /**
+   * One slider, also while the lamp is off: then it is empty, and dragging it turns the lamp on. So
+   * the card keeps its height. The lamps of a group are cards of their own and not listed here.
+   */
+  protected override controls(item: Item, usable: boolean): TemplateResult | typeof nothing {
+    if (!canDim(item)) return nothing;
     const t = messagesFor(this.language).cards;
-    const white = this.whiteLimits(item);
-    return html`${
-      canDim(item)
-        ? html`<snugboard-slider
-            label=${t.light.brightness}
-            .min=${1}
-            .max=${100}
-            .step=${1}
-            .value=${this.brightness(item)}
-            .format=${(value: number) => t.common.percent(formatNumber(this.language, value))}
-            .language=${this.language}
-            .disabled=${!usable}
-            .busy=${this.busy}
-            @slider-commit=${(event: CustomEvent<SliderCommit>) =>
-              this.act(event, "turn_on", { brightness_pct: Math.round(event.detail.value) })}
-          ></snugboard-slider>`
-        : nothing
-    }${
-      white === null
-        ? nothing
-        : html`<snugboard-slider
-            label=${t.light.colorTemperature}
-            .min=${white.min}
-            .max=${white.max}
-            .step=${50}
-            .value=${numberAttr(item, "color_temp_kelvin", { ...white, whole: true })}
-            .format=${(value: number) => t.light.kelvin(formatNumber(this.language, value))}
-            .language=${this.language}
-            .disabled=${!usable}
-            .busy=${this.busy}
-            @slider-commit=${(event: CustomEvent<SliderCommit>) =>
-              this.act(event, "turn_on", { color_temp_kelvin: Math.round(event.detail.value) })}
-          ></snugboard-slider>`
-    }`;
+    const on = meaning(item) === "on";
+    const white = on && !this.isGroup(item) ? this.whiteLimits(item) : null;
+    const kelvin =
+      white === null ? null : numberAttr(item, "color_temp_kelvin", { ...white, whole: true });
+    const kelvinText = (value: number) => t.light.kelvin(formatNumber(this.language, value));
+    const shown = kelvin === null ? "K" : kelvinText(kelvin);
+    const quiet = this.isGroup(item)
+      ? this.members(item).filter((member) => member.state === null).length
+      : 0;
+    return html`<div class="level">
+        <snugboard-slider
+          plain
+          tone=${on && usable ? "accent" : nothing}
+          label=${t.light.brightness}
+          .min=${1}
+          .max=${100}
+          .step=${1}
+          .value=${on ? this.brightness(item) : null}
+          .format=${(value: number) => t.common.percent(formatNumber(this.language, value))}
+          .language=${this.language}
+          .disabled=${!usable}
+          .busy=${this.busy}
+          @slider-draft=${(event: CustomEvent<number | null>) => {
+            this.draft = event.detail;
+          }}
+          @slider-commit=${(event: CustomEvent<SliderCommit>) =>
+            this.act(event, "turn_on", { brightness_pct: Math.round(event.detail.value) })}
+        ></snugboard-slider>
+        ${
+          white === null
+            ? nothing
+            : html`<button
+                class="btn white"
+                type="button"
+                aria-label=${`${t.light.colorTemperature}, ${shown}`}
+                aria-expanded=${this.whiteOpen ? "true" : "false"}
+                @click=${() => {
+                  this.whiteOpen = !this.whiteOpen;
+                }}
+              >${shown}</button>`
+        }
+      </div>${
+        white === null || !this.whiteOpen
+          ? nothing
+          : html`<snugboard-slider
+              label=${t.light.colorTemperature}
+              .min=${white.min}
+              .max=${white.max}
+              .step=${50}
+              .value=${kelvin}
+              .format=${kelvinText}
+              .language=${this.language}
+              .disabled=${!usable}
+              .busy=${this.busy}
+              @slider-commit=${(event: CustomEvent<SliderCommit>) =>
+                this.act(event, "turn_on", { color_temp_kelvin: Math.round(event.detail.value) })}
+            ></snugboard-slider>`
+      }${quiet === 0 ? nothing : html`<p class="note">${t.lightGroup.silentCount(quiet)}</p>`}`;
   }
 
   /** The two limits of the lamp, when it has a colour temperature and the limits make sense. */
@@ -207,71 +242,6 @@ export class LampCard extends ItemCard {
     const min = numberAttr(item, "min_color_temp_kelvin", { ...KELVIN_LIMITS, whole: true });
     const max = numberAttr(item, "max_color_temp_kelvin", { ...KELVIN_LIMITS, whole: true });
     return min !== null && max !== null && min < max ? { min, max } : null;
-  }
-
-  private groupControls(item: Item, usable: boolean): TemplateResult | typeof nothing {
-    const t = messagesFor(this.language).cards;
-    const members = this.members(item);
-    if (members.length === 0) return nothing;
-    const callable = members.filter((member) => member.callable);
-    const silent = members.filter((member) => member.state === null).length;
-    const anyOn = callable.some((member) => member.state === "on");
-    return html`${
-      callable.length === 0
-        ? nothing
-        : renderButtonRow([
-            {
-              label: anyOn ? t.lightGroup.turnAllOff : t.lightGroup.turnAllOn,
-              icon: "power",
-              disabled: !usable,
-              onPress: () =>
-                this.switchAll(
-                  anyOn ? "turn_off" : "turn_on",
-                  callable.map((member) => member.id),
-                  silent,
-                ),
-            },
-          ])
-    }${silent > 0 ? html`<p class="note">${t.lightGroup.silentCount(silent)}</p>` : nothing}
-      <div>
-        <p class="members-label" id="members">${t.lightGroup.members}</p>
-        <ul class="rows" aria-labelledby="members">
-          ${members.map((member) => this.renderMember(member, usable))}
-        </ul>
-      </div>`;
-  }
-
-  private renderMember(member: Member, usable: boolean): TemplateResult {
-    const t = messagesFor(this.language).cards;
-    const name = member.item?.name ?? member.id;
-    const word =
-      member.state === "on"
-        ? t.common.on
-        : member.state === "off"
-          ? t.common.off
-          : t.lightGroup.memberSilent;
-    return html`<li>
-      ${renderName(name, t.common.unnamed)}
-      <span class="member-state" data-state=${member.state ?? "silent"}>${word}</span>
-      ${
-        member.callable
-          ? renderButton({
-              label:
-                member.state === "on" ? t.lightGroup.memberOff(name) : t.lightGroup.memberOn(name),
-              icon: "power",
-              iconOnly: true,
-              disabled: !usable,
-              onPress: (event) =>
-                this.act(
-                  event,
-                  member.state === "on" ? "turn_off" : "turn_on",
-                  undefined,
-                  member.id,
-                ),
-            })
-          : nothing
-      }
-    </li>`;
   }
 
   /**

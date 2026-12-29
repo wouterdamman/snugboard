@@ -30,13 +30,21 @@ export class CoverCard extends ItemCard {
   protected override face(item: Item): Face {
     const t = messagesFor(this.language).cards;
     const position = this.position(item);
+    // The slider says the position already; without one the head does.
     const percent =
-      position === null ? undefined : t.common.percent(formatNumber(this.language, position));
+      position === null || hasFeature(item, COVER_FEATURES.setPosition)
+        ? undefined
+        : t.common.percent(formatNumber(this.language, position));
     switch (meaning(item)) {
       case "open": {
         const partly = position !== null && position >= 1 && position <= 99;
         return partly
-          ? { icon: "blinds", word: t.cover.partlyOpen, tone: "active", detail: percent as string }
+          ? {
+              icon: "blinds",
+              word: t.cover.partlyOpen,
+              tone: "active",
+              ...(percent === undefined ? {} : { detail: percent }),
+            }
           : { icon: "blinds", word: t.common.open, tone: "active" };
       }
       case "opening":

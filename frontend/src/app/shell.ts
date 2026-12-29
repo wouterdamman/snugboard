@@ -364,6 +364,12 @@ export abstract class Shell extends LitElement {
         color: inherit;
         cursor: pointer;
       }
+      .history-wait,
+      .round,
+      .wide {
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+      }
       .history-wait {
         position: fixed;
         left: var(--sb-space-4);
@@ -371,8 +377,6 @@ export abstract class Shell extends LitElement {
         bottom: var(--sb-space-4);
         z-index: 1;
         padding: var(--sb-space-3) var(--sb-space-4);
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-control);
       }
       .top {
@@ -399,8 +403,6 @@ export abstract class Shell extends LitElement {
         height: var(--sb-height-tap-min);
         margin: 0 var(--sb-space-3) 0 0;
         padding: 0;
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-round);
         --sb-icon-size: var(--sb-icon-size-large);
       }
@@ -411,8 +413,6 @@ export abstract class Shell extends LitElement {
         min-height: var(--sb-height-control);
         margin-top: var(--sb-space-3);
         padding: 0 var(--sb-space-4);
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-control);
         font-size: var(--sb-font-size-body);
       }
@@ -455,23 +455,29 @@ export abstract class Shell extends LitElement {
       .nav-sign[data-state="alarm"] {
         color: var(--sb-alarm);
       }
-      .nav-items.side {
-        flex-direction: column;
-        padding: var(--sb-space-3);
+      /* The bar at the bottom of a tablet and a desktop: a row of 84 px with buttons of 52 px. */
+      .nav-items.wide-bar {
+        align-items: center;
+        justify-content: center;
+        min-height: calc(var(--sb-height-control) + var(--sb-space-4) * 2);
+        padding: var(--sb-space-1) var(--sb-space-7);
       }
-      .side .nav-item {
+      .wide-bar .nav-item {
         flex: none;
         flex-direction: row;
-        justify-content: flex-start;
-        padding: 0 var(--sb-space-4);
+        margin: 0 var(--sb-space-1);
+        padding: 0 var(--sb-space-6);
         font-size: var(--sb-font-size-body);
       }
-      .side .nav-item .word {
-        margin-left: var(--sb-space-3);
+      .wide-bar .nav-item .word {
+        margin-left: var(--sb-space-2);
       }
-      .side .nav-sign {
+      .wide-bar .nav-item[aria-current] {
+        background: var(--sb-surface-selected);
+      }
+      .wide-bar .nav-sign {
         position: static;
-        margin-left: auto;
+        margin-left: var(--sb-space-2);
       }
       .unseen {
         position: absolute;
@@ -491,8 +497,8 @@ export abstract class Shell extends LitElement {
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" ? "alarm" : state === "attention" ? "attention" : null;
-    const side = this.screen.screen === "phone" ? "" : "side";
-    return html`<div slot="nav" class="nav-items ${side}">
+    const wide = this.screen.screen === "phone" ? "" : "wide-bar";
+    return html`<div slot="nav" class="nav-items ${wide}">
       ${NAV.map(
         ({ page, icon }) => html`<button
           type="button"

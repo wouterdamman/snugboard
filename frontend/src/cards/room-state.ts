@@ -24,6 +24,12 @@ export interface RoomSummary {
   readonly kelvin: boolean;
   readonly humidity: number | null;
   readonly lightsOn: number;
+  /** A motion, occupancy or presence sensor reports it now, on live data. False says nothing. */
+  readonly motion: boolean;
+  /** Media plays in the room now, on live data. */
+  readonly playing: boolean;
+  /** The ring: a sensor reports it, a lamp is on or media plays (decision 0025). Never on old data. */
+  readonly inUse: boolean;
   /** The lights that can take a call: Home Assistant has a state for them that is not "unavailable". */
   readonly lightIds: readonly string[];
   /** Lights that are unavailable or have no state. They get no call, and the tile says so. */
@@ -46,6 +52,9 @@ const OPEN_KINDS: readonly ItemKind[] = ["door", "window", "garage_door", "gate"
 
 /** A cover that is moving is not closed either. */
 const NOT_CLOSED = ["open", "opening", "closing"];
+
+/** The states of a media player that sounds, as its card says it. */
+const PLAYS = ["playing", "buffering"];
 
 interface Limits {
   readonly min: number;
@@ -99,6 +108,9 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     kelvin: false,
     humidity: null,
     lightsOn: 0,
+    motion: false,
+    playing: false,
+    inUse: false,
     lightIds: [] as readonly string[],
     lightsUnavailable: 0,
     attention: null,
@@ -119,12 +131,18 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const callable = lights.filter(
     (i) => i.entity.state !== null && i.entity.state.availability !== "unavailable",
   );
+  const fresh = home.connection === "connected" && home.freshness === "live";
+  const motion = fresh && items.some((i) => i.kind === "motion" && meaning(i) === "detected");
+  const playing = fresh && items.some((i) => i.kind === "media" && PLAYS.includes(meaning(i)));
   const common = {
     name: room?.name ?? "",
     temperature: room === undefined ? null : temperatureOf(room.temperature, home.temperatureUnit),
     kelvin: unitOf(room?.temperature.item) === "K",
     humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
+    motion,
+    playing,
+    inUse: motion || playing || (fresh && lightsOn.length > 0),
     lightIds: callable.map((i) => i.id),
     lightsUnavailable: lights.length - callable.length,
     connection: home.connection,
@@ -178,8 +196,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   } else if (lightsOn.length > 0) state = "on";
   else state = "off";
   // "Off" says that nothing needs attention. On old data nobody knows that about a door.
-  const old = home.connection !== "connected" || home.freshness !== "live";
-  const notKnown = old && watched.length > 0 && (state === "on" || state === "off");
+  const notKnown = !fresh && watched.length > 0 && (state === "on" || state === "off");
   if (notKnown) state = "unavailable";
   return { ...common, state, attention, notKnown };
 }

@@ -2,12 +2,10 @@
 // The base does loading, no connection, old data, silence, messages and the deliberate step. The
 // button says what it does ("Turn off"), and never draws the state that is expected after a tap:
 // the card changes when Home Assistant reports it.
-import { html, type TemplateResult } from "lit";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { renderButtonRow } from "../base/controls.ts";
-import { type Face, ItemCard } from "../base/item-card.ts";
+import { type Face, ItemCard, type Toggle } from "../base/item-card.ts";
 
 export class SwitchCard extends ItemCard {
   protected override face(item: Item): Face {
@@ -17,16 +15,14 @@ export class SwitchCard extends ItemCard {
       : { icon: "toggle-off", word: t.off, tone: "idle" };
   }
 
-  protected override controls(item: Item, usable: boolean): TemplateResult {
+  protected override toggle(item: Item): Toggle {
     const t = messagesFor(this.language).cards.common;
     const on = meaning(item) === "on";
-    return html`${renderButtonRow([
-      {
-        label: on ? t.turnOff : t.turnOn,
-        disabled: !usable,
-        onPress: (event) => this.act(event, on ? "turn_off" : "turn_on"),
-      },
-    ])}`;
+    return {
+      on,
+      text: on ? t.on : t.off,
+      press: (event) => this.act(event, on ? "turn_off" : "turn_on"),
+    };
   }
 }
 

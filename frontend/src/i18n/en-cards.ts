@@ -20,6 +20,8 @@ export const enCards: CardMessages = {
     noReport: (span) => `No report for at least ${span}`,
     noReportSince: (when) => `No report since ${when}`,
     history: (name) => `History of ${name}`,
+    showHistory: "Show the history",
+    toggle: (name) => `switch ${name} on or off`,
     unnamed: "Unknown item",
     on: "On",
     off: "Off",
@@ -42,13 +44,7 @@ export const enCards: CardMessages = {
   },
   lightGroup: {
     count: (on, total) => `${on} of ${total} on`,
-    turnAllOn: "Turn all on",
-    turnAllOff: "Turn all off",
-    members: "Lights in this group",
-    memberOn: (name) => `Turn on ${name}`,
-    memberOff: (name) => `Turn off ${name}`,
     silentCount: (count) => `${count} not reporting`,
-    memberSilent: "Not reporting",
   },
   cover: {
     open: "Open",
