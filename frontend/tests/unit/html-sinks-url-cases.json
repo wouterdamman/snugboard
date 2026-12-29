@@ -1,0 +1,86 @@
+{
+  "good": [
+    ["picture through localUrl", "const t = html`<img src=${localUrl(item.picture)} alt=\"\">`;"],
+    ["quoted", "const t = html`<img src=\"${localUrl(item.picture)}\" alt=\"\">`;"],
+    ["single quoted", "const t = html`<img src='${localUrl(picture)}'>`;"],
+    [
+      "with nothing for null",
+      "const t = html`<img src=${localUrl(picture) ?? nothing} alt=\"\">`;"
+    ],
+    [
+      "optional chain in the argument",
+      "const t = html`<img src=${localUrl(this.item?.picture)}>`;"
+    ],
+    ["uppercase tag and name", "const t = html`<IMG SRC=${localUrl(picture)}>`;"],
+    [
+      "attributes around it",
+      "const t = html`<img class=\"a\" src=${localUrl(picture)} alt=${name} referrerpolicy=\"no-referrer\">`;"
+    ],
+    ["a tag on several lines", "const t = html`<img\n  alt=\"\"\n  src=${localUrl(picture)}\n/>`;"],
+    ["a fixed address is not data", "const t = html`<img src=\"/static/logo.png\" alt=\"\">`;"],
+    ["a template before it", "const t = html`<p>${text}</p><img src=${localUrl(picture)}>`;"]
+  ],
+  "bad": [
+    ["src from a variable", "const t = html`<img src=${picture}>`;"],
+    ["src from a call of another name", "const t = html`<img src=${safeUrl(picture)}>`;"],
+    ["src from a name that only ends like it", "const t = html`<img src=${mylocalUrl(picture)}>`;"],
+    ["src from a member called localUrl", "const t = html`<img src=${this.localUrl(picture)}>`;"],
+    ["src with text around the call", "const t = html`<img src=\"/local/${localUrl(picture)}\">`;"],
+    ["src with text after the call", "const t = html`<img src=\"${localUrl(picture)}x\">`;"],
+    ["src with two values", "const t = html`<img src=\"${localUrl(a)}${b}\">`;"],
+    ["src with a concatenation", "const t = html`<img src=${localUrl(a) + b}>`;"],
+    ["src with a second call inside", "const t = html`<img src=${localUrl(get(a))}>`;"],
+    ["src with a template inside the call", "const t = html`<img src=${localUrl(`${a}`)}>`;"],
+    [
+      "src with a literal that is not a name",
+      "const t = html`<img src=${localUrl(\"/local/a\" + b)}>`;"
+    ],
+    ["src with a ternary", "const t = html`<img src=${ok ? localUrl(a) : b}>`;"],
+    ["src with or", "const t = html`<img src=${localUrl(a) || b}>`;"],
+    ["src with nothing and more", "const t = html`<img src=${localUrl(a) ?? b}>`;"],
+    ["src of an iframe", "const t = html`<iframe src=${localUrl(a)}></iframe>`;"],
+    ["src of a script", "const t = html`<script src=${localUrl(a)}></script>`;"],
+    ["src of a video", "const t = html`<video src=${localUrl(a)}></video>`;"],
+    ["src of an audio", "const t = html`<audio src=${localUrl(a)}></audio>`;"],
+    ["src of an embed", "const t = html`<embed src=${localUrl(a)}>`;"],
+    ["src of a source", "const t = html`<source src=${localUrl(a)}>`;"],
+    [
+      "src of an element with a custom name",
+      "const t = html`<my-frame src=${localUrl(a)}></my-frame>`;"
+    ],
+    ["src when the tag cannot be read", "const t = html`${x} src=${localUrl(a)}`;"],
+    ["src after another tag closed", "const t = html`<img alt=\"\"> src=${localUrl(a)}`;"],
+    ["href through localUrl", "const t = html`<a href=${localUrl(a)}>x</a>`;"],
+    ["href on an image link", "const t = html`<img href=${localUrl(a)}>`;"],
+    ["href property through localUrl", "const t = html`<a .href=${localUrl(a)}>x</a>`;"],
+    ["href in svg through localUrl", "const t = svg`<image href=${localUrl(a)}/>`;"],
+    ["xlink href", "const t = svg`<use xlink:href=${localUrl(a)}/>`;"],
+    ["style through localUrl", "const t = html`<img style=${localUrl(a)}>`;"],
+    ["style with data", "const t = html`<div style=\"color:${x}\"></div>`;"],
+    ["style with a colour from data", "const t = html`<div style=${cssColor(c)}></div>`;"],
+    [
+      "style with a background image",
+      "const t = html`<div style=\"background:url(${localUrl(a)})\"></div>`;"
+    ],
+    ["action", "const t = html`<form action=${localUrl(a)}></form>`;"],
+    ["formaction", "const t = html`<button formaction=${localUrl(a)}></button>`;"],
+    ["data attribute of an object", "const t = html`<object data=${localUrl(a)}></object>`;"],
+    ["srcdoc", "const t = html`<iframe srcdoc=${localUrl(a)}></iframe>`;"],
+    [
+      "a good src does not excuse a bad href next to it",
+      "const t = html`<img src=${localUrl(a)} href=${b}>`;"
+    ],
+    [
+      "a good src does not excuse a bad src later",
+      "const t = html`<img src=${localUrl(a)}><img src=${b}>`;"
+    ],
+    ["assignment of src, even from localUrl", "img.src = localUrl(a);"],
+    ["assignment of href", "a.href = localUrl(a);"],
+    ["setAttribute src", "img.setAttribute(\"src\", localUrl(a));"],
+    ["cssText", "el.style.cssText = cssColor(c);"],
+    [
+      "property binding of src, even from localUrl: use the attribute",
+      "const t = html`<img .src=${localUrl(picture)}>`;"
+    ]
+  ]
+}

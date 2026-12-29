@@ -522,7 +522,7 @@ export function defineHomeSourceContract(
     // plain data is fine
     await h.source.call({
       entityId: h.targets.routine,
-      service: "toggle",
+      service: "turn_on",
       data: { brightness: 50 },
     });
   });

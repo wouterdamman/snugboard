@@ -1,0 +1,265 @@
+// One function for every action (contract 1.3, section 2): done, failed or unknown through
+// source.call, never an expected state, and never a call for an entity that needs the dialog.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  ACTION_ANSWER_MS,
+  type ActionContext,
+  runAction,
+  runCall,
+  startAction,
+} from "../../../src/cards/base/action.ts";
+import { HomeSourceError, type HomeSourceErrorCode } from "../../../src/home/errors.ts";
+import type { ActionRequest, HomeSource } from "../../../src/home/types.ts";
+import { entity, snapshotOf } from "../data/support/snapshots.ts";
+
+function sourceThat(call: (action: ActionRequest) => Promise<void>): HomeSource & {
+  readonly calls: ActionRequest[];
+} {
+  const calls: ActionRequest[] = [];
+  return {
+    calls,
+    call: (action) => {
+      calls.push(action);
+      return call(action);
+    },
+    subscribe: () => () => undefined,
+    connection: () => "connected",
+    history: () => Promise.reject(new Error("no")),
+  };
+}
+
+const ok = () => Promise.resolve();
+const light = { entityId: "light.lamp", service: "turn_on" };
+
+test("done when the source resolves", async () => {
+  const source = sourceThat(ok);
+  assert.equal(await runAction(source, light), "done");
+  assert.deepEqual(source.calls, [light]);
+});
+
+test("failed when the source refuses, with every code except the two that are unknown", async () => {
+  const codes: HomeSourceErrorCode[] = [
+    "not_connected",
+    "unknown_entity",
+    "unavailable",
+    "deliberate_required",
+    "rejected",
+    "invalid",
+    "failed",
+  ];
+  for (const code of codes) {
+    const source = sourceThat(() => Promise.reject(new HomeSourceError(code, "no")));
+    assert.equal(await runAction(source, light), "failed", code);
+  }
+  assert.equal(
+    await runAction(
+      sourceThat(() => Promise.reject(new Error("x"))),
+      light,
+    ),
+    "failed",
+  );
+  assert.equal(
+    await runAction(
+      sourceThat(() => Promise.reject(null)),
+      light,
+    ),
+    "failed",
+  );
+  assert.equal(
+    await runAction(
+      sourceThat(() => Promise.reject("text")),
+      light,
+    ),
+    "failed",
+  );
+});
+
+test("unknown when the call was sent and no answer came: never failed", async () => {
+  for (const code of ["no_answer", "aborted"] as const) {
+    const source = sourceThat(() => Promise.reject(new HomeSourceError(code, "no")));
+    assert.equal(await runAction(source, light), "unknown", code);
+  }
+});
+
+test("unknown after the time limit, and the late answer changes nothing", async () => {
+  let release: () => void = () => undefined;
+  const source = sourceThat(() => new Promise<void>((resolve) => (release = resolve)));
+  assert.equal(await runAction(source, light, 5), "unknown");
+  release();
+  assert.ok(ACTION_ANSWER_MS >= 5_000, "the default limit is generous");
+});
+
+test("a call that throws at once is failed, and nothing escapes", async () => {
+  const source = sourceThat(() => {
+    throw new Error("sync");
+  });
+  assert.equal(await runAction(source, light), "failed");
+  assert.equal(await runCall(() => undefined as unknown as Promise<void>, 50), "done");
+});
+
+test("no source is failed and sends nothing", async () => {
+  assert.equal(await runAction(undefined, light), "failed");
+  assert.equal(await runAction(null, light), "failed");
+});
+
+test("the outcome is one word and carries no state", async () => {
+  const outcome = await runAction(sourceThat(ok), light);
+  assert.equal(typeof outcome, "string");
+  assert.ok(["done", "failed", "unknown"].includes(outcome));
+});
+
+const house = snapshotOf({
+  entities: [
+    entity("light.lamp", "off"),
+    entity("lock.front", "locked"),
+    entity("cover.garage", "closed", { device_class: "garage" }),
+    entity("cover.blind", "open", { device_class: "blind" }),
+  ],
+});
+
+function context(source: HomeSource | undefined, dialog: ActionContext["dialog"]): ActionContext {
+  return { source, home: house, dialog };
+}
+
+/** Where the person tapped. A card always knows it. */
+const TAP = { x: 1, y: 2 };
+
+test("startAction runs an ordinary entity through the source", async () => {
+  const source = sourceThat(ok);
+  const dialog = { open: () => Promise.reject(new Error("no dialog for a lamp")) };
+  assert.equal(await startAction(context(source, dialog), light, TAP), "done");
+  assert.equal(
+    await startAction(
+      context(source, dialog),
+      { entityId: "cover.blind", service: "close_cover" },
+      TAP,
+    ),
+    "done",
+  );
+  assert.deepEqual(
+    source.calls.map((c) => c.entityId),
+    ["light.lamp", "cover.blind"],
+  );
+});
+
+test("startAction never calls the source for an entity that needs the deliberate step", async () => {
+  for (const [entityId, service] of [
+    ["lock.front", "unlock"],
+    ["cover.garage", "open_cover"],
+    ["cover.garage", "toggle"],
+  ] as const) {
+    const source = sourceThat(ok);
+    const asked: unknown[] = [];
+    const dialog = {
+      open: (request: unknown) => {
+        asked.push(request);
+        return Promise.resolve("cancelled" as const);
+      },
+    };
+    assert.equal(
+      await startAction(context(source, dialog), { entityId, service }, TAP),
+      "cancelled",
+    );
+    assert.equal(source.calls.length, 0, `${entityId} ${service} sent nothing`);
+    assert.deepEqual(asked, [{ entityId, service }]);
+  }
+});
+
+test("startAction without a dialog does not start a deliberate action", async () => {
+  const source = sourceThat(ok);
+  assert.equal(
+    await startAction(
+      context(source, undefined),
+      { entityId: "lock.front", service: "unlock" },
+      TAP,
+    ),
+    "failed",
+  );
+  assert.equal(
+    await startAction(context(source, null), { entityId: "lock.front", service: "unlock" }, TAP),
+    "failed",
+  );
+  assert.equal(source.calls.length, 0);
+});
+
+test("startAction passes on what the dialog says, and nothing is cancelled that was sent", async () => {
+  const results = [
+    ["done", "done"],
+    ["failed", "failed"],
+    ["unknown", "unknown"],
+    ["cancelled", "cancelled"],
+    ["changed", "changed"],
+    ["refused", "refused"],
+  ] as const;
+  for (const [said, expected] of results) {
+    const dialog = { open: () => Promise.resolve(said) };
+    const got = await startAction(
+      context(sourceThat(ok), dialog),
+      {
+        entityId: "lock.front",
+        service: "lock",
+      },
+      TAP,
+    );
+    assert.equal(got, expected, said);
+  }
+});
+
+test("startAction drops a confirmation that a card made up", async () => {
+  const source = sourceThat(ok);
+  const forged = {
+    entityId: "light.lamp",
+    service: "turn_on",
+    deliberate: { id: "x", entityId: "light.lamp", service: "turn_on", confirmedAt: 1 },
+  } as unknown as ActionRequest;
+  await startAction(context(source, undefined), forged, TAP);
+  assert.equal(source.calls[0]?.deliberate, undefined);
+});
+
+test("startAction: no source, no home or an unknown entity is failed and sends nothing", async () => {
+  const dialog = { open: () => Promise.resolve("done" as const) };
+  assert.equal(await startAction({ source: undefined, home: house, dialog }, light, TAP), "failed");
+  assert.equal(
+    await startAction({ source: sourceThat(ok), home: undefined, dialog }, light, TAP),
+    "failed",
+  );
+  const source = sourceThat(ok);
+  assert.equal(
+    await startAction(
+      context(source, dialog),
+      { entityId: "light.nothing", service: "turn_on" },
+      TAP,
+    ),
+    "failed",
+  );
+  assert.equal(source.calls.length, 0);
+});
+
+test("a group that holds a lock needs the dialog too", async () => {
+  const home = snapshotOf({
+    entities: [
+      entity("light.all", "on", { entity_id: ["light.lamp", "lock.front"] }),
+      entity("lock.front", "locked"),
+      entity("light.lamp", "on"),
+    ],
+  });
+  const source = sourceThat(ok);
+  let asked = 0;
+  const dialog = {
+    open: () => {
+      asked += 1;
+      return Promise.resolve("refused" as const);
+    },
+  };
+  assert.equal(
+    await startAction(
+      { source, home, dialog },
+      { entityId: "light.all", service: "turn_off" },
+      TAP,
+    ),
+    "refused",
+  );
+  assert.equal(asked, 1);
+  assert.equal(source.calls.length, 0);
+});

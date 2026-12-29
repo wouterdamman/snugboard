@@ -137,6 +137,17 @@ Every state differs from every other by more than colour: an icon, a word, the s
 
 <!-- /generated:states -->
 
+## Shared parts of a card
+
+Built in sub-phase 1.3 under `frontend/src/cards/base/`; every card uses them and none draws its own.
+
+- **Words** live in `frontend/src/i18n/en.ts` and `nl.ts`, typed by `messages.ts`: a missing key does not compile. `cards/strings.ts` is only a thin adapter over the tile part. The placeholder rows below that name `cards/strings.ts` now mean the same words in `i18n/en.ts` and `i18n/nl.ts`.
+- **Notices** (`notice.ts`): loading, no connection, old data, silent and empty each have their own icon and word, never a colour alone. When several apply, the first of loading, offline, old data, silent, empty wins. The room tile keeps its own look for offline and old data until sub-phase 1.4 moves it onto the notice, so nothing on the tile changed.
+- **Names** (`text.ts`): a name from Home Assistant is shown as text in its own element with `dir="auto"` and `unicode-bidi: isolate`, so it can neither reorder the words around it nor pose as one of our words. The state is always its own element.
+- **The deliberate dialog** (`deliberate-dialog.ts`): one dialog for the whole panel. It says the kind and the action in our words and shows the cleaned name. Its text says that the extra step prevents a wrong tap and never claims security. The confirm control is dead for 800 ms, cannot be passed with a double tap, a held key or a script, and the buttons swap when the first tap would land on the confirm control. Focus starts on Cancel, stays inside, and returns to the card.
+- **Hold** (`tap-hold.ts`): a long press is only a second way to something that has a visible control. It never calls a service by itself.
+- **Pictures** (`url.ts`): a picture address from data is shown only through `localUrl`, which allows four exact prefixes on our own origin. A lint rule refuses any other way for data to reach `src`, and `href` and `style` always.
+
 ## Scales
 
 <!-- generated:scales -->
@@ -272,6 +283,8 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `alarm` | `symbols/web/warning/materialsymbolsoutlined/warning_fill1_24px.svg` |
 | `unavailable` | `symbols/web/signal_disconnected/materialsymbolsoutlined/signal_disconnected_24px.svg` |
 | `loading` | `symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg` |
+| `stale` | `symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg` |
+| `silent` | `symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -283,6 +296,11 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 |---|---|---|
 | Focus colour equals the main text colour of each theme | `focus` in `colors.ts` | Change the `focus` value per theme; the check needs 3.05 on every surface |
 | Durations 120, 200 and 320 ms, one standard easing | `motion.ts` | Change the numbers or the curve |
+| The words of the shared parts: "Not reporting" ("Meldt niet"), "Old data" ("Oude gegevens"), the words for the kinds of things (for example "Garage door", Dutch "Afdekking" for a cover) and for the actions in the dialog, "Position:" ("Stand:"), "Tilt:" ("Kanteling:"), and the note "This extra step only prevents a wrong tap." ("Deze extra stap voorkomt alleen een verkeerde tik.") | `kind`, `actions`, `notice`, `dialog` in `i18n/en.ts` and `i18n/nl.ts` | Change the words; a unit test keeps them plain text and free of claims of security |
+| The dialog waits 800 ms before the confirm control works, swaps the buttons when the first tap is within 24 px of it, and puts focus on Cancel | `CONFIRM_DELAY_MS`, `NEAR_TAP_PX` in `cards/base/deliberate-plan.ts`; the layout in `cards/base/deliberate-dialog.ts` | Change the numbers or the styles; the tests use the constants |
+| A hold is 500 ms and may move 10 px | `HOLD_MS`, `HOLD_MOVE_PX` in `cards/base/tap-hold.ts` | Change the numbers |
+| A picture whose file name has anything but plain letters, digits and `. _ ~ - /` is not shown (the icon shows instead), also when the name is fine for Home Assistant | `PATH` in `cards/base/url.ts` | Widen the pattern; the url tests must still pass |
+| The room tile shows "Old data" without an icon, unlike the shared notice, until 1.4 | the `t.stale` line of the meta text in `cards/room-tile.ts` | Use `renderNotice` on the tile; this changes the look |
 | Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
 | Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
@@ -298,6 +316,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | A state word that does not fit next to the temperature goes to a row of its own, under it, and the tile grows when it has to | `.first` and `.top` in `cards/room-tile.ts` | Choose a shorter word, or show no temperature in that state. Never cut the word |
 | A light that is unavailable is named in the label of the lamp button always, and on the tile only after a tap ("1 unavailable", "1 zonder data") | `outcome` in `cards/room-tile.ts` | Show it always in that place; the humidity then gives way to it |
 | When no light of a room reports, the pill says "Unavailable" and not "Off", also when a thermometer still works | `summariseRoom` in `cards/room-state.ts` | Remove the branch; the room then says "Off" without knowing it |
+| A message about the lamp stands next to the room name when the name keeps at least 4.5 em, and else on a row of its own under it, so the tile can grow a little for those 20 seconds. A tile without a message looks as it did | `NAME_MIN_EM` and `.below` in `cards/room-tile.ts` | Set `NAME_MIN_EM` to 0 |
 | A lamp that gave no answer in time says "No answer" ("Geen antwoord") and not "failed". Every message about a tap goes away after 20 seconds | `noAnswer` in `cards/strings.ts`, `LAMP_RESULT_MS` in `cards/lamps.ts` | Change the words or the number |
 | The navigation sits at the bottom on a phone and at the side on a tablet and a desktop | `.nav` and the `:host([screen=...])` rules in `layout/frame.ts` | Put the navigation in the other place in those rules, and change the order in `render` to match, so that focus follows the screen |
 | The side navigation is 208 px wide (4 times the control height) and rests in the flow of the page | `.nav` in `layout/frame.ts` | Change the `flex` of `.nav`; add `position: sticky; top: 0` to let it float |

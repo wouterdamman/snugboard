@@ -30,7 +30,7 @@ You can do without it: the message always says in words whether nothing was chan
 
 **On the computer where you build the package** (a Mac or Linux):
 
-- Access to the repository on GitHub. It is private for now, so git asks you to sign in.
+- Access to GitHub. The repository is public, so git does not ask you to sign in.
 - git. "Download ZIP" on GitHub is not enough: the build asks git which files belong in the package.
 - Node 26.15.1, exactly. Another version is refused.
 - pnpm 9.15.9. When Node is there, this installs it:

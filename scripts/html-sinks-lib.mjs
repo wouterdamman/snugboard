@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isLocalUrlBinding } from "./html-sinks-url.mjs";
 
 // Second net for decision 0005, for what GritQL cannot see: text inside Lit templates, names
 // written as template literals, setAttribute with a dangerous name, string timers and
@@ -139,11 +140,14 @@ export function scan(rawText, file = "") {
       `(?:^|[\\s"'])\\.?(${URL_ATTRS.join("|")})\\s*=\\s*["']?[^>]*?\\$\\{`,
       "gi",
     );
-    for (const m of body.matchAll(urls))
+    for (const m of body.matchAll(urls)) {
+      // The one way for data into a picture: src=${localUrl(x)} on an <img> (html-sinks-url.mjs).
+      if (isLocalUrlBinding(body, m.index)) continue;
       addIn(
         m.index,
         `${m[1]} binding with data in a template: use the checked helper, not a raw binding`,
       );
+    }
     for (const m of body.matchAll(/(?:^|[\s"'])(on[a-z]+)\s*=/gi))
       addIn(m.index, `${m[1]} text attribute in a template: use @event bindings`);
   }

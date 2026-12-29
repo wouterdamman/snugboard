@@ -98,71 +98,180 @@ export function requiresDeliberateAction(
 }
 
 /**
- * The only keys that service data may have. Everything else is refused, because
- * Home Assistant adds the target of a call to the service data
- * (`service_data.update(target)`, core.py in 2026.12.3): `area_id`, `device_id`,
- * `floor_id` and `label_id` would add more targets, and a blind with `area_id`
- * in its data could open a garage door in that area without the deliberate step.
+ * The only keys that service data may have, per domain and service (threat T03b). Everything
+ * else is refused, because Home Assistant adds the target of a call to the service data
+ * (`service_data.update(target)`, core.py in 2026.12.3): `area_id`, `device_id`, `floor_id` and
+ * `label_id` would add more targets, and a blind with `area_id` in its data could open a garage
+ * door in that area without the deliberate step.
  *
- * Only our own cards build service data. A card that needs another key adds it
- * here, with a look at what Home Assistant does with it. Never add a key that
- * names a target.
+ * Only our own cards build service data. A card that needs another pair adds it here, with a
+ * test and a look at what Home Assistant does with it. Never add a key that names a target.
+ * The field names and ranges are those of Home Assistant's own `services.yaml` (core 2026.12).
  */
-export const ALLOWED_DATA_KEYS = [
-  "brightness",
-  "brightness_pct",
-  "code",
-  "color_temp_kelvin",
-  "position",
-  "temperature",
-  "tilt_position",
-  "transition",
-] as const;
+export type DataRule = (value: unknown) => boolean;
 
-type DataKey = (typeof ALLOWED_DATA_KEYS)[number];
-
-/** The longest code of a lock or an alarm panel that is sent. */
-const MAX_CODE_LENGTH = 64;
-
-function between(min: number, max: number): (value: unknown) => boolean {
+function between(min: number, max: number): DataRule {
   // NaN fails both comparisons, and the limits keep Infinity out.
   return (value) => typeof value === "number" && value >= min && value <= max;
 }
 
-/** What each key may hold. A key without a rule here does not compile. */
-const DATA_VALUES: Readonly<Record<DataKey, (value: unknown) => boolean>> = {
-  brightness: between(0, 255),
-  brightness_pct: between(0, 100),
-  code: (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_CODE_LENGTH,
-  color_temp_kelvin: between(1000, 20_000),
-  position: between(0, 100),
-  temperature: between(-100, 400),
-  tilt_position: between(0, 100),
-  transition: between(0, 300),
+/** The longest code of a lock or an alarm panel that is sent. */
+const MAX_CODE_LENGTH = 64;
+/** The longest preset name that is sent back to Home Assistant. */
+const MAX_LABEL_LENGTH = 64;
+/** The modes of a thermostat, as Home Assistant names them (`HVACMode`). */
+const HVAC_MODES: readonly string[] = [
+  "off",
+  "heat",
+  "cool",
+  "heat_cool",
+  "auto",
+  "dry",
+  "fan_only",
+];
+/** Control and format characters (Unicode Cc and Cf), as `cleanName` removes them. */
+const INVISIBLE = /[\p{Cc}\p{Cf}]/u;
+
+const RULES = {
+  percent: between(0, 100),
+  percentInteger: (value: unknown) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100,
+  byte: between(0, 255),
+  kelvin: between(1000, 20_000),
+  seconds: between(0, 300),
+  degrees: between(-100, 400),
+  unit: between(0, 1),
+  flag: (value: unknown) => typeof value === "boolean",
+  code: (value: unknown) =>
+    typeof value === "string" && value.length > 0 && value.length <= MAX_CODE_LENGTH,
+  hvacMode: (value: unknown) => typeof value === "string" && HVAC_MODES.includes(value),
+  label: (value: unknown) =>
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_LABEL_LENGTH &&
+    !INVISIBLE.test(value),
+} as const satisfies Record<string, DataRule>;
+
+type RuleName = keyof typeof RULES;
+
+/** `domain`, then `service`, then the keys of that pair with the name of their value rule. */
+const SERVICE_DATA_SOURCE: Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, RuleName>>>>>
+> = {
+  light: {
+    turn_on: {
+      brightness: "byte",
+      brightness_pct: "percent",
+      color_temp_kelvin: "kelvin",
+      transition: "seconds",
+    },
+    turn_off: { transition: "seconds" },
+  },
+  cover: {
+    set_cover_position: { position: "percent" },
+    set_cover_tilt_position: { tilt_position: "percent" },
+  },
+  lock: { lock: { code: "code" }, unlock: { code: "code" }, open: { code: "code" } },
+  alarm_control_panel: {
+    alarm_arm_home: { code: "code" },
+    alarm_arm_away: { code: "code" },
+    alarm_arm_night: { code: "code" },
+    alarm_arm_vacation: { code: "code" },
+    alarm_arm_custom_bypass: { code: "code" },
+    alarm_disarm: { code: "code" },
+  },
+  climate: {
+    set_temperature: {
+      temperature: "degrees",
+      target_temp_low: "degrees",
+      target_temp_high: "degrees",
+      hvac_mode: "hvacMode",
+    },
+    set_hvac_mode: { hvac_mode: "hvacMode" },
+    set_preset_mode: { preset_mode: "label" },
+  },
+  fan: { set_percentage: { percentage: "percentInteger" }, oscillate: { oscillating: "flag" } },
+  media_player: {
+    volume_set: { volume_level: "unit" },
+    volume_mute: { is_volume_muted: "flag" },
+  },
 };
 
 /**
- * What is wrong with service data, or null. It must be a plain object: a list, a Map or an object
- * with a prototype of its own can carry a target that `Object.keys` does not show. It never
- * repeats a value, because a value can be the code of a lock.
+ * domain -> service -> key -> value rule. Maps, so that a service called `constructor` or a key
+ * called `__proto__` is just a name that is not there.
  */
-export function dataProblem(data: unknown): string | null {
+export const ALLOWED_SERVICE_DATA: ReadonlyMap<
+  string,
+  ReadonlyMap<string, ReadonlyMap<string, DataRule>>
+> = new Map(
+  Object.entries(SERVICE_DATA_SOURCE).map(([domain, services]) => [
+    domain,
+    new Map(
+      Object.entries(services).map(([service, keys]) => [
+        service,
+        new Map(Object.entries(keys).map(([key, rule]) => [key, RULES[rule]])),
+      ]),
+    ),
+  ]),
+);
+
+/** Every key of every pair. For tests, and for code that must know the names. */
+export const ALLOWED_DATA_KEYS: readonly string[] = (() => {
+  const keys = new Set<string>();
+  for (const services of ALLOWED_SERVICE_DATA.values()) {
+    for (const pair of services.values()) for (const key of pair.keys()) keys.add(key);
+  }
+  return [...keys].sort();
+})();
+
+/**
+ * What is wrong with service data for one entity and service, or null. It must be a plain object:
+ * a list, a Map or an object with a prototype of its own can carry a target that `Object.keys`
+ * does not show. A key must be on the list of this domain and this service, and its value must
+ * pass the rule of the key. The service is read exactly as it is sent: a service with other
+ * capitals or spaces has no keys. It never repeats a value, because a value can be the code of a
+ * lock. No data, or an empty object, is always fine: the service itself is judged elsewhere.
+ */
+export function dataProblem(data: unknown, entityId: string, service: string): string | null {
   if (data === undefined) return null;
   if (typeof data !== "object" || data === null || Array.isArray(data)) return "is not an object";
   const prototype: unknown = Object.getPrototypeOf(data);
   if (prototype !== Object.prototype && prototype !== null) return "is not a plain object";
+  const keys = ALLOWED_SERVICE_DATA.get(domainOf(entityId))?.get(service);
   for (const key of Reflect.ownKeys(data)) {
     if (typeof key !== "string") return "has a key that is not a text";
-    if (!(ALLOWED_DATA_KEYS as readonly string[]).includes(key)) {
-      return `has a key that is not allowed: ${key.slice(0, 64)}`;
+    const rule = keys?.get(key);
+    if (rule === undefined) {
+      return `has a key that is not allowed for this service: ${key.slice(0, 64)}`;
     }
     const property = Object.getOwnPropertyDescriptor(data, key);
     // A getter could give another value when the call is sent.
     if (property === undefined || !("value" in property) || !property.enumerable) {
       return `has a value that is not plain: ${key}`;
     }
-    if (!DATA_VALUES[key as DataKey](property.value))
-      return `has a value that is not valid: ${key}`;
+    if (!rule(property.value)) return `has a value that is not valid: ${key}`;
+  }
+  if (domainOf(entityId) === "climate" && service === "set_temperature") {
+    return temperatureProblem(data as Readonly<Record<string, unknown>>);
+  }
+  return null;
+}
+
+/**
+ * `climate.set_temperature` takes one target (`temperature`) or a range (`target_temp_low` and
+ * `target_temp_high` together, low not above high), never both, never neither. Home Assistant's
+ * own schema for this was not read from the pinned source, so this is the stricter rule.
+ */
+function temperatureProblem(data: Readonly<Record<string, unknown>>): string | null {
+  const single = "temperature" in data;
+  const low = "target_temp_low" in data;
+  const high = "target_temp_high" in data;
+  if (single && (low || high)) return "mixes temperature with a range";
+  if (low !== high) return "has half of a temperature range";
+  if (!single && !low) return "has no temperature";
+  if (low && (data.target_temp_low as number) > (data.target_temp_high as number)) {
+    return "has a range with the low end above the high end";
   }
   return null;
 }
@@ -181,7 +290,7 @@ export function isUnsupportedActionDomain(entityId: string): boolean {
  * anything. Throws a `HomeSourceError` with code "invalid".
  */
 export function assertActionShape(action: ActionRequest): void {
-  const problem = dataProblem(action.data);
+  const problem = dataProblem(action.data, action.entityId, action.service);
   if (problem !== null) throw new HomeSourceError("invalid", `action data ${problem}`);
   if (isUnsupportedActionDomain(action.entityId)) {
     throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");

@@ -4,7 +4,9 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then the card base (1.3). See [phase 1](phases/phase-1.md). The other sub-phases do not start before the product owner says so.
+Phase 1. Wave A is built: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is next: first a test of the panel in a real Home Assistant, then cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7). See [phase 1](phases/phase-1.md). 1.9 and 1.10 do not start before the product owner says so.
+
+The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
 **The gate of phase 0 is passed provisionally by the product owner, not by Wouter** ([0012](decisions/0012-night-run-without-waiting.md)). Fable reviewed e259f9c, the repairs were merged in #70 and #71, and Fable checked 0ec7ecb again: no open security issue. Wouter judges the gate himself in the morning.
 
@@ -18,12 +20,12 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 | 6. Fable's review of phase 0 | Done on commit e259f9c. Tests and reproductions are on the branch `review/phase-0` |
 | 7. Repairs after the review | Done (#70, #71). Fable checked them again on 0ec7ecb |
 | 8. Wouter's gate | The look is approved ([0013](decisions/0013-look-tap-and-shutters.md)). Passed provisionally by the product owner. Waits for Wouter's own judgement |
-| 9. Phase 1, wave A | Running, see below. The small repairs from Fable's second check are merged (#72) |
+| 9. Phase 1, wave A | Built, see below. The small repairs from Fable's second check are merged (#72) |
 
 ## Finished in wave 2
 
 - 0.3 Threat model: [threat model](security/threat-model.md). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation waits until the repository is public, because HACS refuses private repositories.
+- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation could not run while the repository was private. It has not run since the repository is public: the next weekly run (Monday) is the first.
 - 0.5 Demo house: five houses, four networks and the demo page (`pnpm demo`). A tap on a room tile opens a placeholder room page, and a separate lamp button switches the lights.
 - 0.6 Design system: the [design guide](design-guide.md) and a sample room tile.
 
@@ -49,21 +51,42 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 
 | Sub-phase | State |
 |---|---|
-| 1.1 Card research | Done: [research](research/1.1-cards.md) |
-| 1.2 Data layer | Running: [contract](contracts/1.2-data-layer.md) |
-| 1.8 Layouts | Done: [contract](contracts/1.8-layouts.md). Fable has not checked it yet. The panel in Home Assistant uses it from 1.9 on |
-| 1.3 Card base | Waits for 1.2. The fixed points are in the [contract](contracts/1.3-card-base.md) |
+| 1.1 Card research | Merged (#73): [research](research/1.1-cards.md) |
+| 1.8 Layouts | Merged (#74): [contract](contracts/1.8-layouts.md). The panel in Home Assistant uses it from 1.9 on |
+| 1.2 Data layer | Merged (#77): [contract](contracts/1.2-data-layer.md) |
+| 1.3 Card base | Built: [contract](contracts/1.3-card-base.md). Merges after Fable has checked the last repairs |
+
+Fable reviewed wave A: no blocker. The findings are repaired, each with a test that failed before. Fable checks the last repairs of 1.2 and 1.3 again.
+
+- Installation (#76): a stop signal or a disk error at any moment ends whole, and the message always says what is on disk (M1).
+- 1.2: a watched sensor with text that is not a state, or with no state, is never "fine" (M2); old data is stale at once after a long time hidden (L7); a disposed source sends nothing (L8).
+- 1.3: events made by a script cannot confirm (L1), what is sent is what was shown (L2), no cancel by surprise (L3), a hold that ends outside the card (L4), the place of the first tap is required (L5), the lamp message leaves room for the room name (L6).
+
+The container tests check the integration in a real Home Assistant. They do not open the panel in a browser, so nobody has seen yet that the new data source reaches `live` there. That test comes first in wave B, and no card merges before it is green.
+
+Left for later sub-phases:
+
+- 1.4: the words "Offline" and "Old data" squeeze the room name on a narrow tile, as the lamp message did.
+- 1.4: a garage door or gate that is open or silent does not show on the room tile yet. The tile shows "Old data" without the shared icon.
+- 1.5: stopping a garage door that moves asks for a confirmation too, which costs about a second. Decide whether stop may skip it. The code field of the dialog.
+- 1.9: a cover without a class is kind `other` and not in the safety list; the Security page must not forget it. The panel owns the one confirmation dialog and uses the page frame.
+- 1.9: decide which other things belong in the safety list. Now it holds locks, alarm panels, garage doors, gates, doors, windows, smoke, CO, gas, heat and water leaks. Not in it, all kind `other`: binary sensors of class `lock`, `safety`, `tamper` and `problem`, and a `sensor` that measures CO in ppm. Also not in it: `valve` and `siren`, which have a kind of their own and do ask for the confirmation. A binary sensor without a state has no class, so it is `other` too: the room tile asks to check it, the safety list misses it.
+- 1.9: the message when another copy took the name of the panel element (T29).
+- Wave B, first: a container test that the panel reaches `live` in a real Home Assistant (`data-freshness`), follows a change, and recovers after a restart.
+- 1.10: the group members and history rows of a real Home Assistant.
 
 ## Blocked
 
-- Nothing. Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Nothing. GitHub Actions works again: the checks are free for a public repository. Both supported versions of Home Assistant are tested every Monday ([0014](decisions/0014-weekly-version-matrix.md)); a pull request is tested on the current one.
+- Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
 
-The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Wouter already judged the look, the tap on a room tile and the roller shutters ([0013](decisions/0013-look-tap-and-shutters.md)). Still open for him:
+The work continues without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Wouter already judged the look, the tap on a room tile and the roller shutters ([0013](decisions/0013-look-tap-and-shutters.md)). Still open for him:
 
 - **The gate of phase 0**: does the demo look like your dashboard, and may phase 1 continue? The product owner passed it for one night only.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
+- **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
@@ -71,13 +94,14 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Wave A, then a report to the product owner. After that 1.4 to 1.7, 1.9 and 1.10.
+The test of the panel in a real Home Assistant, then 1.4 to 1.7, then a report to the product owner. After that 1.9 and 1.10.
 
 ## Not proven yet
 
 - The real companion apps, a real wall tablet and a device with a notch. The apps were only simulated in a browser.
 - Any browser near the chosen floor ([0008](decisions/0008-browser-floor.md)). The floor is a target until then.
 - The installation on Home Assistant OS, through its terminal or a network share. The rehearsal uses Home Assistant Container on Linux.
+- That the panel reaches `live` in a real Home Assistant (see wave A).
 - The HACS validation (see 0.4), and whether a webhook that allows GET can be fired by a picture (F14 in the threat model; we assume it can).
 
 ## Good to know
