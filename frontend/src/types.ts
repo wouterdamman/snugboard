@@ -29,6 +29,11 @@ export interface Hass {
     notifyOnError: boolean,
   ) => Promise<unknown>;
   readonly callWS?: (message: WsMessage) => Promise<unknown>;
+  /**
+   * Same-origin request with the login of the page. Only used for `GET /api/`, to read the `Date`
+   * header of the answer: the time of Home Assistant (contract 1.2, section 4).
+   */
+  readonly fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response>;
 }
 
 export interface Route {

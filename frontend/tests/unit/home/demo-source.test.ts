@@ -2,7 +2,7 @@
 // and the clock runs timers in order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import { createDemoSource } from "../../../demo/source.ts";
 import type { DemoHouse } from "../../../demo/types.ts";
 import type {
@@ -136,6 +136,7 @@ defineHomeSourceContract("demo", () => {
       return Promise.resolve();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - START),
     targets: {
       routine: "light.lamp",
       deliberate: "lock.door",

@@ -18,6 +18,7 @@ export const nlCards: CardMessages = {
     notKnown: "Nu niet bekend",
     lastKnown: (state) => `Laatst bekend: ${state}`,
     noReport: (span) => `Al minstens ${span} geen melding`,
+    noReportSince: (when) => `Geen melding sinds ${when}`,
     history: (name) => `Geschiedenis van ${name}`,
     unnamed: "Onbekend apparaat",
     on: "Aan",
@@ -260,6 +261,8 @@ export const nlCards: CardMessages = {
     failed: "De geschiedenis laadde niet",
     retry: "Probeer opnieuw",
     noData: "Geen gegevens in deze periode",
+    timeUnknown:
+      "De tijd van Home Assistant is niet bekend, dus de periode eindigt bij de nieuwste verandering die we hebben.",
     dataFrom: (when) => `Gegevens vanaf ${when}`,
     average: "Gemiddeld",
     highest: "Hoogste",

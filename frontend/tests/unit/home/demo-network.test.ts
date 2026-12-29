@@ -2,7 +2,7 @@
 // on a manual clock: the test moves time, nothing waits for real.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import { createDemoSource } from "../../../demo/source.ts";
 import type { Clock, DemoHouse } from "../../../demo/types.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
@@ -196,7 +196,11 @@ test("slow: an action resolves at +1500 ms and the entity changes only then", as
   assert.equal(call.settled, true, "resolved at +1500 ms");
   assert.equal(call.error, undefined);
   assert.equal(stateOf(seen, "light.lamp"), "off");
-  assert.equal(latest(seen).entities.get("light.lamp")?.state?.lastChanged, started + 1_500);
+  // The time of a change is the time of the house, which starts at DEMO_START and not at the clock.
+  assert.equal(
+    latest(seen).entities.get("light.lamp")?.state?.lastChanged,
+    DEMO_START + (started - START) + 1_500,
+  );
   source.dispose();
 });
 
@@ -431,6 +435,7 @@ function slowHarness(): HomeSourceHarness {
     subscribe: (listener) => inner.subscribe(listener),
     connection: () => inner.connection(),
     freshness: () => inner.freshness(),
+    serverNow: () => inner.serverNow(),
     call: (action) => drive(inner.call(action)),
     history: (request) => drive(inner.history(request)),
   };
@@ -450,6 +455,7 @@ function slowHarness(): HomeSourceHarness {
       await flush();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - START),
     targets: {
       routine: "light.lamp",
       deliberate: "lock.door",

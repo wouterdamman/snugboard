@@ -220,6 +220,13 @@ export interface HomeSource {
    * before it opens and again when the person confirms.
    */
   freshness(): Freshness;
+  /**
+   * The time of Home Assistant now, in milliseconds since the epoch, or null while it is not known
+   * (threat T15). Ages and the end of a history period use this clock and never the tablet's, so a
+   * tablet with a wrong clock can neither hide an age nor invent one. The confirmation of a
+   * deliberate action and `freshness()` compare the clock of the tablet with itself and do not use it.
+   */
+  serverNow(): number | null;
   /** Rejects with a `HomeSourceError` (also when aborted, code "aborted"). */
   history(request: HistoryRequest): Promise<HistoryResult>;
 }
@@ -229,4 +236,9 @@ export interface Clock {
   now(): number;
   setTimeout(callback: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
+  /**
+   * A clock that only goes forward and does not follow a change of the time of the device
+   * (`performance.now()`). Optional: without it a jump of the tablet's clock is not noticed.
+   */
+  monotonic?(): number;
 }

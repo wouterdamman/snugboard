@@ -85,6 +85,7 @@ test("the source reads the states, the four registries and connected, and nothin
     "connected",
     "callService",
     "callWS",
+    "fetchWithAuth", // only for the time of Home Assistant, see ha-source-text.test.ts
   ];
   assert.deepEqual(
     [...read].filter((key) => !allowed.includes(key)),

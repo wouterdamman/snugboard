@@ -17,6 +17,7 @@ export const enCards: CardMessages = {
     notKnown: "Not known now",
     lastKnown: (state) => `Last known: ${state}`,
     noReport: (span) => `No report for at least ${span}`,
+    noReportSince: (when) => `No report since ${when}`,
     history: (name) => `History of ${name}`,
     unnamed: "Unknown item",
     on: "On",
@@ -259,6 +260,8 @@ export const enCards: CardMessages = {
     failed: "The history did not load",
     retry: "Try again",
     noData: "No data in this period",
+    timeUnknown:
+      "The time of Home Assistant is not known, so the period ends at the newest change we have.",
     dataFrom: (when) => `Data from ${when}`,
     average: "Average",
     highest: "Highest",

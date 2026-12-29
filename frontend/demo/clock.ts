@@ -12,6 +12,13 @@ export interface ManualClock extends Clock {
   sleep(ms: number): void;
 }
 
+/**
+ * The moment that the ages of the demo houses count back from (2026-12-29 06:00 UTC). The clock of
+ * a demo source starts here and runs on from there, so the demo always shows the same ages, however
+ * late in the real world the page is opened.
+ */
+export const DEMO_START = Date.UTC(2026, 11, 29, 6, 0, 0);
+
 export { systemClock } from "../src/home/ha/clock.ts";
 
 interface PendingTimer {

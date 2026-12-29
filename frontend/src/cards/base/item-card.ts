@@ -80,8 +80,8 @@ export abstract class ItemCard extends LitElement {
   declare dialog: Pick<DeliberateDialog, "open"> | null;
   declare itemId: string;
   declare language: string;
-  /** The clock of the source, for ages. */
-  declare now: () => number;
+  /** The time of Home Assistant, for ages: `source.serverNow()`. Null while it is not known. */
+  declare now: () => number | null;
   /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
   /** The call is on its way: only now the card says "Sending". */
@@ -108,7 +108,7 @@ export abstract class ItemCard extends LitElement {
     this.dialog = null;
     this.itemId = "";
     this.language = "en";
-    this.now = () => Date.now();
+    this.now = () => this.source?.serverNow() ?? null;
     this.busy = false;
     this.sending = false;
     this.message = "";

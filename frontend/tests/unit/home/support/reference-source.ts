@@ -48,7 +48,8 @@ export type Break =
   | "intent-reuse"
   | "toggle"
   | "fresh"
-  | "freshness"; // freshness() always says live
+  | "freshness" // freshness() always says live
+  | "clock"; // serverNow() says the clock of the tablet
 
 /** The properties of a confirmation that a hand-written check can forget. */
 export const WEAK_DEFECTS: readonly Break[] = [
@@ -299,6 +300,7 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
     },
     connection: () => connection,
     freshness: () => (broken === "freshness" ? "live" : freshness),
+    serverNow: () => (broken === "clock" ? Date.now() : time),
     async history(request: HistoryRequest): Promise<HistoryResult> {
       if (request.signal?.aborted) throw new HomeSourceError("aborted", "aborted");
       if (connection !== "connected" || (freshness === "loading" && broken !== "loading"))
@@ -365,6 +367,7 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
       });
     },
     now: () => time,
+    serverTime: () => time,
     targets: empty
       ? null
       : {

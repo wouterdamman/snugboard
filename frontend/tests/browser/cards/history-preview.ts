@@ -171,6 +171,7 @@ const api: HistoryApi = {
 
 const source: HomeSource = {
   subscribe: () => () => undefined,
+  serverNow: () => Date.now(),
   call: () => Promise.reject(new Error("the history pop-up must never call a service")),
   connection: () => api.connection,
   freshness: () => "live",

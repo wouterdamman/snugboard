@@ -3,7 +3,7 @@
 // Invented data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import { createEmptyHouse } from "../../../demo/houses/empty.ts";
 import { createSmallHouse } from "../../../demo/houses/small.ts";
 import { createDemoSource } from "../../../demo/source.ts";
@@ -76,6 +76,7 @@ function demoHarness(house: DemoHouse, targets: HarnessTargets | null): HomeSour
       return Promise.resolve();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - START),
     targets,
     dispose: () => source.dispose(),
   };

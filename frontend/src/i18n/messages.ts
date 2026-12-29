@@ -86,6 +86,8 @@ export interface CardMessages {
     readonly lastKnown: (state: string) => string;
     /** A device that does not report: a lower bound, never "last changed" (the span is a stretch of time). */
     readonly noReport: (span: string) => string;
+    /** The same when the time of Home Assistant is not known: the moment it was last heard from. */
+    readonly noReportSince: (when: string) => string;
     /** The label of the history button, with the name of the item. */
     readonly history: (name: string) => string;
     readonly unnamed: string;
@@ -252,6 +254,8 @@ export interface CardMessages {
     readonly failed: string;
     readonly retry: string;
     readonly noData: string;
+    /** The time of Home Assistant is not known: the period ends at the newest change we have. */
+    readonly timeUnknown: string;
     readonly dataFrom: (when: string) => string;
     readonly average: string;
     readonly highest: string;

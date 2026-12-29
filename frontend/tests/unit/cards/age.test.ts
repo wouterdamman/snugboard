@@ -115,7 +115,12 @@ test("a silent device always says how long, as a lower bound, in both languages,
 test("a silent device with no usable time says nothing: never an invented one", () => {
   assert.equal(age(entity("light.a", "unavailable"), NOW + 10 * 1000), null, "under a minute");
   assert.equal(age(entity("light.a", "unavailable"), NOW - HOUR), null, "a time in the future");
-  assert.equal(age(entity("light.a", "unavailable"), Number.NaN), null);
+  // Changed: a time that is not a number used to say nothing. It is the same as an unknown time of
+  // Home Assistant now, and that says when the device was last heard from, without a clock.
+  assert.equal(
+    age(entity("light.a", "unavailable"), Number.NaN),
+    ageText(itemOf(entity("light.a", "unavailable")), null, "en"),
+  );
   assert.equal(
     age(entity("light.a", "on", {}, { noState: true }), NOW + 5 * HOUR),
     null,
@@ -130,4 +135,56 @@ test("a silent device with no usable time says nothing: never an invented one", 
 test("the history pop-up gives it for every kind that has a history, whatever the rule", () => {
   const e = entity("switch.s", "on");
   assert.equal(ageText(itemOf(e), NOW + HOUR, "en", "always"), "Last changed 1 hour ago");
+});
+
+// Threat T15 and the clock of Home Assistant: without a known time there is no relative age and none
+// is made up. The time of the change says itself.
+test("without the time of Home Assistant: the moment itself, never 'ago'", () => {
+  const door = entity("binary_sensor.d", "off", { device_class: "door" });
+  const text = ageText(itemOf(door), null, "en") ?? "";
+  assert.match(text, /^Last changed /);
+  assert.doesNotMatch(text, /ago|now/);
+  assert.match(text, /\d{2}:\d{2}/, "a time of the day");
+  assert.match(ageText(itemOf(door), null, "nl") ?? "", /^Laatst veranderd /);
+});
+
+test("without the time of Home Assistant a quiet kind counts as old, so it is shown", () => {
+  const temperature = entity("sensor.t", "20.5", {
+    device_class: "temperature",
+    unit_of_measurement: "\u00b0C",
+  });
+  assert.equal(ageText(itemOf(temperature), NOW + HOUR, "en"), null, "recent: quiet");
+  assert.match(ageText(itemOf(temperature), null, "en") ?? "", /^Last changed /);
+  assert.equal(isOld(itemOf(temperature), null), true);
+  const lamp = entity("light.l", "on");
+  assert.equal(
+    ageText(itemOf(lamp), null, "en"),
+    null,
+    "a kind that never shows an age stays quiet",
+  );
+});
+
+test("a device that does not report: since a moment, and never a span, when the clock is not known", () => {
+  const silent = itemOf(entity("light.a", "unavailable"));
+  assert.match(ageText(silent, null, "en") ?? "", /^No report since /);
+  assert.match(ageText(silent, null, "nl") ?? "", /^Geen melding sinds /);
+  assert.equal(ageText(silent, NOW + 3 * HOUR, "en"), "No report for at least 3 hours");
+});
+
+test("no state, no age, with or without a clock", () => {
+  const none = itemOf(entity("binary_sensor.d", "off", {}, { noState: true }));
+  assert.equal(ageText(none, null, "en"), null);
+});
+
+test("the age follows the time it is given and never the clock of the tablet", () => {
+  const door = itemOf(entity("binary_sensor.d", "off", { device_class: "door" }));
+  const was = Date.now;
+  try {
+    Date.now = () => NOW + 400 * 24 * HOUR; // a tablet that is far ahead
+    assert.equal(ageText(door, NOW + HOUR, "en"), "Last changed 1 hour ago");
+    Date.now = () => NOW - 400 * 24 * HOUR; // and one that is far behind
+    assert.equal(ageText(door, NOW + HOUR, "en"), "Last changed 1 hour ago");
+  } finally {
+    Date.now = was;
+  }
 });

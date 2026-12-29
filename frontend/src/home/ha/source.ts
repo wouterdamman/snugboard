@@ -33,6 +33,7 @@ import {
   readEntities,
   readFloors,
 } from "./read.ts";
+import { parseDateHeader } from "./server-time.ts";
 import {
   CALL_TIMEOUT_MS,
   DEFAULT_BUCKETS,
@@ -41,6 +42,9 @@ import {
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   PROOF_MAX_AGE_MS,
+  TIME_JUMP_MS,
+  TIME_REFRESH_MS,
+  TIME_TIMEOUT_MS,
 } from "./settings.ts";
 import { sendWs } from "./socket.ts";
 
@@ -136,6 +140,18 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** The check that waits for its answer. An answer to any other check is ignored. */
   let checking: object | null = null;
   let ticker: unknown = null;
+
+  // The time of Home Assistant (contract 1.2, section 4): how far it is ahead of the tablet's clock.
+  let offset: number | null = null;
+  /** When it was measured on the monotonic clock, and how far that clock was from the tablet's. */
+  let measured = 0;
+  let measuredSkew = 0;
+  /** The request for the time waits for its answer. */
+  let askingTime = false;
+  /** The monotonic clock does not follow a change of the time of the device. Without one: the clock. */
+  const mono = (): number => clock.monotonic?.() ?? clock.now();
+  /** True when the clock of the tablet moved against the monotonic one since `from` (a `skew`). */
+  const jumped = (from: number): boolean => Math.abs(clock.now() - mono() - from) > TIME_JUMP_MS;
 
   const ledger = createIntentLedger();
   const listeners = new Set<Listener>();
@@ -285,7 +301,10 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** The two timers of the active check: the tick every PING_INTERVAL_MS, and each check's timeout. */
   function tick(): void {
     arm();
-    if (page.visible()) look();
+    if (page.visible()) {
+      look();
+      void askTime();
+    }
   }
 
   function arm(): void {
@@ -379,6 +398,48 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     }
   }
 
+  /**
+   * Asks Home Assistant for its time: `GET /api/` answers any signed-in user and its `Date` header
+   * says the second. Asked when it is not known or was measured an hour ago (or at once with
+   * `force`), one request at a time, never cached, with a time limit. The offset is the time of the
+   * header minus the middle of the request, both on the tablet's clock. An answer that is not a
+   * valid time, came while the tablet's clock jumped is not used.
+   */
+  async function askTime(force = false): Promise<void> {
+    const from = hass;
+    // A `fetchWithAuth` that is not a function throws below, and the catch leaves the time unknown.
+    if (disposed || askingTime || linked !== true || !from?.fetchWithAuth) return;
+    if (!force && offset !== null && mono() - measured < TIME_REFRESH_MS) return;
+    askingTime = true;
+    const controller = new AbortController();
+    const sentAt = clock.now();
+    const sentSkew = clock.now() - mono();
+    try {
+      const response = await waitFor(
+        from.fetchWithAuth("/api/", { cache: "no-store", signal: controller.signal }),
+        TIME_TIMEOUT_MS,
+        () => {
+          controller.abort();
+          return new HomeSourceError("no_answer", "no time");
+        },
+      );
+      const receivedAt = clock.now();
+      const header = response.ok ? parseDateHeader(response.headers.get("Date")) : null;
+      // The wait is limited, so only a clock that went back can make the request negative.
+      if (header !== null && receivedAt >= sentAt && !jumped(sentSkew)) {
+        offset = header - (sentAt + receivedAt) / 2;
+        measured = mono();
+        measuredSkew = clock.now() - measured;
+        // Cards draw their ages again: the time may just have become known.
+        changed();
+      }
+    } catch {
+      // no answer, or a hostile one: the time stays as it was
+    } finally {
+      askingTime = false;
+    }
+  }
+
   /** Checks the connection: the age first, then an active check. */
   function look(): void {
     judgeAge();
@@ -389,6 +450,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     if (disposed || !page.visible()) return;
     arm();
     look();
+    void askTime();
   };
   const stopWatching = page.onChange(onVisible);
   arm();
@@ -414,6 +476,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     update(next) {
       if (disposed) return;
       hass = next;
+      const wasLinked = linked;
       const before = signature();
       let moved: boolean;
       try {
@@ -425,6 +488,8 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         moved = true;
       }
       if (moved || signature() !== before) changed();
+      // After connecting and after every reconnect: the time of Home Assistant.
+      if (linked === true && wasLinked !== true) void askTime(true);
     },
 
     async call(request: ActionRequest): Promise<void> {
@@ -490,6 +555,16 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       return freshness;
     },
 
+    serverNow() {
+      if (offset !== null && jumped(measuredSkew)) {
+        // The time of the tablet changed: the offset is no longer true. Ask again.
+        offset = null;
+        changed();
+        void askTime();
+      }
+      return offset === null ? null : clock.now() + offset;
+    },
+
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal, start, end, shape } = request;
       if (signal?.aborted) throw new HomeSourceError("aborted", "the history request was aborted");
@@ -525,13 +600,15 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
           : new HomeSourceError("rejected", saidBy(error));
       }
       const rows = rowsOf(answer, entity.id);
+      // The future is judged by the clock of Home Assistant. Without it, the end that was asked for.
+      const now = source.serverNow() ?? end;
       if (shape === "spans") {
         return {
           shape,
           entityId: entity.id,
           start,
           end,
-          spans: spansOf(rows, start, end, clock.now()),
+          spans: spansOf(rows, start, end, now),
         };
       }
       const unit = cleanName(entity.state?.attributes.get("unit_of_measurement"));
@@ -541,7 +618,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         start,
         end,
         unit,
-        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), clock.now()),
+        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), now),
       };
     },
 

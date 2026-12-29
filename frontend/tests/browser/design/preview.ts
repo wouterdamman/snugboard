@@ -34,6 +34,7 @@ const source = {
   },
   connection: () => "connected" as const,
   freshness: () => "live" as const,
+  serverNow: () => Date.now(),
   history: () => Promise.reject(new Error("no history in the preview")),
 } satisfies HomeSource;
 

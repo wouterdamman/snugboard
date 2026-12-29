@@ -64,8 +64,11 @@ export class HistoryDialog extends LitElement {
   declare home: HomeSnapshot | undefined;
   declare source: HomeSource | undefined;
   declare language: string;
-  /** The clock of the source. Every period ends at the moment the pop-up opened. */
-  declare now: () => number;
+  /**
+   * The time of Home Assistant (`source.serverNow()`), or null while it is not known. Every period
+   * ends at the moment the pop-up opened.
+   */
+  declare now: () => number | null;
   declare private entityId: string;
   declare private period: PeriodId;
   declare private status: Status;
@@ -76,6 +79,8 @@ export class HistoryDialog extends LitElement {
 
   /** The moment the pop-up opened: the end of every period. */
   private openedAt = 0;
+  /** False when the time of Home Assistant was not known at that moment (the pop-up says so). */
+  private timeKnown = true;
   private trigger: HTMLElement | null = null;
   /** The card that holds the trigger, for a focus that has somewhere to go when the trigger left. */
   private anchor: Element | null = null;
@@ -87,7 +92,7 @@ export class HistoryDialog extends LitElement {
   constructor() {
     super();
     this.language = "en";
-    this.now = () => Date.now();
+    this.now = () => this.source?.serverNow() ?? null;
     this.entityId = "";
     this.period = "hours24";
     this.status = "loading";
@@ -110,7 +115,8 @@ export class HistoryDialog extends LitElement {
     const root = trigger?.getRootNode();
     this.anchor = root instanceof ShadowRoot ? root.host : null;
     const at = this.now();
-    this.openedAt = Number.isFinite(at) ? at : Date.now();
+    this.timeKnown = typeof at === "number" && Number.isFinite(at);
+    this.openedAt = this.timeKnown ? (at as number) : this.latestTime();
     this.period = "hours24";
     this.loaded = null;
     this.status = "loading";
@@ -134,6 +140,20 @@ export class HistoryDialog extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(".close")?.focus();
       this.load();
     });
+  }
+
+  /**
+   * The end of a period when the time of Home Assistant is not known: the later of the clock of the
+   * tablet and the newest time of a change that Home Assistant itself gave. A tablet whose clock is
+   * behind then still shows the newest changes, and one that is ahead is not made worse.
+   */
+  private latestTime(): number {
+    let latest = Date.now();
+    for (const entity of this.home?.entities.values() ?? []) {
+      const at = entity.state?.lastChanged;
+      if (typeof at === "number" && Number.isFinite(at) && at > latest) latest = at;
+    }
+    return latest;
   }
 
   private itemFor(entityId: string): Item | undefined {
@@ -408,9 +428,11 @@ export class HistoryDialog extends LitElement {
     const t = messagesFor(this.language).cards.history;
     if (loaded === null) return html`<p class="state">${t.noData}</p>`;
     const { start, end } = periodRange(this.openedAt, this.period);
-    return loaded.shape === "numeric"
-      ? this.renderNumbers(loaded, start, end)
-      : this.renderSpans(item, loaded, start, end);
+    const data =
+      loaded.shape === "numeric"
+        ? this.renderNumbers(loaded, start, end)
+        : this.renderSpans(item, loaded, start, end);
+    return this.timeKnown ? data : html`<p class="note" role="status">${t.timeUnknown}</p>${data}`;
   }
 
   private renderNumbers(

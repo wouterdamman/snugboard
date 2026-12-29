@@ -89,6 +89,16 @@ export interface FakeHass {
   pingAnswer: () => Promise<void>;
   /** What the next history message answers with, by default a series made from the entity id. */
   historyAnswer: ((message: WsMessage) => Promise<unknown>) | null;
+  /** Every request of `fetchWithAuth`: the path and what the source asked for. */
+  readonly fetches: { readonly path: string; readonly init: RequestInit | undefined }[];
+  /** How far the time of Home Assistant is ahead of the time of the test. */
+  serverSkew: number;
+  /** The `Date` header of the next answer, or null for none. By default the true time, as a whole second. */
+  dateHeader: () => string | null;
+  /** The answer to a request for the time. By default an answer at once, with the header above. */
+  fetchAnswer: (() => Promise<unknown>) | null;
+  /** The time of Home Assistant now, as the source should know it (a whole second less than the truth). */
+  serverTime(): number;
 }
 
 export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
@@ -196,6 +206,11 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     },
     pingAnswer: () => Promise.resolve(),
     historyAnswer: null,
+    fetches: [],
+    serverSkew: 0,
+    dateHeader: () => new Date(Math.floor(fake.serverTime() / 1000) * 1000).toUTCString(),
+    fetchAnswer: null,
+    serverTime: () => now() + fake.serverSkew,
   };
 
   function lost(): Promise<never> {
@@ -233,6 +248,16 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     return Promise.reject({ code: "unknown_command", message: "Unknown command." });
   };
 
+  const fetchWithAuth = (path: string, init?: RequestInit): Promise<unknown> => {
+    fake.fetches.push({ path, init });
+    if (fake.fetchAnswer !== null) return fake.fetchAnswer();
+    const header = fake.dateHeader();
+    return Promise.resolve({
+      ok: true,
+      headers: { get: (name: string) => (name === "Date" ? header : null) },
+    });
+  };
+
   const callService = (
     domain: string,
     service: string,
@@ -267,6 +292,7 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
       floors,
       callService,
       callWS,
+      fetchWithAuth,
     };
     for (const name of ["auth", "connection"]) {
       Object.defineProperty(hass, name, {

@@ -2,7 +2,7 @@
 // its determinism, the shared source contract on it, and its history. Invented data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import { createDemoSource } from "../../../demo/source.ts";
 import type { DemoHouse } from "../../../demo/types.ts";
@@ -401,6 +401,7 @@ defineHomeSourceContract("demo default house", () => {
       return Promise.resolve();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - NOW),
     targets: {
       routine: "light.living_room_ceiling",
       deliberate: "lock.front_door",
