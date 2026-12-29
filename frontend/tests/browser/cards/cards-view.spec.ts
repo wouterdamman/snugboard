@@ -86,6 +86,11 @@ for (const theme of ["black", "grey", "white", "pastel"]) {
     await page.goto(`${VIEW}&theme=${theme}`);
     await expect(page.locator("snugboard-card").first()).toBeVisible();
     await page.waitForTimeout(300);
+    // As high as the page: a control that is half under the floating navigation looks small to axe.
+    const size = page.viewportSize();
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (size) await page.setViewportSize({ width: size.width, height });
+    await page.waitForTimeout(300);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
       .analyze();

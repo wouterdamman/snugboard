@@ -53,7 +53,8 @@ export class LampCard extends ItemCard {
       }
       /* The colour temperature: its value, and behind it its slider. */
       .white {
-        flex: none;
+        flex: 0 1 auto;
+        max-width: calc(100% - var(--sb-space-2));
         margin-left: var(--sb-space-2);
         font-size: var(--sb-font-size-meta);
         font-weight: var(--sb-font-weight-strong);

@@ -142,7 +142,7 @@ export class SnugboardCard extends LitElement {
       }
       :host([form="row"]) .wait {
         min-height: var(--sb-height-row);
-        padding: var(--sb-space-3) var(--sb-space-5);
+        padding: var(--sb-space-3) var(--sb-space-4);
         background: none;
         border: 0;
       }

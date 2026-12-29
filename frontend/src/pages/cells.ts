@@ -76,7 +76,7 @@ export const cellStyles = css`
   }
   .list > * + *::before {
     content: "";
-    margin: 0 var(--sb-space-5);
+    margin: 0 var(--sb-space-4);
     border-top: var(--sb-line-hairline) solid var(--sb-line);
   }
   /*

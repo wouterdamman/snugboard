@@ -22,7 +22,7 @@ export const cardStyles = [
     .card {
       display: flex;
       flex-direction: column;
-      padding: var(--sb-space-2) var(--sb-space-5) var(--sb-space-4);
+      padding: var(--sb-space-2) var(--sb-space-4) var(--sb-space-4);
       background: var(--sb-surface-card);
       color: var(--sb-text-primary);
       border: var(--sb-line-hairline) solid var(--sb-line);
@@ -179,7 +179,7 @@ export const cardStyles = [
       flex-direction: column;
       justify-content: center;
       min-height: var(--sb-height-row);
-      padding: 0 var(--sb-space-5);
+      padding: 0 var(--sb-space-4);
       color: var(--sb-text-primary);
       font-size: var(--sb-font-size-body);
     }
@@ -217,6 +217,7 @@ export const cardStyles = [
     }
     .row .name {
       word-break: normal;
+      overflow-wrap: break-word;
     }
     .value-cell {
       flex: 0 1 auto;
@@ -283,6 +284,7 @@ export const cardStyles = [
       font-size: var(--sb-font-size-meta);
     }
     .meta > * {
+      min-width: 0;
       margin-right: var(--sb-space-3);
     }
     .sb-age {
