@@ -259,7 +259,8 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
         if (isUnsupportedActionDomain(action.entityId))
           throw new HomeSourceError("invalid", "group");
       } else if (broken === "group") {
-        if (dataProblem(action.data) !== null) throw new HomeSourceError("invalid", "data");
+        if (dataProblem(action.data, action.entityId, action.service) !== null)
+          throw new HomeSourceError("invalid", "data");
       } else if (broken === "values") {
         const allowed: readonly string[] = ALLOWED_DATA_KEYS;
         if (Object.keys(action.data ?? {}).some((key) => !allowed.includes(key)))

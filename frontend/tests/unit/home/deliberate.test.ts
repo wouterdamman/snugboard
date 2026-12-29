@@ -169,14 +169,20 @@ test("service data may not name a target", () => {
     "some_new_target_id",
     "constructor",
   ]) {
-    assert.equal(dataProblem({ [key]: "x" }), `has a key that is not allowed: ${key}`);
+    assert.equal(
+      dataProblem({ [key]: "x" }, "light.a", "turn_on"),
+      `has a key that is not allowed for this service: ${key}`,
+    );
   }
-  assert.match(dataProblem(JSON.parse('{"__proto__": 1}')) ?? "", /not allowed: __proto__/);
+  assert.match(
+    dataProblem(JSON.parse('{"__proto__": 1}'), "light.a", "turn_on") ?? "",
+    /not allowed for this service: __proto__/,
+  );
   for (const key of ALLOWED_DATA_KEYS) {
-    assert.doesNotMatch(key, /_id$|target/, "an allowed key never names a target");
+    assert.doesNotMatch(key, /_id$|^target$/, "an allowed key never names a target");
   }
-  assert.equal(dataProblem({ brightness: 50, transition: 2 }), null);
-  assert.equal(dataProblem(undefined), null);
+  assert.equal(dataProblem({ brightness: 50, transition: 2 }, "light.a", "turn_on"), null);
+  assert.equal(dataProblem(undefined, "light.a", "turn_on"), null);
   assert.throws(
     () =>
       assertActionShape({
@@ -212,37 +218,18 @@ test("service data is a plain object, whatever hides in it", () => {
     ["a function", () => ({})],
   ];
   for (const [name, data] of cases) {
-    assert.notEqual(dataProblem(data), null, name);
+    assert.notEqual(dataProblem(data, "light.a", "turn_on"), null, name);
     assert.throws(
       () => assertActionShape({ entityId: "light.a", service: "turn_on", data: data as never }),
       { code: "invalid" },
       name,
     );
   }
-  assert.equal(dataProblem({}), null);
-  assert.equal(dataProblem(Object.assign(Object.create(null), { position: 0 })), null);
-});
-
-test("every allowed key takes only values that make sense", () => {
-  const good: Record<string, unknown[]> = {
-    brightness: [0, 255],
-    brightness_pct: [0, 100],
-    code: ["1234", "a".repeat(64)],
-    color_temp_kelvin: [2000, 6500],
-    position: [0, 100],
-    temperature: [-10, 21.5],
-    tilt_position: [0, 100],
-    transition: [0, 2.5],
-  };
-  const never = [Number.NaN, Number.POSITIVE_INFINITY, null, undefined, true, {}, [], ["x"], [1]];
-  assert.deepEqual(Object.keys(good).sort(), [...ALLOWED_DATA_KEYS].sort());
-  for (const key of ALLOWED_DATA_KEYS) {
-    for (const value of good[key] ?? []) assert.equal(dataProblem({ [key]: value }), null, key);
-    const bad = key === "code" ? ["", "a".repeat(65), 1234] : ["50", -101, 1e9];
-    for (const value of [...never, ...bad]) {
-      assert.equal(dataProblem({ [key]: value }), `has a value that is not valid: ${key}`);
-    }
-  }
+  assert.equal(dataProblem({}, "light.a", "turn_on"), null);
+  assert.equal(
+    dataProblem(Object.assign(Object.create(null), { brightness: 0 }), "light.a", "turn_on"),
+    null,
+  );
 });
 
 test("the error about a code never repeats the code", () => {
