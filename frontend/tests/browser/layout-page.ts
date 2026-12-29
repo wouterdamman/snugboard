@@ -1,6 +1,7 @@
 // The entry of the layout test page: a small host that uses the frame, the grid and the screen
 // controller the way the panel will, with a navigation and a header, which the demo does not have yet.
-// The address says what is in it: ?nav=1&header=1&tiles=12&persist=1&narrow=1
+// The address says what is in it: ?nav=1&header=1&tiles=12&persist=1&narrow=1&span=0,2&box=300
+// (`span` lists the tiles that ask for two columns, `box` is the width of the grid in px).
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { baseStyles, focusStyles, themeStyles } from "../../src/design/styles.ts";
 import "../../src/layout/frame.ts";
@@ -79,6 +80,8 @@ class LayoutHost extends LitElement {
 
   protected override render(): TemplateResult {
     const tiles = Number(query.get("tiles") ?? 6);
+    const spans = (query.get("span") ?? "").split(",").map(Number);
+    const box = query.get("box") === null ? null : Number(query.get("box"));
     const screen = this.controller.screen;
     if (screen !== last) {
       last = screen;
@@ -96,8 +99,8 @@ class LayoutHost extends LitElement {
           : null
       }
       <h1>Layout test</h1>
-      <snugboard-grid role="list">
-        ${Array.from({ length: tiles }, (_, index) => html`<div role="listitem"><div class="tile"><button id=${`tile-${index}`} type="button">Tile ${index}</button></div></div>`)}
+      <snugboard-grid role="list" style=${box === null ? "" : `width:${box}px`}>
+        ${Array.from({ length: tiles }, (_, index) => html`<div role="listitem" data-span=${spans.includes(index) ? "2" : "1"}><div class="tile"><button id=${`tile-${index}`} type="button">Tile ${index}</button></div></div>`)}
       </snugboard-grid>
     </snugboard-frame>`;
   }
