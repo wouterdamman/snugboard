@@ -15,8 +15,10 @@ import {
 } from "../../data/features.ts";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
+import type { ActionRequest, HomeSource } from "../../home/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
+import { runAction } from "../base/action.ts";
 import { renderButton, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import "../base/slider.ts";
@@ -56,7 +58,7 @@ export class LampCard extends ItemCard {
         padding: var(--sb-space-1) 0;
       }
       .rows > li > .sb-name {
-        min-width: 4em;
+        min-width: var(--sb-height-row-large);
       }
       .member-state {
         flex: none;
@@ -275,10 +277,26 @@ export class LampCard extends ItemCard {
       this.home.freshness === "live";
     this.busy = true;
     this.say(null);
-    const result = await switchLights(ids, service, (action) => source.call(action), stillHere);
+    const result = await switchLights(
+      ids,
+      service,
+      (action) => this.send(source, action),
+      stillHere,
+    );
     if (this.itemId !== itemId) return;
     this.busy = false;
     this.say(this.groupSentence(result, silent));
+  }
+
+  /**
+   * One light of the group, through the shared `runAction` (the one place that calls the source).
+   * `switchLights` wants a call that rejects when it failed, so the outcome is turned back into the
+   * codes that it reads.
+   */
+  private async send(source: HomeSource, action: ActionRequest): Promise<void> {
+    const outcome = await runAction(source, action);
+    if (outcome === "failed") throw { code: "rejected" };
+    if (outcome === "unknown") throw { code: "no_answer" };
   }
 
   private groupSentence(result: LampResult, silent: number): string | null {
