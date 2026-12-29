@@ -53,16 +53,32 @@ export class LampCard extends ItemCard {
         font-weight: var(--sb-font-weight-strong);
         overflow-wrap: break-word;
       }
+      /* One shape for every row: the name and its state word in a column that takes what the
+         button leaves, the button beside them. A long name wraps in its column and is never cut. */
       .rows > li {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-column-gap: var(--sb-space-2);
+        align-items: center;
         padding: var(--sb-space-1) 0;
       }
       .rows > li > .sb-name {
-        min-width: var(--sb-height-row-large);
+        grid-column: 1;
+        grid-row: 1;
+        margin-right: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      .rows > li > .btn {
+        grid-column: 2;
+        grid-row: 1 / span 2;
       }
       .member-state {
-        flex: none;
-        margin-right: var(--sb-space-2);
+        grid-column: 1;
+        grid-row: 2;
+        min-width: 0;
+        overflow-wrap: break-word;
         color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-meta);
       }

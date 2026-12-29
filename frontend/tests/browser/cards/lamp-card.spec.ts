@@ -418,6 +418,69 @@ for (const language of ["en", "nl"]) {
   });
 }
 
+// The rows of the members are of one shape: the power button is always next to the name (never under
+// it), the name wraps in its own column and is never cut, whatever its length.
+const MIXED = {
+  ...GROUP,
+  name: "Downstairs",
+  attributes: { entity_id: ["light.a", "light.b", "light.c", "light.d"] },
+  others: [
+    { id: "light.a", state: "on", name: "Hob" },
+    { id: "light.b", state: "off", name: "Under the kitchen cabinet along the whole back wall" },
+    { id: "light.c", state: "on", name: "W".repeat(60) },
+    { id: "light.d", state: "off", name: "Lamp" },
+  ],
+} as const;
+
+async function rowShapes(card: Awaited<ReturnType<typeof openCard>>) {
+  return card.surface.locator(".rows > li").evaluateAll((rows) =>
+    rows.map((row) => {
+      const name = row.querySelector(".sb-name")?.getBoundingClientRect();
+      const button = row.querySelector(".btn")?.getBoundingClientRect();
+      const label = row.querySelector(".sb-name") as HTMLElement | null;
+      return {
+        beside: name !== undefined && button !== undefined && button.left >= name.right - 1,
+        aligned:
+          name !== undefined &&
+          button !== undefined &&
+          button.top < name.bottom - 1 &&
+          button.bottom > name.top + 1,
+        cut: label === null ? true : label.scrollWidth > label.clientWidth + 1,
+      };
+    }),
+  );
+}
+
+for (const language of ["en", "nl"]) {
+  test(`group: every row has its button next to the name, and no name is cut, in ${language}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const card = await openCard(page, baseURL, MIXED, { language });
+    for (const shape of await rowShapes(card)) {
+      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
+    }
+    await card.fitsNarrow();
+    for (const shape of await rowShapes(card)) {
+      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
+    }
+    await card.doubleText();
+    for (const shape of await rowShapes(card)) {
+      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
+    }
+  });
+}
+
+for (const theme of THEMES) {
+  test(`group: rows of one shape in the ${theme} theme`, async ({ page, baseURL }) => {
+    const card = await openCard(page, baseURL, MIXED, { theme });
+    for (const shape of await rowShapes(card)) {
+      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
+    }
+    await card.axe();
+  });
+}
+
 test("a group says Sending while its lights are on their way", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, GROUP);
   await card.answer("hang");
