@@ -17,6 +17,8 @@ const files = new Map([
   ["/snugboard-panel.js", ["custom_components/snugboard/frontend/snugboard-panel.js", JS, false]],
   ["/demo.html", ["frontend/demo/index.html", HTML, true]],
   ["/demo.js", ["dist/demo/demo.js", JS, true]],
+  // The picture of the one camera of the demo house: our own drawing, at the address a card asks.
+  ["/api/camera_proxy/camera.garden", ["frontend/demo/garden.svg", "image/svg+xml", true]],
 ]);
 
 // Strict policy (finding 17): nothing from outside, no inline script, no framing. Inline style
