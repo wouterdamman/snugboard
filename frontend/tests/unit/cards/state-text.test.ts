@@ -281,3 +281,10 @@ test("unavailable and unknown are not this module's business: the base says 'Not
   // The fallback card is silent for anything that does not report, so stateText is not called for it.
   assert.equal(say("valve.v", "unavailable"), "Unavailable");
 });
+
+test("a reported zero has no minus sign", () => {
+  assert.equal(formatReported("en", "-0"), "0");
+  assert.equal(formatReported("nl", "-0.0"), "0,0");
+  assert.equal(say("sensor.t", "-0", { unit_of_measurement: "%" }), "0 %");
+  assert.equal(formatReported("en", "-0.5"), "-0.5", "a real minus stays");
+});
