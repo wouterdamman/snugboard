@@ -9,11 +9,22 @@ export const LIMITS = {
   panelBytes: 36_700,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (53.0 kB). */
   productBytes: 55_600,
+  /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 101.6 kB that day; the base is not counted in the first load). */
+  cardFileBytes: 106_700,
+  /** The files that the history dialog fetches on its first tap (22.6 kB that day). */
+  historyFileBytes: 23_700,
+};
+
+/** The entries of the files that are fetched on demand, as esbuild names them in the metafile. */
+export const ON_DEMAND_ENTRIES = {
+  cards: "frontend/demo/cards-view.ts",
+  history: "frontend/src/cards/history/history-dialog.ts",
 };
 
 /** Files that only the cards need: words, icons and the cards themselves. Never in the first load. */
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
+  /^frontend\/src\/layout\/lazy-cell\.ts$/,
   /^frontend\/src\/i18n\/(?:index|en|nl|en-cards|nl-cards)\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
@@ -51,14 +62,66 @@ export function firstLoad(meta, entryName) {
   return { files: files.length, total, ...share, sources };
 }
 
-/** Problems as texts; an empty list means the sizes are fine. */
-export function sizeProblems(panelBytes, load) {
+/**
+ * The bytes that a view fetches on demand: its own file and everything that file imports directly,
+ * except what the first load has already fetched. The history dialog is counted after the cards. Sizes are the minified files, like the panel.
+ * @param {{ outputs: Record<string, { bytes: number, entryPoint?: string, imports: { path: string, kind: string }[] }> }} meta
+ * @param {string} entryName the file name of the entry of the first load, for example "demo.js"
+ * @returns {{ cards: number, history: number }}
+ */
+export function onDemandBytes(meta, entryName) {
+  const staticImports = (start) => {
+    const files = new Set();
+    const todo = [start];
+    while (todo.length > 0) {
+      const path = todo.pop();
+      if (files.has(path)) continue;
+      files.add(path);
+      for (const i of meta.outputs[path].imports)
+        if (i.kind === "import-statement") todo.push(i.path);
+    }
+    return files;
+  };
+  const entry = Object.keys(meta.outputs).find((path) => path.split("/").pop() === entryName);
+  if (entry === undefined) throw new Error(`on demand: no output is called ${entryName}`);
+  const first = staticImports(entry);
+  const filesOf = (entryPoint, already) => {
+    const start = Object.keys(meta.outputs).find((p) => meta.outputs[p].entryPoint === entryPoint);
+    if (start === undefined) throw new Error(`on demand: no output starts at ${entryPoint}`);
+    return [...staticImports(start)].filter((path) => !already.has(path));
+  };
+  const bytesOf = (paths) => paths.reduce((sum, path) => sum + meta.outputs[path].bytes, 0);
+  const cards = filesOf(ON_DEMAND_ENTRIES.cards, first);
+  // The history button is on a card, so the files of the cards are there when it is tapped.
+  const history = filesOf(ON_DEMAND_ENTRIES.history, new Set([...first, ...cards]));
+  return { cards: bytesOf(cards), history: bytesOf(history) };
+}
+
+/**
+ * Problems as texts; an empty list means the sizes are fine. `fetched` is `onDemandBytes` of the
+ * same build: without it only the first load and the panel are checked.
+ */
+export function sizeProblems(panelBytes, load, fetched) {
   const problems = [];
   const say = (what, size, limit) => {
     if (size > limit) problems.push(`${what} is ${size} bytes, the limit is ${limit}`);
   };
   say("the panel", panelBytes, LIMITS.panelBytes);
   say("our own code in the first load", load.product, LIMITS.productBytes);
+  if (fetched !== undefined) {
+    say(
+      "the files of the Cards view that are fetched on demand are",
+      fetched.cards,
+      LIMITS.cardFileBytes,
+    );
+    say(
+      "the files of the history dialog that are fetched on demand are",
+      fetched.history,
+      LIMITS.historyFileBytes,
+    );
+    if (fetched.cards === 0 || fetched.history === 0)
+      problems.push("a size is zero, nothing was measured");
+  }
   // A reading of nothing is a broken check, not a small page.
   if (panelBytes === 0 || load.product === 0) problems.push("a size is zero, nothing was measured");
   for (const source of load.sources) {
