@@ -6,7 +6,7 @@
 |---|---|
 | **Sponsor and final decision** | Wouter Damman |
 | **Audience of this document** | The product owner (PO) agent and every agent below it |
-| **Status** | Brainstorm finished on 28 December 2026. Nothing is built yet |
+| **Status** | Brainstorm finished on 28 December 2026. The foundation (phase 0) is built and under review. What is done and what is not is in [STATUS.md](STATUS.md) |
 | **Home** | New, empty repository on `wouterdamman`. Private first, public later |
 | **License** | AGPL-3.0 |
 | **First version** | 0.1.0 |

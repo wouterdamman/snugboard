@@ -34,8 +34,10 @@ helpers: Any = importlib.util.module_from_spec(_SPEC)
 sys.modules["snugboard_install_tests"] = helpers
 _SPEC.loader.exec_module(helpers)
 
-STATES = {"none", "fresh", "installed", "two", "ds-store", "edited"}
-PLACEHOLDERS = {"YOUR-CONFIG-FOLDER", "YOUR-PACKAGE.zip", "YOUR-CHECKSUM"}
+# "tools" installs something on the computer, so it is only compared with the versions of the
+# repository. "build" has its own test: it needs git, Node and pnpm.
+STATES = {"none", "fresh", "installed", "two", "ds-store", "edited", "tools", "build"}
+PLACEHOLDERS = {"YOUR-CONFIG-FOLDER", "YOUR-PACKAGE.zip", "YOUR-CHECKSUM", "YOUR-COMMIT"}
 DIRECTIVE = re.compile(r"^<!-- test: state=(\S+) -->$")
 
 
@@ -132,7 +134,10 @@ def run_block(block: Block, cfg: Path, pkg: Any, work: Path) -> subprocess.Compl
     )
 
 
-@pytest.mark.parametrize("block", BLOCKS, ids=[f"line-{b.line}" for b in BLOCKS])
+RUN_HERE = [b for b in BLOCKS if b.state not in ("tools", "build")]
+
+
+@pytest.mark.parametrize("block", RUN_HERE, ids=[f"line-{b.line}" for b in RUN_HERE])
 def test_every_command_in_the_guide_works_as_written(
     block: Block, tmp_path: Path, pkgs: dict[str, Any]
 ) -> None:
@@ -168,10 +173,91 @@ def test_the_ds_store_case_is_refused_with_the_message_the_guide_names(
 def test_the_commands_that_are_not_run_here_are_real() -> None:
     package = json.loads((REPO / "package.json").read_text())
     assert "package" in package["scripts"]
-    assert "`pnpm package`" in TEXT
     workflows = (REPO / ".github" / "workflows" / "checks.yml").read_text()
     assert "pnpm install --frozen-lockfile --ignore-scripts" in workflows
-    assert "`pnpm install --frozen-lockfile --ignore-scripts`" in TEXT
+    assert "\npnpm install --frozen-lockfile --ignore-scripts\npnpm package\n" in TEXT
+
+
+def test_the_guide_names_every_tool_with_the_version_of_the_repository() -> None:
+    package = json.loads((REPO / "package.json").read_text())
+    node = (REPO / ".node-version").read_text().strip()
+    pnpm = package["packageManager"].removeprefix("pnpm@").split("+")[0]
+    needs = TEXT[TEXT.index("## What you need") : TEXT.index("## 1. ")]
+    assert f"Node {node}, exactly" in needs
+    assert package["engines"]["node"] == node
+    assert "engine-strict=true" in (REPO / ".npmrc").read_text()
+    assert f"pnpm {pnpm}." in needs
+    assert [b.code for b in BLOCKS if b.state == "tools"] == [
+        f"npm install --global --ignore-scripts pnpm@{pnpm}"
+    ]
+    assert "- git." in needs
+
+
+def test_the_build_commands_work_as_written(tmp_path: Path) -> None:
+    """From an empty folder to a package that the install script accepts."""
+    if shutil.which("pnpm") is None or shutil.which("node") is None:
+        if os.environ.get("SNUGBOARD_GUIDE_BUILD"):
+            pytest.fail("this job must run the build commands, and pnpm or node is missing")
+        pytest.skip("pnpm is not installed; the job Containers / package runs this test")
+    (block,) = [b for b in BLOCKS if b.state == "build"]
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    # The address in the guide is used as written; git takes this checkout in its place.
+    env = {
+        **os.environ,
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": f"url.{REPO}.insteadOf",
+        "GIT_CONFIG_VALUE_0": "https://github.com/wouterdamman/snugboard.git",
+    }
+    code = block.code.replace("YOUR-COMMIT", head)
+    done = subprocess.run(
+        ["sh", "-e", "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, f"{done.stdout}\n{done.stderr}"
+    folder = tmp_path / "snugboard-package"
+    (zip_path,) = folder.glob("snugboard-*.zip")
+    assert zip_path.name in done.stdout.splitlines()
+    cfg = helpers.make_config(tmp_path / "home")
+    dry = subprocess.run(
+        [
+            sys.executable,
+            str(folder / "install-private.py"),
+            "install",
+            str(zip_path),
+            "--config",
+            str(cfg),
+            "--sha256",
+            helpers.sha(zip_path.read_bytes()),
+            "--dry-run",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert dry.returncode == 0, dry.stderr
+
+
+def test_the_checksum_is_made_for_every_commit_on_main() -> None:
+    """A commit that changes only documents gets a checksum too, on the page of the run."""
+    workflow = (REPO / ".github" / "workflows" / "containers.yml").read_text()
+    job = workflow[workflow.index("\n  package:") : workflow.index("\n  rehearsal:")]
+    steps = job.split("\n      - ")[1:]
+    last = next(i for i, step in enumerate(steps) if "GITHUB_STEP_SUMMARY" in step)
+    for step in steps[2 : last + 1]:
+        assert "steps.changed.outputs.run == 'true' || github.event_name == 'push'" in step, step
+    assert "### Package checksum" in steps[last]
+    assert '"Package checksum"' in TEXT
+    assert "the pull request" not in TEXT
+
+
+def test_the_guide_says_where_it_was_never_tried() -> None:
+    part = TEXT[TEXT.index("### Where can the script run?") : TEXT.index("## 1. ")]
+    for row in part.splitlines():
+        if row.startswith("| Home Assistant OS"):
+            assert "**No" in row
+    assert "does not work on Windows" in TEXT
+    assert "echo $?" in TEXT
 
 
 def test_the_checksum_lines_the_guide_points_at_exist_in_the_workflow() -> None:

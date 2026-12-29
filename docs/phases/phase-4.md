@@ -31,6 +31,8 @@ From the [threat model](../security/threat-model.md). Short extra points for the
 
 - The documentation site and the live demo take no address or token from the URL and make no outside request (T49).
 - Before going public: tag protection, a passkey on the owner account, a code owners rule on the safety-critical paths, and approval for workflow runs from forks (T38, T42, T44).
+- Before going public: switch on private vulnerability reporting on GitHub and check that `SECURITY.md` points to it (T42).
+- Before going public: the Apache 2.0 licence text travels with the icons, also in the bundle of the demo.
 
 ## Gate
 

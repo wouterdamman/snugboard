@@ -71,6 +71,10 @@ class Interrupted(Exception):
     """A signal (Ctrl-C, terminate) arrived. Handled like any other failure."""
 
 
+# The command whose work is done and durable, for the message after a Ctrl-C. Emptied by main.
+WORK_DONE = []
+
+
 def checkpoint(name):
     """A place where tests inject a failure or a crash. Does nothing."""
 
@@ -348,6 +352,13 @@ def load_package(data):
     listed = info["files"]
     content = dict((n, d) for n, d in files.items() if n != INFO_NAME)
     for name in sorted(content):
+        # Python makes these folders itself. Our check of an installed folder skips them, so a file
+        # in one would never be noticed. The build never packs them.
+        if "__pycache__" in name.split("/"):
+            raise Refused(
+                "%s holds %s, a cache file of Python. A real package never does. Do not use "
+                "this file." % (who, name)
+            )
         if name not in listed:
             raise Refused(
                 "%s holds %s, which %s does not list. Do not use this file."
@@ -796,6 +807,7 @@ class Target:
             self.undo_after_failure(op, err)
         # From here on the work is done and durable; a failure can only leave cleanup to do.
         self.keep = True
+        WORK_DONE.append(op)
         try:
             checkpoint("committed")
             self.finish(journal)
@@ -927,6 +939,18 @@ def pending_journal_message(target):
         return str(err)
     if journal is None:
         return None
+    if journal["committed"]:
+        left = [
+            os.path.relpath(target.paths[token], target.config)
+            for token in list(journal["cleanup"]) + ["staging"]
+            if lexists(target.paths[token])
+        ]
+        return (
+            "an earlier %s is done, but old files are left (%s). The next install, rollback or "
+            "remove deletes them. If it cannot, because another user made them, it says which "
+            "file, and it keeps ending with exit code 2 until you run it as that user (or with "
+            "sudo) or delete that file as that user." % (journal["op"], ", ".join(left) or "a journal")
+        )
     return (
         "an earlier %s was interrupted. The next install, rollback or remove puts everything "
         "back as it was; no extra step is needed." % journal["op"]
@@ -1245,6 +1269,7 @@ def main(argv=None):
         "status": cmd_status,
     }
     saved = {}
+    del WORK_DONE[:]
     try:
         if args.command != "status" and not args.dry_run:
             for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -1276,7 +1301,19 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 1
+    except KeyboardInterrupt:
+        # Only status and a dry run get here (see the signal handlers above). They write nothing.
+        print("%s: stopped. This command only looks, so nothing was changed." % NAME, file=sys.stderr)
+        return 1
     except Interrupted as err:
+        journal = os.path.join(os.path.abspath(args.config), "snugboard-install", "journal.json")
+        if not os.path.lexists(journal):
+            # Without a journal nothing is half done: it had not begun, or it had finished.
+            if WORK_DONE:
+                print("%s: %s, but the %s was already done." % (NAME, err, WORK_DONE[0]), file=sys.stderr)
+                return 0
+            print("%s: refused, nothing was changed: %s." % (NAME, err), file=sys.stderr)
+            return 1
         print(
             "%s: HALF DONE: %s. Run the same command again; it puts everything back or "
             "finishes." % (NAME, err),

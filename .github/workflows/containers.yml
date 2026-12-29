@@ -16,8 +16,10 @@ on:
 permissions:
   contents: read
 
+# Each commit on main has its own group: a waiting run is never dropped for a newer one, because its
+# summary holds the checksum of that commit.
 concurrency:
-  group: containers-${{ github.ref }}-${{ github.event_name }}
+  group: containers-${{ github.event_name == 'push' && github.sha || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -65,6 +67,8 @@ jobs:
           left=$(docker ps -a --filter name=snugboard- --format '{{.Names}} {{.Status}}')
           if [ -n "$left" ]; then echo "containers left:"; echo "$left"; exit 1; fi
 
+  # On main the package is always built, also when only a document changed: the install guide sends
+  # people to the summary of this run for the checksum of a commit.
   package:
     name: Containers / package
     if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -76,23 +80,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changed
-        run: scripts/ci-changed.sh --only '^(custom_components/|frontend/src/|LICENSE|hacs\.json|pyproject\.toml|uv\.lock|package\.json|pnpm-lock\.yaml|tests/container/|scripts/(build|package|package-lib|ci-changed)\.|\.github/workflows/containers\.yml)'
-      - if: steps.changed.outputs.run == 'true'
+        run: scripts/ci-changed.sh --only '^(custom_components/|frontend/src/|LICENSE|hacs\.json|\.node-version|docs/install-private\.md|tests/unit/test_install_guide\.py|pyproject\.toml|uv\.lock|package\.json|pnpm-lock\.yaml|tests/container/|scripts/(build|package|package-lib|ci-changed)\.|\.github/workflows/containers\.yml)'
+      - if: steps.changed.outputs.run == 'true' || github.event_name == 'push'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - if: steps.changed.outputs.run == 'true'
+      - if: steps.changed.outputs.run == 'true' || github.event_name == 'push'
         run: npm install --global --ignore-scripts pnpm@9.15.9
-      - if: steps.changed.outputs.run == 'true'
+      - if: steps.changed.outputs.run == 'true' || github.event_name == 'push'
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build the package here
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' || github.event_name == 'push'
         run: |
           node scripts/package.mjs
           cp dist/snugboard-*.zip "$RUNNER_TEMP/first.zip"
           node scripts/package.mjs --verify "$RUNNER_TEMP/first.zip"
       - name: Build it again from a clone in another directory (same commit, same bytes)
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' || github.event_name == 'push'
         run: |
           git clone -q "$PWD" "$RUNNER_TEMP/second"
           git -C "$RUNNER_TEMP/second" checkout -q "$(git rev-parse HEAD)"
@@ -104,10 +108,27 @@ jobs:
           echo "first : $first"
           echo "second: $second"
           [ "$first" = "$second" ] || { echo "the two builds differ"; exit 1; }
-      - name: Unzip into a clean config folder and run the container tests on it
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            {
+              echo "### Package checksum"
+              echo
+              echo "Commit: \`$(git -C "$RUNNER_TEMP/second" rev-parse HEAD)\`"
+              echo
+              echo "Checksum (sha256) of \`$(cd dist && ls snugboard-*.zip)\`: \`$first\`"
+              echo
+              echo "How to use it: docs/install-private.md, step 2."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: The build commands of the install guide work as written
         if: steps.changed.outputs.run == 'true'
         run: |
           python3 -m pip install --user uv==0.14.0
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen
+          SNUGBOARD_GUIDE_BUILD=1 uv run pytest tests/unit/test_install_guide.py -k build_commands -q
+      - name: Unzip into a clean config folder and run the container tests on it
+        if: steps.changed.outputs.run == 'true'
+        run: |
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p "$RUNNER_TEMP/unpacked/snugboard"
           unzip -q "$RUNNER_TEMP/first.zip" -d "$RUNNER_TEMP/unpacked/snugboard"

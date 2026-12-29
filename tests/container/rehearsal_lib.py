@@ -67,3 +67,26 @@ def log_problems(text: str, *, strict: bool) -> list[str]:
         if strict or (KNOWN_NOTICE not in line and " WARNING " not in line):
             found.append(line)
     return found
+
+
+def fully_started(config: dict[str, Any]) -> bool:
+    """True when Home Assistant says that its start is complete (/api/config, "state").
+
+    It answers HTTP and most commands much earlier. A stop before this point is not a clean stop:
+    Home Assistant listens to SIGTERM only after its start (core.py, async_run), so a container
+    restart then kills it, and everything it was still going to write is lost.
+    """
+    return config.get("state") == "RUNNING"
+
+
+def dashboards_saved(listed: list[dict[str, Any]], file: str | None) -> bool:
+    """True when .storage/lovelace_dashboards holds the same dashboards as the API lists.
+
+    Home Assistant writes that list 10 seconds after a change (helpers/collection.py, SAVE_DELAY).
+    """
+    if file is None:
+        return False
+    saved = json.loads(file)["data"]["items"]
+    return sorted(str(d.get("url_path")) for d in saved) == sorted(
+        str(d.get("url_path")) for d in listed
+    )

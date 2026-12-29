@@ -24,6 +24,17 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 
 **Done when:** a person reorders rooms without instructions, and a fresh AI agent completes the same change using only the repository's documentation.
 
+## Found by Fable in phase 0, to repair in 2.1
+
+Each one gets a test that fails before the repair.
+
+- **M5:** an open subscription to the settings goes silent after the integration is reloaded. The page keeps showing old settings until it is loaded again (`websocket_api.py`, `store.py`).
+- **L1:** a settings file that is valid JSON with the wrong shape stops the whole integration from starting (`store.py`).
+- **L2:** the personal layer of a deleted user stays in the settings file.
+- **L3:** an unknown key is repeated in the error message as it came in, line breaks included, so it can fake a line in the log (`validation.py`, `services.py`).
+- **L4:** the validate command has no limit on the size of what it checks.
+- **L5:** the subscription of a normal user fires when another user saves a personal layer. It shows that something was saved, not what.
+
 ## Security acceptance points
 
 From the [threat model](../security/threat-model.md). Short extra points for the gate:
