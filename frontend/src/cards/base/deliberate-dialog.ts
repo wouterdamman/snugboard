@@ -86,6 +86,8 @@ export class DeliberateDialog extends LitElement {
   declare private swapped: boolean;
   declare private session: Session | null;
   private armTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Takes the listeners of the release off the window. Set while a dialog is open. */
+  private stopReleases: (() => void) | undefined;
 
   constructor() {
     super();
@@ -266,10 +268,31 @@ export class DeliberateDialog extends LitElement {
     }
     this.renderRoot.querySelector<HTMLElement>(".cancel")?.focus();
     session.gate = createConfirmGate(monotonic());
+    this.listenForReleases(session.gate);
     clearTimeout(this.armTimer);
     this.armTimer = setTimeout(() => {
       this.armed = true;
     }, CONFIRM_DELAY_MS);
+  }
+
+  /**
+   * The gate must know when a press or a key is over wherever it ends: a press that started too
+   * early and slid off the control gets no click, and must not spoil the next one for ever. Trusted
+   * events only (the gate checks), and the listeners go when the dialog goes.
+   */
+  private listenForReleases(gate: ConfirmGate): void {
+    this.stopListening();
+    const onRelease = (event: Event) => gate.release(monotonic(), event.isTrusted);
+    const types = ["pointerup", "pointercancel", "keyup"];
+    for (const type of types) window.addEventListener(type, onRelease, true);
+    this.stopReleases = () => {
+      for (const type of types) window.removeEventListener(type, onRelease, true);
+    };
+  }
+
+  private stopListening(): void {
+    this.stopReleases?.();
+    this.stopReleases = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -290,6 +313,7 @@ export class DeliberateDialog extends LitElement {
   override disconnectedCallback(): void {
     if (this.session !== null && !this.session.confirmed) this.end("cancelled");
     clearTimeout(this.armTimer);
+    this.stopListening();
     super.disconnectedCallback();
   }
 
@@ -299,6 +323,7 @@ export class DeliberateDialog extends LitElement {
     if (session === null) return;
     this.session = null;
     clearTimeout(this.armTimer);
+    this.stopListening();
     this.armed = false;
     const dialog = this.dialogElement();
     this.closeNative(dialog);
@@ -410,6 +435,7 @@ export class DeliberateDialog extends LitElement {
   private confirm(session: Session): void {
     const source = this.source;
     session.confirmed = true;
+    this.stopListening();
     const { entityId, service: name, data } = session.request;
     const action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
     // The only confirmation in the product, made at the moment of the press, on the clock of the source.

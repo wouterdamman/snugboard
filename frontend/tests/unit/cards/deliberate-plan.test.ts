@@ -14,6 +14,7 @@ import {
   isStillValid,
   NEAR_TAP_PX,
   planDeliberate,
+  SPOIL_FORGET_MS,
 } from "../../../src/cards/base/deliberate-plan.ts";
 import type { HomeSnapshot } from "../../../src/home/types.ts";
 import { entity, snapshotOf } from "../data/support/snapshots.ts";
@@ -281,6 +282,73 @@ test("a press that a script made is ignored: it opens nothing and spoils nothing
   person.pointerDown(SHOWN + 10, false);
   person.keyDown(SHOWN + 10, "Enter", true, false);
   assert.equal(person.click(READY + 1, true), true);
+});
+
+// ---------------------------------------------------------------------------
+// A spoiled press ends when it is over (a switch or a screen reader clicks without a press)
+
+test("an early press that slid away spoils only until it is over: a later click without a press counts", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.pointerDown(SHOWN + 10, true); // too early, then the finger slides off the control
+  gate.release(SHOWN + 200, true); // pointerup somewhere else: no click on the control
+  assert.equal(gate.click(READY + 1_000, true), true, "the first click of a switch counts");
+  assert.equal(gate.click(READY + 1_001, true), false, "and only once");
+});
+
+test("a key held from before the dialog spoils only until the key is released", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.keyDown(SHOWN + 5, "Tab", true, true);
+  gate.release(READY + 100, true); // keyup
+  assert.equal(gate.click(READY + 100 + SPOIL_FORGET_MS, true), true);
+});
+
+test("the click that belongs to the early press never counts, also when it is held until after the delay", () => {
+  for (const wait of [0, 1, SPOIL_FORGET_MS - 1]) {
+    const gate = createConfirmGate(SHOWN);
+    gate.pointerDown(SHOWN + 10, true);
+    gate.release(READY + 400, true);
+    assert.equal(gate.click(READY + 400 + wait, true), false, `${wait} ms after the release`);
+  }
+  const key = createConfirmGate(SHOWN);
+  key.keyDown(SHOWN + 10, " ", false, true);
+  key.release(READY + 300, true); // a key is clicked when it is released
+  assert.equal(key.click(READY + 301, true), false);
+});
+
+test("the spoil is forgotten after SPOIL_FORGET_MS from the release, not from the press", () => {
+  const justBefore = createConfirmGate(SHOWN);
+  justBefore.pointerDown(SHOWN + 10, true);
+  justBefore.release(READY + 5_000, true);
+  assert.equal(justBefore.click(READY + 5_000 + SPOIL_FORGET_MS - 1, true), false);
+  const after = createConfirmGate(SHOWN);
+  after.pointerDown(SHOWN + 10, true);
+  after.release(READY + 5_000, true);
+  assert.equal(after.click(READY + 5_000 + SPOIL_FORGET_MS, true), true);
+});
+
+test("only the first release ends the spoil: another pointer that goes up later does not start it again", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.pointerDown(SHOWN + 10, true);
+  gate.release(SHOWN + 100, true);
+  gate.release(READY + 1_000, true); // the press that made the click of a switch's label, say
+  assert.equal(gate.click(READY + 1_001, true), true);
+});
+
+test("a release that a script made, or one without a spoiled press, changes nothing", () => {
+  const script = createConfirmGate(SHOWN);
+  script.pointerDown(SHOWN + 10, true);
+  script.release(READY, false);
+  assert.equal(script.click(READY + SPOIL_FORGET_MS * 3, true), false, "still spoiled");
+  const idle = createConfirmGate(SHOWN);
+  idle.release(READY, true);
+  idle.pointerDown(READY + 10, true);
+  assert.equal(idle.click(READY + 20, true), true, "a good press is not spoiled by a release");
+  // a new press after a release starts again
+  const again = createConfirmGate(SHOWN);
+  again.pointerDown(SHOWN + 10, true);
+  again.release(SHOWN + 50, true);
+  again.pointerDown(SHOWN + 60, true);
+  assert.equal(again.click(READY + 1, true), false, "the second press was early too");
 });
 
 // ---------------------------------------------------------------------------
