@@ -195,7 +195,7 @@ python3 install-private.py remove --config "YOUR-CONFIG-FOLDER" --dry-run
 python3 install-private.py remove --config "YOUR-CONFIG-FOLDER"
 ```
 
-This deletes `custom_components/snugboard` and `snugboard-install`, and nothing else. Restart Home Assistant. What stays, on purpose: the settings file `.storage/snugboard.settings`, and the "default dashboard" choice that a user may have set to Snugboard in their profile. If a wall tablet was set up to open Snugboard, it falls back to Home Assistant's own dashboard, which shows every entity without Snugboard's hiding and confirmations. Change the tablet user's default dashboard back before you remove, if that matters to you.
+This deletes `custom_components/snugboard` and `snugboard-install`, and nothing else. When `custom_components` is empty afterwards, the script says so and leaves it: you can delete it yourself. Restart Home Assistant. What stays, on purpose: the settings file `.storage/snugboard.settings`, and the "default dashboard" choice that a user may have set to Snugboard in their profile. If a wall tablet was set up to open Snugboard, it falls back to Home Assistant's own dashboard, which shows every entity without Snugboard's hiding and confirmations. Change the tablet user's default dashboard back before you remove, if that matters to you.
 
 ## When something goes wrong
 

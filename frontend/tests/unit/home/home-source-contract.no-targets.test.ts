@@ -24,6 +24,7 @@ const EXPECTED_SKIPPED = [
   "one confirmation is good for one call",
   "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
   "revisions only go up",
+  "service data is a plain object with valid values",
   "service data may not name targets, and the group domain has no actions",
   "span history: ordered, inside the period",
   "toggle is refused for a lock, a garage door and an alarm panel",

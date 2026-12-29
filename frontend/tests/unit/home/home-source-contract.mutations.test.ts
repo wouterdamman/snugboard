@@ -30,6 +30,7 @@ const defects: ReadonlyArray<readonly [Break, string]> = [
   ["queue", "calls and history are refused while the connection is down, never queued"],
   ["targets", "service data may not name targets, and the group domain has no actions"],
   ["group", "service data may not name targets, and the group domain has no actions"],
+  ["values", "service data is a plain object with valid values"],
   ["loading", "calls and history before the first data are refused and not queued"],
   ["deliberate", LOCK],
   ["lockonly", KINDS],

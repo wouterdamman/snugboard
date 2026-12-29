@@ -3,7 +3,7 @@ import { STATE_CUES, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { icon, iconStyles } from "../icons/icons.ts";
-import { type LampResult, switchLights } from "./lamps.ts";
+import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
@@ -55,8 +55,10 @@ export class RoomTile extends LitElement {
   declare busy: boolean;
   /** How the last tap on the lamp went. Null before the first tap and while one runs. */
   declare result: LampResult | null;
-  /** Rises when the tile gets another room, so an answer for the old room is dropped. */
+  /** Rises when the tile gets another room: the old room gets no more calls and its answers are dropped. */
   private lampRun = 0;
+  /** Ends the message about the last tap. */
+  private resultTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     super();
@@ -71,7 +73,22 @@ export class RoomTile extends LitElement {
     if (!changed.has("areaId")) return;
     this.lampRun += 1;
     this.busy = false;
-    this.result = null;
+    this.showResult(null);
+  }
+
+  override disconnectedCallback(): void {
+    this.showResult(null);
+    super.disconnectedCallback();
+  }
+
+  /** Shows how the last tap went, for a while. An old message must not look like news. */
+  private showResult(result: LampResult | null): void {
+    clearTimeout(this.resultTimer);
+    this.result = result;
+    if (result === null) return;
+    this.resultTimer = setTimeout(() => {
+      this.result = null;
+    }, LAMP_RESULT_MS);
   }
 
   static override styles = [
@@ -82,10 +99,18 @@ export class RoomTile extends LitElement {
     css`
       /* The tile is a container with sibling controls: .main covers it and opens the room, .lamp
          switches the lights. Never a button inside a button. */
+      :host {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      /* Both layers (.main and .top) lie in the one cell of this grid, so the tile grows with what is
+         in them and never cuts it off. */
       .tile {
         position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
         width: 100%;
-        height: var(--sb-height-tile-tablet);
+        min-height: var(--sb-height-tile-tablet);
         margin: 0;
         background: var(--sb-surface-card);
         color: var(--sb-text-primary);
@@ -93,14 +118,13 @@ export class RoomTile extends LitElement {
         border-radius: var(--sb-radius-card);
       }
       .main {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
+        grid-row: 1;
+        grid-column: 1;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(min-content, 1fr) auto;
+        width: 100%;
+        min-width: 0;
         margin: 0;
         padding: var(--sb-space-4) var(--sb-space-5);
         background: transparent;
@@ -108,6 +132,9 @@ export class RoomTile extends LitElement {
         border: 0;
         border-radius: inherit;
         font: inherit;
+        /* A button does not inherit these by itself, and both layers must wrap alike. */
+        letter-spacing: inherit;
+        word-spacing: inherit;
         text-align: start;
         cursor: pointer;
         -webkit-appearance: none;
@@ -115,46 +142,50 @@ export class RoomTile extends LitElement {
         appearance: none;
       }
       :host([compact]) .tile {
-        height: var(--sb-height-tile-phone);
+        min-height: var(--sb-height-tile-phone);
       }
       :host([compact]) .main {
         padding: var(--sb-space-3);
       }
       .temp {
+        flex: none;
+        margin-right: var(--sb-space-2);
+        white-space: nowrap;
+        font-size: var(--sb-font-size-number-small);
+        font-weight: var(--sb-font-weight-light);
+        letter-spacing: var(--sb-tracking-number);
+      }
+      /* The state word and the lamp sit in the top right corner, over the main control. The word is
+         about safety, so it is never cut: when it does not fit next to the temperature it goes to a
+         row of its own, and wraps there. Two rows with the same content and the same rules keep the
+         layers apart: .first in the main control holds the temperature and an invisible copy of the
+         pill, .top holds an invisible copy of the temperature and the pill. */
+      .first,
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        min-width: 0;
+      }
+      .first {
         grid-row: 1;
         grid-column: 1 / -1;
         align-self: start;
-        font-size: var(--sb-font-size-number-small);
-        font-weight: var(--sb-font-weight-light);
-        letter-spacing: var(--sb-tracking-number);
       }
-      /* The state word and the lamp sit in the top right corner, over the main control. The row spans
-         the padding box and starts with an invisible copy of the temperature, so the pill can only
-         use what is left of the row: a long word is cut with an ellipsis, whatever the font, and the
-         temperature is never covered. */
       .top {
-        position: absolute;
-        top: var(--sb-space-4);
-        right: var(--sb-space-5);
-        left: var(--sb-space-5);
-        display: flex;
-        align-items: flex-start;
-        justify-content: flex-end;
+        grid-row: 1;
+        grid-column: 1;
+        align-self: start;
+        position: relative;
+        margin: var(--sb-space-4) var(--sb-space-5);
         pointer-events: none;
       }
       :host([compact]) .top {
-        top: var(--sb-space-3);
-        right: var(--sb-space-3);
-        left: var(--sb-space-3);
+        margin: var(--sb-space-3);
       }
       .ghost {
-        flex: none;
         visibility: hidden;
-        margin-right: var(--sb-space-2);
-        font-size: var(--sb-font-size-number-small);
-        font-weight: var(--sb-font-weight-light);
-        letter-spacing: var(--sb-tracking-number);
-        white-space: nowrap;
       }
       .ghost-bar {
         flex: none;
@@ -174,6 +205,9 @@ export class RoomTile extends LitElement {
         border: 0;
         border-radius: var(--sb-radius-card);
         font: inherit;
+        /* A button does not inherit these by itself, and both layers must wrap alike. */
+        letter-spacing: inherit;
+        word-spacing: inherit;
         cursor: pointer;
         pointer-events: auto;
         -webkit-appearance: none;
@@ -186,7 +220,6 @@ export class RoomTile extends LitElement {
         align-items: flex-start;
         margin-bottom: calc(var(--sb-height-tap-min) * -1);
         max-width: 100%;
-        min-width: 0;
       }
       /* The lamp icon (attention, alarm, unavailable) sits in the bottom right corner, in the row of the
          name and the humidity. The meta keeps room for its glyph, so a wide font only cuts the name:
@@ -212,7 +245,8 @@ export class RoomTile extends LitElement {
       .lamp-icon .sb-icon {
         --sb-icon-size: var(--sb-icon-size-medium);
       }
-      .state-pill {
+      .state-pill,
+      .pill-space {
         display: inline-block;
         max-width: 100%;
         padding: var(--sb-space-1) var(--sb-space-2);
@@ -220,11 +254,15 @@ export class RoomTile extends LitElement {
         font-size: var(--sb-font-size-meta);
         font-weight: var(--sb-font-weight-strong);
         line-height: var(--sb-icon-size-small);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        text-align: start;
+        overflow-wrap: break-word;
+        word-break: break-word;
       }
-      .state-pill .sb-icon {
+      .pill-space {
+        visibility: hidden;
+      }
+      .state-pill .sb-icon,
+      .pill-space .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
         display: inline-block;
         vertical-align: middle;
@@ -259,9 +297,8 @@ export class RoomTile extends LitElement {
         vertical-align: middle;
       }
       .bar-temp {
-        grid-row: 1;
-        grid-column: 1;
-        align-self: start;
+        flex: none;
+        margin-right: var(--sb-space-2);
         width: var(--sb-space-7);
         height: var(--sb-font-size-number-small);
       }
@@ -295,14 +332,14 @@ export class RoomTile extends LitElement {
 
   /** The lamp is a pill (on, off), an icon next to the pill (attention, alarm, unavailable), or absent. */
   private lampMode(summary: RoomSummary): "pill" | "icon" | "none" {
-    if (switchableLights(summary).length === 0) return "none";
+    if (switchableLights(summary).length + summary.lightsUnavailable === 0) return "none";
     if (summary.state === "loading" || summary.state === "empty") return "none";
     return summary.state === "on" || summary.state === "off" ? "pill" : "icon";
   }
 
   private lampBlocked(summary: RoomSummary): boolean {
     return (
-      summary.state === "unavailable" ||
+      switchableLights(summary).length === 0 ||
       summary.connection !== "connected" ||
       // Connected again, but the new data has not arrived: never act on what the room was.
       summary.freshness !== "live"
@@ -319,27 +356,40 @@ export class RoomTile extends LitElement {
     this.lampRun += 1;
     const run = this.lampRun;
     this.busy = true;
-    this.result = null;
+    this.showResult(null);
     const result = await switchLights(
       switchable,
       service,
       (action) => source.call(action),
-      () => this.home?.connection === "connected" && this.home.freshness === "live",
+      () =>
+        run === this.lampRun &&
+        this.home?.connection === "connected" &&
+        this.home.freshness === "live",
     );
     if (run !== this.lampRun) return;
     this.busy = false;
-    this.result = result;
+    if (this.isConnected) this.showResult(result);
   }
 
-  /** What went wrong with the last tap: nothing, all lights, or some of them. */
-  private failure(short: boolean): string {
+  /**
+   * What to say about the last tap. The tile has room for one thing, the worst: failed, then no
+   * answer, then lights that got no call because they are unavailable. A screen reader hears all.
+   */
+  private outcome(summary: RoomSummary, short: boolean): string {
     const t = stringsFor(this.language);
     const result = this.result;
-    if (result === null || result.failed === 0) return "";
-    if (result.failed === result.total) return t.failed;
-    return short
-      ? t.failedSome(result.failed, result.total)
-      : t.failedSomeLong(result.failed, result.total);
+    if (result === null) return "";
+    const { failed, unknown, total } = result;
+    const parts: string[] = [];
+    if (failed > 0 && failed === total) parts.push(t.failed);
+    else if (failed > 0) parts.push((short ? t.failedSome : t.failedSomeLong)(failed, total));
+    if (unknown > 0) parts.push(short ? t.noAnswer : t.noAnswerLong(unknown, total));
+    if (summary.lightsUnavailable > 0) {
+      parts.push(
+        (short ? t.lightsUnavailable : t.lightsUnavailableLong)(summary.lightsUnavailable),
+      );
+    }
+    return short ? (parts[0] ?? "") : parts.join(". ");
   }
 
   private temperature(summary: RoomSummary): string {
@@ -359,8 +409,8 @@ export class RoomTile extends LitElement {
     }
     if (summary.freshness === "stale") return html`<span class="meta">${t.stale}</span>`;
     if (this.busy) return html`<span class="meta">${t.switching}</span>`;
-    const failure = this.failure(true);
-    if (failure !== "") return html`<span class="meta">${failure}</span>`;
+    const outcome = this.outcome(summary, true);
+    if (outcome !== "") return html`<span class="meta">${outcome}</span>`;
     if (summary.humidity === null) return nothing;
     return html`<span class="sr-only">${t.humidity}</span>
       <span class="meta">${Math.round(summary.humidity)}%</span>`;
@@ -375,13 +425,22 @@ export class RoomTile extends LitElement {
     const blockedOpen = this.cannotOpen(summary);
     const lamp = this.lampMode(summary);
     const lit = summary.lightsOn > 0;
-    const lampLabel = lit ? t.lightsOff(room) : t.lightsOn(room);
+    const lampLabel =
+      switchableLights(summary).length === 0
+        ? t.noLights(room)
+        : [
+            lit ? t.lightsOff(room) : t.lightsOn(room),
+            ...(summary.lightsUnavailable > 0
+              ? [t.lightsUnavailableLong(summary.lightsUnavailable)]
+              : []),
+          ].join(", ");
     const lampOff = this.busy || this.lampBlocked(summary);
     // With the lamp icon in the corner the meta always exists, so that it keeps room for the glyph.
     const meta = this.meta(summary);
     const metaOrSpace =
       meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
-    const pill = html`<span class="state-pill" title=${word}>${cue.icon ? icon(cue.icon) : nothing}${word}</span>`;
+    const pillContent = html`${cue.icon ? icon(cue.icon) : nothing}${word}`;
+    const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
     return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${summary.state}>
       <button
         class="main"
@@ -394,14 +453,15 @@ export class RoomTile extends LitElement {
              word, the temperature, then humidity or status. The grid places them. -->
         ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : html`<span class="name" dir="auto">${room}</span>`}
         <span class="sr-only">${word}</span>
-        ${
-          cue.skeleton
-            ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
-            : summary.temperature === null
-              ? html`<span class="sr-only">${t.noTemperature}</span>
-                  <span class="temp" aria-hidden="true">${this.temperature(summary)}</span>`
-              : html`<span class="temp">${this.temperature(summary)}</span>`
-        }
+        ${!cue.skeleton && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
+        <span class="first">
+          ${
+            cue.skeleton
+              ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
+              : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
+          }
+          <span class="pill-space" aria-hidden="true">${pillContent}</span>
+        </span>
         ${metaOrSpace}
       </button>
       <!-- Siblings of the main control, so focus goes tile, then lamp. -->
@@ -409,7 +469,7 @@ export class RoomTile extends LitElement {
         ${
           cue.skeleton
             ? html`<span class="ghost-bar" aria-hidden="true"></span>`
-            : html`<span class="ghost" aria-hidden="true">${this.temperature(summary)}</span>`
+            : html`<span class="temp ghost" aria-hidden="true">${this.temperature(summary)}</span>`
         }
         ${
           lamp === "pill"
@@ -438,7 +498,7 @@ export class RoomTile extends LitElement {
             </span>`
           : nothing
       }
-      <span class="sr-only" role="status">${this.busy ? t.switching : this.failure(false)}</span>
+      <span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>
     </div>`;
   }
 }

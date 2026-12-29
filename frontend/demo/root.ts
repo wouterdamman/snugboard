@@ -201,7 +201,10 @@ export class DemoRoot extends LitElement {
         margin: 0;
         padding: 0;
       }
+      /* A grid, so that the tiles of one row stay equally high when one of them grows. */
       li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
         min-width: 0;
       }
     `,

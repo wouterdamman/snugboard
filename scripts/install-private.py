@@ -587,8 +587,9 @@ class Target:
         if not lexists(self.inst):
             if not create:
                 return False
-            make_dir(self.inst)
+            # The flag first: a signal between the two lines must not leave an empty folder behind.
             self.created_inst = True
+            make_dir(self.inst)
             self.chown(self.inst)
             fsync_path(self.config)
         flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
@@ -913,8 +914,8 @@ def stage_package(target, package):
 
 def ensure_cc(target):
     if not lexists(target.cc):
-        make_dir(target.cc)
         target.created_cc = True
+        make_dir(target.cc)
         target.chown(target.cc)
         fsync_path(target.config)
 
@@ -1160,6 +1161,9 @@ def cmd_remove(args):
         target.release()
     say("removed custom_components/snugboard and snugboard-install. Restart Home Assistant. "
         "Nothing else was touched.")
+    if is_real_dir(target.cc) and not os.listdir(target.cc):
+        say("custom_components is empty now. It was left there, because the script cannot know who "
+            "made it. You can delete it.")
     return 0
 
 
@@ -1310,7 +1314,11 @@ def main(argv=None):
         if not os.path.lexists(journal):
             # Without a journal nothing is half done: it had not begun, or it had finished.
             if WORK_DONE:
-                print("%s: %s, but the %s was already done." % (NAME, err, WORK_DONE[0]), file=sys.stderr)
+                print(
+                    "%s: %s, but the %s was already done. Restart Home Assistant to use the "
+                    "result; the command status shows what is installed." % (NAME, err, WORK_DONE[0]),
+                    file=sys.stderr,
+                )
                 return 0
             print("%s: refused, nothing was changed: %s." % (NAME, err), file=sys.stderr)
             return 1

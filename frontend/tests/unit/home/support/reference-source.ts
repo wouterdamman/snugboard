@@ -3,11 +3,12 @@
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
 
 import {
+  ALLOWED_DATA_KEYS,
   assertActionShape,
   assertDeliberate,
   createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
-  forbiddenDataKey,
+  dataProblem,
   isUnsupportedActionDomain,
   requiresDeliberateAction,
 } from "../../../../src/home/deliberate.ts";
@@ -34,6 +35,7 @@ export type Break =
   | "queue"
   | "targets"
   | "group"
+  | "values" // checks the names of the keys and nothing else
   | "loading"
   // Sources that check the confirmation themselves and forget one property:
   | "lockonly" // guards only locks and ignores the shared rule
@@ -257,7 +259,13 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
         if (isUnsupportedActionDomain(action.entityId))
           throw new HomeSourceError("invalid", "group");
       } else if (broken === "group") {
-        if (forbiddenDataKey(action.data) !== null) throw new HomeSourceError("invalid", "key");
+        if (dataProblem(action.data) !== null) throw new HomeSourceError("invalid", "data");
+      } else if (broken === "values") {
+        const allowed: readonly string[] = ALLOWED_DATA_KEYS;
+        if (Object.keys(action.data ?? {}).some((key) => !allowed.includes(key)))
+          throw new HomeSourceError("invalid", "key");
+        if (isUnsupportedActionDomain(action.entityId))
+          throw new HomeSourceError("invalid", "group");
       } else assertActionShape(action);
       if (
         (connection !== "connected" || (freshness === "loading" && broken !== "loading")) &&

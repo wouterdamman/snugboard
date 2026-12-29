@@ -1,6 +1,8 @@
 # Phase 1: Engine
 
-Status: Not started. Blocked by the gate of phase 0.
+Status: started on 2026-12-29, after the product owner passed the gate of phase 0 provisionally ([0012](../decisions/0012-night-run-without-waiting.md)). Wouter still judges that gate himself.
+
+Wave A (now): 1.1, 1.2, 1.8 and then 1.3. The other sub-phases wait for the product owner.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 

@@ -457,6 +457,30 @@ export function defineHomeSourceContract(
     }
   });
 
+  tt("service data is a plain object with valid values", async (h) => {
+    const c = collect(h.source);
+    await h.settle();
+    const before = c.last();
+    const hidden = Object.defineProperty({}, "area_id", { value: "garage" });
+    const bad: [string, unknown][] = [
+      ["a Map with a target", new Map([["area_id", "garage"]])],
+      ["a target in the prototype", Object.create({ area_id: "garage" })],
+      ["a target that is not enumerable", hidden],
+      ["null", null],
+      ["an empty list", []],
+      ["not a number", { brightness: Number.NaN }],
+      ["a list as value", { brightness: ["garage"] }],
+      ["a number as text", { brightness: "50" }],
+    ];
+    for (const [name, data] of bad) {
+      const request = { entityId: h.targets.routine, service: "toggle", data: data as never };
+      assert.equal(code(await rejection(h.source.call(request))), "invalid", name);
+    }
+    await h.settle();
+    for (const [id, entity] of before.entities)
+      assert.equal(c.last().entities.get(id), entity, `${id} unchanged`);
+  });
+
   tt("service data may not name targets, and the group domain has no actions", async (h) => {
     const c = collect(h.source);
     await h.settle();

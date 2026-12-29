@@ -15,7 +15,7 @@ Snugboard is in early development and does not accept outside contributions yet.
   - review threads must be resolved before a merge;
   - no approving review is required, because all agents work under one account.
 
-  Eight checks are required, and only GitHub Actions can report them: `Checks / frontend`, `Checks / python`, `Checks / private-data-check`, `Browser / chromium`, `Containers / current`, `Containers / package`, `Scans / secrets` and `Scans / supply chain`. `Marketplace` and `Beta` are not required: they do not run on every pull request. A second ruleset, "Protect version tags", blocks moving and deleting `v*` tags. They always report. When a pull request has nothing for a check to do, it skips its steps and ends green. A branch from before 2026-12-28 needs a rebase before its checks report.
+  Nine checks are required, and only GitHub Actions can report them: `Checks / frontend`, `Checks / python`, `Checks / private-data-check`, `Browser / chromium`, `Containers / current`, `Containers / package`, `Containers / rehearsal`, `Scans / secrets` and `Scans / supply chain`. `Marketplace` and `Beta` are not required: they do not run on every pull request. A second ruleset, "Protect version tags", blocks moving and deleting `v*` tags. They always report. When a pull request has nothing for a check to do, it skips its steps and ends green. A branch from before 2026-12-28 needs a rebase before its checks report.
 
   Do not rename a job in `.github/workflows/`: a required check with the old name would never report, and nobody could merge. Agree on it with the product owner first, because the ruleset has to change at the same moment.
 

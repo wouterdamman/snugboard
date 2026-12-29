@@ -148,3 +148,29 @@ test("a value outside the limits gives no value, and the limits themselves are f
   assert.equal(measured("20", "-5").humidity, null);
   assert.equal(measured("20", "100.1").humidity, null);
 });
+
+test("a light that is unavailable gets no call and is counted", () => {
+  // The living room has a lamp and a light group.
+  const whole = summariseRoom(snapshotOf(), "living-room");
+  assert.equal(whole.lightsUnavailable, 0);
+  assert.ok(whole.lightIds.length > 1);
+  const [first] = whole.lightIds as [string];
+  const summary = summariseRoom(snapshotOf({ states: { [first]: "unavailable" } }), "living-room");
+  assert.equal(summary.lightsUnavailable, 1);
+  assert.ok(!switchableLights(summary).includes(first));
+  assert.equal(switchableLights(summary).length, whole.lightIds.length - 1);
+  // "unknown" only means that the state was never reported: such a light still takes a call.
+  const unknown = summariseRoom(snapshotOf({ states: { [first]: "unknown" } }), "living-room");
+  assert.equal(unknown.lightsUnavailable, 0);
+  assert.ok(switchableLights(unknown).includes(first));
+});
+
+test("a room whose lights are all silent is not Off", () => {
+  for (const value of ["unavailable", "unknown"]) {
+    const summary = summariseRoom(
+      snapshotOf({ states: { "light.kitchen_counter": value } }),
+      "kitchen",
+    );
+    assert.equal(summary.state, "unavailable", value);
+  }
+});
