@@ -236,6 +236,8 @@ export interface CardMessages {
   readonly detector: { readonly detected: string; readonly clear: string };
   readonly fallback: {
     readonly state: string;
+    /** The word for a sensor that is no kind of ours (a measurement), in place of "Device". */
+    readonly measurement: string;
     /** A button, a scene: the state is when it was last used. */
     readonly lastUsed: (when: string) => string;
     readonly lastEvent: (when: string) => string;

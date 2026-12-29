@@ -29,6 +29,22 @@ test("the fallback gets the icon and our word of the kind, and the state as it i
   }
 });
 
+test("a measurement of kind other says Measurement, other things of that kind keep Device", () => {
+  const sensor = entity("sensor.thing", "12.5", { unit_of_measurement: "zz" });
+  assert.equal(faceOf(FallbackCard, sensor).word, "Measurement");
+  assert.equal(faceOf(FallbackCard, sensor, { language: "nl" }).word, "Meting");
+  assert.equal(faceOf(FallbackCard, entity("sensor.note", "text")).word, "Measurement");
+  assert.equal(faceOf(FallbackCard, entity("input_text.note", "x")).word, "Device");
+  assert.equal(faceOf(FallbackCard, entity("binary_sensor.thing", "on")).word, "Device");
+  assert.equal(
+    faceOf(
+      FallbackCard,
+      entity("sensor.t", "20", { device_class: "temperature", unit_of_measurement: "\u00b0C" }),
+    ).word,
+    "Temperature sensor",
+  );
+});
+
 test("every kind that the table could give it has an icon and a word in both languages", () => {
   for (const kind of Object.keys(KIND_ICONS) as (keyof typeof KIND_ICONS)[]) {
     assert.ok(KIND_ICONS[kind], kind);

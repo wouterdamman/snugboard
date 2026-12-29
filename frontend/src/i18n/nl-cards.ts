@@ -175,6 +175,7 @@ export const nlCards: CardMessages = {
   detector: { detected: "Gemeld", clear: "Niets gemeld" },
   fallback: {
     state: "Status",
+    measurement: "Meting",
     lastUsed: (when) => `Laatst gebruikt ${when}`,
     lastEvent: (when) => `Laatste gebeurtenis ${when}`,
   },

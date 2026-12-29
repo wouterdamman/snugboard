@@ -174,6 +174,7 @@ export const enCards: CardMessages = {
   detector: { detected: "Detected", clear: "Clear" },
   fallback: {
     state: "State",
+    measurement: "Measurement",
     lastUsed: (when) => `Last used ${when}`,
     lastEvent: (when) => `Last event ${when}`,
   },

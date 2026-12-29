@@ -5,6 +5,8 @@
 // read by `base/state-text.ts`. A device that
 // is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report),
 // except a button, scene and the like that was not used yet: "Not used yet".
+// is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report).
+import { domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
@@ -42,9 +44,15 @@ export class FallbackCard extends ItemCard {
 
   protected override face(item: Item): Face {
     const state = stateText(item, this.language);
+    const t = messagesFor(this.language);
+    // A sensor of no kind of ours is a measurement; the other things of kind "other" are a device.
+    const word =
+      item.kind === "other" && domainKey(item.entity) === "sensor"
+        ? t.cards.fallback.measurement
+        : t.kind[item.kind];
     return {
       icon: KIND_ICONS[item.kind],
-      word: messagesFor(this.language).kind[item.kind],
+      word,
       tone: "idle",
       detail: state,
       // On old data the state is the last known one, not our word for the kind.
