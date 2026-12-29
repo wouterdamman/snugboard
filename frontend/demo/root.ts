@@ -4,7 +4,7 @@
 // in through Lit text bindings only, never as markup.
 import { css, html, LitElement, type TemplateResult } from "lit";
 import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
-import { renderNotice } from "../src/cards/base/notice.ts";
+import { noticeStyles, renderNotice } from "../src/cards/base/notice.ts";
 import type { HistoryDialog } from "../src/cards/history/history-dialog.ts";
 import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../src/cards/history-event.ts";
 import { loadFailureStyles, renderLoadFailure } from "../src/cards/load-failure.ts";
@@ -25,6 +25,21 @@ import {
 } from "./params.ts";
 import { type DemoStrings, demoStrings } from "./strings.ts";
 import type { DemoParams } from "./types.ts";
+
+/**
+ * The build lists the files that the cards import, separated by commas (`scripts/build.mjs` fills this in). A browser only
+ * finds a file when the file that imports it has arrived, so on a slow line the cards would take one
+ * round trip per level. Asking for all of them at once takes one round trip.
+ */
+declare const __SB_CARD_FILES__: string | undefined;
+function preloadCardFiles(): void {
+  if (typeof __SB_CARD_FILES__ === "undefined" || __SB_CARD_FILES__ === "") return;
+  for (const name of __SB_CARD_FILES__.split(",")) {
+    // Importing a file only fetches and reads it; the cards import it the same way afterwards.
+    // The name comes from our own build, never from the house.
+    void import(new URL(name, import.meta.url).href).catch(() => undefined);
+  }
+}
 
 /** Rooms shown as loading bars while the first data has not arrived. */
 const PLACEHOLDER_TILES = 6;
@@ -85,6 +100,7 @@ export class DemoRoot extends LitElement {
     dialog: { state: true },
     cardCode: { state: true },
     failedHistory: { state: true },
+    waitingForHistory: { state: true },
   };
 
   declare theme: string;
@@ -99,6 +115,9 @@ export class DemoRoot extends LitElement {
   declare cardCode: "idle" | "loading" | "ready" | "failed";
   /** The history event whose dialog file did not arrive, kept for "Try again". */
   declare failedHistory: { detail: HistoryDetail; from: HTMLElement | null } | null;
+  /** The file of the history dialog is on its way after a tap: the page says so at once. */
+  declare waitingForHistory: boolean;
+  private historyFileHere = false;
 
   /** Where the page goes when a choice changes. `mountDemo` sets it. */
   navigate: (search: string) => void = () => undefined;
@@ -135,6 +154,7 @@ export class DemoRoot extends LitElement {
     this.dialog = null;
     this.cardCode = "idle";
     this.failedHistory = null;
+    this.waitingForHistory = false;
     this.addEventListener(HISTORY_EVENT, (event) => {
       const detail = historyDetail(event);
       if (detail !== null) void this.openHistory(detail, deepActiveElement());
@@ -148,6 +168,7 @@ export class DemoRoot extends LitElement {
   /** Fetches the code of the cards. Called again by "Try again". */
   private loadCards(): void {
     this.cardCode = "loading";
+    preloadCardFiles();
     import("./cards-view.ts").then(
       () => {
         this.cardCode = "ready";
@@ -160,12 +181,18 @@ export class DemoRoot extends LitElement {
 
   /** The history dialog is a file of its own, fetched at the first history event. */
   private async openHistory(detail: HistoryDetail, from: HTMLElement | null): Promise<void> {
+    // The first tap fetches the file of the dialog. On a slow line that takes seconds, and a tap
+    // that shows nothing looks broken, so the page shows a busy state in the next frame.
+    if (!this.historyFileHere) this.waitingForHistory = true;
+    this.failedHistory = null;
     try {
       await import("../src/cards/history/history-dialog.ts");
-      this.failedHistory = null;
+      this.historyFileHere = true;
     } catch {
       this.failedHistory = { detail, from };
       return;
+    } finally {
+      this.waitingForHistory = false;
     }
     this.shadowRoot
       ?.querySelector<HistoryDialog>("snugboard-history-dialog")
@@ -183,7 +210,19 @@ export class DemoRoot extends LitElement {
     baseStyles,
     focusStyles,
     loadFailureStyles,
+    noticeStyles,
     css`
+      .history-wait {
+        position: fixed;
+        left: var(--sb-space-4);
+        right: var(--sb-space-4);
+        bottom: var(--sb-space-4);
+        z-index: 1;
+        padding: var(--sb-space-3) var(--sb-space-4);
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+      }
       :host {
         background: var(--sb-surface-page);
         color: var(--sb-text-primary);
@@ -431,6 +470,11 @@ export class DemoRoot extends LitElement {
         </div>
         ${page}
         ${this.failedHistory === null ? "" : this.historyFailure()}
+        ${
+          this.waitingForHistory
+            ? html`<div class="history-wait" role="status">${renderNotice("loading", language)}</div>`
+            : ""
+        }
       </snugboard-frame>
       <snugboard-deliberate-dialog
         .home=${this.home}

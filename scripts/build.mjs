@@ -2,7 +2,7 @@
 // Same command locally and in CI: pnpm build. No timestamps, so the same commit
 // gives the same bytes.
 
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -36,6 +36,7 @@ await build({
 // and never into custom_components/. The entry is generated here so that no file in the
 // repository exists only to call mountDemo.
 const demoOut = `${root}dist/demo`;
+const PLACEHOLDER = "@@card-files@@";
 await rm(demoOut, { recursive: true, force: true });
 const demo = await build({
   stdin: {
@@ -65,6 +66,37 @@ const demo = await build({
   legalComments: "none",
   metafile: true,
   logLevel: "info",
+  // A word that is replaced below by the files of the cards. A file name has a hash of its content
+  // in it, so this cannot be a plain constant: the hash would change by it.
+  define: { __SB_CARD_FILES__: JSON.stringify(PLACEHOLDER) },
 });
+// Which files the cards need besides the ones that the entry imports itself (the cards are the
+// biggest and deepest of the files fetched on demand). The entry gets that list in the place of the
+// word above, so that the page asks for all of them at once (preloadCardFiles in
+// frontend/demo/root.ts). Only the entry changes, and it has no hash in its name.
+const outputs = demo.metafile.outputs;
+const staticImports = (path, seen = new Set()) => {
+  if (seen.has(path)) return seen;
+  seen.add(path);
+  for (const i of outputs[path].imports)
+    if (i.kind === "import-statement") staticImports(i.path, seen);
+  return seen;
+};
+const entryOutput = Object.keys(outputs).find((path) => path.endsWith("/demo.js"));
+const cardsOutput = Object.keys(outputs).find(
+  (path) => outputs[path].entryPoint === "frontend/demo/cards-view.ts",
+);
+const already = staticImports(entryOutput);
+const cardFiles = cardsOutput
+  ? [...staticImports(cardsOutput)]
+      .filter((path) => !already.has(path))
+      .map((p) => p.split("/").pop())
+  : [];
+const entryFile = `${demoOut}/demo.js`;
+const entryText = await readFile(entryFile, "utf8");
+if (!entryText.includes(PLACEHOLDER))
+  throw new Error("build: the entry of the demo lost its list of card files");
+await writeFile(entryFile, entryText.replace(PLACEHOLDER, cardFiles.join(",")));
+
 // What is in which file, for the size check (check-bundle.mjs). Next to the demo, never served.
 await writeFile(`${root}dist/demo-meta.json`, JSON.stringify(demo.metafile));
