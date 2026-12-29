@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Fake panel page for the driver self-test</title>
+  </head>
+  <body>
+    <snugboard-panel></snugboard-panel>
+    <script>
+      // Not part of the bundle: an inline script, so a request from here is not "ours".
+      // It reports what Home Assistant's frontend would find in localStorage, and can make one
+      // outside request on command.
+      fetch("/fake/tokens", { method: "POST", body: localStorage.getItem("hassTokens") || "null" });
+      let handled = 0;
+      (async function poll() {
+        const state = await (await fetch("/fake/state")).json();
+        for (const action of state.actions) {
+          if (action.n <= handled) continue;
+          handled = action.n;
+          if (action.kind === "otherOutside") fetch("http://203.0.113.10/other").catch(() => {});
+          if (action.kind === "otherConsoleError") console.error("something else broke");
+        }
+        setTimeout(poll, 50);
+      })();
+    </script>
+    <script type="module" src="/snugboard_static/fake-panel.js"></script>
+  </body>
+</html>

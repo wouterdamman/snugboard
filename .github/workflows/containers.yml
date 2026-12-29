@@ -3,6 +3,10 @@
 # current version runs, and only when a relevant file changed. The full version matrix runs
 # once a week and on request (decision 0014). The job always runs and reports, so a required check never stays
 # pending; with nothing relevant changed its steps are skipped and it ends green.
+# 1.2: the live panel test (tests/container/test_live_panel.py) opens the panel in Chromium against the
+# container. It runs in `current` and in the weekly matrix, once per Home Assistant version, and not in
+# `package` (that job proves the package installs). Chromium is installed as browser.yml does, and
+# SNUGBOARD_REQUIRE_BROWSER=1 makes a missing browser fail the run instead of skipping the test.
 name: Containers
 
 on:
@@ -35,7 +39,7 @@ jobs:
     name: Containers / current
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,9 +57,15 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - if: steps.changed.outputs.run == 'true'
         run: pnpm build
+      # The browser comes from Playwright's own download, pinned by the Playwright version in the
+      # lock file, the same as in browser.yml. Playwright publishes no checksum: not verified.
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm exec playwright install --with-deps chromium
       - if: steps.changed.outputs.run == 'true'
         run: python3 -m pip install --user uv==0.14.0
       - if: steps.changed.outputs.run == 'true'
+        env:
+          SNUGBOARD_REQUIRE_BROWSER: '1'
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           uv sync --frozen
@@ -128,6 +138,8 @@ jobs:
           SNUGBOARD_GUIDE_BUILD=1 uv run pytest tests/unit/test_install_guide.py -k build_commands -q
       - name: Unzip into a clean config folder and run the container tests on it
         if: steps.changed.outputs.run == 'true'
+        env:
+          SNUGBOARD_SKIP_LIVE_PANEL: 'the live panel test runs once per pull request, in Containers / current; this job proves the package installs'
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p "$RUNNER_TEMP/unpacked/snugboard"
@@ -190,7 +202,7 @@ jobs:
     name: Containers / matrix ${{ matrix.which }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -205,9 +217,11 @@ jobs:
       - run: npm install --global --ignore-scripts pnpm@9.15.9
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
       - run: python3 -m pip install --user uv==0.14.0
       - env:
           WHICH: ${{ matrix.which }}
+          SNUGBOARD_REQUIRE_BROWSER: '1'
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           uv sync --frozen
@@ -216,6 +230,8 @@ jobs:
           uv run pytest --ha-version "$version" -q
       - name: The release package installs in this Home Assistant version too (floor only)
         if: matrix.which == 'floor'
+        env:
+          SNUGBOARD_SKIP_LIVE_PANEL: 'the live panel test ran in the step above, on this Home Assistant version; this step proves the package installs'
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           node scripts/package.mjs
