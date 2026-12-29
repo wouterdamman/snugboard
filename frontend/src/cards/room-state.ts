@@ -14,7 +14,10 @@ export interface RoomSummary {
   readonly temperature: number | null;
   readonly humidity: number | null;
   readonly lightsOn: number;
+  /** The lights that can take a call: Home Assistant has a state for them that is not "unavailable". */
   readonly lightIds: readonly string[];
+  /** Lights that are unavailable or have no state. They get no call, and the tile says so. */
+  readonly lightsUnavailable: number;
   /** Why the room needs attention: something is open, or a watched sensor does not report. */
   readonly attention: "open" | "sensor" | null;
   readonly connection: HomeSnapshot["connection"];
@@ -77,6 +80,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     humidity: null,
     lightsOn: 0,
     lightIds: [] as readonly string[],
+    lightsUnavailable: 0,
     attention: null,
   };
   if (home === undefined || home.freshness === "loading") {
@@ -93,6 +97,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const lightsOn = lights.filter(
     (e) => e.state?.value === "on" && e.state.availability === "available",
   );
+  const callable = lights.filter((e) => e.state !== null && e.state.availability !== "unavailable");
   const common = {
     name: area?.name ?? "",
     temperature: numberOf(
@@ -104,7 +109,8 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
       HUMIDITY_LIMITS,
     ),
     lightsOn: lightsOn.length,
-    lightIds: lights.map((e) => e.id),
+    lightIds: callable.map((e) => e.id),
+    lightsUnavailable: lights.length - callable.length,
     connection: home.connection,
     freshness: home.freshness,
   };
@@ -134,6 +140,9 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   ) {
     state = "attention";
     attention = "open";
+  } else if (lights.length > 0 && lights.every((e) => !reports(e))) {
+    // No light of the room reports, so "Off" would be a guess.
+    state = "unavailable";
   } else if (lightsOn.length > 0) state = "on";
   else state = "off";
   return { ...common, state, attention };

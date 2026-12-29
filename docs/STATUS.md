@@ -4,7 +4,9 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 0. All sub-phases are finished. Fable reviewed it: no critical or high security finding, but the gate is not passed yet. One wave of repairs follows, then Fable checks those repairs. See [phase 0](phases/phase-0.md).
+Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then the card base (1.3). See [phase 1](phases/phase-1.md). The other sub-phases do not start before the product owner says so.
+
+**The gate of phase 0 is passed provisionally by the product owner, not by Wouter** ([0012](decisions/0012-night-run-without-waiting.md)). Fable reviewed e259f9c, the repairs were merged in #70 and #71, and Fable checked 0ec7ecb again: no open security issue. Wouter judges the gate himself in the morning.
 
 | Step | State |
 |---|---|
@@ -14,8 +16,9 @@ Phase 0. All sub-phases are finished. Fable reviewed it: no critical or high sec
 | 4. Phase 0, wave 2 | Done: 0.3, 0.4, 0.5 and 0.6 |
 | 5. Phase 0, wave 3 | Done: 0.7 and 0.8 |
 | 6. Fable's review of phase 0 | Done on commit e259f9c. Tests and reproductions are on the branch `review/phase-0` |
-| 7. Repairs after the review | See below. Fable checks them again |
-| 8. Wouter's gate | The look is approved ([0013](decisions/0013-look-tap-and-shutters.md)). Waits for Fable's second check |
+| 7. Repairs after the review | Done (#70, #71). Fable checked them again on 0ec7ecb |
+| 8. Wouter's gate | The look is approved ([0013](decisions/0013-look-tap-and-shutters.md)). Passed provisionally by the product owner. Waits for Wouter's own judgement |
+| 9. Phase 1, wave A | Running. First the small repairs from Fable's second check, see below |
 
 ## Finished in wave 2
 
@@ -35,18 +38,26 @@ Phase 0. All sub-phases are finished. Fable reviewed it: no critical or high sec
 - Installation and checks: the [guide](install-private.md) works from an empty folder and names a checksum that exists for every commit on `main`, the rehearsal waits until Home Assistant has fully started and saved its own dashboards, and a change to a document that a test reads runs that test.
 - For later: the findings about the settings are in [phase 2](phases/phase-2.md), two points before going public in [phase 4](phases/phase-4.md).
 
+## Repairs after Fable's second check
+
+- The word "Check sensor" is readable in full at every tile width from 150 px up, in both languages and all themes (N1).
+- The lamp button: no call to a light that is unavailable, at most 20 seconds busy, no more calls for the old room when the tile gets another one, "No answer" in place of "failed" when nobody knows, and a message that goes away (N2, N3, N6).
+- Service data must be a plain object with valid values (N4).
+- The install script: no empty folder after an interruption, and it says so when `custom_components` is empty after a removal (N5, N7).
+
 ## Running
 
-- The repairs above. After them nothing merges to main until Fable has checked them.
+- Phase 1, wave A.
 
 ## Blocked
 
-- Nothing. Branch protection is active (ruleset "Protect main") with eight required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Nothing. Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
 
 The work continues tonight without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Wouter already judged the look, the tap on a room tile and the roller shutters ([0013](decisions/0013-look-tap-and-shutters.md)). Still open for him:
 
+- **The gate of phase 0**: does the demo look like your dashboard, and may phase 1 continue? The product owner passed it for one night only.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
@@ -55,7 +66,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Fable's check of the repairs, then Wouter's gate. Phase 1 starts after both.
+Wave A, then a report to the product owner. After that 1.4 to 1.7, 1.9 and 1.10.
 
 ## Not proven yet
 

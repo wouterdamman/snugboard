@@ -439,7 +439,7 @@ for (const language of ["en", "nl"]) {
 }
 
 // A silent smoke or door sensor in a room with a real temperature: "Check sensor" is long. The pill
-// is cut with an ellipsis and never covers the temperature, whatever the font or the language.
+// moves to a row of its own and never covers the temperature, whatever the font or the language.
 for (const language of ["en", "nl"]) {
   for (const font of WIDE) {
     test(`a long state word never covers the temperature, ${font.label} (${language})`, async ({
@@ -513,7 +513,7 @@ for (const language of ["en", "nl"]) {
           { temp: temperature },
         );
         const where = `${temperature}: ${JSON.stringify(m)}`;
-        expect(m.word, where).toMatch(/Check sensor|Controleer sensor/);
+        expect(m.word, where).toBe("Check sensor");
         expect(m.temperatureText, where).toContain(
           temperature.replace(".", language === "nl" ? "," : "."),
         );
@@ -719,4 +719,242 @@ test("the word for unavailable is never cut, in both languages", async ({ page, 
     }, language);
     expect(pill).toEqual({ text: word, cut: false });
   }
+});
+
+// "Check sensor" is a text about safety: a smoke sensor is silent. It must be readable in full, in
+// both languages and all themes, from the narrowest tile that a layout may make (150 px) up, also
+// with a wide font, a name of two lines and a long temperature.
+const WIDTHS = [150, 160, 171, 177, 188, 191, 200, 215, 230, 260, 300, 358];
+for (const theme of THEMES) {
+  test(`every state word is readable in full at every tile width in ${theme}`, async ({
+    page,
+    baseURL,
+  }, info) => {
+    await openPreview(page, baseURL, theme);
+    const cut = await page.evaluate(
+      async ({ widths }) => {
+        const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+          language: string;
+          compact: boolean;
+          updateComplete: Promise<unknown>;
+        };
+        type Tile = HTMLElement & { home: HomeSnapshot; updateComplete: Promise<unknown> };
+        const attention = window.__tile("attention") as Tile;
+        const original = attention.home;
+        const area = original.areas.get("bedroom-1") as Area;
+        const entities = new Map(original.entities);
+        const silent = entities.get("binary_sensor.bedroom_1_window") as Entity;
+        entities.set(silent.id, {
+          ...silent,
+          state: { ...(silent.state as EntityState), value: "unknown", availability: "unknown" },
+        });
+        const thermometer = entities.get(area.temperatureEntityId as string) as Entity;
+        entities.set(thermometer.id, {
+          ...thermometer,
+          state: { ...(thermometer.state as EntityState), value: "-10.5" },
+        });
+        const areas = new Map(original.areas);
+        areas.set(area.id, { ...area, name: "A bedroom with a very long name that wraps" });
+        const silentHome = { ...original, areas, entities };
+
+        const found: string[] = [];
+        let words = 0;
+        for (const language of ["en", "nl"]) {
+          for (const wide of [false, true]) {
+            for (const compact of [false, true]) {
+              root.language = language;
+              root.compact = compact;
+              root.style.setProperty("--sb-font-family", wide ? "Verdana, sans-serif" : "");
+              root.style.letterSpacing = wide ? "0.08em" : "";
+              await root.updateComplete;
+              // The preview gives every scene its own home again when it is drawn.
+              attention.home = silentHome;
+              await attention.updateComplete;
+              for (const width of widths) {
+                for (const id of ["on", "off", "attention", "alarm", "unavailable", "empty"]) {
+                  const tile = window.__tile(id) as Tile;
+                  tile.style.width = `${width}px`;
+                  await tile.updateComplete;
+                  const shadow = tile.shadowRoot as ShadowRoot;
+                  const box = (shadow.querySelector(".tile") as Element).getBoundingClientRect();
+                  const pill = shadow.querySelector(".state-pill") as HTMLElement;
+                  const text = document.createRange();
+                  text.selectNodeContents(pill);
+                  const t = text.getBoundingClientRect();
+                  const p = pill.getBoundingClientRect();
+                  const where = `${language} ${wide ? "wide " : ""}${compact ? "compact " : ""}${width}px ${id}`;
+                  words += 1;
+                  // The text sits inside the pill and the pill inside the tile: nothing is clipped.
+                  const inside = (a: DOMRect, b: DOMRect) =>
+                    a.left >= b.left - 0.5 &&
+                    a.right <= b.right + 0.5 &&
+                    a.top >= b.top - 0.5 &&
+                    a.bottom <= b.bottom + 0.5;
+                  if (!inside(t, p)) found.push(`${where}: the word leaves the pill`);
+                  if (!inside(p, box)) found.push(`${where}: the pill leaves the tile`);
+                  if (getComputedStyle(pill).textOverflow === "ellipsis")
+                    found.push(`${where}: may be cut with an ellipsis`);
+                  // It covers neither the temperature nor the name.
+                  for (const selector of [".main .temp", ".name"]) {
+                    const element = shadow.querySelector(selector);
+                    if (!element) continue;
+                    const o = element.getBoundingClientRect();
+                    if (
+                      p.left < o.right - 0.5 &&
+                      p.right > o.left + 0.5 &&
+                      p.top < o.bottom - 0.5 &&
+                      p.bottom > o.top + 0.5
+                    )
+                      found.push(`${where}: the pill lies on ${selector}`);
+                  }
+                }
+              }
+            }
+          }
+        }
+        const word = attention.shadowRoot?.querySelector(".state-pill")?.textContent;
+        return { found, words, word };
+      },
+      { widths: WIDTHS },
+    );
+    await page.screenshot({
+      path: info.outputPath(`check-sensor-${theme}-${info.project.name}.png`),
+      fullPage: true,
+    });
+    expect(cut.word).toBe("Check sensor");
+    expect(cut.words).toBe(2 * 2 * 2 * WIDTHS.length * 6);
+    expect(cut.found).toEqual([]);
+  });
+}
+
+/** Gives a scene the states that the test needs. */
+const setStates = (page: Page, scene: string, states: Record<string, string>) =>
+  page.evaluate(
+    async ({ id, next }) => {
+      const tile = window.__tile(id) as HTMLElement & {
+        home: HomeSnapshot;
+        updateComplete: Promise<unknown>;
+      };
+      const entities = new Map(tile.home.entities);
+      for (const [entityId, value] of Object.entries(next)) {
+        const entity = entities.get(entityId) as Entity;
+        const availability = value === "unavailable" ? "unavailable" : "available";
+        const state = { ...(entity.state as EntityState), value, availability } as EntityState;
+        entities.set(entityId, { ...entity, state });
+      }
+      tile.home = { ...tile.home, entities };
+      await tile.updateComplete;
+    },
+    { id: scene, next: states },
+  );
+
+const lampOfScene = (page: Page, scene: string) =>
+  page.locator(`snugboard-room-tile[data-scene="${scene}"] .lamp`);
+
+test("a light that is unavailable gets no call, is no failure, and is named", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await setStates(page, "on", { "light.ground_floor_lamps": "unavailable" });
+  await holdCalls(page, "on");
+  const lamp = lampOfScene(page, "on");
+  await expect(lamp).toHaveAccessibleName(
+    "1 on, Turn off the lights in Living room, 1 light is unavailable",
+  );
+  await lamp.click();
+  expect(await page.evaluate(() => window.__lamp.calls)).toEqual(["light.living_room_ceiling"]);
+  await page.evaluate(() => window.__lamp.answer(() => true));
+  await expect
+    .poll(async () => (await lampFacts(page, "on")).status)
+    .toBe("1 light is unavailable");
+  expect((await lampFacts(page, "on")).meta).toBe("1 unavailable");
+});
+
+test("a room whose lights are all unavailable says so and calls nothing", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await setStates(page, "off", { "light.kitchen_counter": "unavailable" });
+  await holdCalls(page, "off");
+  const lamp = lampOfScene(page, "off");
+  await expect(lamp).toHaveAccessibleName(/^The lights in .* are unavailable$/);
+  await expect(lamp).toHaveAttribute("aria-disabled", "true");
+  await lamp.click({ force: true });
+  expect((await lampFacts(page, "off")).calls).toBe(0);
+  await expect(
+    page.locator('snugboard-room-tile[data-scene="off"] .tile[data-state="unavailable"]'),
+  ).toHaveCount(1);
+});
+
+test("no answer is not a failure, the button is free again in time, and the message expires", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  await openPreview(page, baseURL, "black");
+  await holdCalls(page, "on");
+  await lampOfScene(page, "on").click();
+  const { calls } = await lampFacts(page, "on");
+  await page.clock.runFor(9_000);
+  expect((await lampFacts(page, "on")).busy).toBe("true");
+  await page.clock.runFor(2_000);
+  await expect.poll(async () => (await lampFacts(page, "on")).busy).toBe("false");
+  const facts = await lampFacts(page, "on");
+  expect(facts.meta).toBe("No answer");
+  expect(facts.status).toBe(`No answer from ${calls} of ${calls} lights, they may have switched`);
+  await page.clock.runFor(21_000);
+  await expect.poll(async () => (await lampFacts(page, "on")).status).toBe("");
+  expect((await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
+});
+
+test("a failure message does not stay for ever", async ({ page, baseURL }) => {
+  await page.clock.install();
+  await openPreview(page, baseURL, "black");
+  await holdCalls(page, "on");
+  await lampOfScene(page, "on").click();
+  await page.evaluate(() => window.__lamp.answer(() => false));
+  await expect.poll(async () => (await lampFacts(page, "on")).meta).toBe("Could not switch");
+  await page.clock.runFor(19_000);
+  expect((await lampFacts(page, "on")).meta).toBe("Could not switch");
+  await page.clock.runFor(2_000);
+  await expect.poll(async () => (await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
+});
+
+test("when the tile gets another room, the old room gets no more calls", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  // Twelve lights in one room: five calls go out, the rest waits for an answer.
+  await page.evaluate(async () => {
+    const tile = window.__tile("off") as HTMLElement & {
+      home: HomeSnapshot;
+      updateComplete: Promise<unknown>;
+    };
+    const entities = new Map(tile.home.entities);
+    const lamp = entities.get("light.kitchen_counter") as Entity;
+    for (let i = 0; i < 12; i += 1) {
+      const id = `light.many_${i}`;
+      entities.set(id, { ...lamp, id, areaId: "kitchen", deviceId: null });
+    }
+    tile.home = { ...tile.home, entities };
+    await tile.updateComplete;
+  });
+  await holdCalls(page, "off");
+  await lampOfScene(page, "off").click();
+  const sent = (await lampFacts(page, "off")).calls;
+  expect(sent).toBe(5);
+  await page.evaluate(async () => {
+    const tile = window.__tile("off") as HTMLElement & {
+      areaId: string;
+      updateComplete: Promise<unknown>;
+    };
+    tile.areaId = "hall";
+    await tile.updateComplete;
+    window.__lamp.answer(() => true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  });
+  expect(await lampFacts(page, "off")).toMatchObject({ calls: sent, busy: "false", status: "" });
 });

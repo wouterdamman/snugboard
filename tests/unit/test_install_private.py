@@ -378,6 +378,23 @@ def test_remove_deletes_only_our_two_folders(two_versions: Path) -> None:
     assert snap(two_versions) == clean  # byte for byte what a config without Snugboard looks like
 
 
+def test_remove_says_when_custom_components_is_left_empty(
+    tmp_path: Path, pkgs: dict[str, Pkg]
+) -> None:
+    config = make_config(tmp_path)
+    shutil.rmtree(config / "custom_components")
+    assert install(config, pkgs["1.0.0"]).code == 0
+    result = run("remove", "--config", str(config))
+    assert result.code == 0, result.text
+    assert "custom_components is empty now" in result.out
+    assert (config / "custom_components").is_dir()
+
+
+def test_remove_says_nothing_about_a_folder_that_holds_other_things(two_versions: Path) -> None:
+    result = run("remove", "--config", str(two_versions))
+    assert "is empty now" not in result.out
+
+
 def test_remove_tells_the_user_to_delete_the_entry_first(two_versions: Path) -> None:
     result = run("remove", "--config", str(two_versions))
     first_line = result.out.splitlines()[0]
@@ -1312,6 +1329,27 @@ def test_a_signal_during_the_swap_puts_everything_back(
     assert snap(two_versions) == before
 
 
+@pytest.mark.parametrize("folder", ["custom_components", "snugboard-install"])
+def test_a_signal_right_after_making_a_folder_leaves_no_empty_folder(
+    tmp_path: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    config = make_config(tmp_path)
+    shutil.rmtree(config / "custom_components")
+    before = snap(config)
+    make_dir = mod.make_dir
+
+    def interrupted(path: str) -> None:
+        make_dir(path)
+        if path == str(config / folder):
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(1)
+
+    monkeypatch.setattr(mod, "make_dir", interrupted)
+    result = install(config, pkgs["1.0.0"])
+    assert result.code == 1, result.text
+    assert snap(config) == before
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -1358,6 +1396,7 @@ def test_ctrl_c_after_the_work_is_done_does_not_say_that_nothing_changed(
     result = install(two_versions, pkgs["1.1.0"])
     assert result.code == 0, result.text
     assert "already done" in result.err
+    assert "Restart Home Assistant" in result.err
     assert "nothing was changed" not in result.err
     assert installed_version(two_versions) == "1.1.0"
 

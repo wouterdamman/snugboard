@@ -11,6 +11,11 @@ export type HomeSourceErrorCode =
   /** The request itself is wrong, for example `start` after `end`. */
   | "invalid"
   | "aborted"
+  /**
+   * The call was sent and no answer came: too late, or the connection was lost. It may have been
+   * carried out. A card says that it does not know, never that it failed.
+   */
+  | "no_answer"
   /** Anything else. The message is for the log, not for the screen. */
   | "failed";
 

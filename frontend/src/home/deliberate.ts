@@ -119,11 +119,50 @@ export const ALLOWED_DATA_KEYS = [
   "transition",
 ] as const;
 
-/** The first key that is not allowed, or null. */
-export function forbiddenDataKey(data: ActionRequest["data"]): string | null {
+type DataKey = (typeof ALLOWED_DATA_KEYS)[number];
+
+/** The longest code of a lock or an alarm panel that is sent. */
+const MAX_CODE_LENGTH = 64;
+
+function between(min: number, max: number): (value: unknown) => boolean {
+  // NaN fails both comparisons, and the limits keep Infinity out.
+  return (value) => typeof value === "number" && value >= min && value <= max;
+}
+
+/** What each key may hold. A key without a rule here does not compile. */
+const DATA_VALUES: Readonly<Record<DataKey, (value: unknown) => boolean>> = {
+  brightness: between(0, 255),
+  brightness_pct: between(0, 100),
+  code: (value) => typeof value === "string" && value.length > 0 && value.length <= MAX_CODE_LENGTH,
+  color_temp_kelvin: between(1000, 20_000),
+  position: between(0, 100),
+  temperature: between(-100, 400),
+  tilt_position: between(0, 100),
+  transition: between(0, 300),
+};
+
+/**
+ * What is wrong with service data, or null. It must be a plain object: a list, a Map or an object
+ * with a prototype of its own can carry a target that `Object.keys` does not show. It never
+ * repeats a value, because a value can be the code of a lock.
+ */
+export function dataProblem(data: unknown): string | null {
   if (data === undefined) return null;
-  for (const key of Object.keys(data)) {
-    if (!(ALLOWED_DATA_KEYS as readonly string[]).includes(key)) return key;
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return "is not an object";
+  const prototype: unknown = Object.getPrototypeOf(data);
+  if (prototype !== Object.prototype && prototype !== null) return "is not a plain object";
+  for (const key of Reflect.ownKeys(data)) {
+    if (typeof key !== "string") return "has a key that is not a text";
+    if (!(ALLOWED_DATA_KEYS as readonly string[]).includes(key)) {
+      return `has a key that is not allowed: ${key.slice(0, 64)}`;
+    }
+    const property = Object.getOwnPropertyDescriptor(data, key);
+    // A getter could give another value when the call is sent.
+    if (property === undefined || !("value" in property) || !property.enumerable) {
+      return `has a value that is not plain: ${key}`;
+    }
+    if (!DATA_VALUES[key as DataKey](property.value))
+      return `has a value that is not valid: ${key}`;
   }
   return null;
 }
@@ -142,10 +181,8 @@ export function isUnsupportedActionDomain(entityId: string): boolean {
  * anything. Throws a `HomeSourceError` with code "invalid".
  */
 export function assertActionShape(action: ActionRequest): void {
-  const key = forbiddenDataKey(action.data);
-  if (key !== null) {
-    throw new HomeSourceError("invalid", `action data has a key that is not allowed: ${key}`);
-  }
+  const problem = dataProblem(action.data);
+  if (problem !== null) throw new HomeSourceError("invalid", `action data ${problem}`);
   if (isUnsupportedActionDomain(action.entityId)) {
     throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");
   }

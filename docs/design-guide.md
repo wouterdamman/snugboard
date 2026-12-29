@@ -282,6 +282,11 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | While the lights of a room are switched, the tile shows the word "Switching" ("Schakelt") in the place of the humidity | `meta` in `cards/room-tile.ts` and `switching` in `cards/strings.ts` | Show something else there. The tile must react within 100 ms, so not nothing |
 | When some lights fail, the same place says "1 of 3 failed" ("1 van 3 mislukt") until the next tap | `failedSome` in `cards/strings.ts` | Change the words |
 | The Dutch word for an unavailable room is "Geen data", because "Niet beschikbaar" was cut off | `unavailable` in `cards/strings.ts` | Put the old word back; it is then cut off on a tablet and a desktop |
+| The Dutch text for a silent sensor is "Check sensor", like the English one, because "Controleer sensor" needs two lines in a tile | `checkSensor` in `cards/strings.ts` | Change the word; the tile then shows it on two lines and nothing is cut |
+| A state word that does not fit next to the temperature goes to a row of its own, under it, and the tile grows when it has to | `.first` and `.top` in `cards/room-tile.ts` | Choose a shorter word, or show no temperature in that state. Never cut the word |
+| A light that is unavailable is named in the label of the lamp button always, and on the tile only after a tap ("1 unavailable", "1 zonder data") | `outcome` in `cards/room-tile.ts` | Show it always in that place; the humidity then gives way to it |
+| When no light of a room reports, the pill says "Unavailable" and not "Off", also when a thermometer still works | `summariseRoom` in `cards/room-state.ts` | Remove the branch; the room then says "Off" without knowing it |
+| A lamp that gave no answer in time says "No answer" ("Geen antwoord") and not "failed". Every message about a tap goes away after 20 seconds | `noAnswer` in `cards/strings.ts`, `LAMP_RESULT_MS` in `cards/lamps.ts` | Change the words or the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
