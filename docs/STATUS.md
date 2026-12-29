@@ -32,7 +32,7 @@ Phase 0. All sub-phases are finished. Fable reviewed it: no critical or high sec
 ## Repairs after Fable's review
 
 - Room tile and speed (#70): the lamp button when a light fails, answers slowly or the data is old, the names for screen readers, numbers from Home Assistant, the check for a deliberate step, and a slowed-down speed test on every pull request.
-- Installation and checks: the [guide](install-private.md) works from an empty folder and names a checksum that exists for every commit on `main`, the rehearsal waits until Home Assistant has loaded its dashboards, and a change to a document that a test reads runs that test.
+- Installation and checks: the [guide](install-private.md) works from an empty folder and names a checksum that exists for every commit on `main`, the rehearsal waits until Home Assistant has fully started and saved its own dashboards, and a change to a document that a test reads runs that test.
 - For later: the findings about the settings are in [phase 2](phases/phase-2.md), two points before going public in [phase 4](phases/phase-4.md).
 
 ## Running

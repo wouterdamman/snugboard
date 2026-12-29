@@ -9,7 +9,6 @@ once from the files in .storage.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from typing import Any
 
 # Files in .storage that belong to the dashboards. Read in full.
@@ -70,17 +69,24 @@ def log_problems(text: str, *, strict: bool) -> list[str]:
     return found
 
 
-def dashboards_ready(send: Callable[[dict[str, Any]], dict[str, Any]]) -> bool:
-    """True when Home Assistant has loaded its dashboards after a start.
+def fully_started(config: dict[str, Any]) -> bool:
+    """True when Home Assistant says that its start is complete (/api/config, "state").
 
-    `lovelace/resources` and `lovelace/config` answer before the dashboards are loaded
-    (components/lovelace/__init__.py, async_setup): the commands are registered first, then the
-    list of dashboards is read from disk. In between, `lovelace/config` asks the old default
-    dashboard, whose file is gone after Home Assistant moved it, and says `config_not_found`.
-    `lovelace/dashboards/list` is registered at the very end of that setup, after the move, so
-    it is the sign that all of it is done. Until then it is an unknown command.
+    It answers HTTP and most commands much earlier. A stop before this point is not a clean stop:
+    Home Assistant listens to SIGTERM only after its start (core.py, async_run), so a container
+    restart then kills it, and everything it was still going to write is lost.
     """
-    return all(
-        send({"type": command}).get("success") is True
-        for command in ("lovelace/dashboards/list", "lovelace/resources")
+    return config.get("state") == "RUNNING"
+
+
+def dashboards_saved(listed: list[dict[str, Any]], file: str | None) -> bool:
+    """True when .storage/lovelace_dashboards holds the same dashboards as the API lists.
+
+    Home Assistant writes that list 10 seconds after a change (helpers/collection.py, SAVE_DELAY).
+    """
+    if file is None:
+        return False
+    saved = json.loads(file)["data"]["items"]
+    return sorted(str(d.get("url_path")) for d in saved) == sorted(
+        str(d.get("url_path")) for d in listed
     )

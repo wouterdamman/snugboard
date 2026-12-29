@@ -49,7 +49,7 @@ python3 --version
 ```
 
 - The Home Assistant config folder, the one that holds `configuration.yaml`, as a folder you can write to. See "Where can the script run?" below.
-- A way to restart Home Assistant (Settings, System, the power button, Restart).
+- A way to restart Home Assistant (Settings, System, the power button, Restart). Always let it finish starting before you restart or stop it again. If its process or container is stopped during the start, Home Assistant can lose changes to its own dashboards that it had not saved yet. That has nothing to do with Snugboard, but you restart a few times here.
 
 In the commands below, replace `YOUR-CONFIG-FOLDER` with the path of your config folder, `YOUR-PACKAGE.zip` with the name of the package, `YOUR-COMMIT` with the commit you choose in step 2, and `YOUR-CHECKSUM` with the checksum you read in step 2. Keep the quotes around the config folder: they make folder names with spaces work.
 

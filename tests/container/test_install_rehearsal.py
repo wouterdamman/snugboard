@@ -132,7 +132,7 @@ class Rehearsal:
     # -- connection --
 
     def connect(self) -> h.WsClient:
-        """Log in as the owner again and wait until the dashboards are loaded (after a restart)."""
+        """Log in as the owner again and wait until Home Assistant has fully started."""
         if self.ws is not None:
             with contextlib.suppress(OSError):
                 self.ws.close()
@@ -140,12 +140,11 @@ class Rehearsal:
 
         def ready() -> h.WsClient | None:
             session = h.login(self.inst, h.OWNER_USERNAME, h.OWNER_PASSWORD)
-            ws = self.inst.ws(session.access_token)
-            if lib.dashboards_ready(ws.send):
-                self.token = session.access_token
-                return ws
-            ws.close()
-            return None
+            config = self.inst.rest("GET", "/api/config", token=session.access_token)
+            if not lib.fully_started(config):
+                return None
+            self.token = session.access_token
+            return self.inst.ws(session.access_token)
 
         self.ws = h.wait_for(ready, timeout=240, interval=3, what="Home Assistant after a restart")
         return self.ws
@@ -163,6 +162,13 @@ class Rehearsal:
         )
 
     def restart(self) -> None:
+        # The first start, too, must be complete before the container is stopped.
+        h.wait_for(
+            lambda: lib.fully_started(self.inst.rest("GET", "/api/config", token=self.token)),
+            timeout=240,
+            interval=1,
+            what="the end of the start",
+        )
         before = len(self.inst.logs())
         self.inst.restart()
         self.connect()
@@ -357,12 +363,24 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
         report.say(f"planted state: {sorted(base['files'])}")
 
         # Home Assistant moves some of its own files at a restart (for example the default
-        # dashboard to another file name). Restart without Snugboard until the state is stable,
-        # and use that as the baseline, so that only what Snugboard does can show up later.
+        # dashboard to another file name). It moves the cards at once, but saves the list that names
+        # the new dashboard 10 seconds later. A restart in between that is not a clean stop loses
+        # the list, and then the default dashboard is gone for good (config_not_found). So wait
+        # for a complete start and for that list. Restart without Snugboard until the state is
+        # stable, and use that as the baseline, so that only what Snugboard does can show up later.
         def settle() -> dict[str, Any]:
             nonlocal base
             for round_ in range(1, 4):
                 r.restart()
+                h.wait_for(
+                    lambda: lib.dashboards_saved(
+                        r.wsc().call("lovelace/dashboards/list"),
+                        r.inst.read_storage("lovelace_dashboards"),
+                    ),
+                    timeout=60,
+                    interval=1,
+                    what="the list of dashboards in .storage",
+                )
                 now = r.capture()
                 problems = lib.diff_states(base, now)
                 report.say(
