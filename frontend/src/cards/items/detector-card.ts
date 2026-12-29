@@ -20,12 +20,15 @@ const ICONS: Readonly<Partial<Record<ItemKind, IconName>>> = {
 
 export class DetectorCard extends ItemCard {
   protected override face(item: Item): Face {
-    const t = messagesFor(this.language).cards.detector;
+    const messages = messagesFor(this.language);
+    const t = messages.cards.detector;
+    // Our own word for the kind: a sensor named "Sensor 3" must not leave a person guessing.
+    const detail = messages.kind[item.kind];
     const detected = meaning(item) === "detected";
     const icon = ICONS[item.kind] ?? "attention";
     return detected
-      ? { icon: "alarm", word: t.detected, tone: "alarm" }
-      : { icon, word: t.clear, tone: "idle" };
+      ? { icon: "alarm", word: t.detected, tone: "alarm", detail }
+      : { icon, word: t.clear, tone: "idle", detail };
   }
 }
 

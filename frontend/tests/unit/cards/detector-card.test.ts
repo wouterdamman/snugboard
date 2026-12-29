@@ -76,3 +76,17 @@ test("no word claims safe or secure", () => {
   assert.doesNotMatch(JSON.stringify(en.cards.detector), /safe|secure/i);
   assert.doesNotMatch(JSON.stringify(nl.cards.detector), /veilig|beveiligd/i);
 });
+
+test("the card says what it detects, whatever the house calls the sensor", () => {
+  // "Detected" on a sensor named "Sensor 3" must not leave a person guessing: smoke, gas or water?
+  const words = (["smoke", "carbon_monoxide", "gas", "heat", "moisture"] as const).map((kind) => {
+    const face = faceOf(
+      DetectorCard,
+      entity("binary_sensor.three", "on", { device_class: kind, friendly_name: "Sensor 3" }),
+    );
+    assert.equal(face.tone, "alarm");
+    return face.detail;
+  });
+  assert.ok(words.every((word) => typeof word === "string" && word !== ""));
+  assert.equal(new Set(words).size, words.length, "every hazard has its own word");
+});
