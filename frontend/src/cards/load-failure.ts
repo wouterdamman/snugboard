@@ -1,7 +1,7 @@
 // What a part of the page shows when a file of our own code does not arrive. "Try again" helps when
 // the connection was away. After an upgrade the old file is gone for good, and some browsers
 // remember a failed file until the page is opened again, so there is always "Reload the page" too.
-// A file that arrived broken stays broken until then: only the reload is offered (`retry` null).
+// A file that arrived broken or never answered stays so until then: only the reload is offered (`retry` null).
 import { css, html, nothing, type TemplateResult } from "lit";
 import { firstMessagesFor } from "../i18n/first.ts";
 

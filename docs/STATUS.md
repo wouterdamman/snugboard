@@ -25,7 +25,7 @@ The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-d
 ## Finished in wave 2
 
 - 0.3 Threat model: [threat model](security/threat-model.md). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
-- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation could not run while the repository was private. It has not run since the repository is public: the next weekly run (Monday) is the first.
+- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation could not run while the repository was private. It runs now and fails on two points: the repository has no topics, and the brand pictures are missing. It is not a required check. Topics are a setting of the repository, so they wait for Wouter.
 - 0.5 Demo house: five houses, four networks and the demo page (`pnpm demo`). A tap on a room tile opens the room page, and a separate lamp button switches the lights.
 - 0.6 Design system: the [design guide](design-guide.md) and a sample room tile.
 
@@ -106,6 +106,7 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **An old browser** (T36) gets a message instead of an empty page. Tested only in a new browser with a feature taken away.
 - The manifest has an `issue_tracker`.
 - **Wouter answered four questions** ([0023](decisions/0023-floors-and-more-sensors.md)): small floors share a row when they fit, glass break and vibration sensors are on the Security page, the columns on a phone stay as they are, and every door and window counts as an outside one until phase 2.
+- **The review of phase 1 by Fable** had no critical or high findings. Repaired: an old browser gets a message whenever the panel does not start, also when its file is empty, cut off or never answers (M1), and only from our own address (L1). A focus inside a page keeps the order (M2), and just after cards changed places a press does nothing ([0024](decisions/0024-focus-and-presses-when-cards-move.md)). A file that never answers offers only the reload (L5). A thermostat gets the same range as a sensor, in the unit of Home Assistant, and kelvin says "K" (L4). The presets that Home Assistant defines are translated, and its backup sensors are no longer on the page of things without a room.
 
 ## Blocked
 
@@ -131,14 +132,21 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Fable reviews 1.10, and then comes Wouter's gate of phase 1.
+1. Wouter looks at pictures of a proposal for the look of the pages. Nothing of it is decided or built.
+2. Fable checks the repairs, and then comes Wouter's gate of phase 1.
+
+Left out of the repairs, because the look may change:
+
+- On old data a room tile with a lamp on keeps its lit look, while a lamp card does not (L3).
+- "Luchtvochtigheid" wraps under its icon at 1440 px (L8).
+- The humidity next to the lamp icon of a room tile can be read as brightness.
 
 ## Not proven yet
 
 - The real companion apps, a real wall tablet and a device with a notch. The apps were only simulated in a browser.
 - Any browser near the chosen floor ([0008](decisions/0008-browser-floor.md)). The floor is a target until then.
 - The installation on Home Assistant OS, through its terminal or a network share. The rehearsal uses Home Assistant Container on Linux.
-- The HACS validation (see 0.4), and whether a webhook that allows GET can be fired by a picture (F14 in the threat model; we assume it can).
+- Whether a webhook that allows GET can be fired by a picture (F14 in the threat model; we assume it can).
 
 ## Good to know
 

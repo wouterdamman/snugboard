@@ -183,7 +183,7 @@ for (const [name, spec] of KINDS) {
         'button "Warmer"',
         'button "Cooler"',
         'button "Heat or cool" [pressed]',
-        'button "eco" [pressed]',
+        'button "Eco" [pressed]',
       ]) {
         expect(tree).toContain(part);
       }
@@ -273,23 +273,29 @@ for (const width of [150, 188, 388]) {
   });
 }
 
-test("climate: segments fill the row and wrap, two or more on a row where they fit", async ({
-  page,
-  baseURL,
-}) => {
-  const card = await openCard(page, baseURL, CLIMATE, { language: "nl" });
-  for (const width of [188, 388]) {
-    await setWidth(page, width);
-    const presets = card.surface.getByRole("group", { name: "Voorinstelling" }).locator(".btn");
-    const tops = await presets.evaluateAll((els) =>
-      els.map((el) => Math.round(el.getBoundingClientRect().top)),
-    );
-    const first = tops.filter((top) => top === tops[0]).length;
-    // eco, comfort and away: two on the first row at 188 px, all three at 388 px, never one.
-    expect(first, `${width}px`).toBeGreaterThanOrEqual(2);
-    if (width === 388) expect(first).toBe(3);
-  }
-});
+for (const [language, label] of [
+  ["en", "Preset"],
+  ["nl", "Voorinstelling"],
+] as const)
+  test(`climate: segments fill the row and wrap, two or more on a row where they fit, in ${language}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const card = await openCard(page, baseURL, CLIMATE, { language });
+    for (const width of [188, 388]) {
+      await setWidth(page, width);
+      const presets = card.surface.getByRole("group", { name: label }).locator(".btn");
+      const tops = await presets.evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().top)),
+      );
+      expect(tops).toHaveLength(3);
+      const first = tops.filter((top) => top === tops[0]).length;
+      // Eco, Comfort and Away: never one on the first row. At 388 px all three fit in English; with
+      // the longer Dutch words that depends on the font.
+      expect(first, `${width}px`).toBeGreaterThanOrEqual(2);
+      if (width === 388 && language === "en") expect(first).toBe(3);
+    }
+  });
 
 test("media: mute and turn off keep their names, stay apart, and muted shows by more than the icon", async ({
   page,

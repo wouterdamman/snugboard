@@ -147,6 +147,9 @@ export interface CardMessages {
     readonly setTo: (value: string) => string;
     readonly mode: string;
     readonly preset: string;
+    readonly presets: Readonly<
+      Record<"none" | "eco" | "home" | "away" | "activity" | "boost" | "comfort" | "sleep", string>
+    >;
     readonly modes: Readonly<
       Record<"off" | "heat" | "cool" | "heat_cool" | "auto" | "dry" | "fan_only", string>
     >;

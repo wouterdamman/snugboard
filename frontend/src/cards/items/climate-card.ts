@@ -45,6 +45,8 @@ const ACTIONS = [
   "defrosting",
 ] as const;
 type HvacAction = (typeof ACTIONS)[number];
+/** The presets that Home Assistant defines. Any other name is of the device and stays as it is. */
+const PRESETS = ["none", "eco", "home", "away", "activity", "boost", "comfort", "sleep"] as const;
 const LABEL_MAX = 64;
 export interface Limits {
   readonly min: number;
@@ -292,7 +294,10 @@ export class ClimateCard extends ItemCard {
           ? nothing
           : renderChoice({
               label: t.preset,
-              options: presets.map((value) => ({ value, label: value })),
+              options: presets.map((value) => {
+                const known = PRESETS.find((name) => name === value);
+                return { value, label: known === undefined ? value : t.presets[known] };
+              }),
               selected: preset,
               disabled: !usable,
               onPick: (value, event) => {

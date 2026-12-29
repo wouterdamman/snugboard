@@ -73,6 +73,16 @@ export const nlCards: CardMessages = {
     setTo: (value) => `Zet op ${value}`,
     mode: "Stand",
     preset: "Voorinstelling",
+    presets: {
+      none: "Geen",
+      eco: "Eco",
+      home: "Thuis",
+      away: "Afwezig",
+      activity: "Activiteit",
+      boost: "Boost",
+      comfort: "Comfort",
+      sleep: "Slapen",
+    },
     modes: {
       off: "Uit",
       heat: "Verwarmen",

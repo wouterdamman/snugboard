@@ -157,12 +157,12 @@ test("presets: only text that can be sent back as it is, a pick sends it", async
 }) => {
   const card = await openCard(page, baseURL, HEAT);
   const presets = card.surface.getByRole("group", { name: "Preset" });
-  await expect(presets.getByRole("button")).toHaveText(["eco", "away"]);
-  await expect(presets.getByRole("button", { name: "eco" })).toHaveAttribute(
+  await expect(presets.getByRole("button")).toHaveText(["Eco", "Away"]);
+  await expect(presets.getByRole("button", { name: "Eco" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await presets.getByRole("button", { name: "away" }).click();
+  await presets.getByRole("button", { name: "Away" }).click();
   await expect
     .poll(() => card.calls())
     .toEqual([

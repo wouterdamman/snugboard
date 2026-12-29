@@ -11,6 +11,9 @@ const USE = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "sc
 const DIALOGS = "snugboard-deliberate-dialog, snugboard-history-dialog";
 const LISTEN = { capture: true, passive: true } as const;
 
+/** As long as the confirmation of a lock waits (`CONFIRM_DELAY_MS`): time to see that things moved. */
+export const MOVED_MS = 800;
+
 export interface QuietEnvironment {
   /** Milliseconds of a clock that is never set back. */
   now(): number;
@@ -19,7 +22,8 @@ export interface QuietEnvironment {
 
 export class QuietOrder implements ReactiveController {
   private lastUse = 0;
-  private lastWasKey = false;
+  private cells: readonly Element[] = [];
+  private moved: ReturnType<typeof setTimeout> | undefined;
   private stop: (() => void) | null = null;
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly again: () => void;
@@ -54,24 +58,46 @@ export class QuietOrder implements ReactiveController {
     for (const name of USE) document.removeEventListener(name, this.used, LISTEN);
     this.stop?.();
     this.stop = null;
+    this.cells = [];
+    this.release();
   }
 
-  private readonly used = (event: Event): void => {
+  /**
+   * When cards changed places, by the quiet order, an alarm or a thing that came or went, the page
+   * takes no press for a moment: a finger on its way to one thing must not operate another
+   * (decision 0024). Only pointers: the focus, the keyboard and scrolling go on.
+   */
+  hostUpdated(): void {
+    const before = this.cells;
+    this.cells = Array.from(this.host.shadowRoot?.querySelectorAll("snugboard-lazy-cell") ?? []);
+    if (before.every((cell, at) => cell === this.cells[at])) return;
+    clearTimeout(this.moved);
+    this.host.style.pointerEvents = "none";
+    this.moved = setTimeout(this.release, MOVED_MS);
+  }
+
+  private readonly release = (): void => {
+    clearTimeout(this.moved);
+    this.host.style.pointerEvents = "";
+  };
+
+  private readonly used = (): void => {
     this.lastUse = this.env.now();
-    if (event.type === "keydown") this.lastWasKey = true;
-    else if (event.type === "pointerdown" || event.type === "touchstart") this.lastWasKey = false;
   };
 
   private readonly tick = (): void => {
     if (this.env.now() - this.lastUse < QUIET_MS) return;
-    if (this.blocked() || this.keyboardIsHere() || this.dialogIsOpen()) return;
+    if (this.blocked() || this.focusIsHere() || this.dialogIsOpen()) return;
     this.lastUse = this.env.now();
     this.again();
   };
 
-  /** A person with a keyboard keeps their place. A tap leaves its focus behind; that one does not count. */
-  private keyboardIsHere(): boolean {
-    return this.lastWasKey && (this.host.shadowRoot?.activeElement ?? null) !== null;
+  /**
+   * Whoever has the focus in the page keeps their place, however it came there: a screen reader, a
+   * switch or a voice moves it without a key that the page sees, and a card that moves loses it.
+   */
+  private focusIsHere(): boolean {
+    return (this.host.shadowRoot?.activeElement ?? null) !== null;
   }
 
   private dialogIsOpen(): boolean {

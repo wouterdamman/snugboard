@@ -127,6 +127,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   let statesRef: unknown;
   /** `hass.config.time_zone` as it is: hostile input, checked by the one who uses it. */
   let timeZone: string | undefined;
+  let temperatureUnit: unknown;
   /** Whether the last update had states and all four registries. */
   let complete = false;
 
@@ -184,6 +185,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       freshness,
       staleSince,
       timeZone,
+      temperatureUnit,
       floors: new Map(loaded ? floors : []),
       areas: new Map(loaded ? areas : []),
       devices: new Map(loaded ? devices : []),
@@ -265,6 +267,11 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     const floorsRaw: unknown = raw.floors;
     statesRef = states;
     let data = false;
+    const unit = raw.config?.unit_system?.temperature;
+    if (unit !== temperatureUnit) {
+      temperatureUnit = unit;
+      data = true;
+    }
     const zone = raw.config?.time_zone;
     if (zone !== timeZone) {
       // Not checked here: the history pop-up takes only a name that is text and that `Intl` accepts.

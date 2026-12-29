@@ -38,6 +38,9 @@ Each one gets a test that fails before the repair.
 ## Points from reviews of phase 1
 
 - **Sensors on the Security page:** let a person take one off, for example a vibration sensor on a washing machine ([0023](../decisions/0023-floors-and-more-sensors.md)), and say which doors are inside.
+- **Lamps shown twice:** a lamp stands in its group and also as a card of its own.
+- **The dash for a room without a sensor** on its tile.
+- **A home without areas** has only the page of things without a room.
 - **Safety sensors that are gone:** an entity without a registry entry (for example YAML without `unique_id`) disappears from Home Assistant completely when its integration is gone, so the data has no trace of it and a room can look fine without its smoke detector. Let the settings remember which safety sensors a house has, so that a missing one shows as not reporting (contract 1.2, section 5, "The room tile and text that is not a state").
 
 ## Security acceptance points

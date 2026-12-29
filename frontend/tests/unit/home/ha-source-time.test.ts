@@ -63,6 +63,9 @@ test("an answer that is not a time is not used: nothing is invented", async () =
   }
   assert.equal(parseDateHeader("Tue, 29 Dec 2026 09:12:00 GMT"), Date.UTC(2026, 11, 29, 9, 12, 0));
   assert.equal(parseDateHeader(42), null);
+  // The range is checked here too, not only against the states.
+  for (const at of [Date.UTC(1999, 11, 29), Date.UTC(2100, 0, 1), Date.UTC(2500, 0, 1)])
+    assert.equal(parseDateHeader(new Date(at).toUTCString()), null);
 });
 
 test("a refused, broken or hanging answer leaves the time unknown, and the request is given up", async () => {
