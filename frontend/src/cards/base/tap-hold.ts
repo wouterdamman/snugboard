@@ -9,7 +9,7 @@ export const HOLD_MS = 500;
 /** A pointer that moves farther than this is a scroll or a drag, not a hold. */
 export const HOLD_MOVE_PX = 10;
 /** How long after the pointer went up the click that ends a hold is waited for. */
-const SWALLOW_MS = 1000;
+const SWALLOW_MS = 400;
 
 /** The part of a pointer event that is used. */
 export interface PressPoint {
@@ -26,9 +26,10 @@ export interface TapHold {
   onPointerCancel(): void;
   /**
    * For the click handler of the card: true when this click is the end of a hold and must be
-   * ignored. The click that the hold itself makes on the visible control is not swallowed.
+   * ignored. The click that the hold itself makes on the visible control is not swallowed, and
+   * neither is one without a pointer (`detail` is 0): a key or a switch ends no hold.
    */
-  swallowClick(): boolean;
+  swallowClick(event: { readonly detail: number }): boolean;
   /** For `contextmenu`: a hold must not open the menu of the browser. */
   onContextMenu(event: { preventDefault(): void }): void;
   dispose(): void;
@@ -48,7 +49,10 @@ export function createTapHold(options: {
   /** The visible control that a hold stands in for. A hold only ever does `click()` on it. */
   readonly control: () => HTMLElement | null;
   readonly holdMs?: number;
+  /** Where every pointer of the page ends, also outside the card. Default: the window. */
+  readonly page?: EventTarget;
 }): TapHold {
+  const page = options.page ?? (typeof window === "undefined" ? undefined : window);
   const holdMs = options.holdMs ?? HOLD_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -64,6 +68,16 @@ export function createTapHold(options: {
     clearTimeout(expiry);
     expiry = undefined;
     swallow = false;
+    page?.removeEventListener("pointerup", release, true);
+    page?.removeEventListener("pointercancel", forget, true);
+  };
+  /** The pointer went up, on the card or anywhere else. */
+  const release = () => {
+    stop();
+    if (!swallow) return;
+    // The click of this press follows at once. If none comes, a later tap must still work.
+    clearTimeout(expiry);
+    expiry = setTimeout(forget, SWALLOW_MS);
   };
 
   return {
@@ -80,22 +94,22 @@ export function createTapHold(options: {
         control.click();
         // After the click above, so that this one is not swallowed: the one that ends the press is.
         swallow = true;
+        // The card does not see a pointer that goes up outside it, and then no click comes at all.
+        page?.addEventListener("pointerup", release, true);
+        page?.addEventListener("pointercancel", forget, true);
       }, holdMs);
     },
     onPointerMove(event) {
       if (start === null) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > HOLD_MOVE_PX) stop();
     },
-    onPointerUp() {
-      stop();
-      // The click of this press follows at once. If none comes, a later tap must still work.
-      if (swallow) expiry = setTimeout(forget, SWALLOW_MS);
-    },
+    onPointerUp: release,
     onPointerCancel() {
       stop();
       forget();
     },
-    swallowClick() {
+    swallowClick(event) {
+      if (event.detail === 0) return false;
       const was = swallow;
       forget();
       return was;

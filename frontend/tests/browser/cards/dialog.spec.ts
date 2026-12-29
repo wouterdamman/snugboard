@@ -168,6 +168,105 @@ test("a script cannot press it: a click with no press before it does nothing", a
   expect(await isOpen(page)).toBe(true);
 });
 
+// Fable's review of wave A, L1.
+test("a script cannot press it with events that it made: not a pointer, not a key", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  await armed(page);
+  await page.locator(`${DIALOG} .confirm`).evaluate((confirm) => {
+    const button = confirm as HTMLElement;
+    const init = { bubbles: true, composed: true, cancelable: true };
+    button.dispatchEvent(new PointerEvent("pointerdown", { ...init, isPrimary: true }));
+    button.dispatchEvent(new PointerEvent("pointerup", { ...init, isPrimary: true }));
+    button.click();
+    for (const key of ["Enter", " "]) {
+      button.dispatchEvent(new KeyboardEvent("keydown", { ...init, key }));
+      button.dispatchEvent(new KeyboardEvent("keyup", { ...init, key }));
+      button.click();
+    }
+  });
+  await page.waitForTimeout(100);
+  expect(await calls(page)).toBe(0);
+  expect(await isOpen(page)).toBe(true);
+  // and a person can still confirm
+  await page.locator(`${DIALOG} .confirm`).click();
+  await expect.poll(() => results(page)).toEqual(["done"]);
+});
+
+test("pressing down sends nothing yet: the release confirms", async ({ page, baseURL }) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  await armed(page);
+  await page.locator(`${DIALOG} .confirm`).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  expect(await calls(page)).toBe(0);
+  expect(await isOpen(page), "a person can still slide away").toBe(true);
+  await page.mouse.up();
+  await expect.poll(() => results(page)).toEqual(["done"]);
+  expect(await calls(page)).toBe(1);
+});
+
+test("a dialog that is taken out of the page is a no, and works again when it is put back", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  await armed(page);
+  await page.evaluate(() => {
+    const root = document.querySelector("snugboard-cards-preview")?.shadowRoot;
+    const dialog = root?.querySelector("snugboard-deliberate-dialog");
+    if (!root || !dialog) throw new Error("no dialog");
+    dialog.remove();
+    Object.assign(window, { __putBack: () => root.appendChild(dialog) });
+  });
+  await expect.poll(() => results(page)).toEqual(["cancelled"]);
+  expect(await calls(page)).toBe(0);
+  await page.evaluate(() => {
+    (window as unknown as { __putBack(): void }).__putBack();
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await armed(page);
+  await page.locator(`${DIALOG} .confirm`).click();
+  await expect.poll(() => results(page)).toEqual(["cancelled", "done"]);
+});
+
+// Fable's review of wave A, L2.
+test("what is sent is what was shown, also when the card changes its data afterwards", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() => {
+    const data = { position: 20 };
+    const request = { entityId: "cover.garage_door", service: "set_cover_position", data };
+    window.__cards.open(request);
+    data.position = 100;
+    request.entityId = "lock.front_door";
+    request.service = "unlock";
+  });
+  await armed(page);
+  await expect(page.locator(`${DIALOG} .detail`)).toHaveText("Position: 20%");
+  await page.locator(`${DIALOG} .confirm`).click();
+  await expect.poll(() => calls(page)).toBe(1);
+  expect((await page.evaluate(() => window.__cards.calls))[0]).toMatchObject({
+    entityId: "cover.garage_door",
+    service: "set_cover_position",
+    data: { position: 20 },
+    deliberate: { data: { position: 20 } },
+  });
+});
+
 test("a person's click with no press before it confirms, as assistive tools click", async ({
   page,
   baseURL,
@@ -530,9 +629,52 @@ test("Cancel and a click on the backdrop close it with nothing sent, and give th
   expect(await focused(page)).toMatch(/button#trigger/);
   await page.keyboard.press("Enter");
   await expect.poll(() => isOpen(page)).toBe(true);
+  await armed(page);
   // the backdrop: the dialog element itself, outside its panel
   await page.mouse.click(2, 2);
   await expect.poll(() => results(page)).toEqual(["cancelled", "cancelled"]);
+  expect(await calls(page)).toBe(0);
+});
+
+// Fable's review of wave A, L3.
+test("only a press that starts and ends on the backdrop cancels", async ({ page, baseURL }) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  await expect.poll(() => isOpen(page)).toBe(true);
+  // the second tap of a double tap on the card, next to the dialog that just opened
+  await page.mouse.click(2, 2);
+  expect(await isOpen(page), "right after it opened").toBe(true);
+  await armed(page);
+  const box = await page.locator(DIALOG).boundingBox();
+  const note = await page.locator(`${DIALOG} .note`).boundingBox();
+  if (!box || !note) throw new Error("no dialog");
+  // the padding: inside the dialog, outside everything in it
+  for (const [x, y] of [
+    [box.x + 4, box.y + box.height / 2],
+    [box.x + box.width / 2, box.y + 4],
+    [box.x + box.width / 2, box.y + box.height - 4],
+  ] as const) {
+    await page.mouse.click(x, y);
+    expect(await isOpen(page), `the padding at ${x}, ${y}`).toBe(true);
+  }
+  const drag = async (from: readonly [number, number], to: readonly [number, number]) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 3 });
+    await page.mouse.up();
+  };
+  const text = [note.x + 5, note.y + 5] as const;
+  await drag(text, [2, 2]);
+  expect(await isOpen(page), "from the text to the backdrop").toBe(true);
+  await drag([box.x + 4, box.y + 4], [2, 2]);
+  expect(await isOpen(page), "from the padding to the backdrop").toBe(true);
+  await drag([2, 2], [box.x + 4, box.y + 4]);
+  expect(await isOpen(page), "from the backdrop to the padding").toBe(true);
+  expect(await results(page)).toEqual([]);
+  await page.mouse.click(2, 2);
+  await expect.poll(() => results(page)).toEqual(["cancelled"]);
   expect(await calls(page)).toBe(0);
 });
 

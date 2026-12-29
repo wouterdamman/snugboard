@@ -63,6 +63,9 @@ export interface ActionContext {
  * is the only place that makes the confirmation. Every other entity gets `runAction`. A card
  * that skips this function is still refused by the source (`deliberate_required`).
  *
+ * `origin` says where the person tapped, so that the confirm control never lies there. It is
+ * required: without it, impatient taps at the same place can confirm.
+ *
  * The answer of the dialog comes back as it is. `cancelled` (the person said no), `changed` (the
  * data changed while it was open) and `refused` (it did not open) all mean that nothing was sent.
  * They stay apart because a card says nothing after a "no", but must say why after the others.
@@ -70,7 +73,7 @@ export interface ActionContext {
 export async function startAction(
   context: ActionContext,
   request: Omit<ActionRequest, "deliberate">,
-  origin?: DeliberateOrigin,
+  origin: DeliberateOrigin,
 ): Promise<DeliberateResult> {
   const { source, home, dialog } = context;
   if (!source || !home) return "failed";

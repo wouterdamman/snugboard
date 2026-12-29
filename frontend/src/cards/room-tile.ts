@@ -10,6 +10,9 @@ import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
 
+/** The least room for the name next to a message about the lamp, in its own font size. */
+const NAME_MIN_EM = 4.5;
+
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
   switch (summary.state) {
@@ -76,6 +79,22 @@ export class RoomTile extends LitElement {
     this.lampRun += 1;
     this.busy = false;
     this.showResult(null);
+  }
+
+  /**
+   * A message about the lamp stands next to the room name, and moves under it when the name would
+   * get less than NAME_MIN_EM. Only a measurement can tell: it depends on the width of the tile,
+   * the language and the font.
+   */
+  protected override updated(): void {
+    const main = this.renderRoot.querySelector<HTMLElement>(".main");
+    const name = this.renderRoot.querySelector<HTMLElement>(".name");
+    if (main === null) return;
+    main.classList.remove("below");
+    if (name === null || this.renderRoot.querySelector(".lamp-message") === null) return;
+    const room = name.getBoundingClientRect().width;
+    const size = Number.parseFloat(getComputedStyle(name).fontSize);
+    main.classList.toggle("below", room < size * NAME_MIN_EM);
   }
 
   override disconnectedCallback(): void {
@@ -294,6 +313,19 @@ export class RoomTile extends LitElement {
         color: var(--sb-text-secondary);
         white-space: nowrap;
       }
+      /* A message about the lamp that leaves too little room for the name (see updated()) goes to a row of
+         its own under the name, and wraps there. */
+      .below .name {
+        grid-column: 1 / -1;
+      }
+      .below .meta {
+        grid-row: 3;
+        grid-column: 1 / -1;
+        margin-left: 0;
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+      }
       .meta .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
         display: inline-block;
@@ -407,9 +439,9 @@ export class RoomTile extends LitElement {
       return html`<span class="meta">${icon("unavailable")} ${t.offline}</span>`;
     }
     if (summary.freshness === "stale") return html`<span class="meta">${t.stale}</span>`;
-    if (this.busy) return html`<span class="meta">${t.switching}</span>`;
+    if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
     const outcome = this.outcome(summary, true);
-    if (outcome !== "") return html`<span class="meta">${outcome}</span>`;
+    if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
     if (summary.humidity === null) return nothing;
     return html`<span class="sr-only">${t.humidity}</span>
       <span class="meta">${Math.round(summary.humidity)}%</span>`;

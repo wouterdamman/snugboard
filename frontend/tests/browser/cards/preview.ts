@@ -132,13 +132,13 @@ class CardsPreview extends LitElement {
     return this.renderRoot.querySelector("snugboard-deliberate-dialog");
   }
 
-  open(request: DeliberateOpen, origin?: DeliberateOrigin): void {
+  open(request: DeliberateOpen, origin: DeliberateOrigin = {}): void {
     const dialog = this.dialog();
     if (dialog === null) return;
     void dialog.open(request, origin).then((result) => window.__cards.results.push(result));
   }
 
-  start(request: ActionRequest, origin?: DeliberateOrigin): void {
+  start(request: ActionRequest, origin: DeliberateOrigin = {}): void {
     void startAction({ source, home: this.home, dialog: this.dialog() }, request, origin).then(
       (result) => window.__cards.results.push(result),
     );

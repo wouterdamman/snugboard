@@ -26,7 +26,10 @@ import { nameStyles, renderName } from "./text.ts";
 
 export type DeliberateResult = ActionOutcome | "cancelled" | "changed" | "refused";
 
-/** Where the first tap was, so that the confirm control is not under it. All optional. */
+/**
+ * Where the first tap was, so that the confirm control is not under it. A card always gives it,
+ * with the point when there is one: a key or a switch has none.
+ */
 export interface DeliberateOrigin {
   /** Gets the focus back. Default: the element that had the focus when the dialog opened. */
   readonly trigger?: HTMLElement | null;
@@ -46,6 +49,8 @@ interface Session {
   readonly origin: DeliberateOrigin;
   readonly resolve: (result: DeliberateResult) => void;
   gate: ConfirmGate | null;
+  /** The press that goes on now started on the backdrop. */
+  backdropPress: boolean;
   /** The confirm control was pressed: the dialog is gone and the call is on its way. */
   confirmed: boolean;
 }
@@ -188,19 +193,22 @@ export class DeliberateDialog extends LitElement {
    * `changed` (the data changed while it was open) or with `refused` (it did not open, see
    * `planDeliberate`). Nothing is sent unless the person confirms.
    */
-  open(request: DeliberateOpen, origin: DeliberateOrigin = {}): Promise<DeliberateResult> {
+  open(request: DeliberateOpen, origin: DeliberateOrigin): Promise<DeliberateResult> {
     if (this.session !== null || !this.source || !this.isConnected) {
       return Promise.resolve("refused");
     }
     const plan = planDeliberate(this.home, request);
     if (!plan.ok) return Promise.resolve("refused");
+    // What is shown, confirmed and sent is this copy: the caller can change its own object. One
+    // level is enough, because the rules of the data only let plain values through.
+    const copy: DeliberateOpen = Object.freeze({
+      entityId: request.entityId,
+      service: request.service,
+      ...(request.data === undefined ? {} : { data: Object.freeze({ ...request.data }) }),
+    });
     return new Promise<DeliberateResult>((resolve) => {
       this.session = {
-        request: {
-          entityId: request.entityId,
-          service: request.service,
-          ...(request.data === undefined ? {} : { data: request.data }),
-        },
+        request: copy,
         key: plan.key,
         kind: plan.kind,
         entity: plan.entity,
@@ -208,6 +216,7 @@ export class DeliberateDialog extends LitElement {
         origin,
         resolve,
         gate: null,
+        backdropPress: false,
         confirmed: false,
       };
       this.armed = false;
@@ -304,9 +313,30 @@ export class DeliberateDialog extends LitElement {
     if (this.session === session && !session.confirmed) this.end("cancelled");
   }
 
-  /** A click on the backdrop reaches the dialog element itself, never the panel inside. */
+  /** The backdrop is outside the box of the dialog. The padding is the dialog element too. */
+  private onBackdrop(event: MouseEvent): boolean {
+    const dialog = this.dialogElement();
+    if (dialog === null || event.target !== dialog) return false;
+    return !isNear(dialog.getBoundingClientRect(), event.clientX, event.clientY, 0);
+  }
+
+  /**
+   * A click on the backdrop is a "no" only when its press started there too, and not in the first
+   * moment: the second tap of a double tap on the card must not make the dialog flash and go.
+   */
+  private onDialogDown(event: PointerEvent): void {
+    const session = this.session;
+    if (session === null) return;
+    session.backdropPress =
+      this.onBackdrop(event) && session.gate !== null && session.gate.armed(monotonic());
+  }
+
   private onDialogClick(event: MouseEvent): void {
-    if (event.target === this.dialogElement()) this.end("cancelled");
+    const session = this.session;
+    if (session === null) return;
+    const started = session.backdropPress;
+    session.backdropPress = false;
+    if (started && this.onBackdrop(event)) this.end("cancelled");
   }
 
   /** The controls that take the focus: whatever is slotted (the code field of 1.5), then the buttons. */
@@ -349,7 +379,7 @@ export class DeliberateDialog extends LitElement {
 
   private onConfirmKey(event: KeyboardEvent): void {
     this.onRepeat(event);
-    this.session?.gate?.keyDown(monotonic(), event.key, event.repeat);
+    this.session?.gate?.keyDown(monotonic(), event.key, event.repeat, event.isTrusted);
   }
 
   private onConfirmClick(event: MouseEvent): void {
@@ -402,8 +432,8 @@ export class DeliberateDialog extends LitElement {
       class="confirm"
       type="button"
       aria-disabled=${this.armed ? "false" : "true"}
-      @pointerdown=${() => session.gate?.pointerDown(monotonic())}
-      @pointercancel=${() => session.gate?.cancel()}
+      @pointerdown=${(event: PointerEvent) => session.gate?.pointerDown(monotonic(), event.isTrusted)}
+      @pointercancel=${(event: PointerEvent) => session.gate?.cancel(event.isTrusted)}
       @keydown=${this.onConfirmKey}
       @click=${this.onConfirmClick}
     >${action}</button>`;
@@ -412,6 +442,7 @@ export class DeliberateDialog extends LitElement {
       aria-describedby="note"
       @cancel=${() => this.onNativeClose(session)}
       @close=${() => this.onNativeClose(session)}
+      @pointerdown=${this.onDialogDown}
       @click=${this.onDialogClick}
       @keydown=${this.onDialogKey}
     >

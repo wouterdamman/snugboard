@@ -232,6 +232,28 @@ test("service data is a plain object, whatever hides in it", () => {
   );
 });
 
+test("a getter in the data is refused as a getter, and is never run", () => {
+  let runs = 0;
+  const data = Object.defineProperty({}, "brightness", {
+    get: () => {
+      runs += 1;
+      return 10;
+    },
+    enumerable: true,
+  });
+  assert.equal(
+    dataProblem(data, "light.a", "turn_on"),
+    "has a value that is not plain: brightness",
+  );
+  const quiet = Object.defineProperty({}, "brightness", { value: 10, enumerable: false });
+  assert.equal(
+    dataProblem(quiet, "light.a", "turn_on"),
+    "has a value that is not plain: brightness",
+    "a value that would not be sent is refused too",
+  );
+  assert.equal(runs, 0);
+});
+
 test("the error about a code never repeats the code", () => {
   const canary = "canary-".repeat(12);
   assert.throws(

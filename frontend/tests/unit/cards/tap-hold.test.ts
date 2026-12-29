@@ -32,6 +32,9 @@ function control(over: Partial<FakeControl> = {}): FakeControl & HTMLElement {
   return fake as FakeControl & HTMLElement;
 }
 
+/** What a click event says about itself: 1 or more by a pointer, 0 by a key, a switch or a script. */
+const BY_POINTER = { detail: 1 };
+const BY_KEY = { detail: 0 };
 const down = (x = 10, y = 10) => ({ clientX: x, clientY: y, button: 0, isPrimary: true });
 
 test("a press that stays down clicks the visible control, once, and the click that ends it is swallowed", (t) => {
@@ -46,8 +49,8 @@ test("a press that stays down clicks the visible control, once, and the click th
   t.mock.timers.tick(10_000);
   assert.equal(visible.clicks, 1, "once, however long the finger stays down");
   hold.onPointerUp();
-  assert.equal(hold.swallowClick(), true, "the click at the end of the hold is ignored");
-  assert.equal(hold.swallowClick(), false, "only once");
+  assert.equal(hold.swallowClick(BY_POINTER), true, "the click at the end of the hold is ignored");
+  assert.equal(hold.swallowClick(BY_POINTER), false, "only once");
 });
 
 test("a short press is a tap: nothing is held, nothing is swallowed", (t) => {
@@ -59,7 +62,7 @@ test("a short press is a tap: nothing is held, nothing is swallowed", (t) => {
   hold.onPointerUp();
   t.mock.timers.tick(5_000);
   assert.equal(visible.clicks, 0);
-  assert.equal(hold.swallowClick(), false);
+  assert.equal(hold.swallowClick(BY_POINTER), false);
 });
 
 test("the click of the hold itself is not swallowed, when the card and the control are one", (t) => {
@@ -69,12 +72,16 @@ test("the click of the hold itself is not swallowed, when the card and the contr
   const hold = createTapHold({ control: () => visible });
   // the click handler of the card asks first, as a card must
   visible.click = () => {
-    if (!hold.swallowClick()) handled += 1;
+    if (!hold.swallowClick(BY_KEY)) handled += 1;
   };
   hold.onPointerDown(down());
   t.mock.timers.tick(HOLD_MS);
   assert.equal(handled, 1, "the hold did its action");
-  assert.equal(hold.swallowClick(), true, "and the click at the end does not do it again");
+  assert.equal(
+    hold.swallowClick(BY_POINTER),
+    true,
+    "and the click at the end does not do it again",
+  );
 });
 
 test("a hold needs a visible control: none, one that is gone and one that is disabled do nothing", (t) => {
@@ -98,7 +105,11 @@ test("a hold needs a visible control: none, one that is gone and one that is dis
     hold.onPointerDown(down());
     t.mock.timers.tick(HOLD_MS * 4);
     assert.equal(visible?.clicks ?? 0, 0);
-    assert.equal(hold.swallowClick(), false, "nothing happened, so the tap that follows works");
+    assert.equal(
+      hold.swallowClick(BY_POINTER),
+      false,
+      "nothing happened, so the tap that follows works",
+    );
   }
 });
 
@@ -147,12 +158,42 @@ test("a new press forgets the end of the last hold, and the swallow runs out", (
   // the finger slid away: no click ever comes. A tap a moment later must still work.
   hold.onPointerDown(down());
   hold.onPointerUp();
-  assert.equal(hold.swallowClick(), false);
+  assert.equal(hold.swallowClick(BY_POINTER), false);
   hold.onPointerDown(down());
   t.mock.timers.tick(HOLD_MS);
   hold.onPointerUp();
   t.mock.timers.tick(2_000);
-  assert.equal(hold.swallowClick(), false, "it expired");
+  assert.equal(hold.swallowClick(BY_POINTER), false, "it expired");
+});
+
+// Fable's review of wave A, L4.
+test("a hold that ends outside the card does not swallow a later activation", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = new EventTarget();
+  const visible = control();
+  const hold = createTapHold({ control: () => visible, page });
+  for (const end of ["pointerup", "pointercancel"]) {
+    hold.onPointerDown(down());
+    t.mock.timers.tick(HOLD_MS);
+    // The card sees no pointerup: the page does.
+    page.dispatchEvent(new Event(end));
+    assert.equal(hold.swallowClick(BY_KEY), false, "a key works at once");
+    t.mock.timers.tick(1_000);
+    assert.equal(hold.swallowClick(BY_POINTER), false, `${end}: nothing is left to swallow`);
+  }
+  assert.equal(visible.clicks, 2);
+});
+
+test("a key or a switch is never swallowed, and does not use up the click that ends the hold", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const visible = control();
+  const hold = createTapHold({ control: () => visible });
+  hold.onPointerDown(down());
+  t.mock.timers.tick(HOLD_MS);
+  assert.equal(hold.swallowClick(BY_KEY), false);
+  hold.onPointerUp();
+  assert.equal(hold.swallowClick(BY_KEY), false);
+  assert.equal(hold.swallowClick(BY_POINTER), true);
 });
 
 test("the menu of the browser is cancelled for a hold and only for a hold", (t) => {

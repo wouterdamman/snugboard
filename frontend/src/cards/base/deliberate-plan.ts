@@ -127,18 +127,20 @@ export function isNear(
  * that only this gate reads. A press counts when it is a real one on this control after the
  * delay: a `pointerdown`, or the first `keydown` of Enter or Space (not a repeat), followed by
  * the click. A screen reader, a switch or voice control can click without any press before it:
- * that click counts too after the delay, but only when the browser says a person made it
- * (`isTrusted`), so a script's `click()` does nothing. A press that started too early, or a key
+ * that click counts too after the delay. Every event says whether the browser made it for a
+ * person (`isTrusted`, also for the click of an assistive tool). What a script made is ignored:
+ * it confirms nothing, and it neither starts nor takes back a press. A press that started too early, or a key
  * held from before the dialog, spoils its own click. The first click that counts uses the gate
  * up, so a double tap does nothing.
  */
 export interface ConfirmGate {
   armed(now: number): boolean;
-  pointerDown(now: number): void;
-  keyDown(now: number, key: string, repeat: boolean): void;
+  /** `trusted` is `isTrusted` of the event, here and below. */
+  pointerDown(now: number, trusted: boolean): void;
+  keyDown(now: number, key: string, repeat: boolean, trusted: boolean): void;
   /** Cancels the press that was started, for example by a `pointercancel`. */
-  cancel(): void;
-  /** True once, for the click that counts. `trusted` is `isTrusted` of the click event. */
+  cancel(trusted: boolean): void;
+  /** True once, for the click that counts. */
   click(now: number, trusted: boolean): boolean;
 }
 
@@ -150,10 +152,12 @@ export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY
   const armed = (now: number) => Number.isFinite(now) && now - shownAt >= delay;
   return {
     armed,
-    pointerDown(now) {
+    pointerDown(now, trusted) {
+      if (!trusted) return;
       press = judge(now);
     },
-    keyDown(now, key, repeat) {
+    keyDown(now, key, repeat, trusted) {
+      if (!trusted) return;
       // A key held since before the dialog showed arrives here as a repeat, and never counts.
       if (repeat) {
         press = "bad";
@@ -161,12 +165,12 @@ export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY
       }
       if (key === "Enter" || key === " " || key === "Spacebar") press = judge(now);
     },
-    cancel() {
-      press = "none";
+    cancel(trusted) {
+      if (trusted) press = "none";
     },
     click(now, trusted) {
-      const real = press === "good" || (press === "none" && trusted);
-      const counts = real && !used && armed(now);
+      if (!trusted) return false;
+      const counts = press !== "bad" && !used && armed(now);
       press = "none";
       if (counts) used = true;
       return counts;

@@ -54,13 +54,21 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 | 1.2 Data layer | Built and reviewed: [contract](contracts/1.2-data-layer.md) |
 | 1.3 Card base | Built and reviewed: [contract](contracts/1.3-card-base.md) |
 
-1.8, 1.2 and 1.3 passed every check that runs on the sponsor's machine. The container tests did not run for them, and Fable has not checked them. Merge them in that order.
+Fable reviewed wave A: no blocker, and the branches may merge once the nine checks are green. The findings are repaired, each with a test that failed before:
+
+- `fix/install-signals`: a stop signal or a disk error at any moment ends whole, and the message always says what is on disk (M1).
+- 1.2: a watched sensor with text that is not a state, or with no state, is never "fine" (M2); old data is stale at once after a long time hidden (L7); a disposed source sends nothing (L8).
+- 1.3: events made by a script cannot confirm (L1), what is sent is what was shown (L2), no cancel by surprise (L3), a hold that ends outside the card (L4), the place of the first tap is required (L5), the lamp message leaves room for the room name (L6).
+
+All of it passed every check that runs on the sponsor's machine. The container tests did not run. Merge order: `fix/install-signals`, 1.8 (#74), 1.2, 1.3.
 
 Left for later sub-phases:
 
+- 1.4: the words "Offline" and "Old data" squeeze the room name on a narrow tile, as the lamp message did.
 - 1.4: a garage door or gate that is open or silent does not show on the room tile yet. The tile shows "Old data" without the shared icon.
 - 1.5: stopping a garage door that moves asks for a confirmation too, which costs about a second. Decide whether stop may skip it. The code field of the dialog.
 - 1.9: a cover without a class is kind `other` and not in the safety list; the Security page must not forget it. The panel owns the one confirmation dialog and uses the page frame.
+- 1.9: decide which other things belong in the safety list. Now it holds locks, alarm panels, garage doors, gates, doors, windows, smoke, CO, gas, heat and water leaks. Not in it, all kind `other`: binary sensors of class `lock`, `safety`, `tamper` and `problem`, and a `sensor` that measures CO in ppm. Also not in it: `valve` and `siren`, which have a kind of their own and do ask for the confirmation. A binary sensor without a state has no class, so it is `other` too: the room tile asks to check it, the safety list misses it.
 - 1.9: the message when another copy took the name of the panel element (T29).
 - 1.10: a container test that the panel reaches `live` in a real Home Assistant (`data-freshness`), and the group members and history rows of a real one.
 

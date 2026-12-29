@@ -665,6 +665,58 @@ for (const scene of ["on", "attention"]) {
   });
 }
 
+// Fable's review of wave A, L6: the message pushed the room name down to 0 px.
+for (const language of ["en", "nl"]) {
+  test(`a message about the lamp leaves room for the room name at every width (${language})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPreview(page, baseURL, "black");
+    const problems = await page.evaluate(async (lang) => {
+      const found: string[] = [];
+      const messages = [
+        { total: 40, failed: 12, unknown: 0 },
+        { total: 2, failed: 2, unknown: 0 },
+        { total: 2, failed: 0, unknown: 2 },
+      ];
+      for (const scene of ["on", "attention"]) {
+        const tile = window.__tile(scene) as HTMLElement & {
+          language: string;
+          result: unknown;
+          updateComplete: Promise<unknown>;
+        };
+        tile.language = lang;
+        const root = tile.shadowRoot as ShadowRoot;
+        for (const width of [150, 177, 200, 236, 358]) {
+          tile.style.width = `${width}px`;
+          for (const result of messages) {
+            tile.result = result;
+            await tile.updateComplete;
+            const text = document.createRange();
+            text.selectNodeContents(root.querySelector(".meta") as Element);
+            const message = text.getBoundingClientRect();
+            const name = (root.querySelector(".name") as Element).getBoundingClientRect();
+            const box = (root.querySelector(".tile") as Element).getBoundingClientRect();
+            const glyph = root.querySelector(".corner .sb-icon")?.getBoundingClientRect();
+            const where = `${scene} ${width} px "${text.toString().trim()}"`;
+            if (name.width < 70) found.push(`${where}: the name has ${name.width} px`);
+            if (message.right > box.right || message.left < box.left || message.bottom > box.bottom)
+              found.push(`${where}: the message leaves the tile`);
+            if (glyph && message.right > glyph.left && message.bottom > glyph.top)
+              found.push(`${where}: the message lies under the lamp`);
+          }
+          // Without a message everything is back in one row.
+          tile.result = null;
+          await tile.updateComplete;
+          if (root.querySelector(".below")) found.push(`${scene} ${width} px: still below`);
+        }
+      }
+      return found;
+    }, language);
+    expect(problems).toEqual([]);
+  });
+}
+
 test("one light that fails does not stop the others, and the tile says how many failed", async ({
   page,
   baseURL,

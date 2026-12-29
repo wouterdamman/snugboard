@@ -182,21 +182,21 @@ const READY = SHOWN + CONFIRM_DELAY_MS;
 
 test("a press after the delay counts, once", () => {
   const gate = createConfirmGate(SHOWN);
-  gate.pointerDown(READY);
+  gate.pointerDown(READY, true);
   assert.equal(gate.click(READY + 80, true), true);
   // a double tap: the second press does nothing
-  gate.pointerDown(READY + 120);
+  gate.pointerDown(READY + 120, true);
   assert.equal(gate.click(READY + 150, true), false);
   assert.equal(gate.click(READY + 5_000, true), false);
 });
 
 test("a press before the delay does nothing, also when the click comes after it", () => {
   const gate = createConfirmGate(SHOWN);
-  gate.pointerDown(SHOWN + 10);
+  gate.pointerDown(SHOWN + 10, true);
   assert.equal(gate.click(SHOWN + 20, true), false);
-  gate.pointerDown(READY - 1);
+  gate.pointerDown(READY - 1, true);
   assert.equal(gate.click(READY + 10, true), false, "pressed before it was armed");
-  gate.pointerDown(READY);
+  gate.pointerDown(READY, true);
   assert.equal(gate.click(READY + 10, true), true, "the next press counts");
 });
 
@@ -213,46 +213,71 @@ test("a click with no press before it: a person's assistive tool may, a script m
 test("the key: Enter or Space counts once, a repeat never", () => {
   for (const key of ["Enter", " "]) {
     const gate = createConfirmGate(SHOWN);
-    gate.keyDown(READY, key, false);
+    gate.keyDown(READY, key, false, true);
     assert.equal(gate.click(READY + 1, true), true, key);
     assert.equal(gate.click(READY + 2, true), false, "second click of the same press");
   }
   const held = createConfirmGate(SHOWN);
-  held.keyDown(READY, "Enter", true);
+  held.keyDown(READY, "Enter", true, true);
   assert.equal(held.click(READY + 1, true), false, "a key held from before");
-  held.keyDown(READY + 30, "Enter", true);
+  held.keyDown(READY + 30, "Enter", true, true);
   assert.equal(held.click(READY + 31, true), false);
   // a repeat after a real press takes it back
   const late = createConfirmGate(SHOWN);
-  late.keyDown(READY, "Enter", false);
-  late.keyDown(READY + 500, "Enter", true);
+  late.keyDown(READY, "Enter", false, true);
+  late.keyDown(READY + 500, "Enter", true, true);
   assert.equal(late.click(READY + 501, true), false);
   // other keys press nothing
   const other = createConfirmGate(SHOWN);
-  other.keyDown(READY, "a", false);
+  other.keyDown(READY, "a", false, true);
   assert.equal(other.click(READY + 1, false), false);
-  other.keyDown(READY, "Tab", false);
+  other.keyDown(READY, "Tab", false, true);
   assert.equal(other.click(READY + 1, false), false);
 });
 
 test("a key pressed before the delay does not count", () => {
   const gate = createConfirmGate(SHOWN);
-  gate.keyDown(SHOWN + 100, "Enter", false);
+  gate.keyDown(SHOWN + 100, "Enter", false, true);
   assert.equal(gate.click(READY + 100, true), false);
 });
 
 test("a cancelled press does not count", () => {
   const gate = createConfirmGate(SHOWN);
-  gate.pointerDown(READY);
-  gate.cancel();
+  gate.pointerDown(READY, true);
+  gate.cancel(true);
   assert.equal(gate.click(READY + 1, false), false);
 });
 
 test("a time that is not a number never arms the gate", () => {
   const gate = createConfirmGate(SHOWN);
-  gate.pointerDown(Number.NaN);
+  gate.pointerDown(Number.NaN, true);
   assert.equal(gate.click(Number.NaN, true), false);
   assert.equal(gate.armed(Number.POSITIVE_INFINITY), false);
   assert.equal(gate.armed(READY), true);
   assert.equal(gate.armed(READY - 1), false);
+});
+
+// Fable's review of wave A, L1: a script could make the press before its click().
+test("a press that a script made is ignored: it opens nothing and spoils nothing", () => {
+  const pointer = createConfirmGate(SHOWN);
+  pointer.pointerDown(READY, false);
+  assert.equal(pointer.click(READY + 1, false), false);
+  const key = createConfirmGate(SHOWN);
+  key.keyDown(READY, "Enter", false, false);
+  assert.equal(key.click(READY + 1, false), false);
+  // A real press with a click that a script made.
+  const mixed = createConfirmGate(SHOWN);
+  mixed.pointerDown(READY, true);
+  assert.equal(mixed.click(READY + 1, false), false);
+  // A script cannot take back that a press came too early.
+  const early = createConfirmGate(SHOWN);
+  early.pointerDown(SHOWN + 10, true);
+  early.cancel(false);
+  early.pointerDown(READY, false);
+  assert.equal(early.click(READY + 1, true), false);
+  // And what a script does never blocks a person.
+  const person = createConfirmGate(SHOWN);
+  person.pointerDown(SHOWN + 10, false);
+  person.keyDown(SHOWN + 10, "Enter", true, false);
+  assert.equal(person.click(READY + 1, true), true);
 });

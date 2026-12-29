@@ -122,12 +122,19 @@ function context(source: HomeSource | undefined, dialog: ActionContext["dialog"]
   return { source, home: house, dialog };
 }
 
+/** Where the person tapped. A card always knows it. */
+const TAP = { x: 1, y: 2 };
+
 test("startAction runs an ordinary entity through the source", async () => {
   const source = sourceThat(ok);
   const dialog = { open: () => Promise.reject(new Error("no dialog for a lamp")) };
-  assert.equal(await startAction(context(source, dialog), light), "done");
+  assert.equal(await startAction(context(source, dialog), light, TAP), "done");
   assert.equal(
-    await startAction(context(source, dialog), { entityId: "cover.blind", service: "close_cover" }),
+    await startAction(
+      context(source, dialog),
+      { entityId: "cover.blind", service: "close_cover" },
+      TAP,
+    ),
     "done",
   );
   assert.deepEqual(
@@ -150,7 +157,10 @@ test("startAction never calls the source for an entity that needs the deliberate
         return Promise.resolve("cancelled" as const);
       },
     };
-    assert.equal(await startAction(context(source, dialog), { entityId, service }), "cancelled");
+    assert.equal(
+      await startAction(context(source, dialog), { entityId, service }, TAP),
+      "cancelled",
+    );
     assert.equal(source.calls.length, 0, `${entityId} ${service} sent nothing`);
     assert.deepEqual(asked, [{ entityId, service }]);
   }
@@ -159,11 +169,15 @@ test("startAction never calls the source for an entity that needs the deliberate
 test("startAction without a dialog does not start a deliberate action", async () => {
   const source = sourceThat(ok);
   assert.equal(
-    await startAction(context(source, undefined), { entityId: "lock.front", service: "unlock" }),
+    await startAction(
+      context(source, undefined),
+      { entityId: "lock.front", service: "unlock" },
+      TAP,
+    ),
     "failed",
   );
   assert.equal(
-    await startAction(context(source, null), { entityId: "lock.front", service: "unlock" }),
+    await startAction(context(source, null), { entityId: "lock.front", service: "unlock" }, TAP),
     "failed",
   );
   assert.equal(source.calls.length, 0);
@@ -180,10 +194,14 @@ test("startAction passes on what the dialog says, and nothing is cancelled that 
   ] as const;
   for (const [said, expected] of results) {
     const dialog = { open: () => Promise.resolve(said) };
-    const got = await startAction(context(sourceThat(ok), dialog), {
-      entityId: "lock.front",
-      service: "lock",
-    });
+    const got = await startAction(
+      context(sourceThat(ok), dialog),
+      {
+        entityId: "lock.front",
+        service: "lock",
+      },
+      TAP,
+    );
     assert.equal(got, expected, said);
   }
 });
@@ -195,20 +213,24 @@ test("startAction drops a confirmation that a card made up", async () => {
     service: "turn_on",
     deliberate: { id: "x", entityId: "light.lamp", service: "turn_on", confirmedAt: 1 },
   } as unknown as ActionRequest;
-  await startAction(context(source, undefined), forged);
+  await startAction(context(source, undefined), forged, TAP);
   assert.equal(source.calls[0]?.deliberate, undefined);
 });
 
 test("startAction: no source, no home or an unknown entity is failed and sends nothing", async () => {
   const dialog = { open: () => Promise.resolve("done" as const) };
-  assert.equal(await startAction({ source: undefined, home: house, dialog }, light), "failed");
+  assert.equal(await startAction({ source: undefined, home: house, dialog }, light, TAP), "failed");
   assert.equal(
-    await startAction({ source: sourceThat(ok), home: undefined, dialog }, light),
+    await startAction({ source: sourceThat(ok), home: undefined, dialog }, light, TAP),
     "failed",
   );
   const source = sourceThat(ok);
   assert.equal(
-    await startAction(context(source, dialog), { entityId: "light.nothing", service: "turn_on" }),
+    await startAction(
+      context(source, dialog),
+      { entityId: "light.nothing", service: "turn_on" },
+      TAP,
+    ),
     "failed",
   );
   assert.equal(source.calls.length, 0);
@@ -231,7 +253,11 @@ test("a group that holds a lock needs the dialog too", async () => {
     },
   };
   assert.equal(
-    await startAction({ source, home, dialog }, { entityId: "light.all", service: "turn_off" }),
+    await startAction(
+      { source, home, dialog },
+      { entityId: "light.all", service: "turn_off" },
+      TAP,
+    ),
     "refused",
   );
   assert.equal(asked, 1);
