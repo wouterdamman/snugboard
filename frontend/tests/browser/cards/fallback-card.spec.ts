@@ -23,7 +23,7 @@ test("it shows the name, our word for the kind and the state as text, and no age
     name: "Heater",
     attributes: { unit_of_measurement: "W" },
   });
-  await expect(card.surface).toContainText("Device");
+  await expect(card.surface).toContainText("Measurement");
   await expect(card.surface.locator(".detail")).toHaveText("150 W");
 });
 
@@ -145,7 +145,7 @@ test("the tree of a screen reader names the card and its state, and has no butto
   });
   const tree = await card.surface.ariaSnapshot();
   expect(tree).toContain("Garden valve");
-  expect(tree).toContain("Device");
+  expect(tree).toContain("Measurement");
   // Changed: a state with our own word ("Open") has no unit; a number keeps it.
   expect(tree).toContain("42 %");
   expect(tree).not.toContain("button");
