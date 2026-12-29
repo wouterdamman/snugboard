@@ -411,7 +411,9 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | In the history, on, open, detected, unlocked and low have the accent colour, everything else is grey, and a time without a report has a dashed border | `ACTIVE` in `cards/history/spans.ts`, `history-styles.ts` | Change the list or the colours |
 | A value that did not change is drawn as a flat line, not as a gap. While Home Assistant itself was off the line goes on too, because it stores nothing about that time | `bucketsOf` in `home/ha/history.ts` | Leave the block out, which makes a steady sensor look silent |
 | The history lists at most 100 changes and says how many older ones are left out | `LIST_LIMIT` in `cards/history/spans.ts` | Change the number |
-| The fallback card shows at most 40 characters of a state and 12 of a unit | `STATE_LIMIT` and `UNIT_LIMIT` in `cards/items/fallback-card.ts` | Change the numbers |
+| The fallback card shows at most 40 characters of a state and 12 of a unit | `STATE_LIMIT` and `UNIT_LIMIT` in `cards/base/state-text.ts` | Change the numbers |
+| The fallback card says the states that Home Assistant defines in our words (Open, Away, Update available, Not running ...), moments in the language and zone of the person ("Last used ..." for a button or scene), numbers with the digits as reported, and other text unchanged | `cards/base/state-text.ts`, `data/state-words.ts`, `cards.states` in `i18n/en-cards.ts` and `nl-cards.ts` | Show the raw text, as before |
+| Unknown text is made readable ("not_running" becomes "Not running") only when it is lower case words with underscores, and not when the result is one of our words that say closed, locked, clear or fine: then it stays as the device wrote it | `readable` and `approvalWords` in `cards/base/state-text.ts` | Never change the text, or change it always (a sensor that says `closed` would then look like our "Closed") |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

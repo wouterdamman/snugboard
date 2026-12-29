@@ -19,7 +19,14 @@ const HOUR = 3_600_000;
 const NOW = 1_800_000_000_000;
 
 /** The exact entity names of the default house. Add a name here on purpose, never by accident. */
+// Added for the fallback card: Sun, Weather, Hub update, Dryer cycle, Doorbell button, Router last restart.
 const ENTITY_NAMES = [
+  "Sun",
+  "Weather",
+  "Hub update",
+  "Dryer cycle",
+  "Doorbell button",
+  "Router last restart",
   "Living room ceiling",
   "Ground floor lamps",
   "Kitchen counter",

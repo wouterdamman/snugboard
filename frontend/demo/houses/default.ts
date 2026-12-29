@@ -699,6 +699,23 @@ function entityList(): readonly Entity[] {
       attributes: { device_class: "door" },
     },
     { id: "lock.cellar_door", name: "Cellar door lock", state: "unavailable" },
+    // What the fallback card shows in our words: states that Home Assistant defines, and moments.
+    { id: "sun.sun", name: "Sun", state: "above_horizon" },
+    { id: "weather.home", name: "Weather", state: "partlycloudy" },
+    { id: "update.hub", name: "Hub update", state: "on" },
+    {
+      id: "binary_sensor.dryer_running",
+      name: "Dryer cycle",
+      state: "off",
+      attributes: { device_class: "running" },
+    },
+    { id: "button.doorbell", name: "Doorbell button", state: "2026-12-29T05:40:00+00:00" },
+    {
+      id: "sensor.router_restart",
+      name: "Router last restart",
+      state: "2026-12-27T21:15:00+00:00",
+      attributes: { device_class: "timestamp" },
+    },
     // Persons, without a device or an area
     { id: "person.parent_1", name: "Parent 1", state: "home" },
     { id: "person.child_1", name: "Child 1", state: "not_home" },

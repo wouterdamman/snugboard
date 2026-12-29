@@ -3,6 +3,7 @@
 // rendered as text, never as markup (threat T18), and none is built from data of the house.
 import type { DeliberateActionKey } from "../cards/base/deliberate-actions.ts";
 import type { ItemKind } from "../data/kinds.ts";
+import type { StateWord } from "../data/state-words.ts";
 
 export type Language = "en" | "nl";
 
@@ -225,7 +226,14 @@ export interface CardMessages {
   };
   readonly battery: { readonly low: string; readonly notLow: string };
   readonly detector: { readonly detected: string; readonly clear: string };
-  readonly fallback: { readonly state: string };
+  readonly fallback: {
+    readonly state: string;
+    /** A button, a scene: the state is when it was last used. */
+    readonly lastUsed: (when: string) => string;
+    readonly lastEvent: (when: string) => string;
+  };
+  /** The states that Home Assistant defines for the entities of the fallback card, in our words. */
+  readonly states: Readonly<Record<StateWord, string>>;
   /** The history pop-up (1.7). */
   readonly history: {
     readonly title: (name: string) => string;
