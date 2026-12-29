@@ -43,6 +43,9 @@ export const MESSAGE_MS = 20_000;
 
 const SCREEN_ONLY = "sr-only";
 
+/** A detail longer than this is a sentence, not a number: it gets the size of text. */
+const LONG_DETAIL = 12;
+
 /** Where a tap was, for the confirmation: the control gets the focus back, and is not under the finger. */
 export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {
   if (!("type" in from)) return from;
@@ -316,7 +319,7 @@ export abstract class ItemCard extends LitElement {
           : nothing
       }
       ${renderName(item.name, t.cards.common.unnamed, "name")}
-      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail">${face.detail}</span>`}
+      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail" data-long=${face.detail.length > LONG_DETAIL ? "true" : "false"}>${face.detail}</span>`}
     </div>
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}

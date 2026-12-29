@@ -78,7 +78,7 @@ test("lock: on old data and without a connection locked is not known now, and ja
     { connection: "offline" as const, freshness: "stale" as const },
   ]) {
     const face = faceOf(LockCard, lock("locked"), options);
-    assert.deepEqual([face.word, face.last, face.tone], ["Not known now", "Locked", "idle"]);
+    assert.deepEqual([face.word, face.last, face.tone], ["Not known", "Locked", "idle"]);
   }
   const jammed = faceOf(LockCard, lock("jammed"), { freshness: "stale" });
   assert.deepEqual([jammed.word, jammed.tone, jammed.last], ["Jammed", "alarm", undefined]);

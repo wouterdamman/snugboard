@@ -122,6 +122,12 @@ export const cardStyles = [
       overflow-wrap: break-word;
       word-break: break-word;
     }
+    .detail[data-long="true"] {
+      color: var(--sb-text-soft);
+      font-size: var(--sb-font-size-body);
+      font-weight: var(--sb-font-weight-regular);
+      letter-spacing: normal;
+    }
     .card[data-notice="stale"] .detail,
     .card[data-notice="offline"] .detail {
       color: var(--sb-text-secondary);

@@ -67,7 +67,7 @@ test("a calm safety state on old data: not known now, and the last known state s
     await expect(card.surface.locator(".pill"), what).toHaveText(word.replace(", 80%", ""));
     for (const options of OLD) {
       await card.show(spec, options);
-      await expect(card.surface.locator(".pill"), what).toHaveText("Not known now");
+      await expect(card.surface.locator(".pill"), what).toHaveText("Not known");
       await expect(card.surface).toHaveAttribute("data-tone", "idle");
       await expect(card.surface.locator(".meta"), what).toContainText(`Last known: ${word}`);
       await expect(card.surface.locator(".meta .sb-age"), what).toContainText("Last changed");
@@ -117,7 +117,7 @@ test("old data in Dutch, narrow, large and in every theme", async ({ page, baseU
       language: "nl",
       freshness: "stale",
     });
-    await expect(card.surface.locator(".pill")).toHaveText("Nu niet bekend");
+    await expect(card.surface.locator(".pill")).toHaveText("Niet bekend");
     await expect(card.surface.locator(".meta")).toContainText("Laatst bekend: Vergrendeld");
     await card.axe();
     await card.fitsNarrow();

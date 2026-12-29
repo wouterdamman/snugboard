@@ -71,7 +71,7 @@ test("old data: a detection stays an alarm, and clear is not known now", () => {
   });
   assert.deepEqual(
     [offline.word, offline.last, offline.detail, offline.tone],
-    ["Not known now", "Clear", "Smoke detector", "idle"],
+    ["Not known", "Clear", "Smoke detector", "idle"],
   );
 });
 
