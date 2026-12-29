@@ -418,9 +418,16 @@ for (const language of ["en", "nl"]) {
   });
 }
 
-// Known problem of the shared slider: its label does not break at twice the text size and reaches
-// out of the card. `test.fail` turns red the day the slider is repaired: then remove it.
-test.fail("both sliders at 200 % text stay inside the card", async ({ page, baseURL }) => {
+test("a group says Sending while its lights are on their way", async ({ page, baseURL }) => {
+  const card = await openCard(page, baseURL, GROUP);
+  await card.answer("hang");
+  await card.button("Turn all off").click();
+  await expect(card.surface.getByRole("status")).toHaveText("Sending");
+  await card.release();
+  await expect(card.surface.getByRole("status")).not.toHaveText("Sending");
+});
+
+test("both sliders at 200 % text stay inside the card", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
   await card.fitsNarrow();
   await card.doubleText();

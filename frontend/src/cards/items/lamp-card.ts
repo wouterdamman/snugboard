@@ -276,6 +276,8 @@ export class LampCard extends ItemCard {
       this.home?.connection === "connected" &&
       this.home.freshness === "live";
     this.busy = true;
+    // These calls do not go through `act`: they are on their way at once, without a dialog.
+    this.sending = true;
     this.say(null);
     const result = await switchLights(
       ids,
@@ -285,6 +287,7 @@ export class LampCard extends ItemCard {
     );
     if (this.itemId !== itemId) return;
     this.busy = false;
+    this.sending = false;
     this.say(this.groupSentence(result, silent));
   }
 

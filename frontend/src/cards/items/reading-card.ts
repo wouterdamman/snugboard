@@ -1,6 +1,6 @@
 // The reading card (contract 1.4, section 3): temperature and humidity. The number and its unit.
-// The state must be a plain decimal within the limits of the kind; any other text, a number out of
-// range, or an unexpected unit is "Not reporting", never a number that cannot be true. No control.
+// The state must be a plain decimal within the limits of the kind; any other text or a number out of
+// range is "Not reporting", never a number that cannot be true. No control.
 import { textAttr } from "../../data/features.ts";
 import type { Item } from "../../data/types.ts";
 import { parseDecimal } from "../../home/text.ts";

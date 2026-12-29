@@ -3,12 +3,10 @@
 // attention, because a room must not look fine while something is open. A sensor that says nothing
 // is "Not reporting" with an attention tone (the base does that for a safety kind), never closed.
 // A cover that is a door goes to the entry card (1.5).
-import { html, nothing, type TemplateResult } from "lit";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import type { IconName } from "../../icons/icons.ts";
-import { isOld, renderAge } from "../base/age.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 
 export class ContactCard extends ItemCard {
@@ -38,16 +36,6 @@ export class ContactCard extends ItemCard {
     return open
       ? { icon: this.glyph(item, true), word: t.open, tone: "attention" }
       : { icon: this.glyph(item, false), word: t.closed, tone: "idle" };
-  }
-
-  /**
-   * Not a control: the contract asks for "last changed" always, and the base shows it only after a
-   * day for a safety kind. Until the base can say so, the card adds it while the base does not.
-   */
-  protected override controls(item: Item, _usable: boolean): TemplateResult | typeof nothing {
-    if (isOld(item, this.now())) return nothing;
-    const age = renderAge(item, this.now(), this.language, "always");
-    return age === nothing ? nothing : html`<div class="meta">${age}</div>`;
   }
 }
 
