@@ -44,6 +44,10 @@ const defects: ReadonlyArray<readonly [Break, string]> = [
   ["toggle", TOGGLE],
   ["fresh", LIVE],
   ["freshness", "freshness() says at this moment what the snapshots say"],
+  [
+    "clock",
+    "serverNow() is the time of Home Assistant, or null, and never the clock of the tablet",
+  ],
 ];
 
 function run(defect?: Break) {

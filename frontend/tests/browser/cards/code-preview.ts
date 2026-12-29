@@ -103,6 +103,7 @@ const api: CodeApi = {
 
 const source: HomeSource = {
   subscribe: () => () => undefined,
+  serverNow: () => Date.now(),
   call: (action: ActionRequest) => {
     calls.push(JSON.stringify(action));
     if (api.answer === "rejected") return Promise.reject({ code: "rejected" });

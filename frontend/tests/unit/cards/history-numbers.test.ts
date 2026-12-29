@@ -157,7 +157,9 @@ test("huge and negative numbers stay finite and inside the picture", () => {
   assert.equal(shareOf(3, 5, 5), 0.5, "no width");
 });
 
-test("negative numbers: the lowest is the most negative, and the average is weighed by rows", () => {
+// Changed: the average was weighed by the number of reports in a bucket (-1). A bucket is as long as
+// another, so it counts as much: -2.
+test("negative numbers: the lowest is the most negative, and the average is weighed by time", () => {
   const summary = summarize(
     usableBuckets([bucket(0, 10, -4, -6, -2, 1), bucket(10, 20, 0, -1, 1, 3)]),
     0,
@@ -165,7 +167,7 @@ test("negative numbers: the lowest is the most negative, and the average is weig
   );
   assert.equal(summary?.lowest.value, -6);
   assert.equal(summary?.highest.value, 1);
-  assert.equal(summary?.average, -1);
+  assert.equal(summary?.average, -2);
 });
 
 test("the extreme names the bucket that holds it, the latest when two are equal", () => {
@@ -186,20 +188,23 @@ test("a steady value is a line, and only a time without a value is a hole", () =
     { at: 72, value: "19" },
   ];
   const blocks = bucketsOf(rows, 0, 100, 10, 90);
+  // Changed: the block in which it went silent (40 to 50) and the one in which it came back (70 to
+  // 80) were left out whole. They are there for the part that was known (5 and 8 of 10).
   assert.deepEqual(
-    blocks.map((b) => [b.from, b.mean, b.count]),
+    blocks.map((b) => [b.from, b.mean, b.count, b.known]),
     [
-      [20, 21, 1],
-      [30, 21, 1],
-      [70, 19, 1],
-      [80, 19, 1],
+      [20, 21, 1, 10],
+      [30, 21, 1, 10],
+      [40, 21, 1, 5],
+      [70, 19, 1, 8],
+      [80, 19, 1, 10],
     ],
-    "not before the first row, not from the block in which it went silent, not after now",
+    "not before the first row, not while it was silent, not after now",
   );
   const summary = summarize(usableBuckets(blocks), 0, 100);
   assert.deepEqual(
     summary?.lineParts.map((part) => part.length),
-    [2, 2],
+    [3, 2],
   );
 });
 

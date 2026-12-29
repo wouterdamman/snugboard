@@ -40,6 +40,10 @@ export interface HistoryApi {
   reply: Reply;
   /** The clock of the pop-up. */
   clock: number;
+  /** False: the time of Home Assistant is not known, so the pop-up has no clock (`now` says null). */
+  clockKnown: boolean;
+  /** The time zone that the snapshot says Home Assistant has. Set it, then call `setHome`. */
+  timeZone: string | undefined;
   connection: HomeSnapshot["connection"];
   /** Gives the answer to a held request, also when it was aborted. */
   resolve(index: number, reply: Reply): void;
@@ -142,6 +146,8 @@ const api: HistoryApi = {
   mode: "now",
   reply: { kind: "spans", spans: [] },
   clock: Date.now(),
+  clockKnown: true,
+  timeZone: undefined,
   connection: "connected",
   target: "light.kitchen",
   resolve(index, reply) {
@@ -171,6 +177,7 @@ const api: HistoryApi = {
 
 const source: HomeSource = {
   subscribe: () => () => undefined,
+  serverNow: () => Date.now(),
   call: () => Promise.reject(new Error("the history pop-up must never call a service")),
   connection: () => api.connection,
   freshness: () => "live",
@@ -247,6 +254,7 @@ class HistoryPreview extends LitElement {
       connection: options.connection ?? "connected",
       freshness: "live",
       staleSince: null,
+      timeZone: api.timeZone,
       floors: new Map(),
       areas: new Map(),
       devices: new Map(),
@@ -271,7 +279,7 @@ class HistoryPreview extends LitElement {
       <snugboard-history-dialog
         .home=${this.home}
         .source=${source}
-        .now=${() => api.clock}
+        .now=${() => (api.clockKnown ? api.clock : null)}
         language=${this.language}
       ></snugboard-history-dialog>`;
   }

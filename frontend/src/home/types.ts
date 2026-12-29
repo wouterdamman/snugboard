@@ -92,6 +92,12 @@ export interface Entity {
  * themselves are new objects on every revision.
  */
 export interface HomeSnapshot {
+  /**
+   * The time zone of Home Assistant (`config.time_zone`), as Home Assistant says it, not checked: it is
+   * hostile input and may not even be a text. The history pop-up uses only a name that `Intl` accepts,
+   * and without one the zone of the tablet. Missing when Home Assistant does not say.
+   */
+  readonly timeZone?: string | undefined;
   /** Starts at 1 and rises with every delivered snapshot. */
   readonly revision: number;
   readonly connection: ConnectionState;
@@ -177,7 +183,14 @@ export interface HistoryBucket {
   readonly mean: number;
   readonly min: number;
   readonly max: number;
+  /** How many reports fell in this block, at least 1. Not used to weigh an average. */
   readonly count: number;
+  /**
+   * How long inside the block a value was known, in milliseconds: the length of the block, less
+   * the time before the history starts, after a report that was not a number (unavailable) and
+   * after now. `mean` is weighted by how long each value lasted. Without it the whole block counts.
+   */
+  readonly known?: number;
 }
 
 export type HistoryResult =
@@ -220,6 +233,13 @@ export interface HomeSource {
    * before it opens and again when the person confirms.
    */
   freshness(): Freshness;
+  /**
+   * The time of Home Assistant now, in milliseconds since the epoch, or null while it is not known
+   * (threat T15). Ages and the end of a history period use this clock and never the tablet's, so a
+   * tablet with a wrong clock can neither hide an age nor invent one. The confirmation of a
+   * deliberate action and `freshness()` compare the clock of the tablet with itself and do not use it.
+   */
+  serverNow(): number | null;
   /** Rejects with a `HomeSourceError` (also when aborted, code "aborted"). */
   history(request: HistoryRequest): Promise<HistoryResult>;
 }
@@ -229,4 +249,9 @@ export interface Clock {
   now(): number;
   setTimeout(callback: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
+  /**
+   * A clock that only goes forward and does not follow a change of the time of the device
+   * (`performance.now()`). Optional: without it a jump of the tablet's clock is not noticed.
+   */
+  monotonic?(): number;
 }

@@ -59,6 +59,7 @@ const source: HomeSource = {
   },
   connection: () => demo.connection(),
   freshness: () => (late ? "stale" : demo.freshness()),
+  serverNow: () => demo.serverNow(),
   history: (request) => demo.history(request),
 };
 

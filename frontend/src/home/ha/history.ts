@@ -71,22 +71,19 @@ export function spansOf(
   return spans;
 }
 
-interface Sum {
-  total: number;
-  min: number;
-  max: number;
-  count: number;
-}
-
 /**
- * Buckets of the numbers in the rows. A row that is not a plain decimal is left out. `min` and `max`
- * are the real extremes of the rows in the bucket, and `mean` is their average, so a longer period
- * never shows a lower peak than a shorter one inside it.
+ * Buckets of the numbers in the rows. A row that is not a plain decimal is left out. Home Assistant
+ * writes a row only when the state changes, so a value holds until the next row, whatever the next
+ * row is. The `mean` of a bucket is weighted by how long each value lasted inside it, and not by
+ * the number of reports: a sensor that reports every minute for an hour must not outweigh the
+ * value that held for the day before. `known` is the time that a value was known in the bucket.
+ * `min` and `max` are the real extremes of the values that held in the bucket and of its rows, so a
+ * longer period never shows a lower peak than a shorter one inside it, and a value that held from
+ * before the bucket counts. `count` is the number of rows in the bucket, at least 1.
  *
- * Home Assistant writes a row only when the state changes, so a bucket without a row means that the
- * last value still held, like in `spansOf`. It has that value and counts as one row. After a row
- * that is not a number (unavailable, unknown), before the first row and after `now` nothing is
- * known: those buckets are left out.
+ * After a row that is not a number (unavailable, unknown), before the first row and after `now`
+ * nothing is known: that time is not part of any bucket, and a bucket with no time at all is left out.
+ * A row that is replaced at the same moment holds no time and is not counted.
  */
 export function bucketsOf(
   rows: readonly Row[],
@@ -96,44 +93,48 @@ export function bucketsOf(
   now: number,
 ): HistoryBucket[] {
   const span = end - start;
+  const stop = Math.min(end, now);
   const edge = (i: number) => start + Math.floor((i * span) / count);
-  const sums: (Sum | undefined)[] = new Array(count);
-  for (const row of rows) {
+  const sums: (
+    | { mean: number; known: number; min: number; max: number; reports: number }
+    | undefined
+  )[] = [];
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r] as Row;
     const value = parseDecimal(row.value);
-    if (value === null || row.at < start || row.at >= end) continue;
-    let i = Math.min(count - 1, Math.floor(((row.at - start) * count) / span));
-    // The division can be a hair off: the edges decide which bucket a row is in.
-    while (i + 1 < count && edge(i + 1) <= row.at) i += 1;
-    while (i > 0 && edge(i) > row.at) i -= 1;
-    const sum = sums[i];
-    if (sum === undefined) sums[i] = { total: value, min: value, max: value, count: 1 };
-    else {
-      sum.total += value;
+    // The value holds from its row (or the start) to the next row (or the end of what is known).
+    const from = Math.max(start, row.at);
+    const to = Math.min(stop, rows[r + 1]?.at ?? stop);
+    if (value === null || !(from < to)) continue;
+    let i = Math.min(count - 1, Math.floor(((from - start) * count) / span));
+    // The division can be a hair off: the edges decide which bucket a time is in.
+    while (i + 1 < count && edge(i + 1) <= from) i += 1;
+    while (i > 0 && edge(i) > from) i -= 1;
+    for (let time = from; time < to; i += 1) {
+      const until = Math.min(to, edge(i + 1));
+      const sum = sums[i] ?? { mean: 0, known: 0, min: value, max: value, reports: 0 };
+      sums[i] = sum;
+      sum.known += until - time;
+      sum.mean += ((value - sum.mean) * (until - time)) / sum.known;
       sum.min = Math.min(sum.min, value);
       sum.max = Math.max(sum.max, value);
-      sum.count += 1;
+      if (time === row.at) sum.reports += 1;
+      time = until;
     }
   }
   const buckets: HistoryBucket[] = [];
-  let next = 0;
-  let held: number | null = null;
-  for (let i = 0; i < count; i += 1) {
-    const from = edge(i);
-    const to = edge(i + 1);
-    const sum = sums[i];
-    if (sum !== undefined) {
+  sums.forEach((sum, i) => {
+    if (sum === undefined) return;
+    buckets.push({
+      from: edge(i),
+      to: edge(i + 1),
       // The mean of floating point numbers can fall a hair outside [min, max].
-      const mean = Math.min(sum.max, Math.max(sum.min, sum.total / sum.count));
-      buckets.push({ from, to, mean, min: sum.min, max: sum.max, count: sum.count });
-    }
-    // The last row before the end of this bucket decides what holds from there on.
-    for (let row = rows[next]; row !== undefined && row.at < to; row = rows[next]) {
-      held = parseDecimal(row.value);
-      next += 1;
-    }
-    if (sum === undefined && held !== null && from < now && from < to) {
-      buckets.push({ from, to, mean: held, min: held, max: held, count: 1 });
-    }
-  }
+      mean: Math.min(sum.max, Math.max(sum.min, sum.mean)),
+      min: sum.min,
+      max: sum.max,
+      count: Math.max(1, sum.reports),
+      known: sum.known,
+    });
+  });
   return buckets;
 }

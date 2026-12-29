@@ -3,7 +3,7 @@
 // speed of a change. Timings are printed and only bounded, never compared closely.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import { createHugeHouse } from "../../../demo/houses/huge.ts";
 import { createDemoSource } from "../../../demo/source.ts";
 import type { DemoHouse } from "../../../demo/types.ts";
@@ -335,6 +335,7 @@ defineHomeSourceContract("demo huge house", () => {
       return Promise.resolve();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - NOW),
     targets: TARGETS,
     dispose: () => source.dispose(),
   };

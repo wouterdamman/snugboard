@@ -35,6 +35,11 @@ export interface HomeSourceHarness {
   /** The time the source uses, in milliseconds since the epoch. */
   now(): number;
   /**
+   * The time of Home Assistant in this world, in milliseconds since the epoch, as `serverNow()`
+   * must say it (to the second), or null when the source has no way to know it.
+   */
+  serverTime(): number | null;
+  /**
    * Null when the house has nothing to act on (the empty house). The checks
    * that need target entities are then reported as skipped, by name.
    */
@@ -579,6 +584,22 @@ export function defineHomeSourceContract(
     assert.equal(h.source.freshness(), "live");
   });
 
+  t(
+    "serverNow() is the time of Home Assistant, or null, and never the clock of the tablet",
+    async (h) => {
+      await h.settle();
+      const known = h.serverTime();
+      const said = h.source.serverNow();
+      if (known === null) {
+        assert.equal(said, null, "a source that cannot know the time must say null");
+        return;
+      }
+      assert.equal(typeof said, "number", "this house knows the time of Home Assistant");
+      assert.ok(Number.isFinite(said), "a time is a finite number");
+      assert.ok(Math.abs((said as number) - known) <= 1_000, `said ${said}, true time ${known}`);
+    },
+  );
+
   tt("calls and history before the first data are refused and not queued", async (h) => {
     // No settle yet: the source is still loading.
     const c = collect(h.source);
@@ -587,7 +608,7 @@ export function defineHomeSourceContract(
       code(await rejection(h.source.call({ entityId: id, service: "toggle" }))),
       "not_connected",
     );
-    const end = h.now();
+    const end = h.serverTime() ?? h.now();
     assert.equal(
       code(
         await rejection(
@@ -621,7 +642,7 @@ export function defineHomeSourceContract(
       code(await rejection(h.source.call({ entityId: h.targets.routine, service: "toggle" }))),
       "not_connected",
     );
-    const end = h.now();
+    const end = h.serverTime() ?? h.now();
     assert.equal(
       code(
         await rejection(
@@ -644,7 +665,7 @@ export function defineHomeSourceContract(
     "numeric history: ordered, min <= mean <= max, and a longer period never has a lower peak",
     async (h) => {
       await h.settle();
-      const end = h.now();
+      const end = h.serverTime() ?? h.now();
       const short = await h.source.history({
         entityId: h.targets.numeric,
         start: end - 6 * HOUR,
@@ -679,7 +700,7 @@ export function defineHomeSourceContract(
 
   tt("span history: ordered, inside the period", async (h) => {
     await h.settle();
-    const end = h.now();
+    const end = h.serverTime() ?? h.now();
     const result = await h.source.history({
       entityId: h.targets.spans,
       start: end - 24 * HOUR,
@@ -692,7 +713,7 @@ export function defineHomeSourceContract(
 
   tt("history refuses a wrong request and a stopped one", async (h) => {
     await h.settle();
-    const end = h.now();
+    const end = h.serverTime() ?? h.now();
     assert.equal(
       code(
         await rejection(

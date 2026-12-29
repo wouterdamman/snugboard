@@ -3,7 +3,7 @@
 // source runs on it without a throw or a polluted Object.prototype. Invented data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createManualClock } from "../../../demo/clock.ts";
+import { createManualClock, DEMO_START } from "../../../demo/clock.ts";
 import {
   BIG_GROUP_EXISTING,
   BIG_GROUP_SIZE,
@@ -587,6 +587,7 @@ defineHomeSourceContract("demo hostile house", () => {
       return Promise.resolve();
     },
     now: () => clock.now(),
+    serverTime: () => DEMO_START + (clock.now() - NOW),
     targets: {
       routine: "light.helper_lamp",
       deliberate: "lock.helper_lock",

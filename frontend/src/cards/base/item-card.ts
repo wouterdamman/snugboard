@@ -14,9 +14,10 @@ import { messagesFor } from "../../i18n/index.ts";
 import { type IconName, icon } from "../../icons/icons.ts";
 import { HISTORY_KINDS, sendHistory } from "../history-event.ts";
 import { type ActionOutcome, startAction } from "./action.ts";
-import { renderAge } from "./age.ts";
+import { ageText } from "./age.ts";
 import { cardStyles } from "./card-styles.ts";
 import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
+import { minuteTimer } from "./minute.ts";
 import { NOTICE_ICONS, type Notice, noticeOf, renderNotice } from "./notice.ts";
 import { createTapHold } from "./tap-hold.ts";
 import { renderName } from "./text.ts";
@@ -89,8 +90,8 @@ export abstract class ItemCard extends LitElement {
   declare dialog: Pick<DeliberateDialog, "open"> | null;
   declare itemId: string;
   declare language: string;
-  /** The clock of the source, for ages. */
-  declare now: () => number;
+  /** The time of Home Assistant, for ages: `source.serverNow()`. Null while it is not known. */
+  declare now: () => number | null;
   /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
   /** The call is on its way: only now the card says "Sending". */
@@ -108,6 +109,10 @@ export abstract class ItemCard extends LitElement {
   private seenId = "";
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly wanteds: WantedValue[] = [];
+  /** The sentence of the age as it was drawn, and a way to work it out again. */
+  private ageDrawn: string | null = null;
+  private ageNow: (() => string | null) | null = null;
+  private stopMinute: (() => void) | null = null;
   private readonly hold = createTapHold({
     control: () => this.renderRoot.querySelector<HTMLElement>(".history"),
   });
@@ -117,7 +122,7 @@ export abstract class ItemCard extends LitElement {
     this.dialog = null;
     this.itemId = "";
     this.language = "en";
-    this.now = () => Date.now();
+    this.now = () => this.source?.serverNow() ?? null;
     this.busy = false;
     this.sending = false;
     this.message = "";
@@ -281,7 +286,22 @@ export abstract class ItemCard extends LitElement {
     this.seenId = this.itemId;
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Every card listens to the one timer of the page: the age moves on while the home is quiet.
+    // floor-ok: subscribe is the shared timer of our own cards, not a browser API
+    this.stopMinute ??= minuteTimer.subscribe(() => this.minutePassed());
+  }
+
+  /** A minute passed: the card is drawn again only when its sentence of the age is another one. */
+  private minutePassed(): void {
+    const now = this.ageNow;
+    if (now !== null && now() !== this.ageDrawn) this.requestUpdate();
+  }
+
   override disconnectedCallback(): void {
+    this.stopMinute?.();
+    this.stopMinute = null;
     // The answer of a call that is still running is dropped (run), so nothing else would end it.
     this.run += 1;
     this.asking?.abort();
@@ -330,8 +350,20 @@ export abstract class ItemCard extends LitElement {
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
       ${face.last === undefined ? nothing : html`<span class="last">${t.cards.common.lastKnown(face.last)}</span>`}
-      ${this.isSilent(item) && item.report === "live" ? nothing : renderAge(item, this.now(), this.language, face.last === undefined ? undefined : "always")}
+      ${this.renderAgeOf(item, face)}
     </div>`;
+  }
+
+  /** The sentence of the age (or nothing), remembering how to work it out again after a minute. */
+  private renderAgeOf(item: Item, face: Face): TemplateResult | typeof nothing {
+    const rule = face.last === undefined ? undefined : "always";
+    const language = this.language;
+    const hidden = this.isSilent(item) && item.report === "live";
+    const sentence = (): string | null =>
+      hidden ? null : ageText(item, this.now(), language, rule);
+    this.ageNow = sentence;
+    this.ageDrawn = sentence();
+    return this.ageDrawn === null ? nothing : html`<span class="sb-age">${this.ageDrawn}</span>`;
   }
 
   protected override render(): TemplateResult {

@@ -27,12 +27,17 @@ import { messagesFor } from "../../i18n/index.ts";
 import { icon } from "../../icons/icons.ts";
 import { ageText } from "../base/age.ts";
 import { renderName } from "../base/text.ts";
-import { formatDay, formatDuration, formatWithUnit, unitText } from "./format.ts";
+import { sameDay, tabletZone, zoneName } from "./days.ts";
+import { formatDay, formatDuration, formatTime, formatWithUnit, unitText } from "./format.ts";
 import { renderBar, renderLine } from "./graph.ts";
 import { historyStyles } from "./history-styles.ts";
-import { summarize, usableBuckets } from "./numbers.ts";
+import { holesOf, summarize, usableBuckets } from "./numbers.ts";
 import { PERIOD_BUCKETS, PERIOD_IDS, type PeriodId, periodRange, shapeOf } from "./periods.ts";
-import { type Entry, entriesOf, entryWord, listOf, rowsOf, type Tone } from "./spans.ts";
+import { changesOf, type Entry, entriesOf, entryWord, listOf, rowsOf, type Tone } from "./spans.ts";
+
+/** At most this many stretches without data are listed; the rest is counted. */
+const HOLES_SHOWN = 3;
+const YEAR_MS = 366 * 86_400_000;
 
 type Status = "loading" | "ready" | "noConnection" | "failed";
 
@@ -64,8 +69,11 @@ export class HistoryDialog extends LitElement {
   declare home: HomeSnapshot | undefined;
   declare source: HomeSource | undefined;
   declare language: string;
-  /** The clock of the source. Every period ends at the moment the pop-up opened. */
-  declare now: () => number;
+  /**
+   * The time of Home Assistant (`source.serverNow()`), or null while it is not known. Every period
+   * ends at the moment the pop-up opened.
+   */
+  declare now: () => number | null;
   declare private entityId: string;
   declare private period: PeriodId;
   declare private status: Status;
@@ -76,6 +84,8 @@ export class HistoryDialog extends LitElement {
 
   /** The moment the pop-up opened: the end of every period. */
   private openedAt = 0;
+  /** False when the time of Home Assistant was not known at that moment (the pop-up says so). */
+  private timeKnown = true;
   private trigger: HTMLElement | null = null;
   /** The card that holds the trigger, for a focus that has somewhere to go when the trigger left. */
   private anchor: Element | null = null;
@@ -87,7 +97,7 @@ export class HistoryDialog extends LitElement {
   constructor() {
     super();
     this.language = "en";
-    this.now = () => Date.now();
+    this.now = () => this.source?.serverNow() ?? null;
     this.entityId = "";
     this.period = "hours24";
     this.status = "loading";
@@ -110,7 +120,8 @@ export class HistoryDialog extends LitElement {
     const root = trigger?.getRootNode();
     this.anchor = root instanceof ShadowRoot ? root.host : null;
     const at = this.now();
-    this.openedAt = Number.isFinite(at) ? at : Date.now();
+    this.timeKnown = typeof at === "number" && Number.isFinite(at);
+    this.openedAt = this.timeKnown ? (at as number) : this.latestTime();
     this.period = "hours24";
     this.loaded = null;
     this.status = "loading";
@@ -134,6 +145,22 @@ export class HistoryDialog extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(".close")?.focus();
       this.load();
     });
+  }
+
+  /**
+   * The end of a period when the time of Home Assistant is not known: the later of the clock of the
+   * tablet and the newest time of a change that Home Assistant itself gave. A tablet whose clock is
+   * behind then still shows the newest changes, and one that is ahead is not made worse.
+   */
+  private latestTime(): number {
+    const tablet = Date.now();
+    let latest = tablet;
+    for (const entity of this.home?.entities.values() ?? []) {
+      const at = entity.state?.lastChanged;
+      // A change more than a year ahead of the tablet is not believed: it would stretch every period.
+      if (typeof at === "number" && at > latest && at < tablet + YEAR_MS) latest = at;
+    }
+    return latest;
   }
 
   private itemFor(entityId: string): Item | undefined {
@@ -408,9 +435,30 @@ export class HistoryDialog extends LitElement {
     const t = messagesFor(this.language).cards.history;
     if (loaded === null) return html`<p class="state">${t.noData}</p>`;
     const { start, end } = periodRange(this.openedAt, this.period);
-    return loaded.shape === "numeric"
-      ? this.renderNumbers(loaded, start, end)
-      : this.renderSpans(item, loaded, start, end);
+    const data =
+      loaded.shape === "numeric"
+        ? this.renderNumbers(loaded, start, end)
+        : this.renderSpans(item, loaded, start, end);
+    const zone = this.zone();
+    // Days start in the zone of Home Assistant: said when that is not the zone of this device.
+    const note =
+      zone !== undefined && zone !== tabletZone()
+        ? html`<p class="note">${t.zoneNote(zone)}</p>`
+        : nothing;
+    return html`${this.timeKnown ? nothing : html`<p class="note" role="status">${t.timeUnknown}</p>`}${note}${data}`;
+  }
+
+  /** The zone that days start in: the one of Home Assistant when `Intl` accepts it, else the tablet's. */
+  private zone(): string | undefined {
+    return zoneName(this.home?.timeZone);
+  }
+
+  /** "02:00" when both ends are on one day, otherwise the day as well. */
+  private moment(ms: number, other: number): string {
+    const zone = this.zone();
+    return sameDay(ms, other, zone)
+      ? formatTime(this.language, ms, zone)
+      : formatDateTime(this.language, ms, zone);
   }
 
   private renderNumbers(
@@ -420,8 +468,14 @@ export class HistoryDialog extends LitElement {
   ): TemplateResult {
     const language = this.language;
     const t = messagesFor(language).cards.history;
-    const summary = summarize(usableBuckets(loaded.buckets), start, end);
+    const buckets = usableBuckets(loaded.buckets);
+    const summary = summarize(buckets, start, end);
     if (summary === null) return html`<p class="state">${t.noData}</p>`;
+    const zone = this.zone();
+    // A stretch with no data is not drawn as if it was measured: the line breaks, and the words say it.
+    const holes = holesOf(buckets, end);
+    const holeLine = (from: number, to: number): TemplateResult =>
+      html`<p class="note" data-hole>${t.noDataFromTo(this.moment(from, to), this.moment(to, from))}</p>`;
     const { unit } = loaded;
     const high = formatWithUnit(language, summary.highest.value, unit);
     const low = formatWithUnit(language, summary.lowest.value, unit);
@@ -429,17 +483,19 @@ export class HistoryDialog extends LitElement {
       html`<tr>
         <th scope="row">${label}</th>
         <td>${value}</td>
-        <td>${at === null ? nothing : t.atTime(formatDateTime(language, at))}</td>
+        <td>${at === null ? nothing : t.atTime(formatDateTime(language, at, zone))}</td>
       </tr>`;
-    return html`<p class="note">${t.dataFrom(formatDateTime(language, summary.dataFrom))}</p>
+    return html`<p class="note">${t.dataFrom(formatDateTime(language, summary.dataFrom, zone))}</p>
       <div class="graph" aria-hidden="true">
         ${renderLine(summary.lineParts)}
         <div class="ends">
-          <span>${formatDateTime(language, start)}</span>
-          <span>${formatDateTime(language, end)}</span>
+          <span>${formatDateTime(language, start, zone)}</span>
+          <span>${formatDateTime(language, end, zone)}</span>
         </div>
       </div>
       <p class="summary">${t.summary(low, high)}</p>
+      ${holes.slice(0, HOLES_SHOWN).map((hole) => holeLine(hole.from, hole.to))}
+      ${holes.length > HOLES_SHOWN ? html`<p class="note">${t.moreGaps(holes.length - HOLES_SHOWN)}</p>` : nothing}
       <p class="note">${t.averagesNote}</p>
       <table>
         <tbody>
@@ -463,7 +519,8 @@ export class HistoryDialog extends LitElement {
     const first = entries[0];
     if (first === undefined) return html`<p class="state">${t.noData}</p>`;
     const { shown, leftOut } = listOf(entries);
-    const rows = rowsOf(entries, start, end, this.period === "hours24" ? "period" : "day");
+    const zone = this.zone();
+    const rows = rowsOf(entries, start, end, this.period === "hours24" ? "period" : "day", zone);
     const legend = new Map<Tone, Set<string>>();
     for (const entry of entries) {
       const words = legend.get(entry.tone) ?? new Set<string>();
@@ -473,15 +530,15 @@ export class HistoryDialog extends LitElement {
     const line = (
       entry: Entry,
     ): TemplateResult => html`<tr data-gap=${entry.meaning === "gap" ? "true" : "false"}>
-      <td>${formatDateTime(language, entry.from)}</td>
+      <td>${formatDateTime(language, entry.from, zone)}</td>
       <td>${entryWord(item, entry, messages)}</td>
       <td>${formatDuration(language, entry.to - entry.from)}</td>
     </tr>`;
-    return html`<p class="note">${t.dataFrom(formatDateTime(language, first.from))}</p>
+    return html`<p class="note">${t.dataFrom(formatDateTime(language, first.from, zone))}</p>
       <div class="graph" aria-hidden="true">
         ${rows.map(
           (row) => html`<div class="day">
-            <span class="day-label">${this.period === "hours24" ? t.hours24 : formatDay(language, row.from)}</span>
+            <span class="day-label">${this.period === "hours24" ? t.hours24 : formatDay(language, row.from, zone)}</span>
             ${renderBar(row)}
           </div>`,
         )}
@@ -494,7 +551,7 @@ export class HistoryDialog extends LitElement {
             )}
         </ul>
       </div>
-      <p class="summary">${t.changeCount(entries.length)}</p>
+      <p class="summary">${t.changeCount(changesOf(entries, start))}</p>
       <table>
         <caption>${t.changes}</caption>
         <thead>

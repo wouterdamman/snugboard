@@ -8,6 +8,9 @@ import { type Meaning, meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import type { HistorySpan } from "../../home/types.ts";
 import type { Messages } from "../../i18n/index.ts";
+import { nextDay, startOfDay } from "./days.ts";
+
+export { nextDay, startOfDay };
 
 /** How a bar is filled: active (on, open, detected), idle, a state with no word of ours, or a gap. */
 export type Tone = "active" | "idle" | "other" | "gap";
@@ -145,6 +148,15 @@ export function entriesOf(
   return out;
 }
 
+/**
+ * How many times the state changed in the period: every entry, except the one that held from before
+ * the period started. A door that never changed is one entry and 0 changes.
+ */
+export function changesOf(entries: readonly Entry[], start: number): number {
+  const first = entries[0];
+  return first === undefined ? 0 : entries.length - (first.from <= start ? 1 : 0);
+}
+
 /** Newest first, at most `limit`, and how many older entries are left out. */
 export function listOf(
   entries: readonly Entry[],
@@ -160,23 +172,17 @@ export function spansDataFrom(entries: readonly Entry[]): number | null {
   return first === undefined ? null : first.from;
 }
 
-/** Midnight in the calendar of the browser, of the day of `ms`. */
-export function startOfDay(ms: number): number {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
+/**
+ * No more bars than this. A period of 30 days has 31 or 32 days, so this is a bound that a real
+ * period never reaches, and a period that is far too long cannot make a loop endless.
+ */
+export const MAX_ROWS = 40;
 
-/** Midnight that follows the day of `ms`. A day has 23 or 25 hours where the clock changes. */
-export function nextDay(ms: number): number {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
-}
-
-/** No more rows than this, so that a period that is far too long cannot make a loop endless. */
-const MAX_ROWS = 400;
+/** No more pieces in one bar than this: a day of 24 hours is then at best a piece of 3 minutes. */
+export const MAX_PIECES = 480;
 
 export interface Piece {
-  /** Share of the row, 0 to 1. */
+  /** Share of the row, 0 to 1. `x1` is never more than 1, so a bar never goes past 100 %. */
   readonly x0: number;
   readonly x1: number;
   readonly tone: Tone;
@@ -188,34 +194,82 @@ export interface Row {
   readonly pieces: readonly Piece[];
 }
 
+/** What stays visible when a piece is smaller than a column: a gap, then a state, then the rest. */
+const WEIGHT: Readonly<Record<Tone, number>> = { gap: 4, active: 3, other: 2, idle: 1 };
+const TONES: readonly Tone[] = ["idle", "other", "active", "gap"];
+
+/** The index of the first entry that ends after `from` (entries are in order and do not overlap). */
+function firstAfter(entries: readonly Entry[], from: number): number {
+  let low = 0;
+  let high = entries.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((entries[middle] as Entry).to > from) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
 function rowOf(entries: readonly Entry[], from: number, to: number): Row {
   const length = to - from;
+  if (!(length > 0)) return { from, to, pieces: [] };
   const pieces: Piece[] = [];
-  for (const entry of entries) {
-    const a = Math.max(entry.from, from);
-    const b = Math.min(entry.to, to);
-    if (!(a < b) || !(length > 0)) continue;
-    pieces.push({ x0: (a - from) / length, x1: (b - from) / length, tone: entry.tone });
+  for (let i = firstAfter(entries, from); i < entries.length; i += 1) {
+    const entry = entries[i] as Entry;
+    if (entry.from >= to) break;
+    const x0 = Math.min(1, Math.max(0, (entry.from - from) / length));
+    const x1 = Math.min(1, Math.max(0, (entry.to - from) / length));
+    if (x0 < x1) pieces.push({ x0, x1, tone: entry.tone });
   }
-  return { from, to, pieces };
+  return { from, to, pieces: pieces.length > MAX_PIECES ? coarse(pieces) : pieces };
+}
+
+/** Too many pieces for one bar: every column of the bar takes the tone that matters most in it. */
+function coarse(pieces: readonly Piece[]): Piece[] {
+  const columns = new Array<number>(MAX_PIECES).fill(0);
+  for (const piece of pieces) {
+    const first = Math.min(MAX_PIECES - 1, Math.floor(piece.x0 * MAX_PIECES));
+    const last = Math.min(MAX_PIECES - 1, Math.max(first, Math.ceil(piece.x1 * MAX_PIECES) - 1));
+    const weight = WEIGHT[piece.tone];
+    for (let column = first; column <= last; column += 1) {
+      if (weight > (columns[column] as number)) columns[column] = weight;
+    }
+  }
+  const out: Piece[] = [];
+  let runStart = 0;
+  for (let column = 1; column <= MAX_PIECES; column += 1) {
+    if (column < MAX_PIECES && columns[column] === columns[runStart]) continue;
+    const weight = columns[runStart] as number;
+    if (weight > 0) {
+      out.push({
+        x0: runStart / MAX_PIECES,
+        x1: column / MAX_PIECES,
+        tone: TONES[weight - 1] as Tone,
+      });
+    }
+    runStart = column;
+  }
+  return out;
 }
 
 /**
- * The bars: one per calendar day of the browser (so a day can be 23 or 25 hours long, and the bar
- * of that day is as long as the day), or a single one over the whole period.
+ * The bars: one per calendar day in `zone` (the zone of Home Assistant, or of the tablet when there
+ * is none), so a day can be 23 or 25 hours long and the bar of that day is as long as the day, or a
+ * single one over the whole period. At most MAX_ROWS bars.
  */
 export function rowsOf(
   entries: readonly Entry[],
   start: number,
   end: number,
   by: "day" | "period",
+  zone?: string,
 ): Row[] {
   if (!(start < end)) return [];
   if (by === "period") return [rowOf(entries, start, end)];
   const rows: Row[] = [];
-  let from = startOfDay(start);
+  let from = startOfDay(start, zone);
   while (from < end && rows.length < MAX_ROWS) {
-    const to = nextDay(from);
+    const to = nextDay(from, zone);
     if (!(to > from)) break;
     rows.push(rowOf(entries, from, to));
     from = to;

@@ -70,7 +70,7 @@ export class DemoCards extends LitElement {
   }
 
   private group(kind: ItemKind, items: readonly Item[], t: ReturnType<typeof demoStrings>) {
-    const now = () => Date.now();
+    const now = () => this.source?.serverNow() ?? null;
     const context = {
       home: this.home,
       source: this.source,

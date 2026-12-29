@@ -32,6 +32,7 @@ const EXPECTED_SKIPPED = [
 ];
 
 const EXPECTED_RUNNING = [
+  "serverNow() is the time of Home Assistant, or null, and never the clock of the tablet",
   "freshness() says at this moment what the snapshots say",
   "a house declared without targets really has no entities and no targets",
   "a lost connection is shown as stale, and live again after it returns",

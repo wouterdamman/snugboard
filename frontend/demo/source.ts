@@ -18,6 +18,7 @@ import type {
   HomeSnapshot,
   HomeSource,
 } from "../src/home/types.ts";
+import { DEMO_START } from "./clock.ts";
 import { type NetworkProfile, networkProfile } from "./network.ts";
 import { planService, type Step } from "./services.ts";
 import type { Clock, DemoHouse, DemoNetwork } from "./types.ts";
@@ -65,6 +66,9 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
   const devices = indexById<Device>(house.devices);
   let entities = indexById<Entity>(house.entities);
   let link: ConnectionState = profile.online ? "connected" : "offline";
+  /** The time of this house: it starts at DEMO_START and moves with the clock of the page. */
+  const startedAt = clock.now();
+  const serverNow = (): number => DEMO_START + (clock.now() - startedAt);
   const ledger = createIntentLedger();
   let freshness: Freshness = "loading";
   let staleSince: number | null = null;
@@ -269,7 +273,7 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
         ...state,
         value,
         attributes,
-        lastChanged: value === state.value ? state.lastChanged : clock.now(),
+        lastChanged: value === state.value ? state.lastChanged : serverNow(),
       },
     };
     const next = new Map(entities);
@@ -336,6 +340,8 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
 
     freshness: () => freshness,
 
+    serverNow,
+
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal } = request;
       if (signal?.aborted) throw new HomeSourceError("aborted", "the history request was aborted");
@@ -348,7 +354,7 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
       const query: HistoryRequest = { ...request, buckets: clampBuckets(request.buckets) };
       await wait(profile.historyMs, signal, "the history request was aborted");
       requireConnection();
-      return house.history(query, clock.now());
+      return house.history(query, serverNow());
     },
 
     dropConnection() {
