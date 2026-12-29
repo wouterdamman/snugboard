@@ -30,6 +30,7 @@ import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { securityItems, securitySummary } from "../data/security.ts";
+import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -42,6 +43,16 @@ import { homeStyles, renderHome } from "../pages/home-page.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
 import { preloadFiles } from "./preload.ts";
+
+/**
+ * What stands on the first screen of the climate page besides the thermostats: the fans of the rooms,
+ * with their card in another file. Behind more than two thermostats they wait until they are drawn.
+ */
+function climateItems(model: HomeModel): readonly Item[] {
+  const items = Array.from(model.items.values());
+  if (items.filter((item) => item.kind === "climate").length > 2) return [];
+  return items.filter((item) => item.kind === "fan");
+}
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
@@ -257,8 +268,7 @@ export abstract class Shell extends LitElement {
           : address.page === "room"
             ? model.rooms.get(address.areaId)?.items
             : address.page === "climate"
-              ? // A fan stands on this page too, and its card is in another file.
-                Array.from(model.items.values()).filter((item) => item.kind === "fan")
+              ? climateItems(model)
               : model.unassigned;
       for (const item of items ?? []) {
         const part = partOf(item);

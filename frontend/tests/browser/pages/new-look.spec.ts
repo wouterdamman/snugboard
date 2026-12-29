@@ -320,6 +320,27 @@ test("old data has no ring, no lit pill and no dot, on a tile with a lamp on", a
   }
 });
 
+test("old data takes the button of the colour temperature away too", async ({ page }) => {
+  const white: Thing = {
+    ...lamp("one"),
+    attributes: {
+      supported_color_modes: ["color_temp"],
+      brightness: 128,
+      color_temp_kelvin: 3000,
+      min_color_temp_kelvin: 2200,
+      max_color_temp_kelvin: 6500,
+    },
+  };
+  const button = page.locator("snugboard-card .white");
+  await house(page, "&room=a", [white]);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await house(page, "&room=a", [white], { freshness: "stale" });
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await button.click({ force: true });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+});
+
 test("old data in rows: a calm safety state is not known, and nothing works", async ({
   page,
   baseURL,

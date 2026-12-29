@@ -133,13 +133,20 @@ export function folderProblems(onDisk, listed) {
 
 /**
  * Takes the indentation and the comments out of the styles (css`...`) of a source file. esbuild
- * minifies the code but leaves a template as it is. A line break stays a line break, so nothing
- * that was apart comes together. Only `css` templates: in `html` a space can be visible.
+ * minifies the code but leaves a template as it is. A line break goes only
+ * next to a sign that separates by itself (`;`, `{`, `,` and before `}`), so nothing that was apart comes
+ * together. Only `css` templates: in `html` a space can be visible.
  * @param {string} source
  */
 export function tightenStyles(source) {
   return source.replace(/\bcss`[^`]*`/g, (style) =>
-    style.replace(/\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\//g, "").replace(/\s*\n\s*/g, "\n"),
+    style
+      .replace(/\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\//g, "")
+      .replace(/\s*\n\s*/g, "\n")
+      .replace(/([;{,])\n/g, "$1")
+      .replace(/;?\n?\}(?=\n|\}|`)/g, "}")
+      .replace(/ \{/g, "{")
+      .replace(/(^|[;{\n])([-\w]+): /g, "$1$2:"),
   );
 }
 

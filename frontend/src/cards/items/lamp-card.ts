@@ -217,8 +217,9 @@ export class LampCard extends ItemCard {
                 type="button"
                 aria-label=${`${t.light.colorTemperature}, ${shown}`}
                 aria-expanded=${this.whiteOpen ? "true" : "false"}
+                aria-disabled=${usable ? "false" : "true"}
                 @click=${() => {
-                  this.whiteOpen = !this.whiteOpen;
+                  if (usable) this.whiteOpen = !this.whiteOpen;
                 }}
               >${shown}</button>`
         }
