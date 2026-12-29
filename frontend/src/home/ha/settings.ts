@@ -43,6 +43,8 @@ export const TIME_LATEST = Date.UTC(2100, 0, 1);
 
 /** A `Date` header earlier than the newest state (see `newestMoment`) by more than this is not believed. */
 export const TIME_STATES_MARGIN_MS = 60_000;
+/** A `Date` header later than the newest state by more than this is not believed either. */
+export const TIME_STATES_QUIET_MS = 7 * 86_400_000;
 
 /** Without a time, the next request waits twice as long each time (60 s, 120 s, ...) up to this. */
 export const TIME_RETRY_MAX_MS = 3_600_000;

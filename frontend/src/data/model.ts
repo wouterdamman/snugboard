@@ -117,15 +117,7 @@ function roomFor(
   ) {
     return before;
   }
-  return {
-    id: area.id,
-    name,
-    floorId,
-    items: roomItems,
-    safety,
-    temperature,
-    humidity,
-  };
+  return { id: area.id, name, floorId, items: roomItems, safety, temperature, humidity };
 }
 
 /** Floors by level, a floor without a level after those that have one, the registry order on a tie. */
@@ -198,12 +190,5 @@ export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeMod
   snapshot.areas.forEach((area, id) => {
     rooms.set(id, roomFor(area, snapshot, items, buckets.get(id), previous?.rooms.get(id)));
   });
-  return {
-    snapshot,
-    floors: floorGroups(snapshot, rooms),
-    rooms,
-    items,
-    unassigned,
-    safety,
-  };
+  return { snapshot, floors: floorGroups(snapshot, rooms), rooms, items, unassigned, safety };
 }

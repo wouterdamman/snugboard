@@ -259,6 +259,20 @@ test("a header that is earlier than the newest state is not accepted", async () 
   source.dispose();
 });
 
+test("a header that is weeks later than every state is not accepted, a quiet day is fine", async () => {
+  for (const [days, known] of [
+    [2, true],
+    [30, false],
+    [900, false],
+  ] as const) {
+    const { source, fake } = crossCheckSetup(0, () => new Date(NOW + days * DAY).toUTCString());
+    source.update(fake.hass());
+    await flush();
+    assert.equal(source.serverNow() !== null, known, `${days} days`);
+    source.dispose();
+  }
+});
+
 test("a header that agrees with the states (a small margin is fine) is accepted", async () => {
   const { source, fake } = crossCheckSetup(0, () => new Date(NOW - 30_000).toUTCString());
   source.update(fake.hass());

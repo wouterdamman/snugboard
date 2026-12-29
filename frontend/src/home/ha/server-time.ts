@@ -2,7 +2,7 @@
 // A tablet with a wrong clock must neither hide an age nor invent one (threat T15), so every age
 // and the end of a history period use this clock. The header is a whole second, so the time is true
 // to a second. Pure: the request itself is made by the source.
-import { TIME_EARLIEST, TIME_LATEST, TIME_STATES_MARGIN_MS } from "./settings.ts";
+import { TIME_EARLIEST, TIME_LATEST, TIME_STATES_MARGIN_MS, TIME_STATES_QUIET_MS } from "./settings.ts";
 
 /**
  * The time in a `Date` header, in milliseconds, or null when it is not a valid date or is far
@@ -51,8 +51,16 @@ export function newestMoment(states: unknown): number | null {
   return second === -Infinity ? null : second;
 }
 
-/** Whether a header can be true: not earlier than the newest state by more than the margin. */
+/**
+ * Whether a header can be true: not earlier than the newest state by more than the margin, and not
+ * days later either. In a home that runs something changes every day (the sun alone does), and a
+ * restart gives every state a new moment. Where nothing changed for a week the time stays unknown:
+ * the cards then show moments and not ages.
+ */
 export function agreesWithStates(header: number, states: unknown): boolean {
   const floor = newestMoment(states);
-  return floor === null || header >= floor - TIME_STATES_MARGIN_MS;
+  return (
+    floor === null ||
+    (header >= floor - TIME_STATES_MARGIN_MS && header <= floor + TIME_STATES_QUIET_MS)
+  );
 }
