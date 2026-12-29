@@ -271,7 +271,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **Sections** have a small `h2` label like the floors on the home: secondary text, capitals. A room with one section has no heading.
 - **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
 - **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
-- **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that.
+- **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again.
 - **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
 
 ## Motion
@@ -451,6 +451,8 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D14 | 2026-12-29 | A room page and the Security page put their things in order again after five minutes without a touch ([0021](decisions/0021-order-on-a-page-left-open.md)) | A tablet on a wall never closes its page, and a heading must be true | A person who only looks can see a card move | Vote 3-0 |
+| D13 | 2026-12-29 | A room tile shows the thermostat or the only sensor of the room when the area names none ([0020](decisions/0020-temperature-of-a-room.md)) | A good dashboard without settings | A single sensor can be the wrong one | Vote 2-1 |
 | D12 | 2026-12-29 | The home has one quiet line, only when something needs attention, and the floors below each other. A room page has sections with headings below each other ([0018](decisions/0018-form-of-home-and-room.md)) | Rooms first, silence when nothing is wrong, and sections that stay where they are | A desktop stays half empty | Vote 3-0, twice |
 | D11 | 2026-12-29 | Thermostat and media cards have a wide form: two grid columns where the grid has two, head at the left and controls at the right, modes and presets as wrapping segments. The grid measures itself; no dense packing; one controller (`wide.ts`) with a threshold in em; no native select (decision 0017) | Every mode is visible in one tap with its full name; the segments we already had; the free width is used; at 188 px a select cut "Heat or cool" to "Heat" | Variant A (a compact single column with selects) is smaller, stays inside the card and does not touch the shared grid that every page must then set up | Vote 3-0 |
 | D10 | 2026-12-29 | Stopping a garage door or a gate that moves works with one tap. Opening and closing keep the confirmation, and so does a second stop of the same movement | A second counts when something moves | An opener with one button could start again when its state is wrong | Wouter (decision 0016) |

@@ -48,6 +48,7 @@ function pkg(panel: string): Buffer {
     { path: "LICENSE", data: text("licence") },
     { path: "__init__.py", data: text("# init") },
     { path: "frontend/snugboard-panel.js", data: text(panel + " ".repeat(1200)) },
+    { path: "frontend/snugboard-start.js", data: text("const b = 1;") },
     {
       path: "manifest.json",
       data: text(JSON.stringify({ domain: "snugboard", version: "1.0.0" })),

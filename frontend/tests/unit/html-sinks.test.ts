@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { STORAGE_FILE, scan, unlistedPlugins } from "../../../scripts/html-sinks-lib.mjs";
+import {
+  START_SOURCE,
+  STORAGE_FILE,
+  scan,
+  unlistedPlugins,
+} from "../../../scripts/html-sinks-lib.mjs";
 
 // The cases live in JSON so that the lint rules that ban these names do not trip on this file.
 const cases = JSON.parse(
@@ -40,4 +45,12 @@ test("the real storage file passes its own rule, and only that file", () => {
   assert.deepEqual(scan(source, STORAGE_FILE), []);
   assert.ok(scan(source, "frontend/src/layout/other.ts").length > 0);
   assert.ok(scan(source).length > 0);
+});
+
+test("only the first file for an old browser may load a script, and only the panel next to it", () => {
+  const line = "script.src = panelAddress(src);";
+  assert.deepEqual(scan(line, START_SOURCE), []);
+  assert.equal(scan(line, "frontend/src/panel.ts").length, 1);
+  assert.equal(scan("script.src = src;", START_SOURCE).length, 1);
+  assert.equal(scan("script.src = panelAddress(src) + name;", START_SOURCE).length, 1);
 });

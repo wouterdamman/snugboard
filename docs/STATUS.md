@@ -100,6 +100,11 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **A broken file** offers only the reload, because asking again gives the same file (F6). The time of Home Assistant is compared with the newest states, and without a time the panel asks less and less often (F4). A date says its year unless it is this year (F8).
 - **Look (F10):** the rows of a lamp group have one shape, no "-0", an armed alarm panel is calm, "Measurement" for a sensor without a kind of its own, and a long room name is never cut.
 - **The home of a stranger:** "Rooms" where there are no floors, no services and places on the page of things without a room, "Not used yet" for a button that nobody pressed, and a room group of a Hue or deCONZ bridge is no extra lamp. A ZHA group has no mark in Home Assistant and still counts as a lamp.
+- **Temperature of a room** (vote 2-1, [0020](decisions/0020-temperature-of-a-room.md)): when the area names no sensor, the tile shows the one thermostat of the room, or else its only sensor when that says 10 to 40 °C.
+- **A page that stays open** (vote 3-0, [0021](decisions/0021-order-on-a-page-left-open.md)): it puts its things in order again after five minutes without a touch.
+- **The memory of a stop** belongs to the open panel ([0022](decisions/0022-memory-of-a-stop.md), F5).
+- **An old browser** (T36) gets a message instead of an empty page. Tested only in a new browser with a feature taken away.
+- The manifest has an `issue_tracker`.
 
 ## Blocked
 

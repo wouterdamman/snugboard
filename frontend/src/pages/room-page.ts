@@ -7,6 +7,7 @@ import { modelOf } from "../data/cache.ts";
 import { SteadyGroups } from "../data/order.ts";
 import { pageWords } from "../i18n/pages.ts";
 import { PageBase } from "./page-base.ts";
+import { QuietOrder } from "./quiet-order.ts";
 
 export class RoomPage extends PageBase {
   static override properties = { areaId: { attribute: false } };
@@ -18,6 +19,14 @@ export class RoomPage extends PageBase {
   constructor() {
     super();
     this.areaId = null;
+    new QuietOrder(
+      this,
+      () => {
+        this.steady.again();
+        this.requestUpdate();
+      },
+      () => this.home?.freshness !== "live",
+    );
   }
 
   protected override render(): TemplateResult {

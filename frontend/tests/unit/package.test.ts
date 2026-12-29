@@ -20,6 +20,7 @@ function goodFiles(version = "1.2.3"): File[] {
     { path: "LICENSE", data: text("licence text") },
     { path: "__init__.py", data: text("# init") },
     { path: "frontend/snugboard-panel.js", data: Buffer.alloc(2000, "x") },
+    { path: "frontend/snugboard-start.js", data: text("// start") },
     manifest(version),
   ];
 }
@@ -37,7 +38,7 @@ test("a good package has no problems, and the files are listed with their checks
       ?.data.toString("utf8") ?? "{}",
   );
   assert.equal(info.version, "1.2.3");
-  assert.equal(info.files.length, 4);
+  assert.equal(info.files.length, 5);
   assert.match(info.files[0].sha256, /^[0-9a-f]{64}$/);
 });
 

@@ -117,6 +117,11 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 // file, only localStorage, only these two calls, only this key written out as a plain string.
 // Everything else that names browser storage is refused, as before.
 export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
+
+// The one script address that is not a plain string (T36): the first file for an old browser loads
+// the panel next to it. Only this file, only this line; `panelAddress` accepts one exact shape.
+export const START_SOURCE = "frontend/src/start.ts";
+const START_LINE = /^\.src = panelAddress\(src\);/;
 const STORAGE_CALL = /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.screen\1\s*[,)]/;
 
 /**
@@ -200,7 +205,8 @@ export function scan(rawText, file = "") {
   for (const m of text.matchAll(
     /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)(?!\s*(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
   ))
-    add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
+    if (!(file === START_SOURCE && START_LINE.test(text.slice(m.index ?? 0))))
+      add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
   for (const m of text.matchAll(
     /\blocation\s*=(?!=)|\blocation\s*\.\s*(?:assign|replace)\s*\(|\bwindow\s*\.\s*open\s*\(/g,
   ))

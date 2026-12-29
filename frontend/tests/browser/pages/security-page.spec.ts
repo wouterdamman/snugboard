@@ -185,6 +185,32 @@ test("cards do not jump while a person looks, except an alarm", async ({ page, b
   expect(await security.cards("attention")).toEqual(["binary_sensor.door2"]);
 });
 
+test("a page that nobody touches for five minutes puts its things in order again", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  const doors: ThingSpec[] = [1, 2].map((n) => ({
+    id: `binary_sensor.door${n}`,
+    state: "off",
+    attributes: { device_class: "door" },
+  }));
+  const second = doors[1] as ThingSpec;
+  const security = await openSecurity(page, baseURL, doors);
+  const attention = page.locator("snugboard-security-page section[data-section=attention]");
+  await security.change({ ...second, state: "on" });
+  await page.clock.runFor(4 * 60_000);
+  await page.mouse.move(20, 20);
+  await page.clock.runFor(4 * 60_000);
+  await expect(attention).toHaveCount(0);
+  await page.clock.runFor(2 * 60_000);
+  await expect(attention).toHaveCount(1);
+  // Closed again: the heading goes too, after the same rest.
+  await security.change(second);
+  await page.clock.runFor(6 * 60_000);
+  await expect(attention).toHaveCount(0);
+});
+
 test("old data says that it is not known, and shows no calm words", async ({ page, baseURL }) => {
   const security = await openSecurity(page, baseURL, CALM_HOUSE, { freshness: "stale" });
   await expect(security.summary).toContainText("Old data");

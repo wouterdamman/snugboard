@@ -34,9 +34,15 @@ export interface Room {
   readonly items: readonly Item[];
   /** Safety items of the room, hidden or not. */
   readonly safety: readonly Item[];
-  /** The sensor the area names, only when it is a temperature. */
-  readonly temperature: Item | null;
-  readonly humidity: Item | null;
+  /** What gives the temperature of the room, and why (decision 0020). */
+  readonly temperature: RoomReading;
+  readonly humidity: RoomReading;
+}
+
+export interface RoomReading {
+  readonly item: Item | null;
+  /** The area names it, it is the one thermostat of the room, or the only sensor of its kind there. */
+  readonly from: "named" | "thermostat" | "only" | null;
 }
 
 /**

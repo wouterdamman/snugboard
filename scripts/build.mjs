@@ -15,6 +15,7 @@ import {
   panelOptions,
   partFiles,
   shippedNames,
+  startOptions,
   staticImports,
   tightStyles,
 } from "./build-lib.mjs";
@@ -32,6 +33,9 @@ for (const name of await readdir(outdir)) {
   if (!name.startsWith(".")) await rm(`${outdir}/${name}`, { recursive: true, force: true });
 }
 const panel = await build(panelOptions({ entry: `${root}frontend/src/index.ts`, outdir }, TARGETS));
+const start = await build(startOptions({ entry: `${root}frontend/src/start.ts`, outdir }));
+Object.assign(panel.metafile.outputs, start.metafile.outputs);
+Object.assign(panel.metafile.inputs, start.metafile.inputs);
 // The panel asks for all the files of a part of the page at once (preloadFiles in
 // frontend/src/app/preload.ts), so it never waits one round trip per level of imports. The list is
 // filled in after the build; only the entry changes, and its name has no hash.

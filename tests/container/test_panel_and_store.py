@@ -35,6 +35,10 @@ def test_the_panel_address_carries_the_hash_of_the_file_that_is_served(ha: Any) 
     with urllib.request.urlopen(ha.inst.base_url + path, timeout=30) as response:
         served = response.read()
     assert query == hashlib.sha256(served).hexdigest()[:12]
+    start = panels["snugboard"]["config"]["_panel_custom"]["js_url"]
+    assert start == f"/snugboard_static/snugboard-start.js?v={query}"
+    with urllib.request.urlopen(ha.inst.base_url + start, timeout=30) as response:
+        assert b"snugboard-panel.js" in response.read()
 
 
 def test_running_version_is_the_requested_one(ha: Any) -> None:
