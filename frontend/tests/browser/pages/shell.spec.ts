@@ -349,6 +349,23 @@ test.describe("a file of our own that does not arrive", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
+  test("the file of the Security page missing: said once, and Try again brings the page", async ({
+    page,
+  }) => {
+    let gone = true;
+    await onlyFile(page, 'define("snugboard-security-page"', (route) =>
+      gone ? route.fulfill({ status: 404, body: "not found" }) : route.fallback(),
+    );
+    await openDemo(page, "?house=default&page=security");
+    await expect(failure(page)).toHaveCount(1);
+    await expect(page.locator("snugboard-security-page")).toHaveCount(0);
+    gone = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("snugboard-security-page .summary")).toBeVisible();
+    await expect(failure(page)).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("the file of the lamps takes long: the page comes without it, and does not jump", async ({
     page,
   }) => {

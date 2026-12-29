@@ -16,7 +16,8 @@ export const cardStyles = [
   noticeStyles,
   css`
     :host {
-      display: block;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
     .card {
       display: flex;

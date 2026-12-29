@@ -23,7 +23,9 @@ export const PART_ENTRIES = {
   lamps: "frontend/src/cards/parts/lamps.ts",
   entries: "frontend/src/cards/parts/entries.ts",
   climate: "frontend/src/cards/parts/climate.ts",
+  covers: "frontend/src/cards/parts/covers.ts",
   media: "frontend/src/cards/parts/media.ts",
+  security: "frontend/src/cards/parts/security.ts",
 };
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
 export const PARTS_PLACEHOLDER = "@@part-files@@";

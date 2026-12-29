@@ -14,15 +14,15 @@ import {
 import type { DeliberateDialog, DeliberateResult } from "../cards/base/deliberate-dialog.ts";
 import { noticeOf, noticeStyles, renderNotice } from "../cards/base/notice.ts";
 import {
-  CARD_PARTS,
   type CardPart,
-  fetchCardParts,
+  fetchOtherCardParts,
   needCardParts,
   neededCardParts,
   onCardParts,
   partOf,
   preloadCardPartsWith,
   retryCardParts,
+  securityPageState,
 } from "../cards/card-parts.ts";
 import type { HistoryDialog } from "../cards/history/history-dialog.ts";
 import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
@@ -232,7 +232,7 @@ export abstract class Shell extends LitElement {
     this.more = true;
     void loadPart(importDialog, isDialog).then((dialog) => {
       this.dialogHere = dialog === "ready";
-      fetchCardParts(CARD_PARTS);
+      fetchOtherCardParts();
     });
   }
   private more = false;
@@ -242,6 +242,7 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     if (this.askedFor === address) return;
     const parts = new Set<CardPart>();
+    if (address.page === "security") parts.add("security");
     if (address.page === "lamps" || address.page === "climate") parts.add(address.page);
     else {
       const home = this.home;
@@ -578,7 +579,11 @@ export abstract class Shell extends LitElement {
     return this.withRest(() => {
       const source = this.sourceNow();
       switch (address.page) {
-        case "security":
+        case "security": {
+          // Its file is one of the parts. Without it the message of the parts stands above this.
+          const file = securityPageState();
+          if (file === "failed" || file === "broken") return html``;
+          if (file !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
           return html`<snugboard-security-page
             .home=${home}
             .source=${source}
@@ -586,6 +591,7 @@ export abstract class Shell extends LitElement {
             .screen=${this.screen.screen}
             language=${language}
           ></snugboard-security-page>`;
+        }
         case "lamps":
         case "climate":
           return html`<snugboard-kind-page
