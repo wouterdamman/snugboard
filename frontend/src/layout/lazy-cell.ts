@@ -19,7 +19,10 @@ import { css, LitElement, nothing, type TemplateResult } from "lit";
 export const PORTION = 8;
 /** Cells after the one with the focus that are drawn at once, so the next Tab stop exists. */
 export const AHEAD = 24;
-/** How far outside the screen a cell is drawn, as a share of the screen height. */
+/**
+ * How far outside the screen a cell is drawn, as a share of the screen height. Not for the first
+ * draw: what is on the screen comes first and alone, the margin follows in the first idle moment.
+ */
 const MARGIN = "100% 0px";
 
 /** What the cell needs to know; never data of the house. */
@@ -29,6 +32,10 @@ export type LazyCellSize = "normal" | "tall";
 const all = new Set<SnugboardLazyCell>();
 let waiting: SnugboardLazyCell[] = [];
 let observer: IntersectionObserver | null = null;
+/** The first cells are drawn, so the observer looks past the screen now. */
+let wide = false;
+/** The observer has said which cells are on the screen. */
+let looked = false;
 let timer: ReturnType<typeof setTimeout> | number | null = null;
 let printing = false;
 
@@ -52,6 +59,17 @@ function portion(): void {
   timer = null;
   if (document.hidden) return;
   waiting = waiting.filter((cell) => !cell.drawn && cell.isConnected);
+  if (observer !== null && !wide) {
+    // The cells on the screen are drawn (the observer has spoken): look further than the screen.
+    if (looked) {
+      wide = true;
+      observer.disconnect();
+      observer = new IntersectionObserver(entered, { rootMargin: MARGIN });
+      for (const cell of waiting) observer.observe(cell);
+    }
+    if (waiting.length > 0) later(portion);
+    return;
+  }
   for (const cell of waiting.splice(0, PORTION)) cell.drawNow();
   if (waiting.length > 0) later(portion);
 }
@@ -61,6 +79,7 @@ function schedule(): void {
 }
 
 function entered(entries: IntersectionObserverEntry[]): void {
+  looked = true;
   for (const entry of entries) {
     if (entry.isIntersecting) (entry.target as SnugboardLazyCell).drawNow();
   }
@@ -150,7 +169,7 @@ export class SnugboardLazyCell extends LitElement {
       return;
     }
     if (typeof IntersectionObserver !== "undefined") {
-      observer ??= new IntersectionObserver(entered, { rootMargin: MARGIN });
+      observer ??= new IntersectionObserver(entered);
       observer.observe(this);
     }
     waiting.push(this);
@@ -161,6 +180,13 @@ export class SnugboardLazyCell extends LitElement {
     super.disconnectedCallback();
     all.delete(this);
     observer?.unobserve(this);
+    if (all.size === 0) {
+      // The page is gone. The next one starts with its own screen again.
+      observer?.disconnect();
+      observer = null;
+      wide = false;
+      looked = false;
+    }
   }
 
   protected override render(): TemplateResult | typeof nothing {

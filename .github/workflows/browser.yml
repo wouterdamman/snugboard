@@ -63,7 +63,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository
         run: |
           mkdir -p "$RUNNER_TEMP/demo-house"
-          cp frontend/demo/index.html "$RUNNER_TEMP/demo-house/demo.html"
+          cp dist/demo/demo.html "$RUNNER_TEMP/demo-house/demo.html"
           # The licence texts of the bundled icons and of Lit travel inside the file.
           {
             cat dist/demo/demo.js
