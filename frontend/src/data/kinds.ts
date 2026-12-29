@@ -183,3 +183,23 @@ export const NOT_A_ROOM_DOMAINS: ReadonlySet<string> = new Set([
   "image", // a picture for another card, with no state to read
   "tag", // a scanned tag
 ]);
+
+/**
+ * Domains whose state is the moment of the last use, so `unknown` is the normal state of a thing
+ * that was not used yet (hardening 1.10). By domain only; never a sensor, a lock, a detector or
+ * anything that the security page watches. `unavailable` still means that it does not report.
+ */
+export const UNUSED_DOMAINS: ReadonlySet<string> = new Set([
+  "button",
+  "input_button",
+  "scene",
+  "event",
+  "tts",
+  "stt",
+  "conversation",
+  "notify",
+  "ai_task",
+  "wake_word",
+  "tag",
+  "image",
+]);

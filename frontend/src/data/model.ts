@@ -5,13 +5,16 @@ import { requiresDeliberateAction } from "../home/deliberate.ts";
 import { cleanName } from "../home/text.ts";
 import type { Area, Entity, Floor, HomeSnapshot } from "../home/types.ts";
 import { membersOf } from "./groups.ts";
-import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, SAFETY_KINDS } from "./kinds.ts";
+import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, SAFETY_KINDS, UNUSED_DOMAINS } from "./kinds.ts";
 import { securityGroupOf } from "./security.ts";
 import type { FloorGroup, HomeModel, Item, Report, Room } from "./types.ts";
 
 function reportOf(entity: Entity): Report {
   if (entity.state === null) return "missing";
-  return entity.state.availability === "available" ? "live" : "silent";
+  if (entity.state.availability === "available") return "live";
+  if (entity.state.availability === "unknown" && UNUSED_DOMAINS.has(domainKey(entity)))
+    return "unused";
+  return "silent";
 }
 
 /**

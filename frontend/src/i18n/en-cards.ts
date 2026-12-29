@@ -15,6 +15,7 @@ export const enCards: CardMessages = {
     sent: "Sent",
     lastChanged: (when) => `Last changed ${when}`,
     notKnown: "Not known",
+    notUsed: "Not used yet",
     lastKnown: (state) => `Last known: ${state}`,
     noReport: (span) => `No report for at least ${span}`,
     noReportSince: (when) => `No report since ${when}`,

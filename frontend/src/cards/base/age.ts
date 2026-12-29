@@ -71,6 +71,8 @@ export function ageText(
   if (at === null) return null;
   const t = messagesFor(language).cards.common;
   const known = now !== null && Number.isFinite(now);
+  // Not used yet is not a lack of reports: no span is counted.
+  if (item.report === "unused") return null;
   if (item.report !== "live") {
     if (!known) return t.noReportSince(formatMoment(language, at));
     const span = formatSpan(language, now - at);
