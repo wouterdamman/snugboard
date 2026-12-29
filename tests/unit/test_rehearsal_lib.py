@@ -79,3 +79,30 @@ def test_the_log_check_ignores_information_and_flags_the_rest() -> None:
     strict = lib.log_problems(log, strict=True)
     assert len(strict) == 3  # the notice counts too
     assert lib.log_problems("nothing here", strict=True) == []
+
+
+def test_home_assistant_counts_as_started_only_when_it_says_so() -> None:
+    states = ["NOT_RUNNING", "STARTING", "RUNNING", "STOPPING", "FINAL_WRITE"]
+    assert [s for s in states if lib.fully_started({"state": s})] == ["RUNNING"]
+    assert not lib.fully_started({})
+
+
+def test_the_dashboards_are_saved_only_when_the_file_names_all_of_them() -> None:
+    """The gap that made the rehearsal fail: the API knows the moved dashboard, the file not."""
+
+    def file(*paths: str) -> str:
+        return json.dumps({"data": {"items": [{"id": "x", "url_path": p} for p in paths]}})
+
+    listed = [{"url_path": "map"}, {"url_path": "invented-wall"}, {"url_path": "lovelace"}]
+    assert not lib.dashboards_saved(listed, file("invented-wall", "map"))
+    assert not lib.dashboards_saved(listed, None)
+    assert lib.dashboards_saved(listed, file("invented-wall", "lovelace", "map"))
+
+
+def test_the_rehearsal_waits_for_both_before_it_restarts_or_compares() -> None:
+    source = (_PATH.parent / "test_install_rehearsal.py").read_text()
+    connect = source[source.index("def connect(") : source.index("def wsc(")]
+    assert "lib.fully_started(" in connect
+    settle = source[source.index("def settle(") : source.index("base = settle()")]
+    assert settle.index("r.restart()") < settle.index("lib.dashboards_saved(")
+    assert settle.index("lib.dashboards_saved(") < settle.index("r.capture()")

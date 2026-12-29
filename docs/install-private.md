@@ -15,11 +15,32 @@ It touches two folders inside your Home Assistant config folder, and nothing els
 
 It never edits `configuration.yaml`, never touches `.storage` (your dashboards, users and settings), never restarts Home Assistant, never uses the network, and never touches other folders in `custom_components`. It refuses to run when `custom_components`, `custom_components/snugboard` or `snugboard-install` is a symbolic link.
 
-Exit codes: 0 means done (or nothing to do), 1 means it refused and **changed nothing**, 2 means something is half done and the message says exactly what to do (usually: run the same command again).
+Exit codes: 0 means done (or nothing to do), 1 means it refused and **changed nothing**, 2 means something is half done and the message says exactly what to do (usually: run the same command again). The terminal does not show the exit code by itself. To see it, run this right after a command, before anything else:
+
+<!-- test: state=none -->
+```sh
+echo $?
+```
+
+You can do without it: the message always says in words whether nothing was changed or something is half done.
 
 ## What you need
 
-- The Home Assistant config folder, the one that holds `configuration.yaml`. Either on the computer you work on (for example a network share you can open as a folder), or on the machine that runs Home Assistant.
+**On the computer where you build the package** (a Mac or Linux):
+
+- Access to the repository on GitHub. It is private for now, so git asks you to sign in.
+- git. "Download ZIP" on GitHub is not enough: the build asks git which files belong in the package.
+- Node 26.15.1, exactly. Another version is refused.
+- pnpm 9.15.9. When Node is there, this installs it:
+
+<!-- test: state=tools -->
+```sh
+npm install --global --ignore-scripts pnpm@9.15.9
+```
+
+**On the computer where you run the install script:**
+
+- A Mac or Linux. The script does not work on Windows.
 - Python 3.9 or newer. Check it:
 
 <!-- test: state=none -->
@@ -27,10 +48,20 @@ Exit codes: 0 means done (or nothing to do), 1 means it refused and **changed no
 python3 --version
 ```
 
-- The file `scripts/install-private.py` from the Snugboard repository, saved in a folder of your own. Take it from the same commit as the package.
-- A way to restart Home Assistant (Settings, System, the power button, Restart).
+- The Home Assistant config folder, the one that holds `configuration.yaml`, as a folder you can write to. See "Where can the script run?" below.
+- A way to restart Home Assistant (Settings, System, the power button, Restart). Always let it finish starting before you restart or stop it again. If its process or container is stopped during the start, Home Assistant can lose changes to its own dashboards that it had not saved yet. That has nothing to do with Snugboard, but you restart a few times here.
 
-In the commands below, replace `YOUR-CONFIG-FOLDER` with the path of your config folder, `YOUR-PACKAGE.zip` with the path of the package, and `YOUR-CHECKSUM` with the checksum you checked in step 2. Keep the quotes around the config folder: they make folder names with spaces work. Run the commands in the folder where you saved `install-private.py`.
+In the commands below, replace `YOUR-CONFIG-FOLDER` with the path of your config folder, `YOUR-PACKAGE.zip` with the name of the package, `YOUR-COMMIT` with the commit you choose in step 2, and `YOUR-CHECKSUM` with the checksum you read in step 2. Keep the quotes around the config folder: they make folder names with spaces work.
+
+### Where can the script run?
+
+| Your Home Assistant | Where to run the script | Tested by this project? |
+|---|---|---|
+| Home Assistant Container, with the config folder on a Linux machine | On that machine, as the user who owns the folder (or with sudo) | Yes, in the rehearsal |
+| Home Assistant OS, through the app "Terminal & SSH" | In that terminal. Its documentation says that the config folder is `/config`. Run `python3 --version` there first: we did not check that Python is in it. Its option `apks` can add packages | **No** |
+| Home Assistant OS, through the app "Samba share" | On your Mac or Linux computer, with the share `config` opened as a folder | **No.** Locks and renames can behave differently on a network share |
+
+If yours is one of the untested ways, do the dry run (step 3) first, and stop when anything looks different from this guide. The backup of step 1 is then your only sure way back.
 
 ## 1. Make a Home Assistant backup first
 
@@ -40,17 +71,32 @@ In Home Assistant: Settings, System, Backups, Create backup. Wait until it finis
 
 ## 2. Get the package and its checksum
 
-The package is one zip file named `snugboard-<version>.zip`. Nobody publishes it yet, so you get it in one of two ways. The checksum is a 64-character fingerprint of the file. **Never take the checksum from next to the zip** (a file with the same name ending in `.sha256`): whoever can swap the zip can swap that file too. The installer refuses to run without a checksum you type yourself.
+The package is one zip file named `snugboard-<version>.zip`. Nobody publishes it yet, so you build it yourself. The checksum is a 64-character fingerprint of the file. You read it somewhere else than where the zip came from, and compare.
 
-**Package, route A: build it yourself.** Download the repository at the commit you want (on GitHub: Code, Download ZIP, for that commit), open a terminal in the unpacked folder and run `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm package`. The zip appears in `dist/`.
+**Choose the commit and read its checksum.** On GitHub, open Actions, choose "Containers" on the left, set the filter Branch to `main` and the filter Event to `push`, and open the newest run with a green check mark. (The nightly runs have no checksum.) At the bottom of its page, under "Package checksum", you find the commit (40 characters) and the checksum (64 characters). Write both down. GitHub built the package itself to compute that checksum, twice, so it does not depend on your computer. Every run on `main` since this guide was repaired has it, also when only a document changed. GitHub keeps a run for about 90 days, so take the newest one, not an old one. No "Package checksum" on the page, or no run that new? Then stop and ask for a new run; do not go on without a checksum.
 
-**Package, route B: take a zip someone else built** with route A from the same commit, and copy it to your computer.
+The same checksum is in the log of that run: the job "Containers / package", the step "Build it again from a clone in another directory", the lines `first :` and `second:`.
 
-**Checksum, route 1: the CI log.** On GitHub, open the Actions run of that commit, the job "Containers / package", and the step "Build it again from a clone in another directory". It prints two lines, `first :` and `second:`, with the same 64 characters twice. Those characters are the checksum.
+**Never take the checksum from your own build or from next to the zip** (the build prints it, and writes a file with the same name ending in `.sha256`): whoever can change the zip can change that too. The installer refuses to run without a checksum you type yourself.
 
-**Checksum, route 2: the pull request.** The pull request that brought this commit into the main branch should name the same checksum in its text (whoever merges it writes it there). If it does not, use route 1.
+**Build the package.** This puts the zip and the install script together in a new folder `snugboard-package`, and goes into it:
 
-Use at least one of the two routes, and the other when you can. If both exist and they differ, stop and ask. Now compute the checksum of your zip and compare it with the one you read. On a Mac:
+<!-- test: state=build -->
+```sh
+git clone https://github.com/wouterdamman/snugboard.git
+cd snugboard
+git checkout YOUR-COMMIT
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm package
+mkdir ../snugboard-package
+cp dist/snugboard-*.zip scripts/install-private.py ../snugboard-package/
+cd ../snugboard-package
+ls
+```
+
+The last command shows the name of your package. Run every command below in this folder. To install from another machine, copy the whole folder there. If someone else gives you the zip, take `install-private.py` from the repository at the same commit, not from that person.
+
+Now compute the checksum of your zip and compare it with the one you read. On a Mac:
 
 <!-- test: state=none -->
 ```sh
@@ -64,9 +110,9 @@ On Linux:
 sha256sum YOUR-PACKAGE.zip
 ```
 
-If the two are not exactly the same, **do not install**. Build or download the zip again. A different checksum after a fresh build usually means a different commit; ask which commit the checksum belongs to.
+If the two are not exactly the same, **do not install**. The usual reason is another commit: check that `YOUR-COMMIT` is the commit on the page where you read the checksum, and build again. If they still differ, stop and ask.
 
-**Undo:** nothing was changed yet. Delete the zip if you do not want it.
+**Undo:** nothing was changed in your home. Delete the folders `snugboard` and `snugboard-package` if you do not want them.
 
 ## 3. Dry run
 
@@ -77,7 +123,7 @@ A dry run checks the package and your config folder and says what it would do. I
 python3 install-private.py install YOUR-PACKAGE.zip --config "YOUR-CONFIG-FOLDER" --sha256 YOUR-CHECKSUM --dry-run
 ```
 
-You should see lines starting with `dry run:` and then exit code 0. If it refuses, read "When something goes wrong" below.
+You should see lines with `dry run:`, and the last one says where the version would go. If it refuses, read "When something goes wrong" below.
 
 **Undo:** nothing was changed.
 
@@ -157,8 +203,8 @@ Every message is one line. This table lists the ones you may see, and what to do
 
 | What the message says | What it means and what to do |
 |---|---|
-| `checksum of the package file does not match` | The file is not the one the checksum belongs to, or it is damaged. Get the zip again and take the checksum from the CI log or the pull request, not from next to the file. |
-| `not a Snugboard package` | The file is not a package made by the build, or it is damaged. Get it again. |
+| `checksum of the package file does not match` | The file is not the one the checksum belongs to, or it is damaged. Build the zip again and take the checksum from the run on GitHub (step 2), not from next to the file. |
+| `not a Snugboard package` | The file is not a package made by the build, or it is damaged. Build it again. |
 | `unsafe name` or `Do not use this file` | The zip holds something a real package never holds. Do not use it, and tell whoever gave it to you. |
 | `has no configuration.yaml` | The folder after `--config` is not a Home Assistant config folder. Use the folder that holds `configuration.yaml`. |
 | `symbolic link` | One of the folders the script writes to is a link. The script will not follow it. Replace the link by a real folder, or ask whoever set it up. |

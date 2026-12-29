@@ -14,10 +14,12 @@
 # (first push, forced push), or when git cannot make the diff, everything counts as changed.
 set -eu
 
-# Harmless: docs/ except the design guide (a check compares it with the tokens), markdown
-# files at the top and in README files, the licence, and the issue and pull request forms.
-HARMLESS='^(docs/|[^/]+\.md$|(frontend|custom_components|scripts|tests)/([^/]+/)*README\.md$|LICENSE$|\.github/(ISSUE_TEMPLATE/|PULL_REQUEST_TEMPLATE))'
-NOT_HARMLESS='^docs/design-guide\.md$'
+# Harmless: docs/, markdown files at the top and in README files, and the issue and pull request
+# forms. NOT_HARMLESS lists the documents that a check or a test reads: the design guide (compared
+# with the tokens) and the install guide (every command is run). A unit test
+# (ci-changed.test.ts) fails when code reads a document that is missing here.
+HARMLESS='^(docs/|[^/]+\.md$|(frontend|custom_components|scripts|tests)/([^/]+/)*README\.md$|\.github/(ISSUE_TEMPLATE/|PULL_REQUEST_TEMPLATE))'
+NOT_HARMLESS='^docs/(design-guide|install-private)\.md$'
 
 mode=harmless
 pattern=
@@ -40,7 +42,10 @@ if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
 fi
 # Read the diff into a variable first: in a pipe, a failing git diff would look like "nothing
 # changed". On any error, run everything.
-if ! files=$(git diff --name-only "$base" HEAD 2>/dev/null); then
+# --no-renames: a file that moved counts under its old name too, or moving the install guide away
+# would look harmless.
+if ! files=$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null) ||
+  ! gone=$(git diff --name-only --no-renames --diff-filter=D "$base" HEAD 2>/dev/null); then
   emit "run=true"
   exit 0
 fi
@@ -56,5 +61,10 @@ if [ -z "$files" ]; then
   exit 0
 fi
 rest=$(printf '%s\n' "$files" | grep -Ev "$HARMLESS" || true)
+# A document that goes away can break a link that a test follows.
+if [ -n "$gone" ]; then
+  emit "run=true"
+  exit 0
+fi
 design=$(printf '%s\n' "$files" | grep -E "$NOT_HARMLESS" || true)
 if [ -z "$rest" ] && [ -z "$design" ]; then emit "run=false"; else emit "run=true"; fi
