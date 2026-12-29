@@ -3,9 +3,10 @@
 // is hostile input: it goes in through Lit text bindings only, never as markup.
 import { css, html, type PropertyValues, type TemplateResult } from "lit";
 import type { Address } from "../src/app/address.ts";
-import { loadPart } from "../src/app/load-part.ts";
+import { loadPart, type PartResult } from "../src/app/load-part.ts";
 import { Shell } from "../src/app/shell.ts";
 import { renderNotice } from "../src/cards/base/notice.ts";
+import { CARD_PARTS, needCardParts } from "../src/cards/card-parts.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import type { HomeSource } from "../src/home/types.ts";
 import type { Language } from "../src/i18n/messages.ts";
@@ -44,7 +45,7 @@ export class DemoRoot extends Shell {
   declare params: DemoParams | undefined;
   declare source: HomeSource | undefined;
   /** The view with every card is a file of its own, on top of the files of the pages. */
-  declare private cardsView: "idle" | "loading" | "ready" | "failed";
+  declare private cardsView: "idle" | "loading" | PartResult;
 
   /** Where the page goes when a choice changes. `mountDemo` sets it. */
   navigate: (search: string) => void = () => undefined;
@@ -98,8 +99,10 @@ export class DemoRoot extends Shell {
   private loadCards(): void {
     this.cardsView = "loading";
     preloadCardFiles();
+    needCardParts(CARD_PARTS);
     void loadPart(importCards, (part) => typeof part.DemoCards === "function").then((state) => {
       this.cardsView = state;
+      this.waitForCards();
     });
   }
 
@@ -198,14 +201,17 @@ export class DemoRoot extends Shell {
   protected override renderPage(): TemplateResult {
     if (!this.showsCards) return super.renderPage();
     const language = this.languageNow();
+    if (this.cardsView === "broken") return renderLoadFailure(language, null);
     if (this.cardsView === "failed") return renderLoadFailure(language, () => this.loadCards());
     if (this.cardsView !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
-    return html`<snugboard-demo-cards
-      .home=${this.home}
-      .source=${this.watched}
-      .dialog=${this.dialog}
-      language=${language}
-    ></snugboard-demo-cards>`;
+    return this.withCards(
+      () => html`<snugboard-demo-cards
+        .home=${this.home}
+        .source=${this.watched}
+        .dialog=${this.dialog}
+        language=${language}
+      ></snugboard-demo-cards>`,
+    );
   }
 }
 

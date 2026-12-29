@@ -48,7 +48,10 @@ test("floors with the same level keep the order of the registry", () => {
 
 test("no group without a floor when every room has one", () => {
   const model = buildHome(
-    snapshotOf({ floors: [floor("f", 0)], areas: [area("r", { floorId: "f" })] }),
+    snapshotOf({
+      floors: [floor("f", 0)],
+      areas: [area("r", { floorId: "f" })],
+    }),
   );
   assert.deepEqual(
     model.floors.map((group) => group.id),
@@ -204,7 +207,10 @@ test("every safety kind is in the safety list", () => {
     entity("cover.blind", "open", { device_class: "blind" }),
     entity("binary_sensor.motion", "off", { device_class: "motion" }),
     entity("binary_sensor.lockish", "on", { device_class: "lock" }),
-    entity("sensor.moist", "40", { device_class: "moisture", unit_of_measurement: "%" }),
+    entity("sensor.moist", "40", {
+      device_class: "moisture",
+      unit_of_measurement: "%",
+    }),
   ];
   const model = buildHome(snapshotOf({ entities }));
   assert.equal(model.safety.length, 13);
@@ -215,14 +221,29 @@ test("a room names the temperature and humidity sensors of its area, only when t
   const model = buildHome(
     snapshotOf({
       areas: [
-        area("a", { temperatureEntityId: "sensor.t", humidityEntityId: "sensor.h" }),
-        area("b", { temperatureEntityId: "sensor.fake_t", humidityEntityId: "sensor.gone" }),
-        area("c", { temperatureEntityId: "sensor.h", humidityEntityId: "sensor.t" }),
+        area("a", {
+          temperatureEntityId: "sensor.t",
+          humidityEntityId: "sensor.h",
+        }),
+        area("b", {
+          temperatureEntityId: "sensor.fake_t",
+          humidityEntityId: "sensor.gone",
+        }),
+        area("c", {
+          temperatureEntityId: "sensor.h",
+          humidityEntityId: "sensor.t",
+        }),
         area("d", { temperatureEntityId: null, humidityEntityId: null }),
       ],
       entities: [
-        entity("sensor.t", "21", { device_class: "temperature", unit_of_measurement: "\u00b0C" }),
-        entity("sensor.h", "50", { device_class: "humidity", unit_of_measurement: "%" }),
+        entity("sensor.t", "21", {
+          device_class: "temperature",
+          unit_of_measurement: "\u00b0C",
+        }),
+        entity("sensor.h", "50", {
+          device_class: "humidity",
+          unit_of_measurement: "%",
+        }),
         // A text for a unit is no unit.
         entity("sensor.fake_t", "21", {
           device_class: "temperature",
@@ -278,7 +299,9 @@ test("an item says whether it is deliberate, whether it reports, and what its me
         entity("cover.blind", "open", { device_class: "blind" }),
         entity("cover.nothing", "open"),
         entity("group.locks", "on", { entity_id: ["lock.a", "light.a"] }),
-        entity("light.lamps", "on", { entity_id: ["light.a", "light.c", "light.lamps"] }),
+        entity("light.lamps", "on", {
+          entity_id: ["light.a", "light.c", "light.lamps"],
+        }),
       ],
     }),
   );
@@ -349,4 +372,80 @@ test("hostile ids in the maps are plain data", () => {
   assert.deepEqual(ids(model.rooms.get("__proto__")?.items ?? []), ["light.a"]);
   assert.deepEqual(ids(model.rooms.get("constructor")?.items ?? []), ["light.b"]);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
+});
+
+// Hardening 1.10, F-loose: "No room" lists what a person looks for in a room, not the services of
+// the house. Decided by domain only, never by name, and in a room everything stays.
+test("the page No room leaves out the domains that are not things of a room, by domain only", () => {
+  const out = [
+    "sun.sun",
+    "person.someone",
+    "zone.place",
+    "weather.forecast",
+    "tts.speech",
+    "stt.listener",
+    "conversation.agent",
+    "assist_satellite.hall",
+    "wake_word.word",
+    "ai_task.writer",
+    "event.press",
+    "scene.evening",
+    "script.routine",
+    "automation.rule",
+    "todo.list",
+    "calendar.days",
+    "update.firmware",
+    "notify.phone",
+    "image.picture",
+    "tag.card",
+    "device_tracker.phone",
+    "geo_location.quake",
+    "image_processing.faces",
+  ];
+  const stay = [
+    "light.a",
+    "switch.b",
+    "sensor.c",
+    "lock.d",
+    "button.e",
+    "input_boolean.f",
+    "input_number.g",
+    "binary_sensor.h",
+    "media_player.i",
+    "climate.j",
+    "cover.k",
+    "timer.l",
+    "counter.m",
+    "number.n",
+    "select.o",
+  ];
+  const model = buildHome(
+    snapshotOf({
+      areas: [area("r")],
+      entities: [
+        ...out.map((id) => entity(id, "on")),
+        ...stay.map((id) => entity(id, "on")),
+        ...out.map((id) => entity(`${id}_in`, "on", {}, { areaId: "r" })),
+        // The name says nothing: a light that is called "sun" stays.
+        entity("light.sun", "on", {}, { name: "Sun" }),
+      ],
+    }),
+  );
+  assert.deepEqual(ids(model.unassigned), [...stay, "light.sun"]);
+  assert.equal(model.rooms.get("r")?.items.length, out.length, "in a room they stay");
+  assert.equal(model.items.size, out.length * 2 + stay.length + 1, "and are still in the model");
+});
+
+test("what the security page accepts is never left out of No room", () => {
+  const model = buildHome(
+    snapshotOf({
+      entities: [
+        entity("lock.door", "locked"),
+        entity("binary_sensor.thing", "on"),
+        entity("cover.gate", "open"),
+        entity("alarm_control_panel.house", "disarmed"),
+      ],
+    }),
+  );
+  assert.equal(model.unassigned.length, 4);
 });

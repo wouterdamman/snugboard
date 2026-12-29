@@ -110,6 +110,13 @@ test("a state that the domain does not define stays text, and is made readable o
   }
 });
 
+test("a snake case state that is one of our words is said in the language of the page", () => {
+  assert.equal(say("sensor.backup_state", "idle"), "Idle");
+  assert.equal(say("sensor.backup_state", "idle", {}, "nl"), "Rust");
+  assert.equal(say("select.s", "paused", {}, "nl"), "Gepauzeerd");
+  assert.equal(say("select.s", "not_idle", {}, "nl"), "Not idle", "only a whole word of ours");
+});
+
 test("a text of the device that reads like a word of ours that says closed, locked or fine keeps its own look", () => {
   for (const text of [
     "closed",
@@ -273,4 +280,11 @@ test("numbers of a sensor: the digits as reported, the separators of the languag
 test("unavailable and unknown are not this module's business: the base says 'Not reporting'", () => {
   // The fallback card is silent for anything that does not report, so stateText is not called for it.
   assert.equal(say("valve.v", "unavailable"), "Unavailable");
+});
+
+test("a reported zero has no minus sign", () => {
+  assert.equal(formatReported("en", "-0"), "0");
+  assert.equal(formatReported("nl", "-0.0"), "0,0");
+  assert.equal(say("sensor.t", "-0", { unit_of_measurement: "%" }), "0 %");
+  assert.equal(formatReported("en", "-0.5"), "-0.5", "a real minus stays");
 });

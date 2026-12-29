@@ -16,6 +16,7 @@ export const nlCards: CardMessages = {
     sent: "Gestuurd",
     lastChanged: (when) => `Laatst veranderd ${when}`,
     notKnown: "Niet bekend",
+    notUsed: "Nog niet gebruikt",
     lastKnown: (state) => `Laatst bekend: ${state}`,
     noReport: (span) => `Al minstens ${span} geen melding`,
     noReportSince: (when) => `Geen melding sinds ${when}`,
@@ -174,6 +175,7 @@ export const nlCards: CardMessages = {
   detector: { detected: "Gemeld", clear: "Niets gemeld" },
   fallback: {
     state: "Status",
+    measurement: "Meting",
     lastUsed: (when) => `Laatst gebruikt ${when}`,
     lastEvent: (when) => `Laatste gebeurtenis ${when}`,
   },

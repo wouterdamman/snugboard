@@ -83,6 +83,8 @@ export interface CardMessages {
     readonly lastChanged: (when: string) => string;
     /** The state of a lock, a door or a detector while the data is old. */
     readonly notKnown: string;
+    /** A button, a scene or the like whose state is `unknown` because nobody used it yet. */
+    readonly notUsed: string;
     readonly lastKnown: (state: string) => string;
     /** A device that does not report: a lower bound, never "last changed" (the span is a stretch of time). */
     readonly noReport: (span: string) => string;
@@ -234,6 +236,8 @@ export interface CardMessages {
   readonly detector: { readonly detected: string; readonly clear: string };
   readonly fallback: {
     readonly state: string;
+    /** The word for a sensor that is no kind of ours (a measurement), in place of "Device". */
+    readonly measurement: string;
     /** A button, a scene: the state is when it was last used. */
     readonly lastUsed: (when: string) => string;
     readonly lastEvent: (when: string) => string;

@@ -3,11 +3,14 @@
 // no age (the base draws none for these kinds). It never has a control and says nothing about good
 // or bad: a state that Home Assistant defines gets our word, a moment, a number and unknown text are
 // read by `base/state-text.ts`. A device that
-// is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report).
+// is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report),
+// except a button, scene and the like that was not used yet: "Not used yet".
+import { domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { KIND_ICONS } from "../base/kind-icons.ts";
+import { NOTICE_ICONS } from "../base/notice.ts";
 import { stateText } from "../base/state-text.ts";
 
 export { STATE_LIMIT, stateText, UNIT_LIMIT } from "../base/state-text.ts";
@@ -18,6 +21,21 @@ export class FallbackCard extends ItemCard {
     return item.report !== "live";
   }
 
+  /**
+   * A thing that was not used yet (state `unknown` of a button, a scene and the like) says so in a
+   * calm word of our own, also on old data: the card says nothing about its state. Everything else
+   * is for the base, so `unavailable` and a missing state still say "Not reporting".
+   */
+  override describe(item: Item | undefined): Face {
+    const notice = this.currentNotice();
+    if (item?.report !== "unused" || notice === "loading") return super.describe(item);
+    return {
+      icon: NOTICE_ICONS.silent,
+      word: messagesFor(this.language).cards.common.notUsed,
+      tone: "idle",
+    };
+  }
+
   /** This card never has a history button: it does not know what its numbers or states mean. */
   protected override hasHistory(): boolean {
     return false;
@@ -25,9 +43,15 @@ export class FallbackCard extends ItemCard {
 
   protected override face(item: Item): Face {
     const state = stateText(item, this.language);
+    const t = messagesFor(this.language);
+    // A sensor of no kind of ours is a measurement; the other things of kind "other" are a device.
+    const word =
+      item.kind === "other" && domainKey(item.entity) === "sensor"
+        ? t.cards.fallback.measurement
+        : t.kind[item.kind];
     return {
       icon: KIND_ICONS[item.kind],
-      word: messagesFor(this.language).kind[item.kind],
+      word,
       tone: "idle",
       detail: state,
       // On old data the state is the last known one, not our word for the kind.

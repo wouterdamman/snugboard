@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadPart, PART_TIMEOUT_MS, type PartTimers } from "../../../src/app/load-part.ts";
-import { preloadRestFiles } from "../../../src/app/preload.ts";
+import { preloadFiles } from "../../../src/app/preload.ts";
 
 /** A clock that only moves when the test says so. */
 function fakeTimers() {
@@ -58,19 +58,28 @@ test("an importer that throws at once is failed", async () => {
   assert.equal(await loadPart(importer, right, 1000, { timers: clock.timers }), "failed");
 });
 
-test("an empty module is failed", async () => {
+test("a file that is cut off or throws is broken: asking again gives the same file", async () => {
+  for (const error of [new SyntaxError("Unexpected end of input"), new Error("boom"), "text"]) {
+    const clock = fakeTimers();
+    const importer = () => Promise.reject(error);
+    assert.equal(await loadPart(importer, right, 1000, { timers: clock.timers }), "broken");
+    assert.equal(clock.count(), 0);
+  }
+});
+
+test("an empty module is broken", async () => {
   const clock = fakeTimers();
   assert.equal(
     await loadPart(() => Promise.resolve({}), right, 1000, { timers: clock.timers }),
-    "failed",
+    "broken",
   );
 });
 
-test("a wrong module, and a check that throws on a hostile module, are failed", async () => {
+test("a wrong module, and a check that throws on a hostile module, are broken", async () => {
   const clock = fakeTimers();
   assert.equal(
     await loadPart(() => Promise.resolve({ part: "text" }), right, 1000, { timers: clock.timers }),
-    "failed",
+    "broken",
   );
   const throwing = () =>
     Promise.resolve({
@@ -78,7 +87,7 @@ test("a wrong module, and a check that throws on a hostile module, are failed", 
         throw new Error("getter");
       },
     });
-  assert.equal(await loadPart(throwing, right, 1000, { timers: clock.timers }), "failed");
+  assert.equal(await loadPart(throwing, right, 1000, { timers: clock.timers }), "broken");
 });
 
 test("a part that never answers is failed after the limit, not before", async () => {
@@ -179,7 +188,7 @@ test("after a failure the next call imports again, and can succeed", async () =>
   const importer = () => {
     imports += 1;
     return imports === 1
-      ? Promise.reject(new Error("offline"))
+      ? Promise.reject(new TypeError("offline"))
       : Promise.resolve({ part: () => 1 });
   };
   assert.equal(await loadPart(importer, right, 1000, { timers: clock.timers }), "failed");
@@ -202,11 +211,15 @@ test("after a timeout the next call imports again", async () => {
   assert.equal(await loadPart(importer, right, 1000, { timers: clock.timers }), "ready");
 });
 
-test("preloadRestFiles asks for each file relative to the given base, and does nothing without a list", async () => {
-  // No list, an empty list: nothing happens and nothing throws.
-  preloadRestFiles(undefined);
-  preloadRestFiles("");
+test("preloadFiles asks for the files of one part, and does nothing without a list", async () => {
+  // No list, an empty list, an unknown part: nothing happens and nothing throws.
+  preloadFiles("rest", undefined);
+  preloadFiles("rest", "");
+  preloadFiles("lamps", "rest:chunk-AAAAAAAA.js", "not an address");
   // With a list the imports go to the browser; here they fail and the failure is swallowed.
-  preloadRestFiles("chunk-AAAAAAAA.js,chunk-BBBBBBBB.js", "file:///nowhere/snugboard-panel.js");
+  const lists = "rest:chunk-AAAAAAAA.js,chunk-BBBBBBBB.js;lamps:chunk-CCCCCCCC.js";
+  preloadFiles("lamps", lists, "file:///nowhere/snugboard-panel.js");
+  // The list was read: a base that is no address is only a problem when there is a file to ask for.
+  assert.throws(() => preloadFiles("lamps", lists, "not an address"));
   await flush();
 });

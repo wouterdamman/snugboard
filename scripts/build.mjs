@@ -10,9 +10,10 @@ import {
   filesForPart,
   fillPlaceholder,
   PANEL_META,
+  PART_ENTRIES,
+  PARTS_PLACEHOLDER,
   panelOptions,
-  REST_ENTRY,
-  REST_PLACEHOLDER,
+  partFiles,
   shippedNames,
   staticImports,
   tightStyles,
@@ -31,16 +32,15 @@ for (const name of await readdir(outdir)) {
   if (!name.startsWith(".")) await rm(`${outdir}/${name}`, { recursive: true, force: true });
 }
 const panel = await build(panelOptions({ entry: `${root}frontend/src/index.ts`, outdir }, TARGETS));
-// The panel asks for all the files of the rest of the page at once (preloadRestFiles in
+// The panel asks for all the files of a part of the page at once (preloadFiles in
 // frontend/src/app/preload.ts), so it never waits one round trip per level of imports. The list is
-// filled in after the build; only the entry changes, and its name has no hash. Until the pages
-// exist the panel has no part on demand and the list is empty.
+// filled in after the build; only the entry changes, and its name has no hash.
 const panelEntryFile = `${outdir}/snugboard-panel.js`;
 const panelText = await readFile(panelEntryFile, "utf8");
 const panelFilled = fillPlaceholder(
   panelText,
-  REST_PLACEHOLDER,
-  filesForPart(panel.metafile, "snugboard-panel.js", REST_ENTRY),
+  PARTS_PLACEHOLDER,
+  partFiles(panel.metafile, "snugboard-panel.js"),
 );
 await writeFile(panelEntryFile, panelFilled);
 // What is in which file, and the exact list of what ships (package.mjs, check-bundle.mjs,
@@ -91,7 +91,7 @@ const demo = await build({
   // in it, so this cannot be a plain constant: the hash would change by it.
   define: {
     __SB_CARD_FILES__: JSON.stringify(PLACEHOLDER),
-    __SB_REST_FILES__: JSON.stringify(REST_PLACEHOLDER),
+    __SB_PART_FILES__: JSON.stringify(PARTS_PLACEHOLDER),
   },
 });
 // Which files the cards need besides the ones that the entry imports itself (the cards are the
@@ -100,15 +100,15 @@ const demo = await build({
 // frontend/demo/root.ts). Only the entry changes, and it has no hash in its name.
 const outputs = demo.metafile.outputs;
 const entryOutput = Object.keys(outputs).find((path) => path.endsWith("/demo.js"));
-const cardsOutput = Object.keys(outputs).find(
-  (path) => outputs[path].entryPoint === "frontend/demo/cards-view.ts",
-);
 const already = staticImports(outputs, entryOutput);
-const cardFiles = cardsOutput
-  ? [...staticImports(outputs, cardsOutput)]
-      .filter((path) => !already.has(path))
-      .map((p) => p.split("/").pop())
-  : [];
+const { rest: _pages, ...parts } = PART_ENTRIES;
+const cardFiles = [
+  ...new Set(
+    ["frontend/demo/cards-view.ts", ...Object.values(parts)].flatMap((entry) =>
+      filesForPart(demo.metafile, "demo.js", entry),
+    ),
+  ),
+];
 const entryFile = `${demoOut}/demo.js`;
 const entryText = await readFile(entryFile, "utf8");
 if (!entryText.includes(PLACEHOLDER))
@@ -117,8 +117,8 @@ await writeFile(
   entryFile,
   fillPlaceholder(
     entryText.replace(PLACEHOLDER, cardFiles.join(",")),
-    REST_PLACEHOLDER,
-    filesForPart(demo.metafile, "demo.js", REST_ENTRY),
+    PARTS_PLACEHOLDER,
+    partFiles(demo.metafile, "demo.js"),
   ),
 );
 

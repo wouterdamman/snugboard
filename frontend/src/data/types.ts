@@ -39,8 +39,12 @@ export interface Room {
   readonly humidity: Item | null;
 }
 
-/** What an item reports: "live" is available, "silent" is unavailable or unknown, "missing" has no state at all. */
-export type Report = "live" | "silent" | "missing";
+/**
+ * What an item reports: "live" is available, "silent" is unavailable or unknown, "missing" has no
+ * state at all, "unused" is `unknown` for a domain where that is the normal state of a thing that
+ * was not used yet (a button, a scene). Everything but "live" says nothing about the state.
+ */
+export type Report = "live" | "silent" | "missing" | "unused";
 
 export interface Item {
   readonly id: string;

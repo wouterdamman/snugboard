@@ -337,12 +337,9 @@ export class RoomTile extends LitElement {
         min-width: 0;
         font-size: var(--sb-font-size-row-title);
         font-weight: var(--sb-font-weight-strong);
+        /* A name is never cut: a long one wraps on as many rows as it needs and the tile grows. */
         overflow-wrap: break-word;
         word-break: break-word;
-        overflow: hidden;
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
       }
       .meta {
         grid-row: 2;

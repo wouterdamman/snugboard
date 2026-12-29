@@ -29,5 +29,6 @@ export function formatReported(language: string, text: string): string | null {
     });
     formats.set(key, format);
   }
-  return format.format(value);
+  // "-0" and "-0.00" are zero, and zero has no sign.
+  return format.format(value === 0 ? 0 : value);
 }

@@ -2,7 +2,7 @@
 // happens when a file of our own does not arrive. First in the demo, then in the real panel with a
 // stand-in for the part of Home Assistant that owns the address.
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { openDemo, problems } from "../demo-page.ts";
 import { expect, test } from "../fixtures.ts";
 
@@ -293,15 +293,83 @@ test.describe("a file of our own that does not arrive", () => {
     expect(calls).toBe(0);
   });
 
-  test("empty: a file without our code counts as missing", async ({ page }) => {
-    const first = await firstFiles(page);
-    await page.route(REST, (route) =>
-      first.has(route.request().url().split("/").pop() ?? "")
-        ? route.fallback()
-        : route.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
+  // A browser keeps such a file until the page is opened again: "Try again" could never work.
+  for (const [what, damage] of [
+    ["empty", () => ""],
+    ["cut off", (text: string) => text.slice(0, text.length / 2)],
+    ["throwing", () => "throw new Error('damaged');"],
+  ] as const) {
+    test(`${what}: only a reload is offered, and it helps`, async ({ page }) => {
+      const first = await firstFiles(page);
+      let damaged = true;
+      await page.route(REST, async (route) => {
+        if (!damaged || first.has(route.request().url().split("/").pop() ?? ""))
+          return route.fallback();
+        const answer = await route.fetch();
+        await route.fulfill({ response: answer, body: damage(await answer.text()) });
+      });
+      await openDemo(page, "?house=default&page=lamps");
+      await expect(failure(page)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+      damaged = false;
+      await page.getByRole("button", { name: "Reload the page" }).click();
+      await expect(page.locator("snugboard-kind-page snugboard-lamp-card").first()).toBeVisible();
+      await expect(failure(page)).toHaveCount(0);
+    });
+  }
+
+  /** Holds or changes only the file with this text in it. */
+  async function onlyFile(page: Page, mark: string, act: (route: Route) => Promise<void>) {
+    await page.route(REST, async (route) => {
+      const answer = await route.fetch();
+      const text = await answer.text();
+      return text.includes(mark) ? act(route) : route.fulfill({ response: answer, body: text });
+    });
+  }
+  const LAMP_FILE = 'define("snugboard-lamp-card"';
+
+  test("only the file of the lamps missing: other cards work, a lamp says what it is, and Try again brings it", async ({
+    page,
+  }) => {
+    let gone = true;
+    await onlyFile(page, LAMP_FILE, (route) =>
+      gone ? route.fulfill({ status: 404, body: "not found" }) : route.fallback(),
     );
-    await openDemo(page, "?house=default&page=lamps");
-    await expect(failure(page)).toBeVisible();
+    await openDemo(page, "?house=default&room=living-room");
+    await expect(failure(page)).toHaveCount(1);
+    await expect(page.locator("snugboard-reading-card").first()).toBeVisible();
+    const waiting = page.locator('snugboard-card[item-id="light.living_room_ceiling"] .wait');
+    await expect(waiting).toContainText("Living room ceiling");
+    await axe(page);
+    gone = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("snugboard-lamp-card").first()).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await expect(failure(page)).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("the file of the lamps takes long: the page comes without it, and does not jump", async ({
+    page,
+  }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await onlyFile(page, LAMP_FILE, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await openDemo(page, "?house=default&room=living-room");
+    const cells = page.locator("snugboard-room-page snugboard-lazy-cell");
+    await expect(page.locator("snugboard-card .wait").first()).toContainText("Loading");
+    const before = await cells.count();
+    release();
+    await expect(page.locator("snugboard-lamp-card").first()).toBeVisible();
+    await expect(page.locator("snugboard-card .wait")).toHaveCount(0);
+    expect(await cells.count()).toBe(before);
+    await expect(failure(page)).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("never answers: the page says so after fifteen seconds and draws it when it comes after all", async ({

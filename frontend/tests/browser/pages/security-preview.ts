@@ -5,6 +5,7 @@
 import { css, html, LitElement } from "lit";
 import "../../../src/cards/base/deliberate-dialog.ts";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";
+import "../cards/all-parts.ts";
 import { baseStyles, focusStyles, themeStyles } from "../../../src/design/styles.ts";
 import type { ActionRequest, Entity, HomeSnapshot, HomeSource } from "../../../src/home/types.ts";
 import "../../../src/pages/security-page.ts";

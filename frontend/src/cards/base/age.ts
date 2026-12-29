@@ -71,15 +71,17 @@ export function ageText(
   if (at === null) return null;
   const t = messagesFor(language).cards.common;
   const known = now !== null && Number.isFinite(now);
+  // Not used yet is not a lack of reports: no span is counted.
+  if (item.report === "unused") return null;
   if (item.report !== "live") {
-    if (!known) return t.noReportSince(formatMoment(language, at));
+    if (!known) return t.noReportSince(formatMoment(language, at, now));
     const span = formatSpan(language, now - at);
     return span === null ? null : t.noReport(span);
   }
   if (rule === "never" || (rule === "old" && !isOld(item, now))) return null;
   // The two clocks can differ by a second: a change is never said to be in the future.
   return t.lastChanged(
-    known ? formatRelative(language, Math.min(at, now), now) : formatMoment(language, at),
+    known ? formatRelative(language, Math.min(at, now), now) : formatMoment(language, at, now),
   );
 }
 

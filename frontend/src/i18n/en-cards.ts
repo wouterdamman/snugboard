@@ -15,6 +15,7 @@ export const enCards: CardMessages = {
     sent: "Sent",
     lastChanged: (when) => `Last changed ${when}`,
     notKnown: "Not known",
+    notUsed: "Not used yet",
     lastKnown: (state) => `Last known: ${state}`,
     noReport: (span) => `No report for at least ${span}`,
     noReportSince: (when) => `No report since ${when}`,
@@ -173,6 +174,7 @@ export const enCards: CardMessages = {
   detector: { detected: "Detected", clear: "Clear" },
   fallback: {
     state: "State",
+    measurement: "Measurement",
     lastUsed: (when) => `Last used ${when}`,
     lastEvent: (when) => `Last event ${when}`,
   },

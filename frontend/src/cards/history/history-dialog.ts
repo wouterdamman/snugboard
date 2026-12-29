@@ -538,7 +538,7 @@ export class HistoryDialog extends LitElement {
       <div class="graph" aria-hidden="true">
         ${rows.map(
           (row) => html`<div class="day">
-            <span class="day-label">${this.period === "hours24" ? t.hours24 : formatDay(language, row.from, zone)}</span>
+            <span class="day-label">${this.period === "hours24" ? t.hours24 : formatDay(language, row.from, zone, this.timeKnown ? this.openedAt : null)}</span>
             ${renderBar(row)}
           </div>`,
         )}

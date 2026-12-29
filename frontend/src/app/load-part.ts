@@ -4,7 +4,11 @@
 /** How long a part may take before the page says that it did not arrive. */
 export const PART_TIMEOUT_MS = 15_000;
 
-export type PartResult = "ready" | "failed";
+/**
+ * `failed`: the file did not arrive, asking again can help. `broken`: it arrived, but it is not whole
+ * or not ours. A browser keeps such a file until the page is opened again, so only that can help.
+ */
+export type PartResult = "ready" | "failed" | "broken";
 
 /** The clock of loadPart. A test replaces it. */
 export interface PartTimers {
@@ -31,10 +35,11 @@ const systemTimers: PartTimers = {
 const inFlight = new WeakMap<object, Promise<PartResult>>();
 
 /**
- * Imports a part and says "ready" or "failed", never anything else, and never waits longer than
- * `timeoutMs`.
- * - Missing (404, no connection): the import rejects, "failed".
- * - Empty or wrong: the import succeeds but `isRight(module)` says no, or throws: "failed".
+ * Imports a part and says "ready", "failed" or "broken", never anything else, and never waits longer
+ * than `timeoutMs`.
+ * - Missing (404, no connection): the import rejects with a TypeError, "failed".
+ * - Cut off or damaged: the import rejects with another error (a SyntaxError), "broken".
+ * - Empty or wrong: the import succeeds but `isRight(module)` says no, or throws: "broken".
  * - Never answers: "failed" after `timeoutMs`; if it arrives later and is right, `onLate` is called.
  * - Two calls at the same time share one import. After a failure the next call tries again (a
  *   browser may remember a failed file until the page is opened again, so the page also offers
@@ -78,10 +83,10 @@ export function loadPart<M>(
     pending.then(
       (module) => {
         const right = verdict(module);
-        if (!answered) answer(right ? "ready" : "failed");
+        if (!answered) answer(right ? "ready" : "broken");
         else if (right) options.onLate?.();
       },
-      () => answer("failed"),
+      (error) => answer(error instanceof TypeError ? "failed" : "broken"),
     );
   });
   // A part that already answered (the importer threw at once) is not a running import.

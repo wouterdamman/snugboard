@@ -42,6 +42,16 @@ test("alarm: arming, pending and disarming are never drawn as armed", () => {
   assert.equal(faceOf(AlarmCard, panel("disarmed")).icon, "shield");
 });
 
+test("alarm: an armed panel is calm, with no outline of attention, and keeps its icon and word", () => {
+  for (const state of ARMED) {
+    const face = faceOf(AlarmCard, panel(state));
+    assert.equal(face.tone, "idle", state);
+    assert.equal(face.calm, true, state);
+    assert.equal(face.icon, "shield-armed", state);
+    assert.equal(face.word, en.cards.alarm.modes[state], state);
+  }
+});
+
 test("alarm: triggered is an alarm tone with its own icon and word", () => {
   const face = faceOf(AlarmCard, panel("triggered"));
   assert.deepEqual([face.tone, face.icon, face.word], ["alarm", "alarm", "Triggered"]);

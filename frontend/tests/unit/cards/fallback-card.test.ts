@@ -2,6 +2,7 @@
 // state with no state at all, hostile text and units, and a wrong type for every attribute it reads.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ageText } from "../../../src/cards/base/age.ts";
 import { KIND_ICONS } from "../../../src/cards/base/kind-icons.ts";
 import { FallbackCard, stateText } from "../../../src/cards/items/fallback-card.ts";
 import { modelOf } from "../../../src/data/cache.ts";
@@ -26,6 +27,22 @@ test("the fallback gets the icon and our word of the kind, and the state as it i
     assert.equal(face.detail, "Whatever", id);
     assert.equal(face.tone, "idle", "it says nothing about good or bad");
   }
+});
+
+test("a measurement of kind other says Measurement, other things of that kind keep Device", () => {
+  const sensor = entity("sensor.thing", "12.5", { unit_of_measurement: "zz" });
+  assert.equal(faceOf(FallbackCard, sensor).word, "Measurement");
+  assert.equal(faceOf(FallbackCard, sensor, { language: "nl" }).word, "Meting");
+  assert.equal(faceOf(FallbackCard, entity("sensor.note", "text")).word, "Measurement");
+  assert.equal(faceOf(FallbackCard, entity("input_text.note", "x")).word, "Device");
+  assert.equal(faceOf(FallbackCard, entity("binary_sensor.thing", "on")).word, "Device");
+  assert.equal(
+    faceOf(
+      FallbackCard,
+      entity("sensor.t", "20", { device_class: "temperature", unit_of_measurement: "\u00b0C" }),
+    ).word,
+    "Temperature sensor",
+  );
 });
 
 test("every kind that the table could give it has an icon and a word in both languages", () => {
@@ -127,4 +144,66 @@ test("the fallback never has a control or a history button", () => {
     String(card.controls({}, true)).length < 40,
     "nothing: the default control is `nothing`",
   );
+});
+
+// Hardening 1.10: a thing that has not been used yet has the state `unknown` as its normal state. It
+// gets a calm word of our own; `unavailable` and everything of security still say "Not reporting".
+test("a button, scene, event, tts or conversation that is unknown says Not used yet, in both languages", () => {
+  for (const id of [
+    "button.thing",
+    "input_button.thing",
+    "scene.evening",
+    "event.press",
+    "tts.speech",
+    "stt.listener",
+    "conversation.agent",
+    "notify.phone",
+  ]) {
+    const face = faceOf(FallbackCard, entity(id, "unknown"));
+    assert.equal(face.word, en.cards.common.notUsed, id);
+    assert.equal(en.cards.common.notUsed, "Not used yet");
+    assert.equal(
+      faceOf(FallbackCard, entity(id, "unknown"), { language: "nl" }).word,
+      "Nog niet gebruikt",
+    );
+    assert.equal(face.tone, "idle", id);
+    assert.equal(face.detail, undefined, id);
+  }
+});
+
+test("unavailable, no state and every other domain still say Not reporting", () => {
+  for (const id of ["button.thing", "scene.evening", "tts.speech"]) {
+    assert.equal(faceOf(FallbackCard, entity(id, "unavailable")).word, en.notice.silent, id);
+    assert.equal(
+      faceOf(FallbackCard, entity(id, "on", {}, { noState: true })).word,
+      en.notice.silent,
+      id,
+    );
+  }
+  for (const [id, attributes] of [
+    ["sensor.power", {}],
+    ["sensor.temp", { device_class: "temperature", unit_of_measurement: "\u00b0C" }],
+    ["binary_sensor.smoke", { device_class: "smoke" }],
+    ["binary_sensor.thing", {}],
+    ["lock.door", {}],
+    ["cover.gate", {}],
+    ["alarm_control_panel.house", {}],
+    ["valve.garden", {}],
+    ["light.lamp", {}],
+  ] as const) {
+    assert.equal(
+      faceOf(FallbackCard, entity(id, "unknown", attributes)).word,
+      en.notice.silent,
+      id,
+    );
+  }
+});
+
+test("a thing that has not been used yet says nothing about how long it did not report", () => {
+  const card = cardOf(FallbackCard, entity("button.thing", "unknown"));
+  const item = card.currentItem();
+  assert.ok(item);
+  assert.equal(item.report, "unused");
+  assert.equal(ageText(item, 1_800_000_000_000 + 86_400_000, "en"), null);
+  assert.ok(ageText({ ...item, report: "silent" }, 1_800_000_000_000 + 86_400_000, "en") !== null);
 });
