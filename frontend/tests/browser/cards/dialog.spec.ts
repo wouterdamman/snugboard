@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
+import { openCodeCard } from "./code-page.ts";
 import { openCards } from "./open.ts";
 
 const DIALOG = "snugboard-deliberate-dialog dialog";
@@ -934,4 +935,49 @@ test("screenshots of the dialog in the four themes", async ({ page, baseURL }, i
     await page.screenshot({ path: info.outputPath(`dialog-${theme}-${info.project.name}.png`) });
     await page.keyboard.press("Escape");
   }
+});
+
+test("the confirmation closes when its card leaves the page or shows another item, and nothing is sent", async ({
+  page,
+  baseURL,
+}) => {
+  const lock = { id: "lock.front", state: "locked", name: "Front door", attributes: {} };
+  for (const what of ["leaves", "another item"]) {
+    const card = await openCodeCard(page, baseURL, lock);
+    await card.press("Unlock");
+    await expect(card.dialog).toBeVisible();
+    await page.evaluate((way) => {
+      const shell = document
+        .querySelector("snugboard-code-preview")
+        ?.shadowRoot?.querySelector("snugboard-card") as HTMLElement & { itemId: string };
+      if (way === "leaves") shell.remove();
+      else shell.itemId = "lock.back";
+    }, what);
+    await expect(card.dialog, what).toBeHidden();
+    await page.waitForTimeout(1000);
+    expect(await card.calls(), what).toEqual([]);
+    await page.unroute(`${baseURL}/__code/code.html`);
+  }
+});
+
+test("a call that was confirmed goes on when its card leaves the page", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCodeCard(page, baseURL, {
+    id: "lock.front",
+    state: "locked",
+    name: "Front door",
+    attributes: {},
+  });
+  await card.press("Unlock");
+  await card.confirm();
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  await page.evaluate(() =>
+    document
+      .querySelector("snugboard-code-preview")
+      ?.shadowRoot?.querySelector("snugboard-card")
+      ?.remove(),
+  );
+  expect(await card.calls()).toHaveLength(1);
 });

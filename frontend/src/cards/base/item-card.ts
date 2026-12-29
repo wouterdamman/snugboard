@@ -93,6 +93,8 @@ export abstract class ItemCard extends LitElement {
 
   /** Rises when the card gets another item: an answer for the old one is dropped. */
   private run = 0;
+  /** Aborts the question that this card asked, when the card leaves or shows another item. */
+  private asking: AbortController | undefined;
   private seen: Item | undefined;
   private seenId = "";
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -218,11 +220,13 @@ export abstract class ItemCard extends LitElement {
     if (this.busy || !this.canAct()) return undefined;
     const run = this.run;
     this.busy = true;
+    const asking = new AbortController();
+    this.asking = asking;
     this.say(null);
     const result = await startAction(
       { source: this.source, home: this.home, dialog: this.dialog },
       { entityId, service, ...(data === undefined ? {} : { data }) },
-      originOf(from),
+      { ...originOf(from), signal: asking.signal },
       () => {
         if (run === this.run) this.sending = true;
       },
@@ -256,6 +260,7 @@ export abstract class ItemCard extends LitElement {
     const other = changed.has("itemId") && this.itemId !== this.seenId;
     if (other) {
       this.run += 1;
+      this.asking?.abort();
       this.busy = false;
       this.sending = false;
     }
@@ -270,6 +275,7 @@ export abstract class ItemCard extends LitElement {
   override disconnectedCallback(): void {
     // The answer of a call that is still running is dropped (run), so nothing else would end it.
     this.run += 1;
+    this.asking?.abort();
     this.busy = false;
     this.sending = false;
     this.say(null);
