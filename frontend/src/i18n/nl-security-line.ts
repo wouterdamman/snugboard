@@ -10,8 +10,8 @@ export const nlSecurityLine: SecurityLineMessages = {
     count === 1 ? "Alarm: 1 ding heeft je nu nodig." : `Alarm: ${count} dingen hebben je nu nodig.`,
   open: (count) =>
     count === 1
-      ? "1 ding is open, ontgrendeld of bezig."
-      : `${count} dingen zijn open, ontgrendeld of bezig.`,
+      ? "1 ding is open, ontgrendeld of actief."
+      : `${count} dingen zijn open, ontgrendeld of actief.`,
   silent: (count) => (count === 1 ? "1 ding meldt niets." : `${count} dingen melden niets.`),
   unsure: (count) =>
     count === 1

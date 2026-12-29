@@ -96,6 +96,13 @@ const ROWS: readonly Row[] = [
   ["binary_sensor.a", { device_class: "lock" }, { off: "calm", on: "open", bogus: "silent" }],
   ["binary_sensor.a", { device_class: "safety" }, { off: "calm", on: "alarm" }],
   ["binary_sensor.a", { device_class: "tamper" }, { off: "calm", on: "alarm" }],
+  // Glass break is an alarm. A vibration asks for a look: the sensor can be on a washing machine.
+  [
+    "binary_sensor.a",
+    { device_class: "glass_break" },
+    { off: "calm", on: "alarm", bogus: "silent" },
+  ],
+  ["binary_sensor.a", { device_class: "vibration" }, { off: "calm", on: "open", bogus: "silent" }],
   // A valve: open is not a warning.
   [
     "valve.a",
@@ -280,7 +287,7 @@ test("one unknown item is silent", () => {
 test("one open item says how many are open, not calm", () => {
   const summary = summaryOf([...CALM, entity("lock.o", "unlocked"), entity("lock.p", "unlocked")]);
   assert.equal(summary.state, "attention");
-  assert.equal(securityLine(summary, enSecurityLine), "2 things are open, unlocked or busy.");
+  assert.equal(securityLine(summary, enSecurityLine), "2 things are open, unlocked or active.");
 });
 
 test("an alarm beats attention and the line says both", () => {
@@ -292,7 +299,7 @@ test("an alarm beats attention and the line says both", () => {
   assert.equal(summary.state, "alarm");
   assert.equal(
     securityLine(summary, enSecurityLine),
-    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or busy. 1 thing is not reporting.",
+    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or active. 1 thing is not reporting.",
   );
 });
 
@@ -399,6 +406,26 @@ test("everything on the page is relied on, and motion and batteries too", () => 
   for (const id of ["light.a", "switch.a", "climate.a", "sun.a"]) {
     assert.equal(isReliedOn(itemOf(entity(id, "on", {}))), false, id);
   }
+});
+
+for (const device_class of ["glass_break", "vibration"]) {
+  const sensor = (value: string, options = {}) =>
+    itemOf(entity("binary_sensor.a", value, { device_class }, options));
+  test(`${device_class}: a detector that people rely on, never calm without a report`, () => {
+    assert.equal(securityGroupOf(sensor("off")), "detectors");
+    assert.equal(isReliedOn(sensor("off")), true);
+    assert.equal(warns(sensor("on")), true);
+    assert.equal(warns(sensor("off")), false);
+    assert.equal(securityLevel(sensor("off"), false), "unsure");
+    for (const live of [true, false])
+      for (const value of ["unavailable", "unknown"])
+        assert.equal(securityLevel(sensor(value), live), "silent");
+  });
+}
+
+test("a sensor of the class sound is not a detector: a sound is not broken glass", () => {
+  const item = itemOf(entity("binary_sensor.a", "on", { device_class: "sound" }));
+  assert.equal(securityGroupOf(item), null);
 });
 
 test("a tamper sensor is a detector", () => {

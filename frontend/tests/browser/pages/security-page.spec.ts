@@ -46,7 +46,7 @@ test("what needs attention comes first, then the groups", async ({ page, baseURL
     "lock.side",
   ]);
   await expect(security.summary).toHaveText(
-    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or busy. 1 thing is not reporting.",
+    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or active. 1 thing is not reporting.",
   );
   await expect(security.summary).not.toHaveText(CALM_WORDS);
 });
@@ -116,6 +116,54 @@ test("a tamper sensor is on the page", async ({ page, baseURL }) => {
   await expect(security.summary).toHaveText("Alarm: 1 thing needs you now.");
 });
 
+for (const [language, broken, moved, alarm, look] of [
+  [
+    "en",
+    "Glass breaking",
+    "Detected",
+    "Alarm: 1 thing needs you now.",
+    "1 thing is open, unlocked or active.",
+  ],
+  [
+    "nl",
+    "Glasbreuk",
+    "Gemeld",
+    "Alarm: 1 ding heeft je nu nodig.",
+    "1 ding is open, ontgrendeld of actief.",
+  ],
+] as const) {
+  test(`glass break is an alarm and a vibration asks for a look, in ${language}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const sensor = (device_class: string, state: string): ThingSpec => ({
+      id: `binary_sensor.${device_class}`,
+      state,
+      attributes: { device_class },
+    });
+    const security = await openSecurity(
+      page,
+      baseURL,
+      [sensor("glass_break", "on"), sensor("vibration", "off")],
+      { language },
+    );
+    await security.drawAll();
+    await expect(security.summary).toHaveText(alarm);
+    expect(await security.cards("attention")).toEqual(["binary_sensor.glass_break"]);
+    expect(await security.cards("detectors")).toEqual(["binary_sensor.vibration"]);
+    await expect(page.locator('snugboard-card[item-id="binary_sensor.glass_break"]')).toContainText(
+      broken,
+    );
+    await security.show([sensor("glass_break", "off"), sensor("vibration", "on")], { language });
+    await security.drawAll();
+    await expect(security.summary).toHaveText(look);
+    await expect(page.locator('snugboard-card[item-id="binary_sensor.vibration"]')).toContainText(
+      moved,
+    );
+    await security.axe();
+  });
+}
+
 test("an alarm that was there at opening keeps the first place when it is over", async ({
   page,
   baseURL,
@@ -132,7 +180,7 @@ test("an alarm that was there at opening keeps the first place when it is over",
   await security.drawAll();
   expect(await security.cards("attention")).toEqual(["binary_sensor.leak", "lock.front"]);
   await security.change({ ...leak, state: "off" });
-  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or active.");
   expect(await security.cards("attention")).toEqual(["binary_sensor.leak", "lock.front"]);
 });
 
@@ -162,7 +210,7 @@ test("cards do not jump while a person looks, except an alarm", async ({ page, b
   // The second door opens: said at the top, marked on its card, but it stays in its place.
   await security.change({ ...(doors[1] as ThingSpec), state: "on" });
   await security.drawAll();
-  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or active.");
   expect(await security.cards("doors")).toEqual(before);
   await expect(page.locator("snugboard-security-page section[data-section=attention]")).toHaveCount(
     0,
@@ -295,7 +343,7 @@ test("a hostile class is no text and the cover is still shown", async ({ page, b
     { id: "cover.b", state: "closed", attributes: { device_class: "  GARAGE " } },
   ]);
   await security.drawAll();
-  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or active.");
 });
 
 test("the keyboard reaches a card on the page", async ({ page, baseURL }) => {

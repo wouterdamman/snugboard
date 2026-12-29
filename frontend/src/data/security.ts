@@ -29,6 +29,20 @@ export interface SecuritySummary {
   readonly total: number;
 }
 
+/**
+ * Binary sensors without a kind of their own that watch over the house, and what "on" means (decision
+ * 0023). A vibration asks for a look and is no alarm: the sensor can be on a washing machine. The
+ * class `sound` is not here: Home Assistant only says that there is a sound, and has `glass_break`
+ * for glass.
+ */
+const WATCHERS: ReadonlyMap<string, "alarm" | "open"> = new Map([
+  ["lock", "open"],
+  ["safety", "alarm"],
+  ["tamper", "alarm"],
+  ["glass_break", "alarm"],
+  ["vibration", "open"],
+]);
+
 /** The device class as a comparable text, or null when it is not a text. */
 function classOf(item: Item): string | null {
   const value = item.entity.state?.attributes.get("device_class");
@@ -78,7 +92,7 @@ export function securityGroupOf(item: Item): SecurityGroup | null {
   if (domain !== "binary_sensor") return null;
   const deviceClass = classOf(item);
   if (deviceClass === "lock") return "locks";
-  if (deviceClass === "safety" || deviceClass === "tamper") return "detectors";
+  if (deviceClass !== null && WATCHERS.has(deviceClass)) return "detectors";
   // No class, and unavailable or without any state: it could be the smoke detector (1.2, section 5).
   // `unknown` and a live state without a class are different: Home Assistant has no class for those.
   if (deviceClass === null || deviceClass === "") {
@@ -132,13 +146,9 @@ function baseLevel(item: Item, word: ReturnType<typeof meaning>): "alarm" | "ope
   }
   const domain = domainKey(item.entity);
   if (domain === "cover") return word === "closed" ? "calm" : "open";
-  const deviceClass = classOf(item);
-  if (deviceClass === "lock") return word === "on" ? "open" : word === "off" ? "calm" : "open";
-  if (deviceClass === "safety" || deviceClass === "tamper") {
-    return word === "on" ? "alarm" : word === "off" ? "calm" : "open";
-  }
   // The silent classless binary sensor never gets here with a word.
-  return "open";
+  if (word === "off") return "calm";
+  return (word === "on" ? WATCHERS.get(classOf(item) ?? "") : undefined) ?? "open";
 }
 
 /**

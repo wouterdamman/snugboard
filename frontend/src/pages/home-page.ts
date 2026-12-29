@@ -91,12 +91,12 @@ export function renderHome(input: HomePageInput): TemplateResult {
         ? html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
         : nothing
     }
-      ${floors.map(
-        (floor) => html`<section>
+    <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${floors.map(
+      (floor) => html`<section data-span=${floor.roomIds.length}>
           <h2 dir="auto">${floorHeading(floor, model, t)}</h2>
           <snugboard-grid role="list">${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
         </section>`,
-      )}
+    )}</snugboard-grid>
     ${
       loose === 0
         ? nothing
@@ -115,6 +115,25 @@ export const homeStyles = css`
     text-transform: uppercase;
     color: var(--sb-text-secondary);
     overflow-wrap: anywhere;
+  }
+  /*
+   * Floors share a row when they fit (decision 0023). A floor is as many columns wide as it has
+   * rooms, on the columns that the tiles of the whole page have, so no tile changes its size. A
+   * floor that shares a row has one row of tiles: a longer heading grows upwards and the tiles stay in line.
+   */
+  .floors {
+    grid-row-gap: 0;
+  }
+  .floors > section {
+    grid-template-rows: 1fr auto;
+  }
+  .floors h2 {
+    align-self: end;
+  }
+  /* Where floors can stand next to each other, a line shows which rooms belong to the heading. */
+  .floors[data-columns] h2 {
+    padding-bottom: var(--sb-space-1);
+    border-bottom: var(--sb-line-hairline) solid var(--sb-line);
   }
   .no-rooms {
     margin: var(--sb-space-2) 0;
