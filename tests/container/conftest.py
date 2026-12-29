@@ -43,6 +43,17 @@ automation:
 # restart it is "off" again whatever it was before: that tells a fresh state from a stale one.
 # The recorder commits every second so that history has rows soon; the lock is a template lock
 # that follows `live_lock_backing`, so a lock call that was sent would be seen there.
+#
+# `Live code lock` has a code, like a real one (contract 1.9, section 9). Home Assistant's template
+# lock does not check a code itself: it checks nothing but the format (`code_format`, a regular
+# expression: lock/entity.py `add_default_code`) and gives the code to the action as the variable
+# `code` (template/lock.py `async_unlock`, `async_lock`). So the action decides, and here it stops
+# at a condition: a wrong code changes nothing. The state is a template, never optimistic: an
+# optimistic template lock changes its state before its action runs (template/lock.py, the lines
+# with `_attr_assumed_state`), which would show "unlocked" for a wrong code. The code is invented.
+#
+# `Live temperature` is a template sensor with a class and a unit; the test changes the number it
+# follows (`live_temperature_source`) from outside, a few times, and reads the numeric history.
 LIVE_PANEL_CONFIGURATION = """\
 recorder:
   commit_interval: 1
@@ -61,6 +72,16 @@ input_boolean:
     name: Live group a
   live_group_b:
     name: Live group b
+  live_code_lock_backing:
+    name: Live code lock backing
+input_number:
+  live_temperature_source:
+    name: Live temperature source
+    min: -50
+    max: 100
+    step: 0.1
+    initial: 20
+    unit_of_measurement: "\\u00b0C"
 group:
   live_group:
     name: Live group
@@ -79,6 +100,30 @@ template:
           - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.live_lock_backing
+      - name: Live code lock
+        code_format: "^[a-z0-9-]{6,32}$"
+        state: >-
+          {{ 'locked' if is_state('input_boolean.live_code_lock_backing', 'on')
+             else 'unlocked' }}
+        lock:
+          - condition: template
+            value_template: "{{ code == 'gate-4417-ok' }}"
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.live_code_lock_backing
+        unlock:
+          - condition: template
+            value_template: "{{ code == 'gate-4417-ok' }}"
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.live_code_lock_backing
+  - sensor:
+      - name: Live temperature
+        device_class: temperature
+        unit_of_measurement: "\\u00b0C"
+        state_class: measurement
+        availability: "{{ has_value('input_number.live_temperature_source') }}"
+        state: "{{ states('input_number.live_temperature_source') | float }}"
 """
 
 

@@ -291,11 +291,37 @@ export interface LoadMessages {
   readonly reload: string;
 }
 
+/** The navigation and the titles of the pages: the shell draws them before a page has arrived. */
+export interface ShellMessages {
+  /** The name of the navigation for a screen reader. */
+  readonly navigation: string;
+  readonly home: string;
+  readonly lamps: string;
+  readonly climate: string;
+  readonly security: string;
+  /** Things that are in no room. */
+  readonly loose: string;
+  readonly looseCount: (count: number) => string;
+  /** Opens the menu of Home Assistant. */
+  readonly menu: string;
+  readonly back: string;
+  /** Said after the word "Security" in the navigation. */
+  readonly attention: string;
+  readonly roomNotFound: string;
+  readonly pageNotFound: string;
+  readonly toHome: string;
+  readonly otherRooms: string;
+  readonly rooms: string;
+  readonly noRooms: string;
+  readonly noRoomsHelp: string;
+}
+
 /** The words that the first screen needs. They are in the first load, so keep them few. */
 export interface FirstMessages {
   readonly tile: TileMessages;
   readonly notice: Readonly<Record<NoticeName, string>>;
   readonly load: LoadMessages;
+  readonly shell: ShellMessages;
 }
 
 /** Every word. Fetched together with the cards. */

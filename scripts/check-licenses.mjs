@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { PANEL_META, shippedNames } from "./build-lib.mjs";
 import {
   checkPackages,
   jsPackageInfo,
@@ -148,10 +149,17 @@ async function main(argv) {
     platform: "browser",
     logLevel: "silent",
   });
-  const legalFile = join(root, "custom_components/snugboard/frontend/snugboard-panel.js.LEGAL.txt");
+  // Every licence file of the build (the panel and its chunks), as the metafile of the build lists them.
+  const legalDir = join(root, "custom_components/snugboard/frontend");
+  const metaFile = join(root, PANEL_META);
+  const legalNames = existsSync(metaFile)
+    ? shippedNames(JSON.parse(readFileSync(metaFile, "utf8"))).filter((n) =>
+        n.endsWith(".LEGAL.txt"),
+      )
+    : [];
   const shipped = shippedProblems(
     Object.keys(bundle.metafile.inputs).map((path) => `/${path}`),
-    existsSync(legalFile) ? readFileSync(legalFile, "utf8") : "",
+    legalNames.map((n) => readFileSync(join(legalDir, n), "utf8")).join("\n"),
     config.exceptions,
   );
   for (const problem of shipped) {

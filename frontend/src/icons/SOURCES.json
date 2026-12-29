@@ -268,6 +268,21 @@
       "name": "close",
       "upstream": "symbols/web/close/materialsymbolsoutlined/close_24px.svg",
       "sha256": "b477995f4584f6005756e022f76a184eeb24df0c9e280269ff373de986dd7a6a"
+    },
+    {
+      "name": "menu",
+      "upstream": "symbols/web/menu/materialsymbolsoutlined/menu_24px.svg",
+      "sha256": "98b70843a91ebbb848df5ccb7d5d4304d08cc668925df66d8c74a5278aca99f9"
+    },
+    {
+      "name": "back",
+      "upstream": "symbols/web/arrow_back/materialsymbolsoutlined/arrow_back_24px.svg",
+      "sha256": "3f525a2f9a67d03788b3ea8427a14a6f0b87803449b6997dd320f876f17439d7"
+    },
+    {
+      "name": "forward",
+      "upstream": "symbols/web/chevron_right/materialsymbolsoutlined/chevron_right_24px.svg",
+      "sha256": "7c857416d9a004ba89c06421e73412c1adb9144b2ed77f7054d59402af2a108a"
     }
   ]
 }

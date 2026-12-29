@@ -8,7 +8,9 @@ PANEL_WEBCOMPONENT = "snugboard-panel"
 PANEL_TITLE = "Snugboard"
 PANEL_ICON = "mdi:home"
 STATIC_URL_PATH = "/snugboard_static"
-MODULE_URL = f"{STATIC_URL_PATH}/snugboard-panel.js"
+PANEL_FILE_NAME = "snugboard-panel.js"
+# Without the version: panel_files.panel_module_url adds ?v=<hash of the file> at setup.
+MODULE_URL = f"{STATIC_URL_PATH}/{PANEL_FILE_NAME}"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 # Settings store (contract section 5). The key is also the file name in .storage/.

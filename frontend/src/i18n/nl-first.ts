@@ -46,4 +46,25 @@ export const nlFirst: FirstMessages = {
     retry: "Opnieuw proberen",
     reload: "Pagina opnieuw laden",
   },
+  shell: {
+    navigation: "Pagina's",
+    home: "Thuis",
+    lamps: "Lampen",
+    climate: "Klimaat",
+    security: "Beveiliging",
+    loose: "Geen kamer",
+    looseCount: (count) =>
+      count === 1 ? "1 ding staat in geen kamer" : `${count} dingen staan in geen kamer`,
+    menu: "Menu van Home Assistant",
+    back: "Terug naar de kamers",
+    attention: "Vraagt aandacht",
+    roomNotFound: "Kamer niet gevonden",
+    pageNotFound: "Pagina niet gevonden",
+    toHome: "Naar de kamers",
+    otherRooms: "Overige kamers",
+    rooms: "Kamers",
+    noRooms: "Er zijn nog geen kamers.",
+    noRoomsHelp:
+      "Maak ze in Home Assistant, bij Instellingen, Ruimtes. Ze verschijnen hier vanzelf.",
+  },
 };

@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { CHUNK_NAME, PANEL_DIR, PANEL_META, shippedNames } from "./build-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const HTML = "text/html; charset=utf-8";
@@ -41,6 +42,20 @@ export const CSP = [
 // working tree can be asked for through it.
 export const CHUNK = /^\/chunk-[A-Z0-9]{8}\.js$/;
 
+/**
+ * The chunks of the panel, from the list of the last build (dist/panel-meta.json). Only a name on
+ * that list is served, from the folder of the panel; nothing else of that folder is reachable.
+ * No list (no build yet) means no chunks.
+ */
+export async function panelChunks(base = root) {
+  try {
+    const meta = JSON.parse(await readFile(`${base}${PANEL_META}`, "utf8"));
+    return new Set(shippedNames(meta).filter((name) => CHUNK_NAME.test(name)));
+  } catch {
+    return new Set();
+  }
+}
+
 export const DEFAULT_PORT = 4173;
 export function portFrom(env) {
   const port = Number(env.PORT ?? DEFAULT_PORT);
@@ -60,11 +75,19 @@ export function startServer(port, demo) {
     new Map([["/demo.html", demo.html], ["/demo.js", demo.js], ...(demo.chunks ?? new Map())]);
   const server = createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? "/", "http://localhost");
+    // A chunk of the panel (for the test page) comes before a chunk of the demo; a name that is in
+    // both holds the same content, since the name is a hash of it.
+    const panelChunk =
+      !fromMemory && CHUNK.test(pathname) && (await panelChunks()).has(pathname.slice(1));
     const entry =
       fromMemory && !fromMemory.has(pathname)
         ? undefined
         : (files.get(pathname) ??
-          (CHUNK.test(pathname) ? [`dist/demo${pathname}`, JS, true] : undefined));
+          (panelChunk
+            ? [`${PANEL_DIR}${pathname}`, JS, false]
+            : CHUNK.test(pathname)
+              ? [`dist/demo${pathname}`, JS, true]
+              : undefined));
     const headers = {
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",

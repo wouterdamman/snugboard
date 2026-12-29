@@ -77,7 +77,8 @@ for (const search of SEARCHES) {
   // and nothing overflows.
   test(`the tiles stay clean for ${search}`, async ({ page }) => {
     const seen = await openDemo(page, `${search}&view=tiles`);
-    await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible({
+    // The empty house has no rooms, and says so.
+    await expect(page.locator("snugboard-room-tile .tile, .no-rooms").first()).toBeVisible({
       timeout: 10_000,
     });
     await page.waitForTimeout(300);

@@ -18,7 +18,7 @@ import { SCREEN_TYPES, type ScreenType } from "./screen.ts";
 const RING = scales.line["ring-width"] + scales.line["ring-offset"];
 
 /** The nearest element that scrolls, going up through shadow roots; the page otherwise. */
-function scrollerOf(start: Element): Element {
+export function scrollerOf(start: Element): Element {
   let node: Node | null = start;
   while (node) {
     if (node instanceof Element) {
@@ -85,6 +85,8 @@ export class SnugboardFrame extends LitElement {
         /* Floats at the bottom while the page scrolls, and rests at the end of the page. */
         position: sticky;
         bottom: 0;
+        /* A layer of its own: what lies under it is never the target of a tap. */
+        z-index: 1;
       }
       /* Tablet and desktop: the navigation at the side, in front of the page in the order. The
          line wraps when the page would get narrower than a tile, so a wide choice on a narrow
@@ -101,7 +103,7 @@ export class SnugboardFrame extends LitElement {
       :host([screen="tablet"]) .nav,
       :host([screen="desktop"]) .nav {
         position: static;
-        flex: 0 0 calc(var(--sb-height-control) * 4);
+        flex: 0 0 calc(var(--sb-height-control) * 4 - var(--sb-space-2));
         max-width: 100%;
         padding-bottom: 0;
         border-top: 0;

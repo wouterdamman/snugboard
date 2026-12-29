@@ -24,8 +24,9 @@ interface Span {
 const HEX_COLOUR =
   /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/g;
 const COLOUR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?)\(/gi;
-// A number with one of the units the design system replaces. Not %, fr, ms or s.
-const LENGTH = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)(px|rem|em|vw|vh)(?![\w-])/g;
+// A number with one of the units the design system replaces. Not %, fr, ms or s, and not exactly
+// 100vh: that is the height of the screen, not a size that somebody chose.
+const LENGTH = /(?<![\w.])(?!100vh(?![\w-]))(\d+(?:\.\d+)?|\.\d+)(px|rem|em|vw|vh)(?![\w-])/g;
 const ONLY_LENGTH = /^\s*-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|vw|vh)\s*$/;
 // `property: value` inside a style attribute or a string.
 const DECLARATION = /(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;"'`}<>]*)/g;

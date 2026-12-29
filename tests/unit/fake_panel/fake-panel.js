@@ -1,5 +1,5 @@
 // A stand-in for the Snugboard panel, served from the path of the real bundle. It has what the
-// driver uses: a shadow root with <main data-freshness>, and a `source` with subscribe, call and
+// driver uses: a shadow root with an element that has `data-freshness`, and a `source` with subscribe, call and
 // history. A test changes it through the fake server (/fake/state).
 class FakePanel extends HTMLElement {
   constructor() {
@@ -26,7 +26,15 @@ class FakePanel extends HTMLElement {
         }
         await fetch("/fake/call", { method: "POST", body: JSON.stringify(action) });
       },
-      history: async (request) => ({
+      history: async (request) => request.shape === "numeric" ? ({
+        shape: "numeric",
+        entityId: request.entityId,
+        start: request.start,
+        end: request.end,
+        unit: "°C",
+        // The number of buckets that was asked for is echoed in the count of the first one.
+        buckets: [{ from: request.start, to: request.end, mean: 20, min: 19, max: 21, count: request.buckets ?? 1 }],
+      }) : ({
         shape: request.shape,
         entityId: request.entityId,
         start: request.start,

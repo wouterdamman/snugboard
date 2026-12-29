@@ -1,0 +1,572 @@
+// What the panel and the demo have in common (contract 1.9, section 1): the frame, the navigation,
+// the title, the home page, the pages that are fetched on demand, and the two dialogs. The panel
+// and the demo only say where the data and the address come from, so what the demo shows is what the
+// panel shows. The root of the page: it alone has the theme styles.
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyDeclarations,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import type { DeliberateDialog, DeliberateResult } from "../cards/base/deliberate-dialog.ts";
+import { noticeOf, noticeStyles, renderNotice } from "../cards/base/notice.ts";
+import type { HistoryDialog } from "../cards/history/history-dialog.ts";
+import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
+import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
+import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
+import { modelOf } from "../data/cache.ts";
+import { securitySummary } from "../data/security.ts";
+import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
+import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import { firstMessagesFor } from "../i18n/first.ts";
+import type { Language, ShellMessages } from "../i18n/messages.ts";
+import { type FirstIconName, firstIcon } from "../icons/first.ts";
+import "../layout/frame.ts";
+import { scrollerOf } from "../layout/frame.ts";
+import type { ScreenController } from "../layout/screen-controller.ts";
+import { homeStyles, renderHome } from "../pages/home-page.ts";
+import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
+import { loadPart, PART_TIMEOUT_MS } from "./load-part.ts";
+import { preloadRestFiles } from "./preload.ts";
+
+// Constants, because `loadPart` shares one import between two calls with the same function.
+const importRest = () => import("./rest.ts");
+const importDialog = () => import("../cards/base/deliberate-dialog.ts");
+const importHistory = () => import("../cards/history/history-dialog.ts");
+
+const isDialog = (part: { DeliberateDialog?: unknown }) =>
+  typeof part.DeliberateDialog === "function";
+
+const NAV: readonly {
+  readonly page: FixedPage & keyof ShellMessages;
+  readonly icon: FirstIconName;
+}[] = [
+  { page: "home", icon: "home" },
+  { page: "lamps", icon: "light" },
+  { page: "climate", icon: "temperature" },
+  { page: "security", icon: "shield" },
+];
+
+type LoadState = "idle" | "loading" | "ready" | "failed";
+
+/** The element that has the focus now, also inside shadow roots. For giving the focus back. */
+function deepActiveElement(): HTMLElement | null {
+  let active: Element | null = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active instanceof HTMLElement ? active : null;
+}
+
+export abstract class Shell extends LitElement {
+  static override properties: PropertyDeclarations = {
+    theme: { attribute: "data-theme", reflect: true },
+    home: { attribute: false },
+    address: { attribute: false },
+    rest: { state: true },
+    failedHistory: { state: true },
+    failedDialog: { state: true },
+    waitingForHistory: { state: true },
+  };
+
+  declare theme: string;
+  declare home: HomeSnapshot | undefined;
+  /** The page that is open. It came from the address: data, never trusted. */
+  declare address: Address;
+  /**
+   * The one confirmation dialog of the page, given to the cards. Its file comes right after the
+   * cards, so that they are there sooner. A tap before that waits for it; without it nothing is
+   * sent, and the page says that a part is missing.
+   */
+  protected readonly dialog: Pick<DeliberateDialog, "open"> = {
+    open: (request, origin, onSending) => {
+      const element = () =>
+        this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog");
+      const here = this.dialogHere ? element() : null;
+      if (here) return here.open(request, origin, onSending);
+      return this.loadDialog().then(async (ready): Promise<DeliberateResult> => {
+        const late = element();
+        if (!ready || !late) return "refused";
+        // It takes over what the page gave it (the home, the source) at its first draw.
+        await late.updateComplete;
+        return origin.signal?.aborted ? "cancelled" : late.open(request, origin, onSending);
+      });
+    },
+  };
+  private dialogHere = false;
+  /** The file of the confirmation dialog did not arrive when a person needed it. */
+  declare failedDialog: boolean;
+  /** The cards and every page but the home. */
+  declare rest: LoadState;
+  /** The history event whose dialog file did not arrive, kept for "Try again". */
+  declare failedHistory: { detail: HistoryDetail; from: HTMLElement | null } | null;
+  /** The file of the history dialog is on its way after a tap: the page says so at once. */
+  declare waitingForHistory: boolean;
+  private historyFileHere = false;
+  /** The rest of the files was asked for without a tap. */
+  private ahead = false;
+  /** What gets the focus after the next draw: the title, or the tile of a room. */
+  private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
+
+  protected abstract readonly screen: ScreenController;
+  protected abstract sourceNow(): HomeSource | undefined;
+  protected abstract languageNow(): Language;
+  /** Puts a page in the address of the browser, as a new history entry. */
+  protected abstract writeAddress(address: Address): void;
+  /** What stands above the page. The demo has its choices there. */
+  protected renderHeader(): TemplateResult | typeof nothing {
+    return nothing;
+  }
+  /** Shows a way to the menu of Home Assistant. Only the panel has one. */
+  protected openMenu: (() => void) | null = null;
+
+  constructor() {
+    super();
+    this.theme = "black";
+    this.address = HOME;
+    this.rest = "idle";
+    this.failedHistory = null;
+    this.failedDialog = false;
+    this.waitingForHistory = false;
+    this.addEventListener(HISTORY_EVENT, (event) => {
+      const detail = historyDetail(event);
+      if (detail !== null) void this.openHistory(detail, deepActiveElement());
+    });
+    this.addEventListener(NAVIGATE_EVENT, (event) => {
+      const detail = navigateDetail(event);
+      if (detail === null) return;
+      this.go(detail.page === "room" ? roomAddress(detail.areaId) : detail);
+    });
+  }
+
+  /** Opens a page because a person asked for it on the page itself. */
+  protected go(next: Address): void {
+    if (sameAddress(next, this.address)) {
+      this.focusNext = { title: true };
+      this.requestUpdate();
+      return;
+    }
+    this.writeAddress(next);
+    this.show(next);
+  }
+
+  /** Opens a page because the address changed: back, forward, or `go`. */
+  show(next: Address): void {
+    const was = this.address;
+    if (sameAddress(next, was)) return;
+    this.address = next;
+    this.focusNext =
+      next.page === "home" && was.page === "room" ? { tile: was.areaId } : { title: true };
+  }
+
+  /** Fetches the cards and the other pages. Called again by "Try again". */
+  protected loadRest(): void {
+    if (this.rest === "loading" || this.rest === "ready") return;
+    this.rest = "loading";
+    preloadRestFiles();
+    const done = (state: "ready" | "failed") => {
+      this.rest = state;
+      // Ahead of the first tap. A failure is said only when somebody needs the dialog.
+      if (state === "ready")
+        void loadPart(importDialog, isDialog).then((dialog) => {
+          this.dialogHere = dialog === "ready";
+        });
+    };
+    void loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, {
+      // It came after we said that it did not: draw the page after all.
+      onLate: () => done("ready"),
+    }).then(done);
+  }
+
+  private async loadDialog(): Promise<boolean> {
+    const state = await loadPart(importDialog, isDialog);
+    this.dialogHere = state === "ready";
+    this.failedDialog = !this.dialogHere;
+    return this.dialogHere;
+  }
+
+  /** The history dialog is a file of its own, fetched at the first history event. */
+  private async openHistory(detail: HistoryDetail, from: HTMLElement | null): Promise<void> {
+    // The first tap fetches the file of the dialog. On a slow line that takes seconds, and a tap
+    // that shows nothing looks broken, so the page shows a busy state in the next frame.
+    if (!this.historyFileHere) this.waitingForHistory = true;
+    this.failedHistory = null;
+    const state = await loadPart(importHistory, (part) => typeof part.HistoryDialog === "function");
+    this.waitingForHistory = false;
+    if (state === "failed") {
+      this.failedHistory = { detail, from };
+      return;
+    }
+    this.historyFileHere = true;
+    this.shadowRoot
+      ?.querySelector<HistoryDialog>("snugboard-history-dialog")
+      ?.open(detail.entityId, from);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    if (!this.needsRest()) return;
+    // Opening a page is a new reason to try, also when an earlier try failed.
+    if (this.rest === "idle" || (this.rest === "failed" && changed.has("address"))) this.loadRest();
+  }
+
+  /**
+   * The rest of the files, once the home is drawn and the browser has nothing to do: the first tap on a
+   * room then opens at once. A failure is not shown here; opening a page tries again.
+   */
+  private fetchAhead(): void {
+    if (this.ahead || this.rest !== "idle") return;
+    if (this.home === undefined || this.home.freshness === "loading") return;
+    this.ahead = true;
+    const start = () => {
+      if (!this.isConnected || this.rest !== "idle") return;
+      this.loadRest();
+    };
+    const idle = (window as { requestIdleCallback?: (f: () => void) => number })
+      .requestIdleCallback;
+    if (idle) idle(start);
+    else setTimeout(start, 1000);
+  }
+
+  /** The page that is open is made of files that are fetched on demand. */
+  protected needsRest(): boolean {
+    return this.address.page !== "home" && this.address.page !== "unknown";
+  }
+
+  protected override updated(_changed: PropertyValues): void {
+    this.fetchAhead();
+    const next = this.focusNext;
+    if (next === null) return;
+    if ("tile" in next) {
+      const tiles = Array.from(this.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? []);
+      const tile = tiles.find(
+        (candidate) => (candidate as { areaId?: string }).areaId === next.tile,
+      );
+      if (tile) {
+        this.focusNext = null;
+        void (tile as { updateComplete?: Promise<unknown> }).updateComplete?.then(() => {
+          tile.shadowRoot?.querySelector<HTMLElement>(".main")?.focus();
+        });
+        return;
+      }
+      // The room is gone, or the rooms have not arrived: the title it is.
+    }
+    this.focusNext = null;
+    scrollerOf(this).scrollTop = 0;
+    this.shadowRoot?.querySelector<HTMLElement>(".page-title")?.focus();
+  }
+
+  static override styles = [
+    themeStyles,
+    baseStyles,
+    focusStyles,
+    loadFailureStyles,
+    noticeStyles,
+    homeStyles,
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        background: var(--sb-surface-page);
+        color: var(--sb-text-primary);
+      }
+      snugboard-frame {
+        flex: 1 0 auto;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      .history-wait {
+        position: fixed;
+        left: var(--sb-space-4);
+        right: var(--sb-space-4);
+        bottom: var(--sb-space-4);
+        z-index: 1;
+        padding: var(--sb-space-3) var(--sb-space-4);
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        min-height: var(--sb-height-control);
+        padding: var(--sb-space-3) 0 var(--sb-space-2);
+      }
+      .page-title {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+        font-size: var(--sb-font-size-page-title);
+        font-weight: var(--sb-font-weight-light);
+        letter-spacing: var(--sb-tracking-number);
+        overflow-wrap: anywhere;
+      }
+      .round {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--sb-height-tap-min);
+        height: var(--sb-height-tap-min);
+        margin: 0 var(--sb-space-3) 0 0;
+        padding: 0;
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-round);
+        --sb-icon-size: var(--sb-icon-size-large);
+      }
+      .page-notice {
+        margin: 0 0 var(--sb-space-3);
+      }
+      .wide {
+        min-height: var(--sb-height-control);
+        margin-top: var(--sb-space-3);
+        padding: 0 var(--sb-space-4);
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+        font-size: var(--sb-font-size-body);
+      }
+      .wide.loose {
+        margin-top: var(--sb-space-6);
+      }
+      .nav-items {
+        display: flex;
+        flex-wrap: wrap;
+        padding: var(--sb-space-1);
+      }
+      .nav-item {
+        position: relative;
+        flex: 1 1 calc(var(--sb-height-tap-min) * 1.6);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--sb-height-control);
+        padding: var(--sb-space-1);
+        background: none;
+        border: 0;
+        border-radius: var(--sb-radius-control);
+        color: var(--sb-text-secondary);
+        font-size: var(--sb-font-size-label);
+        font-weight: var(--sb-font-weight-strong);
+        --sb-icon-size: var(--sb-icon-size-large);
+      }
+      .nav-item[aria-current] {
+        color: var(--sb-text-primary);
+        background: var(--sb-surface-control);
+      }
+      .nav-sign {
+        position: absolute;
+        top: var(--sb-space-1);
+        left: calc(50% + var(--sb-space-2));
+        color: var(--sb-accent-text);
+        --sb-icon-size: var(--sb-icon-size-small);
+      }
+      .nav-sign[data-state="alarm"] {
+        color: var(--sb-alarm);
+      }
+      .nav-items.side {
+        flex-direction: column;
+        padding: var(--sb-space-3);
+      }
+      .side .nav-item {
+        flex: none;
+        flex-direction: row;
+        justify-content: flex-start;
+        padding: 0 var(--sb-space-4);
+        font-size: var(--sb-font-size-body);
+      }
+      .side .nav-item .word {
+        margin-left: var(--sb-space-3);
+      }
+      .side .nav-sign {
+        position: static;
+        margin-left: auto;
+      }
+      .unseen {
+        position: absolute;
+        width: var(--sb-line-hairline);
+        height: var(--sb-line-hairline);
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+    `,
+  ];
+
+  private navigation(t: ShellMessages): TemplateResult {
+    const here = this.address.page;
+    // A room, and the things without one, belong to the home.
+    const current = here === "room" || here === "loose" ? "home" : here;
+    const ready = this.home !== undefined && this.home.freshness !== "loading";
+    const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
+    const sign = state === "alarm" ? "alarm" : state === "attention" ? "attention" : null;
+    const side = this.screen.screen === "phone" ? "" : "side";
+    return html`<div slot="nav" class="nav-items ${side}">
+      ${NAV.map(
+        ({ page, icon }) => html`<button
+          type="button"
+          class="nav-item"
+          data-page=${page}
+          aria-current=${page === current ? "page" : nothing}
+          @click=${() => this.go({ page })}
+        >${firstIcon(icon)}<span class="word">${t[page]}</span>${
+          page === "security" && sign !== null
+            ? html`<span class="nav-sign" data-state=${sign}>${firstIcon(sign)}<span class="unseen">, ${t.attention}</span></span>`
+            : nothing
+        }</button>`,
+      )}
+    </div>`;
+  }
+
+  private pageTitle(t: ShellMessages): string {
+    const address = this.address;
+    if (address.page === "unknown") return t.pageNotFound;
+    if (address.page !== "room") return t[address.page];
+    const home = this.home;
+    const words = firstMessagesFor(this.languageNow());
+    if (home === undefined || home.freshness === "loading") return words.notice.loading;
+    // The id came from the address. Only the name found in the model is shown, as text.
+    const room = modelOf(home).rooms.get(address.areaId);
+    return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
+  }
+
+  private top(t: ShellMessages): TemplateResult {
+    const inside = this.address.page === "room" || this.address.page === "loose";
+    return html`<div class="top">
+      ${
+        this.openMenu !== null && !inside
+          ? html`<button type="button" class="round menu" aria-label=${t.menu} @click=${this.openMenu}>
+            ${firstIcon("menu")}
+          </button>`
+          : nothing
+      }
+      ${
+        inside
+          ? html`<button
+            type="button"
+            class="round back"
+            aria-label=${t.back}
+            @click=${() => this.go(HOME)}
+          >${firstIcon("back")}</button>`
+          : nothing
+      }
+      <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
+    </div>`;
+  }
+
+  /** Once on top, on every page: the data is old or there is no connection. */
+  private notice(language: Language): TemplateResult {
+    const notice = this.home === undefined ? null : noticeOf({ home: this.home });
+    const shown = notice === "offline" || notice === "stale" ? notice : null;
+    return html`<div role="status">${
+      shown === null ? nothing : html`<p class="page-notice">${renderNotice(shown, language)}</p>`
+    }</div>`;
+  }
+
+  /** The page itself, without its title. */
+  protected renderPage(): TemplateResult {
+    const language = this.languageNow();
+    const address = this.address;
+    const t = firstMessagesFor(language).shell;
+    if (address.page === "home") {
+      return renderHome({
+        home: this.home,
+        source: this.sourceNow(),
+        language,
+        screen: this.screen.screen,
+        go: (next) => this.go(next),
+      });
+    }
+    const home = this.home;
+    const known = home !== undefined && home.freshness !== "loading";
+    const lost =
+      address.page === "unknown" ||
+      (address.page === "room" && known && !modelOf(home).rooms.has(address.areaId));
+    if (lost) {
+      return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
+    }
+    return this.withRest(() => {
+      const source = this.sourceNow();
+      switch (address.page) {
+        case "security":
+          return html`<snugboard-security-page
+            .home=${home}
+            .source=${source}
+            .dialog=${this.dialog}
+            .screen=${this.screen.screen}
+            language=${language}
+          ></snugboard-security-page>`;
+        case "lamps":
+        case "climate":
+          return html`<snugboard-kind-page
+            page=${address.page}
+            .home=${home}
+            .source=${source}
+            .dialog=${this.dialog}
+            language=${language}
+          ></snugboard-kind-page>`;
+        default:
+          return html`<snugboard-room-page
+            .areaId=${address.page === "room" ? address.areaId : null}
+            .home=${home}
+            .source=${source}
+            .dialog=${this.dialog}
+            language=${language}
+          ></snugboard-room-page>`;
+      }
+    });
+  }
+
+  /** Draws `page` when its files are here, and until then says what is going on. */
+  protected withRest(page: () => TemplateResult): TemplateResult {
+    const language = this.languageNow();
+    if (this.rest === "ready") return page();
+    if (this.rest === "failed") return renderLoadFailure(language, () => this.loadRest());
+    return html`<p>${renderNotice("loading", language)}</p>`;
+  }
+
+  protected override render(): TemplateResult {
+    const language = this.languageNow();
+    const t = firstMessagesFor(language).shell;
+    const failed = this.failedHistory;
+    return html`<snugboard-frame
+        lang=${language}
+        screen=${this.screen.screen}
+        nav-label=${t.navigation}
+        data-freshness=${this.home?.freshness ?? "loading"}
+      >
+        ${this.renderHeader()}
+        <div>${this.top(t)}${this.notice(language)}${this.renderPage()}</div>
+        ${
+          failed === null
+            ? nothing
+            : renderLoadFailure(language, () => void this.openHistory(failed.detail, failed.from))
+        }
+        ${this.failedDialog ? renderLoadFailure(language, () => void this.loadDialog()) : nothing}
+        ${
+          this.waitingForHistory
+            ? html`<div class="history-wait" role="status">${renderNotice("loading", language)}</div>`
+            : nothing
+        }
+        ${this.navigation(t)}
+      </snugboard-frame>
+      <snugboard-deliberate-dialog
+        lang=${language}
+        .home=${this.home}
+        .source=${this.sourceNow()}
+        language=${language}
+      ></snugboard-deliberate-dialog>
+      <snugboard-history-dialog
+        lang=${language}
+        .home=${this.home}
+        .source=${this.sourceNow()}
+        language=${language}
+      ></snugboard-history-dialog>`;
+  }
+}

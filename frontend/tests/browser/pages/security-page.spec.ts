@@ -1,0 +1,268 @@
+// The security page (contract 1.9, section 6): what it says in each state, in both languages, that
+// nothing jumps while a person looks (except an alarm), and that hostile text stays text.
+import { expect, test } from "../fixtures.ts";
+import { CALM_HOUSE, openSecurity, THEMES, type ThingSpec } from "./security-page.ts";
+
+const MIXED: readonly ThingSpec[] = [
+  ...CALM_HOUSE.filter((t) => t.id !== "lock.front"),
+  { id: "lock.front", state: "unlocked", name: "Front lock" },
+  { id: "lock.side", state: "unavailable", name: "Side lock" },
+  {
+    id: "binary_sensor.leak",
+    state: "on",
+    attributes: { device_class: "moisture" },
+    name: "Cellar leak",
+  },
+];
+
+const CALM_WORDS = /nothing needs attention|niets vraagt aandacht/;
+
+test("a calm house says how many report, with a group for each kind of thing", async ({
+  page,
+  baseURL,
+}) => {
+  const security = await openSecurity(page, baseURL, CALM_HOUSE);
+  await expect(security.summary).toHaveText("All 6 report, and nothing needs attention.");
+  await expect(security.summary).toHaveAttribute("role", "status");
+  expect(await security.sections()).toEqual([
+    "Locks and alarm panels",
+    "Garage doors and gates",
+    "Doors and windows",
+    "Detectors and sirens",
+    "Valves",
+  ]);
+  // The shell draws the title: the page has no h1 of its own.
+  await expect(page.locator("snugboard-security-page h1")).toHaveCount(0);
+  await security.axe();
+});
+
+test("what needs attention comes first, then the groups", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, MIXED);
+  await security.drawAll();
+  expect((await security.sections())[0]).toBe("Needs attention");
+  expect(await security.cards("attention")).toEqual([
+    "binary_sensor.leak",
+    "lock.front",
+    "lock.side",
+  ]);
+  await expect(security.summary).toHaveText(
+    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or busy. 1 thing is not reporting.",
+  );
+  await expect(security.summary).not.toHaveText(CALM_WORDS);
+});
+
+test("one silent item is never calm, and its card says it does not report", async ({
+  page,
+  baseURL,
+}) => {
+  const security = await openSecurity(page, baseURL, [
+    ...CALM_HOUSE,
+    { id: "lock.side", state: "unavailable", name: "Side lock" },
+  ]);
+  await security.drawAll();
+  await expect(security.summary).toHaveText("1 thing is not reporting.");
+  await expect(
+    page.locator("snugboard-security-page section[data-section=attention] .pill", {
+      hasText: "Not reporting",
+    }),
+  ).toBeVisible();
+});
+
+test("an alarm on a hidden detector is drawn and said, a calm hidden one is only counted", async ({
+  page,
+  baseURL,
+}) => {
+  const hidden: ThingSpec = {
+    id: "binary_sensor.attic_smoke",
+    state: "off",
+    attributes: { device_class: "smoke" },
+    hidden: true,
+  };
+  const security = await openSecurity(page, baseURL, [...CALM_HOUSE, hidden]);
+  await security.drawAll();
+  await expect(security.summary).toHaveText("All 7 report, and nothing needs attention.");
+  expect(await security.cards("detectors")).toEqual(["binary_sensor.smoke"]);
+  await expect(page.locator("snugboard-security-page p.plain")).toHaveText(
+    "1 hidden or technical thing is counted above, not shown.",
+  );
+  await security.show([...CALM_HOUSE, { ...hidden, state: "on" }]);
+  await security.drawAll();
+  await expect(security.summary).toHaveText("Alarm: 1 thing needs you now.");
+  expect(await security.cards("attention")).toEqual(["binary_sensor.attic_smoke"]);
+  await expect(page.locator("snugboard-security-page p.plain")).toHaveCount(0);
+});
+
+test("a diagnostic item counts, and is drawn when it is not calm", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, [
+    { id: "lock.diag", state: "unlocked", category: "diagnostic" },
+  ]);
+  await security.drawAll();
+  expect(await security.cards("attention")).toEqual(["lock.diag"]);
+});
+
+test("cards do not jump while a person looks, except an alarm", async ({ page, baseURL }) => {
+  const doors: ThingSpec[] = [1, 2, 3].map((n) => ({
+    id: `binary_sensor.door${n}`,
+    state: "off",
+    attributes: { device_class: "door" },
+  }));
+  const smoke: ThingSpec = {
+    id: "binary_sensor.smoke",
+    state: "off",
+    attributes: { device_class: "smoke" },
+  };
+  const security = await openSecurity(page, baseURL, [...doors, smoke]);
+  await security.drawAll();
+  const before = await security.cards("doors");
+  expect(before).toEqual(["binary_sensor.door1", "binary_sensor.door2", "binary_sensor.door3"]);
+  // The second door opens: said at the top, marked on its card, but it stays in its place.
+  await security.change({ ...(doors[1] as ThingSpec), state: "on" });
+  await security.drawAll();
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+  expect(await security.cards("doors")).toEqual(before);
+  await expect(page.locator("snugboard-security-page section[data-section=attention]")).toHaveCount(
+    0,
+  );
+  // A detector goes off: it moves to the top at once.
+  await security.change({ ...smoke, state: "on" });
+  await security.drawAll();
+  expect(await security.cards("attention")).toEqual(["binary_sensor.smoke"]);
+  expect((await security.sections())[0]).toBe("Needs attention");
+  expect(await security.cards("doors")).toEqual(before);
+  // Opening the page again puts the open door where it belongs.
+  await page.evaluate(() => window.__security.nothing());
+  await security.show([
+    { ...(doors[1] as ThingSpec), state: "on" },
+    doors[0] as ThingSpec,
+    doors[2] as ThingSpec,
+    smoke,
+  ]);
+  await security.drawAll();
+  expect(await security.cards("attention")).toEqual(["binary_sensor.door2"]);
+});
+
+test("old data says that it is not known, and shows no calm words", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, CALM_HOUSE, { freshness: "stale" });
+  await expect(security.summary).toContainText("Old data");
+  await expect(security.summary).not.toHaveText(CALM_WORDS);
+  await security.axe();
+});
+
+test("no connection says offline and still no calm words", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, CALM_HOUSE, {
+    freshness: "stale",
+    connection: "offline",
+  });
+  await expect(security.summary).toContainText("Old data");
+  await expect(security.summary).not.toHaveText(CALM_WORDS);
+  await security.axe();
+});
+
+test("a warning on old data stays a warning", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, MIXED, { freshness: "stale" });
+  await expect(security.summary).toContainText("Alarm");
+});
+
+test("loading", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, CALM_HOUSE, { freshness: "loading" });
+  await expect(security.summary).toHaveText("Loading");
+  await expect(page.locator("snugboard-security-page h2")).toHaveCount(0);
+  await security.axe();
+});
+
+test("a house without such things says so", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, [{ id: "light.a", state: "on" }]);
+  await expect(security.summary).toHaveText("No doors, locks or detectors to watch.");
+  await expect(page.locator("snugboard-security-page p.plain")).toContainText("show up here");
+  await expect(page.locator("snugboard-security-page h2")).toHaveCount(0);
+  await security.axe();
+});
+
+test("both languages", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, CALM_HOUSE, { language: "nl" });
+  await expect(security.summary).toHaveText("Alle 6 melden zich, en niets vraagt aandacht.");
+  expect((await security.sections())[0]).toBe("Sloten en alarmpanelen");
+  await security.show(MIXED, { language: "nl" });
+  await expect(security.summary).toContainText("Alarm: 1 ding heeft je nu nodig.");
+  await security.axe();
+});
+
+for (const theme of THEMES) {
+  test(`axe in the ${theme} theme`, async ({ page, baseURL }) => {
+    const security = await openSecurity(page, baseURL, MIXED, { theme });
+    await security.drawAll();
+    await security.axe();
+  });
+}
+
+test("hostile names stay text", async ({ page, baseURL }) => {
+  const names = [
+    '<img src=x onerror="window.__pwned=1">',
+    "</script><script>window.__pwned=2</script>",
+    "\u202eevil\u202c",
+    "x".repeat(400),
+    "'; drop table--",
+  ];
+  const things: ThingSpec[] = names.map((name, n) => ({
+    id: `lock.h${n}`,
+    state: n % 2 === 0 ? "unlocked" : "locked",
+    name,
+  }));
+  const security = await openSecurity(page, baseURL, things);
+  await security.drawAll();
+  await expect(page.locator("snugboard-security-page snugboard-card").first()).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned),
+  ).toBeUndefined();
+  expect(await page.locator("snugboard-security-page img").count()).toBe(0);
+  await security.fits();
+  await security.axe();
+});
+
+test("a hostile class is no text and the cover is still shown", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, [
+    { id: "cover.a", state: "open", attributes: { device_class: { toString: 1 } } },
+    { id: "cover.b", state: "closed", attributes: { device_class: "  GARAGE " } },
+  ]);
+  await security.drawAll();
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+});
+
+test("the keyboard reaches a card on the page", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, MIXED);
+  await security.drawAll();
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await page.evaluate(() => {
+      let active: Element | null = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      let node: Node | null = active;
+      while (node !== null) {
+        if (node instanceof Element && node.localName.endsWith("-card")) return true;
+        node = node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode;
+      }
+      return false;
+    });
+  }
+  expect(reached).toBe(true);
+});
+
+test("320 px wide and text twice as large: nothing is cut and nothing scrolls sideways", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const security = await openSecurity(page, baseURL, MIXED);
+  await security.drawAll();
+  await security.fits();
+  await page.evaluate(() => {
+    const host = document.querySelector("snugboard-security-preview") as HTMLElement;
+    const style = getComputedStyle(host);
+    for (const name of ["label", "meta", "body", "row-title", "number-small"]) {
+      const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
+      if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
+    }
+  });
+  await security.fits();
+});

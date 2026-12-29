@@ -217,3 +217,81 @@ test("a local header name that differs from the central name is refused", () => 
   zip.write("__initx.py__".slice(0, "__init__.py".length), at, "utf8");
   assert.match(verifyPackage(zip).join("\n"), /local header/);
 });
+
+// Chunks (1.9): the package holds exactly the files of the build, as its metafile lists them.
+const panelWith = (...chunks: string[]): File => ({
+  path: "frontend/snugboard-panel.js",
+  data: text(`${chunks.map((c) => `import("./${c}");`).join("")}${"x".repeat(2000)}`),
+});
+const chunkFile = (name: string): File => ({
+  path: `frontend/${name}`,
+  data: text(`export const part = "${name}";`),
+});
+const withoutPanel = () => goodFiles().filter((f) => f.path !== "frontend/snugboard-panel.js");
+const CHUNKED = [panelWith("chunk-AAAAAAAA.js"), chunkFile("chunk-AAAAAAAA.js")];
+
+test("a package with a chunk that the panel imports is good, with the exact list", () => {
+  const files = [...withoutPanel(), ...CHUNKED];
+  const expected = files.map((f) => f.path).filter((p) => p !== "LICENSE");
+  assert.deepEqual(verifyPackage(zipOf(files), { expected }), []);
+});
+
+test("a chunk that the build list does not name is refused", () => {
+  const files = [...withoutPanel(), ...CHUNKED, chunkFile("chunk-BBBBBBBB.js")];
+  const expected = [...withoutPanel(), ...CHUNKED]
+    .map((f) => f.path)
+    .filter((p) => p !== "LICENSE");
+  const text = verifyPackage(zipOf(files), { expected }).join("\n");
+  assert.match(text, /not expected in the package: frontend\/chunk-BBBBBBBB\.js/);
+});
+
+test("a chunk that the build list names but the zip lacks is refused", () => {
+  const files = [...withoutPanel(), panelWith("chunk-AAAAAAAA.js")];
+  const expected = [...files.map((f) => f.path), "frontend/chunk-AAAAAAAA.js"].filter(
+    (p) => p !== "LICENSE",
+  );
+  const text = verifyPackage(zipOf(files), { expected }).join("\n");
+  assert.match(text, /expected but missing: frontend\/chunk-AAAAAAAA\.js/);
+  assert.match(text, /imports chunk-AAAAAAAA\.js, which is not in the package/);
+});
+
+test("a chunk that no file imports is refused, even without a list", () => {
+  const files = [...withoutPanel(), panelWith(), chunkFile("chunk-AAAAAAAA.js")];
+  assert.match(verifyPackage(zipOf(files)).join("\n"), /no file imports it/);
+});
+
+test("a file in frontend/ that is not a file of the build is refused", () => {
+  const files = [...goodFiles(), chunkFile("chunk-lower123.js")];
+  assert.match(
+    verifyPackage(zipOf(files)).join("\n"),
+    /not a file of the build in frontend\/: frontend\/chunk-lower123\.js/,
+  );
+});
+
+test("a chunk of an older build on disk is named as left over", () => {
+  const { problems } = selectFiles({
+    ...SELECT,
+    build: [...SELECT.build, "frontend/chunk-AAAAAAAA.js"],
+    onDisk: [...SELECT.onDisk, "frontend/chunk-AAAAAAAA.js", "frontend/chunk-OLDOLD01.js"],
+  });
+  assert.deepEqual(problems, [
+    "left over from an older build, not in the list of this build: frontend/chunk-OLDOLD01.js",
+  ]);
+});
+
+test("a chunk of the build that is missing on disk is reported", () => {
+  const { problems } = selectFiles({
+    ...SELECT,
+    build: [...SELECT.build, "frontend/chunk-AAAAAAAA.js"],
+  });
+  assert.deepEqual(problems, ["build output missing, run the build: frontend/chunk-AAAAAAAA.js"]);
+});
+
+test("the bundle check runs on every file of the build, a chunk too", () => {
+  const bad = { ...chunkFile("chunk-AAAAAAAA.js"), data: text('fetch("https://example.org/x")') };
+  const files = [...withoutPanel(), panelWith("chunk-AAAAAAAA.js"), bad];
+  assert.match(
+    verifyPackage(zipOf(files)).join("\n"),
+    /chunk-AAAAAAAA\.js: a URL that is not on the allow list/,
+  );
+});

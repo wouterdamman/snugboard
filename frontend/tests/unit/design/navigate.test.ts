@@ -9,6 +9,10 @@ test("the event has the agreed name", () => {
 test("a well formed event gives its detail, anything else gives null", () => {
   const good = new CustomEvent("x", { detail: { page: "room", areaId: "kitchen" } });
   assert.deepEqual(navigateDetail(good), { page: "room", areaId: "kitchen" });
+  for (const page of ["home", "lamps", "climate", "security", "loose"]) {
+    const event = new CustomEvent("x", { detail: { page, areaId: "left out" } });
+    assert.deepEqual(navigateDetail(event), { page });
+  }
   for (const detail of [
     null,
     undefined,
@@ -19,6 +23,8 @@ test("a well formed event gives its detail, anything else gives null", () => {
     { page: "room", areaId: 1 },
     { page: "settings", areaId: "kitchen" },
     { page: "room", areaId: null },
+    { page: "unknown" },
+    { page: ["home"] },
   ]) {
     assert.equal(navigateDetail(new CustomEvent("x", { detail })), null, JSON.stringify(detail));
   }
@@ -28,7 +34,7 @@ test("a well formed event gives its detail, anything else gives null", () => {
 test("a hostile area id is returned as plain data", () => {
   for (const areaId of ["__proto__", "<img src=x onerror=alert(1)>", "constructor", "../../x"]) {
     const event = new CustomEvent("x", { detail: { page: "room", areaId } });
-    assert.equal(navigateDetail(event)?.areaId, areaId);
+    assert.deepEqual(navigateDetail(event), { page: "room", areaId });
   }
 });
 

@@ -7,7 +7,10 @@
 //   request  {"id": 1, "cmd": "waitFreshness", "value": "live", "timeoutMs": 60000, ...}
 //   answer   {"id": 1, "ok": true, "result": ...}  or  {"id": 1, "ok": false, "error": "..."}
 //
-// Commands: open, waitFreshness, waitState, snapshot, call, history, report, close.
+// Commands: open, waitFreshness, waitState, snapshot, call, history, showPage, goBack, tapLock,
+// report, close. The last three taps go through the page itself, like a person.
+// `call` with `confirm: true` sends the call with a confirmation, like the card does after a person
+// confirmed (see confirmLikeTheCard below): for the answers that a card does not show.
 // `node live_panel_driver.mjs --check` launches and closes Chromium and says whether it works.
 //
 // Rules this file keeps:
@@ -99,8 +102,9 @@ function attachProbe({ element, marker, create }) {
   T.observer?.disconnect();
   T.element = element;
   const note = () => {
-    const main = element.shadowRoot?.querySelector("main");
-    const value = main ? (main.getAttribute("data-freshness") ?? "none") : "none";
+    // On the frame of the panel (frontend/src/app/shell.ts).
+    const frame = element.shadowRoot?.querySelector("[data-freshness]");
+    const value = frame ? (frame.getAttribute("data-freshness") ?? "none") : "none";
     if (value !== T.current) {
       T.current = value;
       T.log.push({ at: Date.now(), value });
@@ -176,8 +180,30 @@ function entityHasState({ id, value }) {
     .then((home) => home.entities.get(id)?.state?.value === value);
 }
 
-async function callSource({ action }) {
+async function callSource({ action, confirm }) {
+  // A lock, an alarm panel, a valve or a siren is only called with a confirmation: a
+  // DeliberateIntent (frontend/src/home/types.ts) that the confirmation step of a card makes with
+  // `createDeliberateIntent` (frontend/src/home/deliberate.ts) when a person confirms. The shape is
+  // the one that function makes: a new `id` for every confirmation, the entity, the service, a
+  // frozen copy of the data, and `confirmedAt` in milliseconds on the clock of the browser. The
+  // bundle is minified and exports no function, so this builds the same object by hand. It lives
+  // inside callSource because only this function is sent to the page.
+  //
+  // `tapLock` goes through the card and its dialog. This stays for what a card does not show: the
+  // exact answer to a wrong code and to a code of the wrong shape.
+  const confirmLikeTheCard = (call) => {
+    window.__snugboardLiveConfirmations = (window.__snugboardLiveConfirmations ?? 0) + 1;
+    const now = Date.now();
+    return {
+      id: `live-${now}-${window.__snugboardLiveConfirmations}`,
+      entityId: call.entityId,
+      service: call.service,
+      ...(call.data === undefined ? {} : { data: Object.freeze({ ...call.data }) }),
+      confirmedAt: now,
+    };
+  };
   try {
+    if (confirm) action = { ...action, deliberate: confirmLikeTheCard(action) };
     await window.__snugboardLiveTest.element.source.call(action);
     return { done: true };
   } catch (error) {
@@ -190,7 +216,7 @@ async function callSource({ action }) {
   }
 }
 
-async function historySource({ entityId, windowMs, shape }) {
+async function historySource({ entityId, windowMs, shape, buckets }) {
   const end = Date.now();
   try {
     const result = await window.__snugboardLiveTest.element.source.history({
@@ -198,6 +224,7 @@ async function historySource({ entityId, windowMs, shape }) {
       start: end - windowMs,
       end,
       shape,
+      ...(buckets === undefined ? {} : { buckets }),
     });
     return { done: true, result };
   } catch (error) {
@@ -305,6 +332,13 @@ async function open(args) {
 
   const page = await state.context.newPage();
   state.page = page;
+  // Home Assistant asks an administrator to confirm a network setting that is new since the start
+  // (frontend src/dialogs/http-pending-config, 20261125.7), over every page. A person answers it
+  // once; here that is done when it stands in the way of a tap.
+  await page.addLocatorHandler(
+    page.locator('dialog-http-pending-config ha-button[slot="primaryAction"]'),
+    (button) => button.click(),
+  );
   page.on("pageerror", (error) => {
     const stack = String(error.stack ?? "");
     state.pageErrors.push({
@@ -443,7 +477,7 @@ async function call(args) {
     service: need(args.service, "service"),
     ...(args.data === undefined ? {} : { data: args.data }),
   };
-  return state.page.evaluate(callSource, { action });
+  return state.page.evaluate(callSource, { action, confirm: args.confirm === true });
 }
 
 async function history(args) {
@@ -452,7 +486,63 @@ async function history(args) {
     entityId: need(args.entityId, "entityId"),
     windowMs: args.windowMs ?? 3600000,
     shape: args.shape ?? "spans",
+    buckets: args.buckets,
   });
+}
+
+const panelPart = (selector) => state.page.locator(`snugboard-panel ${selector}`);
+
+/** What the page shows now: the address, the title and how many cards are drawn. */
+async function shown() {
+  return {
+    path: parse(state.page.url())?.pathname ?? null,
+    title: (await panelPart(".page-title").innerText()).trim(),
+    cards: await panelPart("snugboard-card").count(),
+    failures: await panelPart(".load-failure").count(),
+  };
+}
+
+/** Opens a page with its button in the navigation. */
+async function showPage(args) {
+  await ensurePanel(10000);
+  const page = need(args.page, "page");
+  if (!/^[a-z]+$/.test(page)) fail("page must be a word");
+  const button = panelPart(`.nav-item[data-page="${page}"]`);
+  await button.click({ timeout: 10000 });
+  await panelPart(`.nav-item[data-page="${page}"][aria-current="page"]`).waitFor({ timeout: 10000 });
+  // The invented house has locks but no lamp, climate or room, so only security has cards.
+  const first = {
+    lamps: "snugboard-kind-page",
+    climate: "snugboard-kind-page",
+    security: "snugboard-security-page snugboard-card",
+  };
+  if (Object.hasOwn(first, page)) {
+    await panelPart(first[page]).first().waitFor({ state: "attached", timeout: 15000 });
+  }
+  return shown();
+}
+
+/** The back button of the browser. The page is not loaded again, so the marker stays. */
+async function goBack(args) {
+  const path = need(args.path, "path");
+  await state.page.evaluate(() => window.history.back());
+  await state.page.waitForURL((url) => url.pathname === path, { timeout: 10000 });
+  return shown();
+}
+
+/** Uses the button of a lock card on the page that is open, and confirms with a code. */
+async function tapLock(args) {
+  const id = need(args.entityId, "entityId");
+  if (!/^lock\.[a-z0-9_]+$/.test(id)) fail("entityId must be a lock");
+  const code = need(args.code, "code");
+  const card = panelPart(`snugboard-lock-card[item-id="${id}"]`);
+  await card.getByRole("button", { name: need(args.button, "button"), exact: true }).click();
+  const dialog = panelPart("snugboard-deliberate-dialog dialog");
+  await dialog.locator("snugboard-code-field input").fill(code);
+  // The button is `aria-disabled` for a moment after the dialog opens. The click waits for it.
+  await dialog.locator(".confirm").click({ timeout: 10000 });
+  await dialog.waitFor({ state: "detached", timeout: 10000 });
+  return { confirmed: true };
 }
 
 async function report() {
@@ -489,7 +579,19 @@ async function close() {
   return { closed: true };
 }
 
-const commands = { open, waitFreshness, snapshot, waitState, call, history, report, close };
+const commands = {
+  open,
+  waitFreshness,
+  snapshot,
+  waitState,
+  call,
+  history,
+  showPage,
+  goBack,
+  tapLock,
+  report,
+  close,
+};
 
 async function check() {
   const browser = await chromium.launch({ headless: true });

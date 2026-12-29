@@ -204,22 +204,51 @@ class PanelDriver:
         return result
 
     def call(
-        self, entity_id: str, service: str, data: dict[str, Any] | None = None
+        self,
+        entity_id: str,
+        service: str,
+        data: dict[str, Any] | None = None,
+        *,
+        confirm: bool = False,
     ) -> dict[str, Any]:
-        """Call the panel's own source. The answer says `done`, or the error `code`."""
+        """Call the panel's own source. The answer says `done`, or the error `code`.
+
+        With `confirm` the call carries a confirmation like the one a card makes after a person
+        confirmed (see confirmLikeTheCard in live_panel_driver.mjs).
+        """
         args: dict[str, Any] = {"entityId": entity_id, "service": service}
         if data is not None:
             args["data"] = data
+        if confirm:
+            args["confirm"] = True
         result: dict[str, Any] = self.request("call", timeout=30, **args)
         return result
 
     def history(
-        self, entity_id: str, window_ms: int = 3_600_000, shape: str = "spans"
+        self,
+        entity_id: str,
+        window_ms: int = 3_600_000,
+        shape: str = "spans",
+        buckets: int | None = None,
     ) -> dict[str, Any]:
-        result: dict[str, Any] = self.request(
-            "history", timeout=30, entityId=entity_id, windowMs=window_ms, shape=shape
-        )
+        args: dict[str, Any] = {"entityId": entity_id, "windowMs": window_ms, "shape": shape}
+        if buckets is not None:
+            args["buckets"] = buckets
+        result: dict[str, Any] = self.request("history", timeout=30, **args)
         return result
+
+    def show_page(self, page: str) -> dict[str, Any]:
+        """Open a page with its button in the navigation: `path`, `title`, `cards`, `failures`."""
+        result: dict[str, Any] = self.request("showPage", timeout=40, page=page)
+        return result
+
+    def go_back(self, path: str) -> dict[str, Any]:
+        result: dict[str, Any] = self.request("goBack", timeout=30, path=path)
+        return result
+
+    def tap_lock(self, entity_id: str, button: str, code: str) -> None:
+        """Tap `button` on the card of a lock, type the code and confirm."""
+        self.request("tapLock", timeout=60, entityId=entity_id, button=button, code=code)
 
     def report(self) -> dict[str, Any]:
         result: dict[str, Any] = self.request("report")

@@ -1,0 +1,155 @@
+// The home: something calm on top that speaks only when a thing needs attention, then the rooms by
+// floor in the order of Home Assistant (contract 1.9, section 4). A template and not an element: it
+// is the first screen, and the shell draws it. Every name is hostile input and goes in as text.
+import { css, html, nothing, type TemplateResult } from "lit";
+import "../cards/room-tile.ts";
+import type { Address } from "../app/address.ts";
+import { modelOf } from "../data/cache.ts";
+import { securitySummary } from "../data/security.ts";
+import type { HomeModel, Item } from "../data/types.ts";
+import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import { firstMessagesFor } from "../i18n/first.ts";
+import type { Language } from "../i18n/messages.ts";
+import { securityLineWords } from "../i18n/security-line.ts";
+import { firstIcon } from "../icons/first.ts";
+import "../layout/grid.ts";
+import type { ScreenType } from "../layout/screen.ts";
+
+export interface HomePageInput {
+  readonly home: HomeSnapshot | undefined;
+  readonly source: HomeSource | undefined;
+  readonly language: Language;
+  readonly screen: ScreenType;
+  readonly go: (address: Address) => void;
+}
+
+/** Rooms shown as loading bars while the first data has not arrived. */
+const PLACEHOLDER_TILES = 6;
+
+function tile(input: HomePageInput, areaId: string): TemplateResult {
+  return html`<div role="listitem">
+    <snugboard-room-tile
+      .home=${input.home}
+      .source=${input.source}
+      area-id=${areaId}
+      language=${input.language}
+      ?compact=${input.screen === "phone"}
+    ></snugboard-room-tile>
+  </div>`;
+}
+
+/** How many names a line shows. The rest is a number, so a line never fills the screen. */
+const NAMES = 3;
+
+function named(label: string, items: readonly Item[]): string {
+  const more = items.length - NAMES;
+  const names = items.slice(0, NAMES).map((item) => item.name);
+  return `${label}: ${names.join(", ")}${more > 0 ? ` +${more}` : ""}`;
+}
+
+/** The calm line on top: nothing at all when nothing needs attention, else what does. */
+function strip(input: HomePageInput, model: HomeModel): TemplateResult {
+  const s = securitySummary(model);
+  const t = securityLineWords(input.language);
+  const rest: string[] = [];
+  if (s.open.length > 0) rest.push(named(t.openNames, s.open));
+  // floor-ok: silent is our own list, not a browser API
+  if (s.silent.length > 0) rest.push(t.silent(s.silent.length));
+  const speaks = s.alarm.length + rest.length > 0;
+  // One live region that is always there, so a screen reader hears it when it starts to speak.
+  return html`<div role="status">${
+    speaks
+      ? html`<button
+          type="button"
+          class="strip"
+          data-state=${s.state}
+          @click=${() => input.go({ page: "security" })}
+        >${firstIcon(s.state === "alarm" ? "alarm" : "attention")}<span class="strip-text"
+            >${s.alarm.length > 0 ? html`<strong>${named(t.alarmNames, s.alarm)}</strong>` : nothing}${rest.map(
+              (line) => html`<span>${line}</span>`,
+            )}</span
+          >${firstIcon("forward")}</button>`
+      : nothing
+  }</div>`;
+}
+
+export function renderHome(input: HomePageInput): TemplateResult {
+  const home = input.home;
+  if (home === undefined || home.freshness === "loading") {
+    // No rooms are known yet: loading bars, so the page shows that it waits.
+    const bars = Array.from({ length: PLACEHOLDER_TILES }, () => tile(input, ""));
+    return html`<snugboard-grid role="list">${bars}</snugboard-grid>`;
+  }
+  const t = firstMessagesFor(input.language).shell;
+  const model = modelOf(home);
+  const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
+  const loose = model.unassigned.length;
+  return html`${strip(input, model)}
+    ${
+      floors.length === 0
+        ? html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
+        : nothing
+    }
+      ${floors.map(
+        (floor) => html`<section>
+          <h2 dir="auto">${floor.name || (floors.length === 1 ? t.rooms : t.otherRooms)}</h2>
+          <snugboard-grid role="list">${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
+        </section>`,
+      )}
+    ${
+      loose === 0
+        ? nothing
+        : html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
+          ${t.looseCount(loose)}
+        </button>`
+    }`;
+}
+
+export const homeStyles = css`
+  h2 {
+    margin: var(--sb-space-6) 0 var(--sb-space-2);
+    font-size: var(--sb-font-size-label);
+    font-weight: var(--sb-font-weight-strong);
+    letter-spacing: var(--sb-tracking-label);
+    text-transform: uppercase;
+    color: var(--sb-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .no-rooms {
+    margin: var(--sb-space-2) 0;
+    font-size: var(--sb-font-size-body);
+  }
+  .strip {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: var(--sb-height-row);
+    margin: var(--sb-space-1) 0 0;
+    padding: var(--sb-space-2) var(--sb-space-4);
+    background: var(--sb-surface-card);
+    border: var(--sb-line-hairline) solid var(--sb-line);
+    border-radius: var(--sb-radius-control);
+    font-size: var(--sb-font-size-body);
+    text-align: start;
+  }
+  .strip > .sb-icon:first-child {
+    --sb-icon-size: var(--sb-icon-size-large);
+    color: var(--sb-accent-text);
+  }
+  .strip[data-state="alarm"] {
+    border-color: var(--sb-alarm);
+  }
+  .strip[data-state="alarm"] strong,
+  .strip[data-state="alarm"] > .sb-icon:first-child {
+    color: var(--sb-alarm);
+  }
+  .strip-text > * {
+    display: block;
+  }
+  .strip-text {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0 var(--sb-space-3);
+    overflow-wrap: anywhere;
+  }
+`;

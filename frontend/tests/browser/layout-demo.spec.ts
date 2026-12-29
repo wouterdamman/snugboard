@@ -69,11 +69,12 @@ for (const choice of CHOICES) {
 
 test("the room tiles keep the size and the place they had before the layouts", async ({ page }) => {
   // Measured on the demo before 1.8: 358 x 88 at 390, 188 x 118 in three columns at 820, and
-  // 190.84 wide in three columns at 1440 (the demo house, black, English).
+  // 190.84 wide in three columns at 1440 (the demo house, black, English). Since 1.9 the navigation
+  // stands at the side of a tablet and a desktop: it is as wide as leaves the tablet tile the same.
   const expected = [
-    { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true },
-    { width: 820, columns: 3, tileWidth: 188, height: 118, compact: false },
-    { width: 1440, columns: 3, tileWidth: 190.85, height: 118, compact: false },
+    { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
+    { width: 820, columns: 3, tileWidth: 188, height: 118, compact: false, left: 216 },
+    { width: 1440, columns: 3, tileWidth: 191.33, height: 118, compact: false, left: 216 },
   ];
   for (const want of expected) {
     await page.setViewportSize({ width: want.width, height: 900 });
@@ -88,7 +89,7 @@ test("the room tiles keep the size and the place they had before the layouts", a
       expect(tile.height).toBe(want.height);
       expect(tile.compact).toBe(want.compact);
     }
-    expect(Math.min(...all.map((tile) => tile.x))).toBe(16);
+    expect(Math.min(...all.map((tile) => tile.x))).toBe(want.left);
   }
 });
 
@@ -155,7 +156,8 @@ test("the demo has one main and one banner, and the tiles are a list", async ({ 
   const tree = await page.locator("#root").ariaSnapshot();
   expect(tree.match(/- main\b/g)?.length, tree).toBe(1);
   expect(tree.match(/- banner\b/g)?.length, tree).toBe(1);
-  expect(tree).not.toContain("navigation");
+  expect(tree.match(/- navigation "Pages"/g)?.length, tree).toBe(1);
+  expect(tree.match(/- heading .*\[level=1\]/g)?.length, tree).toBe(1);
   expect(tree.match(/- list\b/g)?.length, tree).toBeGreaterThanOrEqual(4);
   expect(tree.match(/- listitem\b/g)?.length, tree).toBeGreaterThanOrEqual(8);
 });

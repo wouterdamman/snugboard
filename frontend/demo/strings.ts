@@ -18,10 +18,6 @@ export interface DemoStrings {
   readonly language: string;
   readonly view: string;
   readonly screen: string;
-  readonly otherFloor: string;
-  readonly roomPlaceholder: string;
-  readonly back: string;
-  readonly roomNotFound: string;
   readonly roomLoading: string;
   readonly cardsTitle: string;
   readonly cardsLoading: string;
@@ -45,10 +41,6 @@ const en: DemoStrings = {
   language: "Language",
   view: "View",
   screen: "Screen",
-  otherFloor: "Other rooms",
-  roomPlaceholder: "The room page comes in phase 1.",
-  back: "Back to the rooms",
-  roomNotFound: "Room not found",
   roomLoading: "Loading",
   cardsTitle: "Cards",
   cardsLoading: "Loading",
@@ -77,10 +69,6 @@ const nl: DemoStrings = {
   language: "Taal",
   view: "Weergave",
   screen: "Scherm",
-  otherFloor: "Overige kamers",
-  roomPlaceholder: "De kamerpagina komt in fase 1.",
-  back: "Terug naar de kamers",
-  roomNotFound: "Kamer niet gevonden",
   roomLoading: "Laden",
   cardsTitle: "Kaarten",
   cardsLoading: "Laden",
