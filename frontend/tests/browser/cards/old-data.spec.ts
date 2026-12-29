@@ -103,6 +103,43 @@ test("a state that warns keeps its look on old data, and is marked as old", asyn
   }
 });
 
+// Things without a card of their own: the fallback card says the state in its second line.
+test("the fallback card says the same on old data: calm is not known, a warning stays", async ({
+  page,
+  baseURL,
+}) => {
+  const bare = (id: string, state: string, attributes = {}) => ({
+    id,
+    state,
+    name: "Thing",
+    attributes,
+  });
+  const card = await openCodeCard(page, baseURL, lock("locked"));
+  for (const [id, attributes, calm, word, bad] of [
+    ["cover.thing", {}, "closed", "Closed", "open"],
+    ["cover.thing", { device_class: "portcullis" }, "closed", "Closed", "open"],
+    ["binary_sensor.thing", { device_class: "lock" }, "off", "Locked", "on"],
+    ["binary_sensor.thing", { device_class: "tamper" }, "off", "Clear", "on"],
+    ["binary_sensor.thing", { device_class: "safety" }, "off", "No hazard", "on"],
+    ["siren.thing", {}, "off", "Off", "on"],
+    ["valve.thing", {}, "closed", "Closed", null],
+  ] as const) {
+    const what = `${id} ${JSON.stringify(attributes)}`;
+    for (const options of OLD) {
+      await card.show(bare(id, calm, attributes), options);
+      await expect(card.surface.locator(".pill"), what).toHaveText("Not known");
+      await expect(card.surface.locator(".detail"), what).toHaveCount(0);
+      await expect(card.surface.locator(".last"), what).toHaveText(`Last known: ${word}`);
+      if (bad === null) continue;
+      await card.show(bare(id, bad, attributes));
+      const live = await card.surface.locator(".detail").textContent();
+      await card.show(bare(id, bad, attributes), options);
+      await expect(card.surface.locator(".detail"), what).toHaveText(live ?? "");
+      await expect(card.surface.getByText("Last known"), what).toHaveCount(0);
+    }
+  }
+});
+
 test("things that are no safety state keep their last word, quiet", async ({ page, baseURL }) => {
   const plug = { id: "switch.plug", state: "on", name: "Plug", attributes: {} };
   const card = await openCodeCard(page, baseURL, plug, { freshness: "stale" });

@@ -41,10 +41,21 @@ export class SnugboardFrame extends LitElement {
   /** The name of the navigation landmark, in the language of the page. */
   declare navLabel: string | undefined;
 
+  private readonly onFocus = (event: Event): void => {
+    // A focus that moves inside one shadow tree is not seen outside that tree. So the frame also
+    // listens in every shadow root around the control that has the focus now: the next move passes
+    // at least one of them. The same listener twice on one root is one listener.
+    for (const node of event.composedPath()) {
+      if (node === this) break;
+      if (node instanceof ShadowRoot) node.addEventListener("focusin", this.onFocus);
+    }
+    this.keepFocusClear(event);
+  };
+
   constructor() {
     super();
     this.screen = "phone";
-    this.addEventListener("focusin", (event) => this.keepFocusClear(event));
+    this.addEventListener("focusin", this.onFocus);
   }
 
   static override styles = [
@@ -124,7 +135,7 @@ export class SnugboardFrame extends LitElement {
   private redraw = () => this.requestUpdate();
 
   /** The navigation at the bottom must not cover the control that has the focus. */
-  private keepFocusClear(event: FocusEvent): void {
+  private keepFocusClear(event: Event): void {
     if (this.screen !== "phone") return;
     const path = event.composedPath();
     const target = path[0];

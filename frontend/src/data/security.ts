@@ -4,7 +4,7 @@
 // Every attribute is hostile input: a class can be any type, so it is compared trimmed and in lower
 // case, as kinds.ts does. Hidden and diagnostic items count too (T33).
 import type { SecurityLineMessages } from "../i18n/messages-pages.ts";
-import { domainKey } from "./kinds.ts";
+import { domainKey, SAFETY_KINDS } from "./kinds.ts";
 import { meaning } from "./meaning.ts";
 import type { HomeModel, Item } from "./types.ts";
 
@@ -88,6 +88,21 @@ export function securityGroupOf(item: Item): SecurityGroup | null {
   return null;
 }
 
+/**
+ * Whether a person relies on the calm state of this item. On old data that state is not known: a lock
+ * that was locked an hour ago is a lock we know nothing about (threat T15). It is everything the
+ * security page accepts, plus motion and batteries, so the cards and the page cannot disagree.
+ */
+export function isReliedOn(item: Item): boolean {
+  // SAFETY_KINDS too: a door that is decided to be inside leaves the page, not this rule.
+  return (
+    item.kind === "motion" ||
+    item.kind === "battery" ||
+    SAFETY_KINDS.includes(item.kind) ||
+    securityGroupOf(item) !== null
+  );
+}
+
 /** Calm only when Home Assistant says so; any word we did not expect needs a look. */
 function baseLevel(item: Item, word: ReturnType<typeof meaning>): "alarm" | "open" | "calm" {
   switch (item.kind) {
@@ -136,6 +151,13 @@ export function securityLevel(item: Item, live: boolean): SecurityLevel {
   if (word === "unreported") return "silent";
   const level = baseLevel(item, word);
   return level === "calm" && !live ? "unsure" : level;
+}
+
+/** Whether the last known state of the item asks for attention, whatever the age of the data. */
+export function warns(item: Item): boolean {
+  if (securityGroupOf(item) === null) return false;
+  const level = securityLevel(item, true);
+  return level === "alarm" || level === "open";
 }
 
 interface Analysis {

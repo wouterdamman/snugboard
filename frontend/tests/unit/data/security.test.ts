@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHome } from "../../../src/data/model.ts";
 import {
+  isReliedOn,
   type SecurityLevel,
   securityGroupOf,
   securityItems,
   securityLevel,
   securityLine,
   securitySummary,
+  warns,
 } from "../../../src/data/security.ts";
 import type { Item } from "../../../src/data/types.ts";
 import type { Entity } from "../../../src/home/types.ts";
@@ -376,4 +378,30 @@ test("a huge house of 2000 safety things is fast", () => {
   assert.equal(summary.open.length, 40);
   console.log(`securitySummary of 2000 items: ${ms.toFixed(2)} ms`);
   assert.ok(ms < 50);
+});
+
+test("everything on the page is relied on, and motion and batteries too", () => {
+  for (const [id, attributes, states] of ROWS) {
+    for (const value of Object.keys(states)) {
+      const item = itemOf(entity(id, value, attributes));
+      assert.equal(isReliedOn(item), true, `${id} ${JSON.stringify(attributes)} ${value}`);
+      const level = states[value];
+      assert.equal(warns(item), level === "alarm" || level === "open", `${id} ${value}`);
+    }
+  }
+  const motion = itemOf(entity("binary_sensor.a", "off", { device_class: "motion" }));
+  const battery = itemOf(entity("binary_sensor.a", "on", { device_class: "battery" }));
+  for (const item of [motion, battery]) {
+    assert.equal(isReliedOn(item), true);
+    // Not on the page, so the page has no opinion: the card itself says how loud it is.
+    assert.equal(warns(item), false);
+  }
+  for (const id of ["light.a", "switch.a", "climate.a", "sun.a"]) {
+    assert.equal(isReliedOn(itemOf(entity(id, "on", {}))), false, id);
+  }
+});
+
+test("a tamper sensor is a detector", () => {
+  const item = itemOf(entity("binary_sensor.a", "off", { device_class: "tamper" }));
+  assert.equal(securityGroupOf(item), "detectors");
 });
