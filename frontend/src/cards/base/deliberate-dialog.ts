@@ -12,9 +12,12 @@ import type { ActionData, Entity, HomeSnapshot, HomeSource } from "../../home/ty
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type ActionOutcome, runAction } from "./action.ts";
+import { CODE_MAX_LENGTH, type CodeField } from "./code-field.ts";
+import "./code-field.ts";
 import type { DeliberateActionKey } from "./deliberate-actions.ts";
 import {
   CONFIRM_DELAY_MS,
+  type CodeKind,
   type ConfirmGate,
   copyOpen,
   createConfirmGate,
@@ -46,6 +49,8 @@ interface Session {
   readonly key: DeliberateActionKey;
   readonly kind: ItemKind;
   readonly entity: Entity;
+  /** The kind of code the field asks for. Never the code: that is only in the input. */
+  readonly code: CodeKind | undefined;
   readonly trigger: HTMLElement | null;
   readonly origin: DeliberateOrigin;
   readonly resolve: (result: DeliberateResult) => void;
@@ -218,12 +223,15 @@ export class DeliberateDialog extends LitElement {
     }
     const plan = planDeliberate(this.home, copy);
     if (!plan.ok) return Promise.resolve("refused");
+    // A field that is still there from an earlier dialog starts empty.
+    this.codeField()?.clear();
     return new Promise<DeliberateResult>((resolve) => {
       this.session = {
         request: copy,
         key: plan.key,
         kind: plan.kind,
         entity: plan.entity,
+        code: plan.code,
         trigger: origin.trigger ?? deepActiveElement(),
         origin,
         resolve,
@@ -249,6 +257,10 @@ export class DeliberateDialog extends LitElement {
 
   private dialogElement(): HTMLDialogElement | null {
     return this.renderRoot.querySelector("dialog");
+  }
+
+  private codeField(): CodeField | null {
+    return this.renderRoot.querySelector<CodeField>("snugboard-code-field");
   }
 
   private async show(): Promise<void> {
@@ -328,6 +340,8 @@ export class DeliberateDialog extends LitElement {
   private end(result: DeliberateResult): void {
     const session = this.session;
     if (session === null) return;
+    // Whatever way the dialog closes, the field is empty before it goes.
+    this.codeField()?.clear();
     this.session = null;
     clearTimeout(this.armTimer);
     this.stopListening();
@@ -388,6 +402,8 @@ export class DeliberateDialog extends LitElement {
   private focusables(): HTMLElement[] {
     const selector = "button, input, select, textarea, [tabindex]";
     const found: HTMLElement[] = [];
+    const field = this.codeField()?.inputElement();
+    if (field) found.push(field);
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="code"]');
     for (const element of slot?.assignedElements() ?? []) {
       if (element.matches(selector)) found.push(element as HTMLElement);
@@ -431,7 +447,26 @@ export class DeliberateDialog extends LitElement {
     const session = this.session;
     if (session === null || session.confirmed) return;
     if (!session.gate?.click(monotonic(), event.isTrusted)) return;
-    // The data may have grown old while the dialog was open (a sleep): nothing is sent on it.
+    this.proceed(session);
+  }
+
+  /**
+   * Enter in the code field is a press of the confirm control and nothing more: the same gate
+   * (delay, real key events, a first press, no key held from before the dialog). Whatever the
+   * gate refuses, Enter does not do. It never submits a form, and an Enter that finishes a
+   * composition (an input method) is not a press.
+   */
+  private onFieldKey(event: KeyboardEvent): void {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const session = this.session;
+    if (session === null || session.confirmed || event.isComposing) return;
+    if (!session.gate?.submit(monotonic(), event.isTrusted, event.repeat)) return;
+    this.proceed(session);
+  }
+
+  /** The gate said yes. The data may have grown old while the dialog was open: nothing is sent on it. */
+  private proceed(session: Session): void {
     if (!this.sourceIsLive()) {
       this.end("changed");
       return;
@@ -441,10 +476,20 @@ export class DeliberateDialog extends LitElement {
 
   private confirm(session: Session): void {
     const source = this.source;
+    // The code leaves the input here and goes into the call, and the input is empty after it. It is
+    // in no field of the session, and not in the request that was shown.
+    const code = session.code === undefined ? "" : (this.codeField()?.take() ?? "");
+    this.codeField()?.clear();
+    if (code.length > CODE_MAX_LENGTH) {
+      // A script made the value longer than the field allows: never cut a code, never send it.
+      this.end("refused");
+      return;
+    }
     session.confirmed = true;
     this.stopListening();
     const { entityId, service: name, data } = session.request;
-    const action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
+    const sent = code === "" ? data : { ...data, code };
+    const action = { entityId, service: name, ...(sent === undefined ? {} : { data: sent }) };
     // The only confirmation in the product, made at the moment of the press, on the clock of the source.
     const deliberate = createDeliberateIntent(action, this.now());
     this.closeNative(this.dialogElement());
@@ -506,7 +551,15 @@ export class DeliberateDialog extends LitElement {
       <h2 id="title">${action}</h2>
       <p class="name" id="name">${renderName(session.entity.name, kind)}</p>
       ${detail === null ? nothing : html`<p class="detail">${detail}</p>`}
-      <slot name="code"></slot>
+      <slot name="code">${
+        session.code === undefined
+          ? nothing
+          : html`<snugboard-code-field
+              .kind=${session.code}
+              .language=${this.language}
+              @keydown=${this.onFieldKey}
+            ></snugboard-code-field>`
+      }</slot>
       <p class="note" id="note">${t.dialog.note}</p>
       <div class="buttons">${this.swapped ? html`${confirm}${cancel}` : html`${cancel}${confirm}`}</div>
     </dialog>`;

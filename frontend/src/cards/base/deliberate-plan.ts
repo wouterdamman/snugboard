@@ -2,7 +2,7 @@
 // `deliberate-dialog.ts` only wires these to events, so every decision can be tested in node.
 // The step prevents a wrong tap. It is not a security border (threat T06).
 import { kindOf } from "../../data/kinds.ts";
-import { dataProblem, domainOf } from "../../home/deliberate.ts";
+import { ALLOWED_SERVICE_DATA, dataProblem, domainOf } from "../../home/deliberate.ts";
 import type { ActionData, Entity, HomeSnapshot } from "../../home/types.ts";
 import { type DeliberateActionKey, deliberateActionKey } from "./deliberate-actions.ts";
 
@@ -19,10 +19,29 @@ export const SPOIL_FORGET_MS = 300;
 /** When the first tap was within this distance of the confirm control, the buttons swap places. */
 export const NEAR_TAP_PX = 24;
 
+/** What a code looks like: digits only (a numeric keyboard) or any text. Never the code itself. */
+export type CodeKind = "number" | "text";
+
 export interface DeliberateOpen {
   readonly entityId: string;
   readonly service: string;
   readonly data?: ActionData;
+  /**
+   * Ask for a code, in a field of its own (contract 1.4 to 1.7, section 4). Only the kind of code
+   * is here; the code itself is typed in the field and goes into the one call, nowhere else. Kept
+   * only for a service that takes a `code`, and `data` must not carry one.
+   */
+  readonly code?: CodeKind;
+}
+
+/** The kind of code that a request asks for, or undefined: not a known kind, or a service without a `code`. */
+export function codeKindOf(request: DeliberateOpen): CodeKind | undefined {
+  const { code, entityId, service } = request;
+  if (code !== "number" && code !== "text") return undefined;
+  if (typeof entityId !== "string" || typeof service !== "string") return undefined;
+  return ALLOWED_SERVICE_DATA.get(domainOf(entityId))?.get(service)?.has("code") === true
+    ? code
+    : undefined;
 }
 
 /**
@@ -33,13 +52,20 @@ export interface DeliberateOpen {
  * plain object, or has a key or value the rules refuse, is kept as it is: the plan refuses it.
  */
 export function copyOpen(request: DeliberateOpen): DeliberateOpen {
-  const { entityId, service, data } = request;
-  if (data === undefined) return Object.freeze({ entityId, service });
+  const { entityId, service, data, code } = request;
+  // Only the two kinds pass; anything else is no code field.
+  const kind = code === "number" || code === "text" ? { code } : {};
+  if (data === undefined) return Object.freeze({ entityId, service, ...kind });
   const plain =
     typeof entityId === "string" &&
     typeof service === "string" &&
     dataProblem(data, entityId, service) === null;
-  return Object.freeze({ entityId, service, data: plain ? Object.freeze({ ...data }) : data });
+  return Object.freeze({
+    entityId,
+    service,
+    data: plain ? Object.freeze({ ...data }) : data,
+    ...kind,
+  });
 }
 
 export type Refusal =
@@ -50,7 +76,8 @@ export type Refusal =
   | "unavailable"
   | "toggle"
   | "action"
-  | "data";
+  | "data"
+  | "code";
 
 export type Plan =
   | {
@@ -58,6 +85,8 @@ export type Plan =
       readonly entity: Entity;
       readonly key: DeliberateActionKey;
       readonly kind: ReturnType<typeof kindOf>;
+      /** The kind of code to ask for, only when the request asks and the service takes one. */
+      readonly code?: CodeKind;
     }
   | { readonly ok: false; readonly reason: Refusal };
 
@@ -86,7 +115,13 @@ export function planDeliberate(
   if (dataProblem(request.data, request.entityId, request.service) !== null) {
     return { ok: false, reason: "data" };
   }
-  return { ok: true, entity, key, kind: kindOf(entity) };
+  // The code is typed in the field. A request that already holds one in its data is refused: the
+  // code would sit in the frozen request, the plan and the confirmation (threat T04).
+  if (request.data !== undefined && Object.prototype.hasOwnProperty.call(request.data, "code")) {
+    return { ok: false, reason: "code" };
+  }
+  const code = codeKindOf(request);
+  return { ok: true, entity, key, kind: kindOf(entity), ...(code === undefined ? {} : { code }) };
 }
 
 /**
@@ -173,6 +208,12 @@ export interface ConfirmGate {
   cancel(trusted: boolean): void;
   /** True once, for the click that counts. */
   click(now: number, trusted: boolean): boolean;
+  /**
+   * Enter in the code field: the same gate as the click. True once, when the key is a real,
+   * first press after the delay, and no press that started too early or key held from before the
+   * dialog is still going on.
+   */
+  submit(now: number, trusted: boolean, repeat: boolean): boolean;
 }
 
 export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY_MS): ConfirmGate {
@@ -222,6 +263,20 @@ export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY
       overAt = null;
       if (counts) used = true;
       return counts;
+    },
+    submit(now, trusted, repeat) {
+      if (!trusted) return false;
+      // A key that is held arrives as a repeat. It never counts, and it spoils the press that it
+      // belongs to until the key is released.
+      if (repeat) {
+        press = "bad";
+        overAt = null;
+        return false;
+      }
+      const spoiled = press === "bad" && !(overAt !== null && now - overAt >= SPOIL_FORGET_MS);
+      if (spoiled || used || !armed(now)) return false;
+      used = true;
+      return true;
     },
   };
 }
