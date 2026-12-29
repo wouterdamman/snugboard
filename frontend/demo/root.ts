@@ -6,7 +6,7 @@ import type { Address } from "../src/app/address.ts";
 import { loadPart, type PartResult } from "../src/app/load-part.ts";
 import { Shell } from "../src/app/shell.ts";
 import { renderNotice } from "../src/cards/base/notice.ts";
-import { CARD_PARTS, needCardParts } from "../src/cards/card-parts.ts";
+import { needCardParts } from "../src/cards/card-parts.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import type { HomeSource } from "../src/home/types.ts";
 import type { Language } from "../src/i18n/messages.ts";
@@ -99,7 +99,9 @@ export class DemoRoot extends Shell {
   private loadCards(): void {
     this.cardsView = "loading";
     preloadCardFiles();
-    needCardParts(CARD_PARTS);
+    // Lamps come first in this view. The other cards ask for their file when they are drawn, as on
+    // every page, and what is left comes in an idle moment.
+    needCardParts(["lamps"]);
     void loadPart(importCards, (part) => typeof part.DemoCards === "function").then((state) => {
       this.cardsView = state;
       this.waitForCards();

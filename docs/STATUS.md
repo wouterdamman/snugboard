@@ -96,7 +96,7 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 
 ## Phase 1, sub-phase 1.10: hardening
 
-- **Speed:** a page fetches only the cards that it shows, and the files share two files instead of many. In CI every page of the huge house was usable in 1.71 to 1.81 s on its first visit (#90); after that the covers and the Security page got files of their own.
+- **Speed:** a page fetches only the cards that it shows, and the files share two files instead of many. In CI every page of the huge house was usable in 1.71 to 1.81 s on its first visit (#90); after that the covers and the Security page got files of their own. The Cards view of the demo now fetches its first cards first too: with the extra code of 1.10 it went over the budget once in the huge house.
 - **A broken file** offers only the reload, because asking again gives the same file (F6). The time of Home Assistant is compared with the newest states, and without a time the panel asks less and less often (F4). A date says its year unless it is this year (F8).
 - **Look (F10):** the rows of a lamp group have one shape, no "-0", an armed alarm panel is calm, "Measurement" for a sensor without a kind of its own, and a long room name is never cut. Cards in one row are equally high.
 - **The home of a stranger:** "Rooms" where there are no floors, no services and places on the page of things without a room, "Not used yet" for a button that nobody pressed, and a room group of a Hue or deCONZ bridge is no extra lamp. A ZHA group has no mark in Home Assistant and still counts as a lamp.
