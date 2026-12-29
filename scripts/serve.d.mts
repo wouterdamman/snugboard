@@ -6,3 +6,4 @@ export function startServer(
   port: number,
   demo?: { html: Uint8Array; js: Uint8Array; chunks?: Map<string, Uint8Array> },
 ): import("node:http").Server;
+export function panelChunks(base?: string): Promise<Set<string>>;

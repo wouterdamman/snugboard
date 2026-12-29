@@ -479,6 +479,48 @@ def test_a_zip_made_by_the_node_package_writer_installs(cfg: Path, tmp_path: Pat
     assert installed_version(cfg) == "2.0.0"
 
 
+def chunked_entries(version: str = "3.0.0") -> list[Entry]:
+    """A package like the one the build makes now: the panel and a chunk next to it."""
+    files = make_files(version)
+    files["frontend/chunk-AAAAAAAA.js"] = b"export const part = 1;\n"
+    entries = [Entry(p, d) for p, d in sorted(files.items())]
+    entries.append(Entry("package-info.json", make_info(files, version)))
+    return entries
+
+
+def test_a_package_with_a_chunk_installs_exactly_the_listed_files(
+    cfg: Path, tmp_path: Path
+) -> None:
+    pkg = write_pkg(tmp_path, build_zip(chunked_entries()), "chunked.zip")
+    result = install(cfg, pkg)
+    assert result.code == 0, result.text
+    frontend = cfg / "custom_components" / "snugboard" / "frontend"
+    assert sorted(p.name for p in frontend.iterdir()) == [
+        "chunk-AAAAAAAA.js",
+        "snugboard-panel.js",
+    ]
+
+
+def test_a_chunk_that_the_list_does_not_name_is_refused(cfg: Path, tmp_path: Path) -> None:
+    entries = [
+        *chunked_entries()[:-1],
+        Entry("frontend/chunk-BBBBBBBB.js", b"x"),
+        chunked_entries()[-1],
+    ]
+    pkg = write_pkg(tmp_path, build_zip(entries), "extra-chunk.zip")
+    assert_refused(
+        install(cfg, pkg), "frontend/chunk-BBBBBBBB.js, which package-info.json does not list"
+    )
+
+
+def test_a_chunk_that_the_list_names_but_the_zip_lacks_is_refused(
+    cfg: Path, tmp_path: Path
+) -> None:
+    entries = [e for e in chunked_entries() if e.name != "frontend/chunk-AAAAAAAA.js"]
+    pkg = write_pkg(tmp_path, build_zip(entries), "missing-chunk.zip")
+    assert_refused(install(cfg, pkg), "lacks frontend/chunk-AAAAAAAA.js")
+
+
 def test_running_as_root_gives_the_files_to_the_owner_of_the_config_folder(
     cfg: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
 ) -> None:

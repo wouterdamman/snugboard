@@ -3,20 +3,33 @@
 // list, and exits 1 on any problem.
 //
 // What goes in: the files git tracks in custom_components/snugboard/ and the exact build output
-// (the panel bundle and its licence file). Anything else on disk in that folder makes the
+// (the panel, its chunks and their licence files), as the metafile of the build lists them
+// (dist/panel-meta.json). Anything else on disk in that folder makes the
 // command stop and name the file: an untracked note or a copy of a settings file must never
 // ship by accident.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PANEL_META, shippedNames } from "./build-lib.mjs";
 import { buildEntries, selectFiles, sha256, verifyPackage, writeZip } from "./package-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const COMPONENT = "custom_components/snugboard";
 const component = join(root, COMPONENT);
-// The build output, exactly. Written by scripts/build.mjs, never tracked.
-const BUILD = ["frontend/snugboard-panel.js", "frontend/snugboard-panel.js.LEGAL.txt"];
+// The build output, exactly, from the metafile that scripts/build.mjs writes. Never tracked. No
+// metafile means no build: that is an error, not an empty list.
+function buildFiles() {
+  try {
+    const meta = JSON.parse(readFileSync(join(root, PANEL_META), "utf8"));
+    return shippedNames(meta).map((name) => `frontend/${name}`);
+  } catch (error) {
+    console.error(
+      `package: no usable list of the build in ${PANEL_META} (${error instanceof Error ? error.message : error}), run pnpm build first`,
+    );
+    process.exit(2);
+  }
+}
 // Tracked, but not part of the package.
 const EXCLUDE = ["frontend/.gitkeep"];
 // Directories that Python makes and git ignores; their content is never packaged.
@@ -50,7 +63,7 @@ function selection() {
   return selectFiles({
     tracked: trackedFiles(),
     onDisk,
-    build: BUILD,
+    build: buildFiles(),
     exclude: EXCLUDE,
     ignoredDirs: IGNORED_DIRS,
   });
