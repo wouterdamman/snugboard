@@ -29,13 +29,17 @@ export type DemoLanguage = "en" | "nl";
 /** The first view is the room tiles; `?view=list` is the plain list of every name. */
 export type DemoView = "tiles" | "list";
 
-/** The address: `?house=huge&network=slow&theme=black&lang=nl`. */
+/** The screen choice of the page: `auto` follows the width. It is never stored by the demo. */
+export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
+
+/** The address: `?house=huge&network=slow&theme=black&lang=nl&screen=tablet`. */
 export interface DemoParams {
   readonly house: DemoHouseId;
   readonly network: DemoNetwork;
   readonly theme: DemoTheme;
   readonly lang: DemoLanguage;
   readonly view: DemoView;
+  readonly screen: DemoScreen;
 }
 
 /**

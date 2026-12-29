@@ -5,10 +5,19 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { NAVIGATE_EVENT, navigateDetail } from "../src/cards/navigate.ts";
 import "../src/cards/room-tile.ts";
-import { scales } from "../src/design/scales.ts";
 import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
 import type { Area, Floor, HomeSnapshot, HomeSource } from "../src/home/types.ts";
-import { DEMO_HOUSES, DEMO_LANGUAGES, DEMO_NETWORKS, DEMO_THEMES, DEMO_VIEWS } from "./params.ts";
+import "../src/layout/frame.ts";
+import "../src/layout/grid.ts";
+import { ScreenController } from "../src/layout/screen-controller.ts";
+import {
+  DEMO_HOUSES,
+  DEMO_LANGUAGES,
+  DEMO_NETWORKS,
+  DEMO_SCREENS,
+  DEMO_THEMES,
+  DEMO_VIEWS,
+} from "./params.ts";
 import { type DemoStrings, demoStrings } from "./strings.ts";
 import type { DemoParams } from "./types.ts";
 
@@ -60,7 +69,6 @@ export class DemoRoot extends LitElement {
     params: { attribute: false },
     source: { attribute: false },
     home: { attribute: false },
-    compact: { state: true },
     room: { state: true },
   };
 
@@ -68,7 +76,6 @@ export class DemoRoot extends LitElement {
   declare params: DemoParams | undefined;
   declare source: HomeSource | undefined;
   declare home: HomeSnapshot | undefined;
-  declare compact: boolean;
   /** The room page that is open: an area id from the address. It is data, never trusted. */
   declare room: string | null;
 
@@ -79,9 +86,8 @@ export class DemoRoot extends LitElement {
   /** What gets the focus after the next draw: the room heading, or the tile of a room. */
   private focusNext: { readonly heading: true } | { readonly tile: string } | null = null;
 
-  private readonly onResize = () => {
-    this.compact = window.innerWidth < scales.breakpoint.tablet;
-  };
+  /** The screen type of this page: the width of the page, or the choice in the address. */
+  private readonly screen = new ScreenController(this, { persist: false });
 
   /** What the tiles see: calls pass through, and listeners can watch them. */
   private readonly watched: HomeSource = {
@@ -102,7 +108,6 @@ export class DemoRoot extends LitElement {
   constructor() {
     super();
     this.theme = "black";
-    this.compact = false;
     this.room = null;
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
@@ -110,15 +115,9 @@ export class DemoRoot extends LitElement {
     });
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    window.addEventListener("resize", this.onResize);
-    this.onResize();
-  }
-
-  override disconnectedCallback(): void {
-    window.removeEventListener("resize", this.onResize);
-    super.disconnectedCallback();
+  protected override willUpdate(): void {
+    // The address is the choice. The demo does not store it.
+    this.screen.setChoice(this.params?.screen ?? "auto");
   }
 
   static override styles = [
@@ -129,8 +128,12 @@ export class DemoRoot extends LitElement {
       :host {
         background: var(--sb-surface-page);
         color: var(--sb-text-primary);
-        padding: var(--sb-space-4);
+        display: flex;
+        flex-direction: column;
         min-height: 100vh;
+      }
+      snugboard-frame {
+        flex: 1 0 auto;
       }
       h1 {
         margin: 0 0 var(--sb-space-4);
@@ -191,22 +194,6 @@ export class DemoRoot extends LitElement {
         color: var(--sb-text-primary);
         overflow-wrap: anywhere;
       }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr));
-        grid-gap: var(--sb-space-3);
-      }
-      ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      /* A grid, so that the tiles of one row stay equally high when one of them grows. */
-      li {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        min-width: 0;
-      }
     `,
   ];
 
@@ -258,7 +245,7 @@ export class DemoRoot extends LitElement {
     const params = this.params;
     if (!params) return;
     const next = new URLSearchParams();
-    for (const name of ["house", "network", "theme", "lang", "view"] as const) {
+    for (const name of ["house", "network", "theme", "lang", "view", "screen"] as const) {
       next.set(name, name === key ? value : params[name]);
     }
     if (this.room !== null) next.set("room", this.room);
@@ -294,19 +281,20 @@ export class DemoRoot extends LitElement {
       ${this.field("theme", t.theme, "theme", DEMO_THEMES, t.themes)}
       ${this.field("lang", t.language, "lang", DEMO_LANGUAGES, t.languages)}
       ${this.field("view", t.view, "view", DEMO_VIEWS, t.views)}
+      ${this.field("screen", t.screen, "screen", DEMO_SCREENS, t.screens)}
     </form>`;
   }
 
   private roomTile(areaId: string): TemplateResult {
-    return html`<li>
+    return html`<div role="listitem">
       <snugboard-room-tile
         .home=${this.home}
         .source=${this.watched}
         area-id=${areaId}
         language=${this.params?.lang ?? "en"}
-        ?compact=${this.compact}
+        ?compact=${this.screen.screen === "phone"}
       ></snugboard-room-tile>
-    </li>`;
+    </div>`;
   }
 
   private tiles(t: DemoStrings): TemplateResult {
@@ -314,13 +302,14 @@ export class DemoRoot extends LitElement {
     if (home === undefined || home.freshness === "loading") {
       // No rooms are known yet: loading bars, so the page shows that it waits.
       const bars = Array.from({ length: PLACEHOLDER_TILES }, () => this.roomTile(""));
-      return html`<ul class="grid">${bars}</ul>`;
+      return html`<snugboard-grid role="list">${bars}</snugboard-grid>`;
     }
-    if (home.areas.size === 0) return html`<ul class="grid">${this.roomTile("")}</ul>`;
+    if (home.areas.size === 0)
+      return html`<snugboard-grid role="list">${this.roomTile("")}</snugboard-grid>`;
     return html`${groupByFloor(home, t.otherFloor).map(
       (group) => html`<section>
         <h2 dir="auto">${group.name}</h2>
-        <ul class="grid">${group.areas.map(([id]) => this.roomTile(id))}</ul>
+        <snugboard-grid role="list">${group.areas.map(([id]) => this.roomTile(id))}</snugboard-grid>
       </section>`,
     )}`;
   }
@@ -341,10 +330,13 @@ export class DemoRoot extends LitElement {
 
   protected override render(): TemplateResult {
     const t = demoStrings(this.params?.lang ?? "en");
-    return html`<main>
-      <h1>${t.title}</h1>
-      ${this.bar(t)} ${this.room === null ? this.tiles(t) : this.roomPage(t)}
-    </main>`;
+    return html`<snugboard-frame screen=${this.screen.screen}>
+      <div slot="header">
+        <h1>${t.title}</h1>
+        ${this.bar(t)}
+      </div>
+      ${this.room === null ? this.tiles(t) : this.roomPage(t)}
+    </snugboard-frame>`;
   }
 }
 

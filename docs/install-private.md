@@ -17,6 +17,8 @@ It never edits `configuration.yaml`, never touches `.storage` (your dashboards, 
 
 Exit codes: 0 means done (or nothing to do), 1 means it refused and **changed nothing**, 2 means something is half done and the message says exactly what to do (usually: run the same command again). The terminal does not show the exit code by itself. To see it, run this right after a command, before anything else:
 
+Ctrl-C or another stop signal does not break this. The script stops at the next safe place and puts everything back (1), or, when the work was already final, finishes it and says that it was already done (0).
+
 <!-- test: state=none -->
 ```sh
 echo $?
@@ -73,7 +75,7 @@ In Home Assistant: Settings, System, Backups, Create backup. Wait until it finis
 
 The package is one zip file named `snugboard-<version>.zip`. Nobody publishes it yet, so you build it yourself. The checksum is a 64-character fingerprint of the file. You read it somewhere else than where the zip came from, and compare.
 
-**Choose the commit and read its checksum.** On GitHub, open Actions, choose "Containers" on the left, set the filter Branch to `main` and the filter Event to `push`, and open the newest run with a green check mark. (The nightly runs have no checksum.) At the bottom of its page, under "Package checksum", you find the commit (40 characters) and the checksum (64 characters). Write both down. GitHub built the package itself to compute that checksum, twice, so it does not depend on your computer. Every run on `main` since this guide was repaired has it, also when only a document changed. GitHub keeps a run for about 90 days, so take the newest one, not an old one. No "Package checksum" on the page, or no run that new? Then stop and ask for a new run; do not go on without a checksum.
+**Choose the commit and read its checksum.** On GitHub, open Actions, choose "Containers" on the left, set the filter Branch to `main` and the filter Event to `push`, and open the newest run with a green check mark. (The weekly runs have no checksum.) At the bottom of its page, under "Package checksum", you find the commit (40 characters) and the checksum (64 characters). Write both down. GitHub built the package itself to compute that checksum, twice, so it does not depend on your computer. Every run on `main` since this guide was repaired has it, also when only a document changed. GitHub keeps a run for about 90 days, so take the newest one, not an old one. No "Package checksum" on the page, or no run that new? Then stop and ask for a new run; do not go on without a checksum.
 
 The same checksum is in the log of that run: the job "Containers / package", the step "Build it again from a clone in another directory", the lines `first :` and `second:`.
 

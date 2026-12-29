@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const files = repoFiles(root).filter((f) => /^frontend\/(src|demo)\/.*\.ts$/.test(f));
 let failed = 0;
 for (const file of files) {
-  for (const problem of scan(readFileSync(root + file, "utf8"))) {
+  for (const problem of scan(readFileSync(root + file, "utf8"), file)) {
     console.error(`check-html-sinks: ${file}:${problem.line}: ${problem.message}`);
     failed += 1;
   }

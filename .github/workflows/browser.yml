@@ -55,7 +55,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/demo-house"
           cp frontend/demo/index.html "$RUNNER_TEMP/demo-house/demo.html"
-          cp dist/demo/demo.js "$RUNNER_TEMP/demo-house/demo.js"
+          # The licence texts of the bundled icons and of Lit travel inside the file.
+          {
+            cat dist/demo/demo.js
+            echo '/*'
+            cat frontend/src/icons/LICENSE-material-symbols.txt node_modules/lit/LICENSE
+            echo '*/'
+          } >"$RUNNER_TEMP/demo-house/demo.js"
       - if: >-
           steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository

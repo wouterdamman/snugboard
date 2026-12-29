@@ -18,7 +18,7 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 | 6. Fable's review of phase 0 | Done on commit e259f9c. Tests and reproductions are on the branch `review/phase-0` |
 | 7. Repairs after the review | Done (#70, #71). Fable checked them again on 0ec7ecb |
 | 8. Wouter's gate | The look is approved ([0013](decisions/0013-look-tap-and-shutters.md)). Passed provisionally by the product owner. Waits for Wouter's own judgement |
-| 9. Phase 1, wave A | Running. First the small repairs from Fable's second check, see below |
+| 9. Phase 1, wave A | Running, see below. The small repairs from Fable's second check are merged (#72) |
 
 ## Finished in wave 2
 
@@ -45,9 +45,14 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 - Service data must be a plain object with valid values (N4).
 - The install script: no empty folder after an interruption, and it says so when `custom_components` is empty after a removal (N5, N7).
 
-## Running
+## Phase 1, wave A
 
-- Phase 1, wave A.
+| Sub-phase | State |
+|---|---|
+| 1.1 Card research | Done: [research](research/1.1-cards.md) |
+| 1.2 Data layer | Running: [contract](contracts/1.2-data-layer.md) |
+| 1.8 Layouts | Done: [contract](contracts/1.8-layouts.md). Fable has not checked it yet. The panel in Home Assistant uses it from 1.9 on |
+| 1.3 Card base | Waits for 1.2. The fixed points are in the [contract](contracts/1.3-card-base.md) |
 
 ## Blocked
 

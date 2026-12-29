@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures.ts";
+import { openLayout } from "./layout-helpers.ts";
 
 // WCAG 2.0/2.1/2.2 A and AA, plus axe's best-practice rules.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -65,3 +66,31 @@ test("Tab on the panel throws no page error", async ({ page }) => {
   await page.keyboard.press("Tab");
   expect(failed).toEqual([]);
 });
+
+// The demo page is built on the frame and the grid (1.8), in every theme and at every size of the
+// projects (phone, tablet, desktop).
+for (const theme of ["black", "grey", "white", "pastel"]) {
+  test(`the demo page has no accessibility violations (${theme})`, async ({ page }) => {
+    await page.goto(`/demo.html?theme=${theme}`);
+    await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+    await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(results.violations, formatViolations(results.violations)).toEqual([]);
+  });
+}
+
+// The frame with a header and a navigation, which the demo does not have yet: at the three sizes.
+for (const [name, width] of [
+  ["phone", 390],
+  ["tablet", 820],
+  ["desktop", 1440],
+] as const) {
+  test(`the frame with a header and a navigation has no accessibility violations (${name})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openLayout(page, "?nav=1&header=1&tiles=6");
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(results.violations, formatViolations(results.violations)).toEqual([]);
+  });
+}

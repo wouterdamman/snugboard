@@ -52,6 +52,125 @@
     [
       "login: not silenced by a comment",
       "// biome-ignore lint/suspicious/noExplicitAny: x\nconst t = hass.auth;"
+    ],
+    [
+      "storage: right call in another file",
+      "const x = localStorage.getItem(\"snugboard.screen\");",
+      "frontend/src/layout/frame.ts"
+    ],
+    [
+      "storage: right call in a file with no path",
+      "localStorage.setItem(\"snugboard.screen\", \"auto\");"
+    ],
+    [
+      "storage: right call in a copy of the file name",
+      "localStorage.getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts.bak"
+    ],
+    [
+      "storage: right call in a file of the same name elsewhere",
+      "localStorage.getItem(\"snugboard.screen\");",
+      "frontend/demo/device-store.ts"
+    ],
+    [
+      "storage: other key in the storage file",
+      "localStorage.getItem(\"snugboard.other\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: key with a suffix in the storage file",
+      "localStorage.setItem(\"snugboard.screen2\", \"a\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: key with a prefix in the storage file",
+      "localStorage.setItem(\"x.snugboard.screen\", \"a\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: login key in the storage file",
+      "localStorage.getItem('hassTokens');",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: computed key from a constant",
+      "const KEY = \"snugboard.screen\"; localStorage.getItem(KEY);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: computed key by concatenation",
+      "localStorage.getItem(\"snugboard.\" + part);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: key with a concatenated tail",
+      "localStorage.getItem(\"snugboard.screen\" + x);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: computed key in a template",
+      "localStorage.getItem(`snugboard.screen`);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: removeItem in the storage file",
+      "localStorage.removeItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: clear in the storage file",
+      "localStorage.clear();",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: key() in the storage file",
+      "localStorage.key(0);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: length in the storage file",
+      "const n = localStorage.length;",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: alias in the storage file",
+      "const s = localStorage; s.getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: bracket call in the storage file",
+      "localStorage[\"getItem\"](\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: name as a string key in the storage file",
+      "window[\"localStorage\"].getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: global object key in the storage file",
+      "globalThis[name].getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: sessionStorage in the storage file",
+      "sessionStorage.getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: indexedDB in the storage file",
+      "indexedDB.open(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: cookie in the storage file",
+      "document.cookie = \"snugboard.screen=auto\";",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: right key, wrong method",
+      "localStorage.setItem.call(localStorage, \"snugboard.screen\", \"a\");",
+      "frontend/src/layout/device-store.ts"
     ]
   ],
   "good": [
@@ -73,6 +192,26 @@
     [
       "login: states and services",
       "const { states, services } = hass; hass.callService('light','turn_on');"
+    ],
+    [
+      "storage: read of the screen key in the storage file",
+      "localStorage.getItem(\"snugboard.screen\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: write of the screen key in the storage file",
+      "localStorage.setItem(\"snugboard.screen\", choice);",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: single quotes and a window prefix",
+      "window.localStorage.getItem('snugboard.screen');",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: a comment about other storage in the storage file",
+      "// sessionStorage and localStorage.clear() are not used\nconst a = 1;",
+      "frontend/src/layout/device-store.ts"
     ]
   ]
 }
