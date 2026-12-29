@@ -1,8 +1,9 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { STATE_CUES, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { icon, iconStyles } from "../icons/icons.ts";
+import { type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
@@ -41,7 +42,8 @@ export class RoomTile extends LitElement {
     areaId: { attribute: "area-id" },
     language: {},
     compact: { type: Boolean, reflect: true },
-    failed: { state: true },
+    busy: { state: true },
+    result: { state: true },
   };
 
   declare home: HomeSnapshot | undefined;
@@ -49,14 +51,27 @@ export class RoomTile extends LitElement {
   declare areaId: string;
   declare language: string;
   declare compact: boolean;
-  declare failed: boolean;
+  /** A tap on the lamp is being carried out. A second tap does nothing until it is done. */
+  declare busy: boolean;
+  /** How the last tap on the lamp went. Null before the first tap and while one runs. */
+  declare result: LampResult | null;
+  /** Rises when the tile gets another room, so an answer for the old room is dropped. */
+  private lampRun = 0;
 
   constructor() {
     super();
     this.areaId = "";
     this.language = "en";
     this.compact = false;
-    this.failed = false;
+    this.busy = false;
+    this.result = null;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    if (!changed.has("areaId")) return;
+    this.lampRun += 1;
+    this.busy = false;
+    this.result = null;
   }
 
   static override styles = [
@@ -286,20 +301,45 @@ export class RoomTile extends LitElement {
   }
 
   private lampBlocked(summary: RoomSummary): boolean {
-    return summary.state === "unavailable" || summary.connection !== "connected";
+    return (
+      summary.state === "unavailable" ||
+      summary.connection !== "connected" ||
+      // Connected again, but the new data has not arrived: never act on what the room was.
+      summary.freshness !== "live"
+    );
   }
 
-  private async onLamp(summary: RoomSummary): Promise<void> {
-    if (this.lampBlocked(summary) || this.source === undefined) return;
+  private async onLamp(): Promise<void> {
+    const source = this.source;
+    const summary = summariseRoom(this.home, this.areaId);
+    if (this.busy || this.lampBlocked(summary) || source === undefined) return;
     const switchable = switchableLights(summary);
     if (switchable.length === 0) return;
     const service = summary.lightsOn > 0 ? "turn_off" : "turn_on";
-    this.failed = false;
-    try {
-      for (const entityId of switchable) await this.source.call({ entityId, service });
-    } catch {
-      this.failed = true;
-    }
+    this.lampRun += 1;
+    const run = this.lampRun;
+    this.busy = true;
+    this.result = null;
+    const result = await switchLights(
+      switchable,
+      service,
+      (action) => source.call(action),
+      () => this.home?.connection === "connected" && this.home.freshness === "live",
+    );
+    if (run !== this.lampRun) return;
+    this.busy = false;
+    this.result = result;
+  }
+
+  /** What went wrong with the last tap: nothing, all lights, or some of them. */
+  private failure(short: boolean): string {
+    const t = stringsFor(this.language);
+    const result = this.result;
+    if (result === null || result.failed === 0) return "";
+    if (result.failed === result.total) return t.failed;
+    return short
+      ? t.failedSome(result.failed, result.total)
+      : t.failedSomeLong(result.failed, result.total);
   }
 
   private temperature(summary: RoomSummary): string {
@@ -314,13 +354,16 @@ export class RoomTile extends LitElement {
   /** Humidity or a status word, plain text. The live announcement is the status element below. */
   private meta(summary: RoomSummary): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
-    if (this.failed) return html`<span class="meta">${t.failed}</span>`;
     if (summary.connection === "offline") {
       return html`<span class="meta">${icon("unavailable")} ${t.offline}</span>`;
     }
     if (summary.freshness === "stale") return html`<span class="meta">${t.stale}</span>`;
+    if (this.busy) return html`<span class="meta">${t.switching}</span>`;
+    const failure = this.failure(true);
+    if (failure !== "") return html`<span class="meta">${failure}</span>`;
     if (summary.humidity === null) return nothing;
-    return html`<span class="meta">${Math.round(summary.humidity)}%</span>`;
+    return html`<span class="sr-only">${t.humidity}</span>
+      <span class="meta">${Math.round(summary.humidity)}%</span>`;
   }
 
   protected override render(): TemplateResult {
@@ -333,7 +376,7 @@ export class RoomTile extends LitElement {
     const lamp = this.lampMode(summary);
     const lit = summary.lightsOn > 0;
     const lampLabel = lit ? t.lightsOff(room) : t.lightsOn(room);
-    const lampBlocked = this.lampBlocked(summary);
+    const lampOff = this.busy || this.lampBlocked(summary);
     // With the lamp icon in the corner the meta always exists, so that it keeps room for the glyph.
     const meta = this.meta(summary);
     const metaOrSpace =
@@ -354,7 +397,10 @@ export class RoomTile extends LitElement {
         ${
           cue.skeleton
             ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
-            : html`<span class="temp">${this.temperature(summary)}</span>`
+            : summary.temperature === null
+              ? html`<span class="sr-only">${t.noTemperature}</span>
+                  <span class="temp" aria-hidden="true">${this.temperature(summary)}</span>`
+              : html`<span class="temp">${this.temperature(summary)}</span>`
         }
         ${metaOrSpace}
       </button>
@@ -370,9 +416,11 @@ export class RoomTile extends LitElement {
             ? html`<button
                 class="lamp lamp-pill"
                 type="button"
-                aria-disabled=${lampBlocked ? "true" : "false"}
-                @click=${() => this.onLamp(summary)}
-              >${pill}<span class="sr-only">, ${lampLabel}</span></button>`
+                aria-label=${`${word}, ${lampLabel}`}
+                aria-busy=${this.busy ? "true" : "false"}
+                aria-disabled=${lampOff ? "true" : "false"}
+                @click=${() => this.onLamp()}
+              >${pill}</button>`
             : pill
         }
       </span>
@@ -383,13 +431,14 @@ export class RoomTile extends LitElement {
                 class="lamp lamp-icon"
                 type="button"
                 aria-label=${lampLabel}
-                aria-disabled=${lampBlocked ? "true" : "false"}
-                @click=${() => this.onLamp(summary)}
+                aria-busy=${this.busy ? "true" : "false"}
+                aria-disabled=${lampOff ? "true" : "false"}
+                @click=${() => this.onLamp()}
               >${icon(lit ? "light-on" : "light")}</button>
             </span>`
           : nothing
       }
-      <span class="sr-only" role="status">${this.failed ? t.failed : ""}</span>
+      <span class="sr-only" role="status">${this.busy ? t.switching : this.failure(false)}</span>
     </div>`;
   }
 }

@@ -461,7 +461,7 @@ export function defineHomeSourceContract(
     const c = collect(h.source);
     await h.settle();
     const before = c.last();
-    const keys = ["entity_id", "area_id", "device_id", "floor_id", "label_id"];
+    const keys = ["entity_id", "area_id", "device_id", "floor_id", "label_id", "Area_Id", "target"];
     const intent = createDeliberateIntent(
       { entityId: h.targets.deliberate, service: "unlock" },
       h.now(),

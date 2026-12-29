@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ALLOWED_DATA_KEYS,
   assertActionShape,
   assertDeliberate,
   createDeliberateIntent,
   createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
   DELIBERATE_MAX_VISITED,
-  FORBIDDEN_DATA_KEYS,
   forbiddenDataKey,
   requiresDeliberateAction,
 } from "../../../src/home/deliberate.ts";
@@ -110,7 +110,7 @@ test("a group needs it when one member does, and cycles and junk do not break it
   const a = make("group.a", { entity_id: ["group.b"] });
   const b = make("group.b", { entity_id: ["group.a"] });
   assert.equal(check(a, [b]), false);
-  assert.equal(check(make("group.junk", { entity_id: [1, null, "__proto__", { x: 1 }] })), false);
+  assert.equal(check(make("group.odd", { entity_id: ["__proto__", "constructor"] })), false);
   assert.equal(check(make("group.str", { entity_id: "lock.front" }), [lock]), true);
 });
 
@@ -133,6 +133,21 @@ test("a member that is not in the snapshot is judged by its id", () => {
   assert.equal(check(group("__proto__")), false);
 });
 
+test("a member list or a cover class of a shape we do not know needs it", () => {
+  const lock = make("lock.front");
+  for (const entity_id of ["lock.front", "light.a", null, 5, { 0: "lock.front" }, new Set()]) {
+    assert.equal(check(make("light.g", { entity_id }), [lock]), true, JSON.stringify(entity_id));
+  }
+  for (const member of [["lock.front"], 1, null, { id: "light.a" }]) {
+    const light = make("light.g", { entity_id: ["light.a", member] });
+    assert.equal(check(light, [lock]), true, JSON.stringify(member));
+  }
+  assert.equal(check(make("light.g", { entity_id: [] })), false, "an empty list");
+  for (const device_class of [["shutter"], { toString: () => "shutter" }, 5, null, true]) {
+    assert.equal(check(make("cover.x", { device_class })), true, JSON.stringify(device_class));
+  }
+});
+
 test("a very large tree fails closed, a cycle does not", () => {
   const ids = Array.from({ length: DELIBERATE_MAX_VISITED + 50 }, (_, i) => `light.l${i}`);
   const lamps = ids.map((id) => make(id));
@@ -142,8 +157,24 @@ test("a very large tree fails closed, a cycle does not", () => {
 });
 
 test("service data may not name a target", () => {
-  for (const key of FORBIDDEN_DATA_KEYS) {
+  for (const key of [
+    "entity_id",
+    "area_id",
+    "device_id",
+    "floor_id",
+    "label_id",
+    "Area_Id",
+    " area_id",
+    "target",
+    "some_new_target_id",
+    "constructor",
+  ]) {
     assert.equal(forbiddenDataKey({ [key]: "x" }), key);
+  }
+  assert.equal(forbiddenDataKey(JSON.parse('{"__proto__": 1}')), "__proto__");
+  for (const key of ALLOWED_DATA_KEYS) {
+    assert.equal(forbiddenDataKey({ [key]: 1 }), null, key);
+    assert.doesNotMatch(key, /_id$|target/, "an allowed key never names a target");
   }
   assert.equal(forbiddenDataKey({ brightness: 50, transition: 2 }), null);
   assert.equal(forbiddenDataKey(undefined), null);

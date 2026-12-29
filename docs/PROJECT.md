@@ -191,6 +191,7 @@ It runs inside people's homes, so a mistake can open a house.
 
 - **Budget [proposal]:** usable within 2 seconds, visible reaction to a tap within 100 ms, smooth scrolling.
 - Test on every build in a browser that is slowed down to imitate a cheap tablet. No extra hardware will be bought.
+- **Slowed-down profile [placeholder, Wouter decides]:** Chromium at the size of a tablet, scripts 4 times slower, and Fast 3G: 1.6 Mbit/s down, 750 kbit/s up, 150 ms per request. The default and the huge demo house are usable after about 1.1 seconds there. With scripts 6 times slower and Slow 3G (500 kbit/s, 400 ms) it took about 3.1 seconds, over the budget, mostly the download. To change it: `frontend/tests/browser/speed-profile.ts` and this line. The test (`speed.spec.ts`) measures the demo page, because the panel inside Home Assistant has no pages yet.
 - Lite mode: fewer animations, no blur, simpler graphs. It suggests itself on a slow device.
 - Test with a small house, an empty house and a house with 2,000 entities.
 
