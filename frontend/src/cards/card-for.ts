@@ -177,6 +177,6 @@ export function renderCard(item: Item, context: CardContext): TemplateResult {
 const WIDE_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>(["climate", "media"]);
 
 /** The number of grid columns the card of this item wants: the owner of the grid sets `data-span`. */
-export function spanOf(item: Item): 1 | 2 {
+export function spanOf(item: Pick<Item, "kind">): 1 | 2 {
   return WIDE_KINDS.has(item.kind) ? 2 : 1;
 }

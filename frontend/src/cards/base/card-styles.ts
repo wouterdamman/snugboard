@@ -192,12 +192,28 @@ export const cardStyles = [
       }
     }
 
-    /* Buttons, rows of buttons and a choice. Every card draws these through controls.ts. */
+    /*
+     * Buttons, rows of buttons and a choice. Every card draws these through controls.ts. A row is
+     * segments as wide as their words that fill the row and wrap when it is full: two or more on a
+     * row where they fit, one where they do not, a word is never broken unless it is wider than
+     * the card. No flex gap (browser floor): the margins of the buttons make the space, and the
+     * row reaches one space over the edge to take the last one back.
+     */
     .buttons,
     .choice-options {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(calc(var(--sb-height-tap-min) * 2), 1fr));
-      grid-gap: var(--sb-space-2);
+      display: flex;
+      flex-wrap: wrap;
+      margin: 0 calc(var(--sb-space-2) * -1) calc(var(--sb-space-2) * -1) 0;
+    }
+    .buttons > .btn,
+    .choice-options > .btn {
+      flex: 1 1 auto;
+      max-width: calc(100% - var(--sb-space-2));
+      margin: 0 var(--sb-space-2) var(--sb-space-2) 0;
+      padding-left: var(--sb-space-2);
+      padding-right: var(--sb-space-2);
+      word-break: normal;
+      overflow-wrap: break-word;
     }
     .btn {
       display: inline-flex;
@@ -227,6 +243,10 @@ export const cardStyles = [
       --sb-icon-size: var(--sb-icon-size-large);
       flex: none;
     }
+    .btn .sb-name,
+    .btn .label {
+      min-width: 0;
+    }
     .btn .sb-icon + .sb-name,
     .btn .sb-icon + .label {
       margin-left: var(--sb-space-2);
@@ -245,19 +265,18 @@ export const cardStyles = [
       border-style: dashed;
       border-color: var(--sb-text-primary);
     }
-    /* Icon buttons: one row, each at least a target wide, never wrapping. */
-    .buttons-compact {
-      display: flex;
-      grid-gap: 0;
-    }
+    /* Icon buttons: a target wide each, sharing one row; they wrap only when 3 targets do not fit. */
     .buttons-compact > .btn {
-      flex: 1 1 0;
-      min-width: var(--sb-height-tap-min);
+      flex: 1 0 var(--sb-height-tap-min);
       padding-left: var(--sb-space-1);
       padding-right: var(--sb-space-1);
     }
-    .buttons-compact > .btn + .btn {
-      margin-left: var(--sb-space-2);
+    /* Two buttons that must not touch: one at each end of the row, free space between them. */
+    .buttons.buttons-apart {
+      justify-content: space-between;
+    }
+    .buttons-apart > .btn {
+      flex: 0 1 auto;
     }
     .choice-label {
       margin: 0 0 var(--sb-space-2);
@@ -295,9 +314,9 @@ export const cardStyles = [
 ];
 
 /**
- * A card that is at least two columns wide (`data-wide` on the host, see `watchWide`): the head at
- * the left, the controls at the right, a choice as segments that wrap. A card adds its own
- * placement of what it puts inside `.controls`.
+ * The wide form of a card (`data-wide` on the host, set by `WideController` in wide.ts): the head
+ * at the left, the controls at the right. A card that uses it puts everything at the right inside
+ * `.controls`.
  */
 export const wideStyles = css`
   :host([data-wide]) .card {
@@ -323,20 +342,5 @@ export const wideStyles = css`
   }
   :host([data-wide]) .message {
     grid-area: msg;
-  }
-  /* Segments as wide as their word, filling the row, wrapping when the row is full. No flex gap: margins. */
-  :host([data-wide]) .choice-options {
-    display: flex;
-    flex-wrap: wrap;
-    grid-gap: 0;
-    margin: 0 calc(var(--sb-space-2) * -1) calc(var(--sb-space-2) * -1) 0;
-  }
-  :host([data-wide]) .choice-options .btn {
-    flex: 1 1 auto;
-    margin: 0 var(--sb-space-2) var(--sb-space-2) 0;
-    padding-left: var(--sb-space-2);
-    padding-right: var(--sb-space-2);
-    word-break: normal;
-    overflow-wrap: normal;
   }
 `;

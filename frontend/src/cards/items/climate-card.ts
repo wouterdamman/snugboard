@@ -19,10 +19,11 @@ import { cleanName } from "../../home/text.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { cardStyles, wideStyles } from "../base/card-styles.ts";
-import { renderButton, renderChoice, watchWide } from "../base/controls.ts";
+import { renderButton, renderChoice } from "../base/controls.ts";
 import type { DeliberateOrigin } from "../base/deliberate-dialog.ts";
 import { type Face, ItemCard, originOf } from "../base/item-card.ts";
 import type { WantedValue } from "../base/wanted.ts";
+import { WideController } from "../base/wide.ts";
 
 /** What a thermostat reports in degrees is between these: the same limits as the service data. */
 const DEGREES = { min: -100, max: 400 } as const;
@@ -45,9 +46,6 @@ const ACTIONS = [
 ] as const;
 type HvacAction = (typeof ACTIONS)[number];
 const LABEL_MAX = 64;
-/** From this width on (two grid columns) the card puts head and controls side by side. */
-const WIDE_MIN = 340;
-
 export interface Limits {
   readonly min: number;
   readonly max: number;
@@ -173,17 +171,7 @@ export class ClimateCard extends ItemCard {
     `,
   ];
 
-  private stopWatching: (() => void) | undefined;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.stopWatching = watchWide(this, WIDE_MIN);
-  }
-
-  override disconnectedCallback(): void {
-    this.stopWatching?.();
-    super.disconnectedCallback();
-  }
+  readonly wide = new WideController(this);
 
   private readonly single = this.wantedValue((value, origin) =>
     this.act(origin, "set_temperature", { temperature: value }),

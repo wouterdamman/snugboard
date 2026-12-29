@@ -18,22 +18,65 @@ export class SnugboardGrid extends LitElement {
           minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr)
         );
         grid-gap: var(--sb-space-3);
-        /* A wide tile can fill a hole that a later, narrow tile leaves (reading order stays in the DOM). */
-        grid-auto-flow: row dense;
       }
       ::slotted(*) {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         min-width: 0;
       }
-      /* A tile with many controls takes two columns where there is room for two: from 420 px of window on. */
-      @media (min-width: 420px) {
-        ::slotted([data-span="2"]) {
-          grid-column: span 2;
-        }
+      /*
+       * A tile that asks for two columns (data-span="2" on the child, contract 1.4 to 1.7) gets them
+       * only when the grid has two columns, which the grid measures itself: a one-column grid
+       * never gets a second one. No dense packing: a hole is better than a screen order that is
+       * not the focus order.
+       */
+      :host([data-columns]) ::slotted([data-span="2"]) {
+        grid-column: span 2;
       }
     `,
   ];
+
+  private stop: (() => void) | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Measured now, before the first paint, so a wide tile does not jump. Width only: the span
+    // changes heights and never the width of the grid, so this cannot loop.
+    this.count();
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(() => this.count());
+      observer.observe(this);
+      this.stop = () => observer.disconnect();
+    } else {
+      const onResize = () => this.count();
+      window.addEventListener("resize", onResize);
+      this.stop = () => window.removeEventListener("resize", onResize);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    this.stop?.();
+    this.stop = undefined;
+    super.disconnectedCallback();
+  }
+
+  protected override firstUpdated(): void {
+    // The grid may have been connected before its parent drew the slot it sits in.
+    this.count();
+  }
+
+  /**
+   * Two or more columns. The span is switched off while counting: a tile that spans two columns
+   * makes the grid add an implicit second track, and that track is in the computed list, so a
+   * grid that had two would never see that it has one again.
+   */
+  private count(): void {
+    delete this.dataset.columns;
+    const tracks = getComputedStyle(this).gridTemplateColumns.split(" ");
+    if (tracks.length >= 2 && tracks.every((track) => Number.parseFloat(track) > 0)) {
+      this.dataset.columns = String(tracks.length);
+    }
+  }
 
   protected override render(): TemplateResult {
     return html`<slot></slot>`;

@@ -41,11 +41,20 @@ export function renderButton(spec: ButtonSpec): TemplateResult {
 }
 
 /**
- * Buttons side by side, wrapping under each other on a narrow card. `compact` is for icon buttons:
- * they share one row and never wrap, because each needs only the 44 px of a target.
+ * Buttons side by side as segments as wide as their words, wrapping under each other when the row
+ * is full. `icons` is for icon buttons: they share one row and never wrap, each needs only the
+ * 44 px of a target. `apart` is for two buttons that must not touch (mute and turn off): one at
+ * each end of the row.
  */
-export function renderButtonRow(specs: readonly ButtonSpec[], compact = false): TemplateResult {
-  return html`<div class=${compact ? "buttons buttons-compact" : "buttons"}>${specs.map(renderButton)}</div>`;
+export function renderButtonRow(
+  specs: readonly ButtonSpec[],
+  variant?: "icons" | "apart",
+): TemplateResult {
+  const name =
+    variant === undefined
+      ? "buttons"
+      : `buttons buttons-${variant === "icons" ? "compact" : "apart"}`;
+  return html`<div class=${name}>${specs.map(renderButton)}</div>`;
 }
 
 export interface ChoiceOption {
@@ -67,7 +76,7 @@ export interface ChoiceSpec {
   readonly disabled?: boolean;
 }
 
-/** A group of buttons of which one is selected (a segmented choice). */
+/** A group of buttons of which one is selected (a segmented choice, wrapping like a row of buttons). */
 export function renderChoice(spec: ChoiceSpec): TemplateResult {
   return html`<div role="group" aria-label=${spec.label}>
     <p class="choice-label" aria-hidden="true">${spec.label}</p>
@@ -90,18 +99,4 @@ export function renderChoice(spec: ChoiceSpec): TemplateResult {
       })}
     </div>
   </div>`;
-}
-
-/**
- * Marks the host `data-wide` while it is at least `min` px wide, so a card can lay out head and
- * controls side by side. Without container queries (browser floor) the card measures itself.
- * Returns the function that stops watching.
- */
-export function watchWide(host: HTMLElement, min: number): () => void {
-  const observer = new ResizeObserver((entries) => {
-    const width = entries[0]?.contentRect.width ?? 0;
-    host.toggleAttribute("data-wide", width >= min);
-  });
-  observer.observe(host);
-  return () => observer.disconnect();
 }

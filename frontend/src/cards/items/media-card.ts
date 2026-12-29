@@ -10,10 +10,11 @@ import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { cardStyles, wideStyles } from "../base/card-styles.ts";
-import { type ButtonSpec, renderButtonRow, watchWide } from "../base/controls.ts";
+import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { localUrl } from "../base/url.ts";
+import { WideController } from "../base/wide.ts";
 import "../base/slider.ts";
 
 /** The picture address of the item, checked, or null. */
@@ -26,9 +27,6 @@ export function volumeOf(item: Item): number | null {
   const level = numberAttr(item, "volume_level", { min: 0, max: 1 });
   return level === null ? null : Math.round(level * 100);
 }
-
-/** From this width on (two grid columns) the card puts head and controls side by side. */
-const WIDE_MIN = 340;
 
 export class MediaCard extends ItemCard {
   static override properties = { ...ItemCard.properties, pictureFailed: { state: true } };
@@ -70,17 +68,7 @@ export class MediaCard extends ItemCard {
     `,
   ];
 
-  private stopWatching: (() => void) | undefined;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.stopWatching = watchWide(this, WIDE_MIN);
-  }
-
-  override disconnectedCallback(): void {
-    this.stopWatching?.();
-    super.disconnectedCallback();
-  }
+  readonly wide = new WideController(this);
 
   constructor() {
     super();
@@ -153,7 +141,7 @@ export class MediaCard extends ItemCard {
       if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
         add({ label: t.turnOn, icon: "power" }, "turn_on");
       }
-      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs, true)}</div>`;
+      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}</div>`;
     }
     if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
@@ -171,9 +159,10 @@ export class MediaCard extends ItemCard {
     const extra: ButtonSpec[] = [];
     if (hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
       extra.push({
-        label: muted ? t.unmute : t.mute,
+        // One name for the button; `pressed` says that it is muted, and so does the icon.
+        label: t.mute,
         icon: muted ? "volume-off" : "volume",
-        iconOnly: true,
+        pressed: muted,
         disabled: !usable,
         onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
       });
@@ -182,15 +171,14 @@ export class MediaCard extends ItemCard {
       extra.push({
         label: t.turnOff,
         icon: "power",
-        iconOnly: true,
         disabled: !usable,
         onPress: (event) => this.act(event, "turn_off"),
       });
     }
     return html`
       <div class="side">
-      ${this.renderNow(item)}
-      ${specs.length === 0 ? nothing : renderButtonRow(specs, true)}
+        ${this.renderNow(item)}
+        ${specs.length === 0 ? nothing : renderButtonRow(specs, "icons")}
       ${
         hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
           ? html`<snugboard-slider
@@ -208,7 +196,7 @@ export class MediaCard extends ItemCard {
             ></snugboard-slider>`
           : nothing
       }
-      ${extra.length === 0 ? nothing : renderButtonRow(extra, true)}
+      ${extra.length === 0 ? nothing : renderButtonRow(extra, "apart")}
       </div>
     `;
   }
