@@ -30,12 +30,12 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 From the [threat model](../security/threat-model.md). Short extra points for the gate:
 
 - The documentation site and the live demo take no address or token from the URL and make no outside request (T49).
-- Before going public: tag protection, a passkey on the owner account, a code owners rule on the safety-critical paths, and approval for workflow runs from forks (T38, T42, T44).
-- Before going public: switch on private vulnerability reporting on GitHub and check that `SECURITY.md` points to it (T42).
-- Before going public: the Apache 2.0 licence text travels with the icons, also in the bundle of the demo.
+- The repository is public since 2026-12-29, before the launch ([0015](../decisions/0015-public-during-development.md)). Tag protection and approval for workflow runs from forks are on. The passkey is Wouter's own statement. Before the first release: decide on a code owners rule for the safety-critical paths (T38, T42, T44).
+- Private vulnerability reporting is on since 2026-12-29. Before the first release: check that `SECURITY.md` points to it (T42).
+- The licence texts of the icons (Apache 2.0) and of Lit (BSD 3-Clause) travel with the demo that CI builds. The same is needed for the panel package as soon as it holds icons.
 
 ## Gate
 
-Question for Wouter: **Go public? Post it?**
+Question for Wouter: **Release it? Post it?**
 
 The gate opens only after an independent report from Fable and Wouter's explicit approval.
