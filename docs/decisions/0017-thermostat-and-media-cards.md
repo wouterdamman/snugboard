@@ -11,7 +11,7 @@ At a card width of about 190 px the thermostat and the media card were tall and 
 ## Options
 
 1. **A, compact single column:** the card stays one column. Minus, value and plus on one row, icon buttons in one row, modes and presets as a native select. Heights at 820 px: 424 px (thermostat row) and 400 px (media row), against 836 px and 556 px before.
-2. **B, wide card:** a card with many controls takes two grid columns where the grid has them: head at the left, controls at the right, modes and presets as segments that wrap. Heights at 820 px: 374 px and 272 px.
+2. **B, wide card:** a card with many controls takes two grid columns where the grid has them: head at the left, controls at the right, modes and presets as segments that wrap. Heights at 820 px: 374 px and 284 px.
 3. **C, main control first:** only the target and play or pause show, a "More" button (`aria-expanded`) opens the rest. Heights at 820 px: 356 px and 344 px closed, 468 px and 400 px open.
 
 ## Votes

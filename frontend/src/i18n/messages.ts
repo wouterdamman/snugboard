@@ -160,7 +160,6 @@ export interface CardMessages {
     readonly next: string;
     readonly volume: string;
     readonly mute: string;
-    readonly unmute: string;
     readonly turnOn: string;
     readonly turnOff: string;
     readonly nothingPlaying: string;

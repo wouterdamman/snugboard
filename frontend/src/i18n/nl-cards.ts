@@ -98,7 +98,6 @@ export const nlCards: CardMessages = {
     next: "Volgende",
     volume: "Volume",
     mute: "Dempen",
-    unmute: "Geluid aan",
     turnOn: "Zet aan",
     turnOff: "Zet uit",
     nothingPlaying: "Speelt niets",

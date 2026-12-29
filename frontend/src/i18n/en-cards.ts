@@ -97,7 +97,6 @@ export const enCards: CardMessages = {
     next: "Next",
     volume: "Volume",
     mute: "Mute",
-    unmute: "Unmute",
     turnOn: "Turn on",
     turnOff: "Turn off",
     nothingPlaying: "Nothing playing",
