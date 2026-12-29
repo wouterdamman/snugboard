@@ -58,6 +58,16 @@
       "name": "loading",
       "upstream": "symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg",
       "sha256": "c5bf365a8f604c8e6360886652cc4135c372f765cf5fd13088a08d40246fd4af"
+    },
+    {
+      "name": "stale",
+      "upstream": "symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg",
+      "sha256": "fd5f29e027e05d30e4fd834e9e73866f36c45c4754d7922c95fb48f45eb6d1b7"
+    },
+    {
+      "name": "silent",
+      "upstream": "symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg",
+      "sha256": "e5af836b317aa5863de14b19ae0ec2191189391fdef7d62166ce7c2d2c33aced"
     }
   ]
 }

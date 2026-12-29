@@ -272,6 +272,8 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `alarm` | `symbols/web/warning/materialsymbolsoutlined/warning_fill1_24px.svg` |
 | `unavailable` | `symbols/web/signal_disconnected/materialsymbolsoutlined/signal_disconnected_24px.svg` |
 | `loading` | `symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg` |
+| `stale` | `symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg` |
+| `silent` | `symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg` |
 
 <!-- /generated:icons -->
 
