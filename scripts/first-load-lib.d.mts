@@ -19,6 +19,7 @@ export interface FirstLoad {
 }
 export const LIMITS: {
   panelBytes: number;
+  restFileBytes: number;
   productBytes: number;
   cardFileBytes: number;
   historyFileBytes: number;

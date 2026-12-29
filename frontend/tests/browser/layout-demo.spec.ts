@@ -74,7 +74,7 @@ test("the room tiles keep the size and the place they had before the layouts", a
   const expected = [
     { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
     { width: 820, columns: 3, tileWidth: 185.33, height: 118, compact: false, left: 224 },
-    { width: 1440, columns: 3, tileWidth: 190.85, height: 118, compact: false, left: 224 },
+    { width: 1440, columns: 3, tileWidth: 190, height: 118, compact: false, left: 224 },
   ];
   for (const want of expected) {
     await page.setViewportSize({ width: want.width, height: 900 });

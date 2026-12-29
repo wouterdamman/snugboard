@@ -359,8 +359,8 @@ export abstract class Shell extends LitElement {
       }
       .unseen {
         position: absolute;
-        width: 1px;
-        height: 1px;
+        width: var(--sb-line-hairline);
+        height: var(--sb-line-hairline);
         overflow: hidden;
         clip: rect(0 0 0 0);
         white-space: nowrap;

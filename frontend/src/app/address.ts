@@ -30,14 +30,15 @@ export function parsePath(path: unknown): Address {
   const parts = path.slice(1).split("/");
   // One slash at the end is the same address.
   if (parts.length > 1 && parts[parts.length - 1] === "") parts.pop();
-  const [first, second] = parts;
+  const kind = parts[0];
+  const id = parts[1];
   if (parts.length === 1) {
-    const page = PAGES.find((name) => name === first);
+    const page = PAGES.find((name) => name === kind);
     return page ? { page } : UNKNOWN;
   }
-  if (parts.length !== 2 || first !== "room" || second === undefined) return UNKNOWN;
+  if (parts.length !== 2 || kind !== "room" || id === undefined) return UNKNOWN;
   try {
-    return roomAddress(decodeURIComponent(second));
+    return roomAddress(decodeURIComponent(id));
   } catch {
     // "%" without two digits after it.
     return UNKNOWN;

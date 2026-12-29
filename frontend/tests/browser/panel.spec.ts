@@ -148,7 +148,7 @@ test("a taken element name is readable in both colour schemes, without a theme",
 
 test("without a taken name there is no alert", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("snugboard-panel h1")).toHaveText("Snugboard");
+  await expect(page.locator("snugboard-panel h1")).toHaveText("Home");
   await expect(page.locator('[role="alert"][data-snugboard="name-taken"]')).toHaveCount(0);
 });
 

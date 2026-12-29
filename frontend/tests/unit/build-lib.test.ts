@@ -13,6 +13,7 @@ import {
   panelOptions,
   REST_PLACEHOLDER,
   shippedNames,
+  tightenStyles,
 } from "../../../scripts/build-lib.mjs";
 
 // A tiny panel with one part on demand, built with the options of the real panel.
@@ -169,5 +170,22 @@ test("a missing chunk and an extra file in the folder are named", () => {
   assert.deepEqual(
     folderProblems(["snugboard-panel.js", "chunk-AAAAAAAA.js", "chunk-BBBBBBBB.js"], listed),
     ["chunk-BBBBBBBB.js is in the folder but not in the build list"],
+  );
+});
+
+test("styles lose their indentation and comments, and nothing that was apart comes together", () => {
+  const source = [
+    "const a = css`",
+    "  .a .b {",
+    "    /* why */",
+    "    margin: 0",
+    "      1px;",
+    "  }`;",
+    "const b = html`<p>",
+    "  x</p>`;",
+  ].join("\n");
+  assert.equal(
+    tightenStyles(source),
+    "const a = css`\n.a .b {\nmargin: 0\n1px;\n}`;\nconst b = html`<p>\n  x</p>`;",
   );
 });

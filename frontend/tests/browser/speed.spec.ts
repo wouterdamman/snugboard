@@ -43,6 +43,7 @@ const usableAfter = (page: Page) =>
  */
 const cardsUsableAfter = (page: Page) =>
   page.evaluate(async () => {
+    const CONTROL = '.btn[aria-disabled="false"], .history[aria-disabled="false"]';
     const found: HTMLElement[] = [];
     const walk = (root: ParentNode) => {
       for (const el of Array.from(root.querySelectorAll("*"))) {
@@ -74,14 +75,18 @@ const cardsUsableAfter = (page: Page) =>
     // One control works: a tap on an enabled button of a card on the screen makes its call.
     const target = onScreen
       .map((card) => ({ face: inner(card), card }))
-      .find(({ face }) => face?.querySelector('.btn[aria-disabled="false"]'));
-    if (!target?.face) throw new Error("no card on the first screen has a ready control");
+      .find(({ face }) => face?.querySelector(CONTROL));
+    // A screen full of detectors has nothing to tap; the test says where that is right.
+    if (!target?.face)
+      return { usable, onScreen: onScreen.length, drawn, reaction: 0, worked: null };
     // The demo page announces every call that a card makes to the home.
     let called = false;
-    document.addEventListener("demo-call", () => {
-      called = true;
-    });
-    target.face.querySelector<HTMLElement>('.btn[aria-disabled="false"]')?.click();
+    // On a screen with only sensors the control is the history button.
+    for (const name of ["demo-call", "snugboard-history"])
+      document.addEventListener(name, () => {
+        called = true;
+      });
+    target.face.querySelector<HTMLElement>(CONTROL)?.click();
     const start = performance.now();
     while (!called && performance.now() - start < 3000) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -168,6 +173,32 @@ test.describe("the speed budget on a slowed-down browser", () => {
       for (const run of runs) expect(run.worked).toBe(true);
       expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
     });
+  }
+
+  // Every page as the first page of a visit: nothing of it is there yet.
+  for (const house of ["default", "huge"]) {
+    for (const name of ["room", "lamps", "climate", "security"]) {
+      test(`the ${name} page of the ${house} house is usable in time`, async ({ page }) => {
+        test.setTimeout(60_000);
+        await slowDown(page);
+        const room = house === "huge" ? "room-7" : "living-room";
+        const query = name === "room" ? `room=${room}` : `page=${name}`;
+        const runs: Awaited<ReturnType<typeof cardsUsableAfter>>[] = [];
+        for (let i = 0; i < LOADS; i += 1) {
+          await page.goto("about:blank");
+          await openDemo(page, `?house=${house}&${query}`);
+          runs.push(await cardsUsableAfter(page));
+        }
+        console.log(
+          `speed, ${name} page, ${house} house: usable after ${runs.map((r) => Math.round(r.usable)).join(", ")} ms; ` +
+            `${runs[0]?.onScreen} cards on the screen`,
+        );
+        // The first screen of the huge security page is all smoke and leak detectors: no controls.
+        const worked = name === "security" && house === "huge" ? null : true;
+        for (const run of runs) expect(run.worked).toBe(worked);
+        expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
+      });
+    }
   }
 
   test("a tap shows a reaction in time, also when the home itself is slow", async ({ page }) => {

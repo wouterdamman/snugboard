@@ -337,6 +337,9 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `siren` | `symbols/web/notifications_active/materialsymbolsoutlined/notifications_active_24px.svg` |
 | `other` | `symbols/web/devices_other/materialsymbolsoutlined/devices_other_24px.svg` |
 | `close` | `symbols/web/close/materialsymbolsoutlined/close_24px.svg` |
+| `menu` | `symbols/web/menu/materialsymbolsoutlined/menu_24px.svg` |
+| `back` | `symbols/web/arrow_back/materialsymbolsoutlined/arrow_back_24px.svg` |
+| `forward` | `symbols/web/chevron_right/materialsymbolsoutlined/chevron_right_24px.svg` |
 
 <!-- /generated:icons -->
 

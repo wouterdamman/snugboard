@@ -329,6 +329,8 @@ test("every lamp of the default house switches only lights, never a lock, a cove
   const count = await lamps.count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i += 1) {
+    // To the middle of the screen: the navigation of a phone floats over the bottom.
+    await lamps.nth(i).evaluate((lamp) => lamp.scrollIntoView({ block: "center" }));
     await lamps.nth(i).click({ force: true });
     await page.waitForTimeout(100);
   }

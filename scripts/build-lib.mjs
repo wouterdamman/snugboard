@@ -6,6 +6,8 @@
 // The list comes from the esbuild metafile of the panel build (dist/panel-meta.json, never inside
 // the component folder), not from a pattern over the folder.
 
+import { readFile } from "node:fs/promises";
+
 export const PANEL_FILE = "snugboard-panel.js";
 /** Where the build writes the metafile of the panel. Relative to the root of the repository. */
 export const PANEL_META = "dist/panel-meta.json";
@@ -101,6 +103,29 @@ export function folderProblems(onDisk, listed) {
 }
 
 /**
+ * Takes the indentation and the comments out of the styles (css`...`) of a source file. esbuild
+ * minifies the code but leaves a template as it is. A line break stays a line break, so nothing
+ * that was apart comes together. Only `css` templates: in `html` a space can be visible.
+ * @param {string} source
+ */
+export function tightenStyles(source) {
+  return source.replace(/\bcss`[^`]*`/g, (style) =>
+    style.replace(/\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\//g, "").replace(/\s*\n\s*/g, "\n"),
+  );
+}
+
+/** `tightenStyles` for every file of our own, for both builds. */
+export const tightStyles = {
+  name: "tight-styles",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]frontend[\\/](?:src|demo)[\\/].*\.ts$/ }, async ({ path }) => ({
+      contents: tightenStyles(await readFile(path, "utf8")),
+      loader: "ts",
+    }));
+  },
+};
+
+/**
  * The esbuild options of the panel, shared by the build and by the tests of the build.
  * Code that only a part of the page needs becomes a chunk next to the panel; the name of a chunk
  * has a hash of its content, so the same commit gives the same files.
@@ -124,6 +149,7 @@ export function panelOptions({ entry, outdir }, targets) {
     metafile: true,
     // A word that the build replaces by the files that the rest of the page needs.
     define: { __SB_REST_FILES__: JSON.stringify(REST_PLACEHOLDER) },
+    plugins: [tightStyles],
     logLevel: "info",
   };
 }

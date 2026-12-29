@@ -5,6 +5,7 @@ import { renderNotice } from "../cards/base/notice.ts";
 import { modelOf } from "../data/cache.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
+import { ofKinds } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { type PageWords, pageWords } from "../i18n/pages.ts";
@@ -12,9 +13,6 @@ import { PageBase } from "./page-base.ts";
 
 const LAMPS: readonly ItemKind[] = ["light_group", "light"];
 const CLIMATE: readonly ItemKind[] = ["temperature", "humidity", "fan"];
-
-const pick = (items: readonly Item[], kinds: readonly ItemKind[]) =>
-  kinds.flatMap((kind) => items.filter((item) => item.kind === kind));
 
 export class KindPage extends PageBase {
   static override properties = { page: {} };
@@ -30,9 +28,10 @@ export class KindPage extends PageBase {
   private count(items: readonly Item[], t: PageWords): string {
     const on = items.filter((item) => meaning(item) === "on").length;
     const silent = items.filter((item) => meaning(item) === "unreported").length;
-    if (silent === items.length) return t.silent(silent);
-    const words = t.on(on, items.length);
-    return silent === 0 ? words : `${words}, ${t.silent(silent)}`;
+    if (silent === 0) return t.on(on, items.length);
+    // floor-ok: silent is our own word, not a browser API
+    const quiet = t.silent(silent);
+    return silent === items.length ? quiet : `${t.on(on, items.length)}, ${quiet}`;
   }
 
   private rooms(model: HomeModel, kinds: readonly ItemKind[], t: PageWords): TemplateResult[] {
@@ -48,7 +47,7 @@ export class KindPage extends PageBase {
     for (const floor of model.floors) {
       const rooms = floor.roomIds
         .map((id) => model.rooms.get(id))
-        .map((room) => ({ name: room?.name || t.room, items: pick(room?.items ?? [], kinds) }))
+        .map((room) => ({ name: room?.name || t.room, items: ofKinds(room?.items ?? [], kinds) }))
         .filter((room) => room.items.length > 0);
       if (rooms.length === 0) continue;
       out.push(html`<section>
@@ -56,7 +55,7 @@ export class KindPage extends PageBase {
         ${rooms.map((room) => block(room.name, room.items))}
       </section>`);
     }
-    const loose = pick(model.unassigned, kinds);
+    const loose = ofKinds(model.unassigned, kinds);
     if (loose.length > 0)
       out.push(html`<section><h2>${t.noRoom}</h2>${this.cells(loose)}</section>`);
     return out;
@@ -72,11 +71,11 @@ export class KindPage extends PageBase {
       const rooms = this.rooms(model, LAMPS, t);
       return rooms.length === 0 ? html`<p>${t.noLamps}</p>` : html`${rooms}`;
     }
-    const shown = model.floors
-      .flatMap((floor) => floor.roomIds)
-      .flatMap((id) => model.rooms.get(id)?.items ?? [])
-      .concat(model.unassigned);
-    const thermostats = pick(shown, ["climate"]);
+    const shown: Item[] = [];
+    for (const floor of model.floors)
+      for (const id of floor.roomIds) shown.push(...(model.rooms.get(id)?.items ?? []));
+    shown.push(...model.unassigned);
+    const thermostats = ofKinds(shown, ["climate"]);
     const rooms = this.rooms(model, CLIMATE, t);
     if (thermostats.length + rooms.length === 0) return html`<p>${t.noClimate}</p>`;
     return html`${

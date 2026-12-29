@@ -14,16 +14,24 @@ const PAGES = [
 ] as const;
 
 const title = (page: Page) => page.locator(".page-title");
-const nav = (page: Page, name: string | RegExp) =>
-  page.getByRole("navigation").getByRole("button", { name });
+// The buttons are slotted into the landmark of the frame, so they are found by their page.
+const nav = (page: Page, name: string) => page.locator(`.nav-item[data-page="${name}"]`);
 
 async function axe(page: Page): Promise<void> {
+  // As high as the page, so the navigation of a phone rests under it. While it floats, axe sees a
+  // half covered control as a small one, but a scroll uncovers it.
+  await expect(page.locator("snugboard-lazy-cell[aria-busy]")).toHaveCount(0);
+  const size = page.viewportSize();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  if (size)
+    await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
   const text = results.violations
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.map(String).join(" ")).join(", ")}`)
     .join("\n");
+  if (size) await page.setViewportSize(size);
   expect(results.violations, text).toEqual([]);
 }
 
@@ -31,15 +39,15 @@ test("the navigation opens every page, says which one is open and moves the focu
   page,
 }) => {
   const seen = await openDemo(page, "?house=default");
-  await expect(nav(page, "Home")).toHaveAttribute("aria-current", "page");
+  await expect(nav(page, "home")).toHaveAttribute("aria-current", "page");
   for (const { page: name, title: words, element } of PAGES) {
-    await nav(page, new RegExp(`^${words}`)).click();
+    await nav(page, name).click();
     await expect(title(page)).toHaveText(words);
     await expect(title(page)).toBeFocused();
     await expect(page.locator(`${element} snugboard-card`).first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`page=${name}`));
     await expect(page.locator("[aria-current]")).toHaveCount(1);
-    await expect(nav(page, new RegExp(`^${words}`))).toHaveAttribute("aria-current", "page");
+    await expect(nav(page, name)).toHaveAttribute("aria-current", "page");
   }
   await page.goBack();
   await expect(title(page)).toHaveText("Climate");
@@ -182,7 +190,7 @@ test.describe("a file of our own that does not arrive", () => {
     await openDemo(page, "?house=default");
     await expect(page.locator("snugboard-room-tile .main").first()).toBeVisible();
     await expect(page.locator(".strip")).toBeVisible();
-    await nav(page, "Lamps").click();
+    await nav(page, "lamps").click();
     await expect(title(page)).toHaveText("Lamps");
     await expect(failure(page)).toContainText("Part of the page could not be loaded.");
     await expect(page.getByRole("button", { name: "Reload the page" })).toBeVisible();
@@ -231,6 +239,7 @@ test.describe("a file of our own that does not arrive", () => {
 test.describe("the real panel in the address of Home Assistant", () => {
   /** The part of Home Assistant that owns the address, as far as the panel sees it. */
   const STAND_IN = `
+    window.calls = [];
     const PREFIX = "/snugboard";
     const state = (id, value, attributes) => ({
       entity_id: id, state: value, attributes: { friendly_name: id.split(".")[1], ...attributes },
@@ -240,12 +249,12 @@ test.describe("the real panel in the address of Home Assistant", () => {
       connected: true, language: "en",
       states: {
         "light.lamp": state("light.lamp", "on"),
-        "lock.front": state("lock.front", "unlocked"),
+        "lock.front": state("lock.front", "locked", { code_format: "^[a-z0-9-]{6,32}$" }),
       },
       entities: { "light.lamp": { entity_id: "light.lamp", area_id: "room" },
         "lock.front": { entity_id: "lock.front", area_id: "room" } },
       devices: {}, areas: { room: { area_id: "room", name: "Room" } }, floors: {},
-      callService: () => Promise.resolve({}), callWS: () => Promise.resolve(),
+      callService: (...call) => { window.calls.push(call); return Promise.resolve({}); }, callWS: () => Promise.resolve(),
     };
     const route = () => ({ prefix: PREFIX, path: location.pathname.slice(PREFIX.length) });
     const give = (panel) => { panel.hass = hass; panel.route = route(); panel.narrow = false; panel.panel = {}; };
@@ -279,12 +288,11 @@ test.describe("the real panel in the address of Home Assistant", () => {
   }) => {
     const failed = await openPanel(page, "/snugboard?kiosk");
     await expect(title(page)).toHaveText("Home");
-    await expect(page.locator(".strip")).toContainText("Needs a look: front");
     await page.locator("snugboard-room-tile .main").click({ position: { x: 12, y: 12 } });
     await expect(page).toHaveURL(/\/snugboard\/room\/room\?kiosk$/);
     await expect(title(page)).toHaveText("Room");
     await expect(page.locator("snugboard-room-page snugboard-lamp-card")).toBeVisible();
-    await nav(page, /^Security/).click();
+    await nav(page, "security").click();
     await expect(page).toHaveURL(/\/snugboard\/security\?kiosk$/);
     await expect(page.locator("snugboard-security-page snugboard-lock-card")).toBeVisible();
     await page.goBack();
@@ -294,6 +302,18 @@ test.describe("the real panel in the address of Home Assistant", () => {
     await page.evaluate(() => (window as never as { replacePanel(): void }).replacePanel());
     await expect(title(page)).toHaveText("Security");
     await expect(page.locator("snugboard-security-page snugboard-lock-card")).toBeVisible();
+    // The lock through its card, as the live test does it in a real Home Assistant.
+    await page
+      .locator('snugboard-lock-card[item-id="lock.front"]')
+      .getByRole("button", { name: "Unlock", exact: true })
+      .click();
+    const dialog = page.locator("snugboard-deliberate-dialog dialog");
+    await dialog.locator("snugboard-code-field input").fill("invented-code-1");
+    await dialog.locator(".confirm").click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => (window as never as { calls: unknown[][] }).calls)).toEqual([
+      expect.arrayContaining(["lock", "unlock"]),
+    ]);
     expect(failed).toEqual([]);
     // A link from outside.
     await openPanel(page, "/snugboard/lamps");

@@ -15,6 +15,7 @@ import {
   REST_PLACEHOLDER,
   shippedNames,
   staticImports,
+  tightStyles,
 } from "./build-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -84,6 +85,7 @@ const demo = await build({
   sourcemap: false,
   legalComments: "none",
   metafile: true,
+  plugins: [tightStyles],
   logLevel: "info",
   // A word that is replaced below by the files of the cards. A file name has a hash of its content
   // in it, so this cannot be a plain constant: the hash would change by it.

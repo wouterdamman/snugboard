@@ -278,7 +278,7 @@ test("one unknown item is silent", () => {
 test("one open item says how many are open, not calm", () => {
   const summary = summaryOf([...CALM, entity("lock.o", "unlocked"), entity("lock.p", "unlocked")]);
   assert.equal(summary.state, "attention");
-  assert.equal(securityLine(summary, enSecurityLine), "2 things are open or unlocked.");
+  assert.equal(securityLine(summary, enSecurityLine), "2 things are open, unlocked or busy.");
 });
 
 test("an alarm beats attention and the line says both", () => {
@@ -290,7 +290,7 @@ test("an alarm beats attention and the line says both", () => {
   assert.equal(summary.state, "alarm");
   assert.equal(
     securityLine(summary, enSecurityLine),
-    "Alarm: 1 thing needs you now. 1 thing is open or unlocked. 1 thing is not reporting.",
+    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or busy. 1 thing is not reporting.",
   );
 });
 

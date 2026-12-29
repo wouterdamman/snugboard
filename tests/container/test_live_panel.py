@@ -309,6 +309,29 @@ def test_a_confirmed_lock_call_with_the_right_code_arrives_and_a_wrong_code_chan
 # Point 5 ------------------------------------------------------------------------------------------
 
 
+def test_the_pages_work_in_home_assistant_and_a_lock_opens_through_its_card(
+    ha: Any, panel: lp.PanelDriver
+) -> None:
+    """Contract 1.9: the addresses in the real frontend, and the lock through the card itself."""
+    panel.wait_freshness("live", timeout=30)
+    for page, title in (("lamps", "Lamps"), ("climate", "Climate"), ("security", "Security")):
+        shown = panel.show_page(page)
+        assert shown["path"] == f"/snugboard/{page}"
+        assert shown["title"] == title
+        assert shown["failures"] == 0
+    assert shown["cards"] > 0, "the security page shows no lock"
+    back = panel.go_back("/snugboard/climate")
+    assert back["title"] == "Climate"
+    assert panel.show_page("security")["path"] == "/snugboard/security"
+
+    assert state_in_ha(ha, CODE_LOCK) == "locked"
+    panel.tap_lock(CODE_LOCK, "Unlock", RIGHT_CODE)
+    wait_ha_state(ha, CODE_LOCK, "unlocked")
+    panel.wait_state(CODE_LOCK, "unlocked")
+    panel.tap_lock(CODE_LOCK, "Lock", RIGHT_CODE)
+    wait_ha_state(ha, CODE_LOCK, "locked")
+
+
 def test_a_group_has_the_members_the_source_expects(panel: lp.PanelDriver) -> None:
     panel.wait_freshness("live", timeout=30)
     home = panel.snapshot([GROUP, *GROUP_MEMBERS])

@@ -237,6 +237,19 @@ class PanelDriver:
         result: dict[str, Any] = self.request("history", timeout=30, **args)
         return result
 
+    def show_page(self, page: str) -> dict[str, Any]:
+        """Open a page with its button in the navigation: `path`, `title`, `cards`, `failures`."""
+        result: dict[str, Any] = self.request("showPage", timeout=40, page=page)
+        return result
+
+    def go_back(self, path: str) -> dict[str, Any]:
+        result: dict[str, Any] = self.request("goBack", timeout=30, path=path)
+        return result
+
+    def tap_lock(self, entity_id: str, button: str, code: str) -> None:
+        """Tap `button` on the card of a lock, type the code and confirm."""
+        self.request("tapLock", timeout=60, entityId=entity_id, button=button, code=code)
+
     def report(self) -> dict[str, Any]:
         result: dict[str, Any] = self.request("report")
         return result

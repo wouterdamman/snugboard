@@ -5,7 +5,14 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { folderProblems, PANEL_FILE, PANEL_META, shippedNames } from "./build-lib.mjs";
+import {
+  filesForPart,
+  folderProblems,
+  PANEL_FILE,
+  PANEL_META,
+  REST_ENTRY,
+  shippedNames,
+} from "./build-lib.mjs";
 import { bundleProblems } from "./bundle-check-lib.mjs";
 import { firstLoad, LIMITS, onDemandBytes, sizeProblems } from "./first-load-lib.mjs";
 
@@ -35,6 +42,11 @@ const meta = JSON.parse(readFileSync(join(root, "dist/demo-meta.json"), "utf8"))
 const load = firstLoad(meta, "demo.js");
 const fetched = onDemandBytes(meta, "demo.js");
 problems.push(...sizeProblems(panelBytes, load, fetched));
+const restBytes = filesForPart(panelMeta, PANEL_FILE, REST_ENTRY)
+  .map((name) => readFileSync(join(dir, name)).length)
+  .reduce((sum, size) => sum + size, 0);
+if (restBytes === 0 || restBytes > LIMITS.restFileBytes)
+  problems.push(`the other pages are ${restBytes} bytes, the limit is ${LIMITS.restFileBytes}`);
 for (const p of problems) console.error(`check-bundle: ${p}`);
 if (problems.length > 0) process.exit(1);
 console.log(`check-bundle: ok (${files.length} files: ${files.join(", ")})`);
@@ -44,6 +56,7 @@ console.log(
     `libraries ${load.libraries}, demo houses and services ${load.demo}`,
 );
 console.log(
-  `check-bundle: fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
+  `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes; ` +
+    `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,
 );

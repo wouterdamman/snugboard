@@ -53,6 +53,7 @@ function strip(input: HomePageInput, model: HomeModel): TemplateResult {
   const t = securityLineWords(input.language);
   const rest: string[] = [];
   if (s.open.length > 0) rest.push(named(t.openNames, s.open));
+  // floor-ok: silent is our own list, not a browser API
   if (s.silent.length > 0) rest.push(t.silent(s.silent.length));
   const speaks = s.alarm.length + rest.length > 0;
   // One live region that is always there, so a screen reader hears it when it starts to speak.

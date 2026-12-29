@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { bundleProblems, LONG_RANDOM_MIN } from "../../../scripts/bundle-check-lib.mjs";
 import { buildEntries, verifyPackage, writeZip } from "../../../scripts/package-lib.mjs";
@@ -61,4 +62,13 @@ test("package --verify reports a bad bundle and accepts a clean one", () => {
     verifyPackage(pkg('fetch("https://cdn.invalid.example/x.js")')).join("\n"),
     /frontend\/snugboard-panel\.js: a URL that is not on the allow list/,
   );
+});
+
+test("the outline of one of our icons is no secret, a string next to it still is", () => {
+  const paths = readFileSync(new URL("../../src/icons/paths.ts", import.meta.url), "utf8");
+  const outline = /"([Mm][^"]{60,})"/.exec(paths)?.[1] ?? "";
+  const random = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5bC7d";
+  assert.deepEqual(joined("x.js", `a="${outline}"`), []);
+  assert.match(run(`a="${outline}",b="${random}"`), /long random-looking string of 40/);
+  assert.match(run(`a="${random}${outline}"`), /long random-looking string/);
 });

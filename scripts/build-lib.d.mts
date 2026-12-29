@@ -20,6 +20,8 @@ export function staticImports(outputs: BuildMeta["outputs"], start: string): Set
 export function filesForPart(meta: BuildMeta, entryName: string, entryPoint: string): string[];
 export function fillPlaceholder(text: string, placeholder: string, names: string[]): string;
 export function folderProblems(onDisk: string[], listed: string[]): string[];
+export function tightenStyles(source: string): string;
+export const tightStyles: import("esbuild").Plugin;
 export function panelOptions(
   where: { entry: string; outdir: string },
   targets: string[],

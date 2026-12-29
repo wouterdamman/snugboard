@@ -1,5 +1,5 @@
 // A stand-in for the Snugboard panel, served from the path of the real bundle. It has what the
-// driver uses: a shadow root with <main data-freshness>, and a `source` with subscribe, call and
+// driver uses: a shadow root with an element that has `data-freshness`, and a `source` with subscribe, call and
 // history. A test changes it through the fake server (/fake/state).
 class FakePanel extends HTMLElement {
   constructor() {

@@ -1,7 +1,7 @@
 // The order of the things of a room (contract 1.9, section 5): what needs attention first, then what
 // people use, then what only tells something. Pure; judges by kind and state, never by a name.
 import type { ItemKind } from "./kinds.ts";
-import { securityItems, securityLevel } from "./security.ts";
+import { type SecurityLevel, securityItems, securityLevel } from "./security.ts";
 import type { HomeModel, Item } from "./types.ts";
 
 export const GROUPS = [
@@ -61,6 +61,13 @@ function groupOf(item: Item): GroupName {
 /** Within a group by kind, and in the order of the model within a kind. */
 const KIND_ORDER = Object.keys(GROUP_OF);
 
+/** The items of these kinds: in the order of the kinds, and as they were within a kind. */
+export function ofKinds(items: readonly Item[], kinds: readonly string[]): Item[] {
+  const out: Item[] = [];
+  for (const kind of kinds) for (const item of items) if (item.kind === kind) out.push(item);
+  return out;
+}
+
 /**
  * The things of a room, or with null the things without a room, in groups. A hidden or diagnostic
  * safety item is there only when it needs attention.
@@ -70,19 +77,15 @@ export function groupsOf(model: HomeModel, areaId: string | null): readonly Grou
   if (areaId !== null && room === undefined) return [];
   const visible = room?.items ?? model.unassigned;
   const watched = new Set(securityItems(model).filter((item) => item.roomId === areaId));
-  if (areaId === null) for (const item of visible) if (item.roomId !== null) watched.delete(item);
-  const hot = new Set<Item>();
-  for (const item of new Set([...visible, ...watched])) {
-    if (!watched.has(item)) continue;
-    // Old data is said on top of the page. It does not make every calm thing "need attention".
-    const level = securityLevel(item, true);
-    if (level === "alarm" || level === "open" || level === "silent") hot.add(item);
-  }
+  // Old data is said on top of the page. It does not make every calm thing "need attention".
+  const at = (level: SecurityLevel) =>
+    Array.from(new Set([...visible, ...watched])).filter(
+      (item) => watched.has(item) && securityLevel(item, true) === level,
+    );
+  const hot = new Set([...at("alarm"), ...at("open"), ...at("silent")]);
   const lists = new Map<GroupName, Item[]>([["attention", Array.from(hot)]]);
-  const byKind = [...visible].sort(
-    (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind),
-  );
-  for (const item of byKind) {
+  // Not a sort: Chrome 67 mixes up equal things when it sorts, and here most are equal.
+  for (const item of ofKinds(visible, KIND_ORDER)) {
     if (hot.has(item)) continue;
     const name = groupOf(item);
     const list = lists.get(name);
@@ -104,7 +107,8 @@ export class SteadyGroups {
 
   of(model: HomeModel, areaId: string | null): readonly Group[] {
     const fresh = groupsOf(model, areaId);
-    const all = new Map(fresh.flatMap((group) => group.items).map((item) => [item.id, item]));
+    const all = new Map<string, Item>();
+    for (const { items } of fresh) for (const item of items) all.set(item.id, item);
     const alarms = (fresh.find((group) => group.name === "attention")?.items ?? [])
       .filter((item) => securityLevel(item, true) === "alarm")
       .map((item) => item.id);
