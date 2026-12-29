@@ -478,7 +478,7 @@ export class DeliberateDialog extends LitElement {
     const source = this.source;
     // The code leaves the input here and goes into the call, and the input is empty after it. It is
     // in no field of the session, and not in the request that was shown.
-    const code = session.code === undefined ? "" : (this.codeField()?.take() ?? "");
+    const code = session.code === undefined ? "" : (this.codeField()?.drain() ?? "");
     this.codeField()?.clear();
     if (code.length > CODE_MAX_LENGTH) {
       // A script made the value longer than the field allows: never cut a code, never send it.

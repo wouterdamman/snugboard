@@ -2,7 +2,7 @@
 // alarm panel can ask for a code. The code lives in this input and in the one call that carries
 // it, and nowhere else: not in a property, a reactive state, an attribute, an event, a message, a
 // log, an error or storage. The element has no property that holds it and listens to no `input`
-// event; the dialog takes it from the input at the moment of the confirmation (`take`), and the
+// event; the dialog takes it from the input at the moment of the confirmation (`drain`), and the
 // input is empty after that. The dialog also clears it whenever it closes.
 //
 // The field is masked, `autocomplete="off"`, has a numeric keyboard for the kind `number`, a
@@ -72,7 +72,7 @@ export class CodeField extends LitElement {
   }
 
   /** Gives what was typed, and leaves the field empty. The only way the code leaves the input. */
-  take(): string {
+  drain(): string {
     const input = this.inputElement();
     if (input === null) return "";
     const typed = input.value;

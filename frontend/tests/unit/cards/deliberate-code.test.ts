@@ -162,7 +162,7 @@ test("the files of the code hold it nowhere: no state, no event, no log, no stor
   }
   // the dialog reads the code once, in `confirm`, and the session has no field for it
   const dialog = code("frontend/src/cards/base/deliberate-dialog.ts");
-  assert.equal((dialog.match(/\.take\(\)/g) ?? []).length, 1);
+  assert.equal((dialog.match(/\.drain\(\)/g) ?? []).length, 1);
   assert.match(dialog, /interface Session \{[^}]*code: CodeKind \| undefined;/);
 });
 
