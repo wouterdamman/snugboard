@@ -366,15 +366,26 @@ async function open(args) {
 async function waitFreshness(args) {
   const value = need(args.value, "value");
   const timeoutMs = args.timeoutMs ?? 30000;
-  await ensurePanel(Math.min(timeoutMs, 10000));
-  try {
-    await state.page.waitForFunction(
-      (wanted) => window.__snugboardLiveTest.current === wanted,
-      value,
-      { timeout: timeoutMs, polling: 100 },
-    );
-  } catch (error) {
-    if (error?.name !== "TimeoutError") throw error;
+  // In short steps, and the panel is looked up again before each: Home Assistant may take the
+  // element away and make a new one while this waits (see the restart test).
+  const deadline = Date.now() + timeoutMs;
+  let reached = false;
+  while (!reached) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    await ensurePanel(Math.min(left, 10000));
+    try {
+      await state.page.waitForFunction(
+        (wanted) => window.__snugboardLiveTest.current === wanted,
+        value,
+        { timeout: Math.max(1, Math.min(deadline - Date.now(), 1000)), polling: 100 },
+      );
+      reached = true;
+    } catch (error) {
+      if (error?.name !== "TimeoutError") throw error;
+    }
+  }
+  if (!reached) {
     const seen = await state.page
       .evaluate(() => ({
         current: window.__snugboardLiveTest.current,

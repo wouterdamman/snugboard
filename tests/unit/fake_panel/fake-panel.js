@@ -60,7 +60,7 @@ class FakePanel extends HTMLElement {
 }
 customElements.define("snugboard-panel", FakePanel);
 
-const panel = document.querySelector("snugboard-panel");
+let panel = document.querySelector("snugboard-panel");
 let handled = 0;
 (async function poll() {
   const state = await (await fetch("/fake/state")).json();
@@ -78,6 +78,14 @@ let handled = 0;
     }
     if (action.kind === "bundlePageError") setTimeout(() => { throw new Error("fake boom"); });
     if (action.kind === "reload") location.reload();
+    if (action.kind === "replace") {
+      // What Home Assistant does when the panel is not registered yet after a restart: the element
+      // goes, and a new one comes a little later, without a reload.
+      panel.remove();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      panel = document.createElement("snugboard-panel");
+      document.body.append(panel);
+    }
   }
   setTimeout(poll, 50);
 })();

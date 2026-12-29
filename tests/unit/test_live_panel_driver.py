@@ -239,6 +239,32 @@ def test_a_reload_is_noticed(fake: tuple[FakeState, str], driver: Any) -> None:
     assert report["loads"] == 2
 
 
+def test_a_wait_follows_a_panel_that_is_replaced_without_a_reload(
+    fake: tuple[FakeState, str], driver: Any
+) -> None:
+    state, base_url = fake
+    state.freshness = "stale"
+    open_page(driver, base_url)
+    driver.wait_freshness("stale", timeout=10)
+
+    def replace_then_live() -> None:
+        state.act("replace")
+        time.sleep(1.5)
+        state.freshness = "live"
+
+    later = threading.Timer(0.5, replace_then_live)
+    later.start()
+    try:
+        driver.wait_freshness("live", timeout=10)  # this wait began on the old element
+    finally:
+        later.join()
+    assert driver.snapshot([])["freshness"] == "live"
+    report = driver.report()
+    assert report["replaced"] == 1
+    assert report["markerFound"] is True
+    assert report["loads"] == 1
+
+
 def test_a_token_never_comes_back_out(fake: tuple[FakeState, str], driver: Any) -> None:
     state, base_url = fake
     state.freshness = "live"
