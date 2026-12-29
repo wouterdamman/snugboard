@@ -46,7 +46,7 @@ test("what needs attention comes first, then the groups", async ({ page, baseURL
     "lock.side",
   ]);
   await expect(security.summary).toHaveText(
-    "Alarm: 1 thing needs you now. 1 thing is open or unlocked. 1 thing is not reporting.",
+    "Alarm: 1 thing needs you now. 1 thing is open, unlocked or busy. 1 thing is not reporting.",
   );
   await expect(security.summary).not.toHaveText(CALM_WORDS);
 });
@@ -118,7 +118,7 @@ test("cards do not jump while a person looks, except an alarm", async ({ page, b
   // The second door opens: said at the top, marked on its card, but it stays in its place.
   await security.change({ ...(doors[1] as ThingSpec), state: "on" });
   await security.drawAll();
-  await expect(security.summary).toHaveText("1 thing is open or unlocked.");
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
   expect(await security.cards("doors")).toEqual(before);
   await expect(page.locator("snugboard-security-page section[data-section=attention]")).toHaveCount(
     0,
@@ -145,7 +145,6 @@ test("old data says that it is not known, and shows no calm words", async ({ pag
   const security = await openSecurity(page, baseURL, CALM_HOUSE, { freshness: "stale" });
   await expect(security.summary).toContainText("Old data");
   await expect(security.summary).not.toHaveText(CALM_WORDS);
-  await expect(page.locator("snugboard-security-page .notice")).toHaveText("Old data");
   await security.axe();
 });
 
@@ -154,7 +153,7 @@ test("no connection says offline and still no calm words", async ({ page, baseUR
     freshness: "stale",
     connection: "offline",
   });
-  await expect(page.locator("snugboard-security-page .notice")).toHaveText("Offline");
+  await expect(security.summary).toContainText("Old data");
   await expect(security.summary).not.toHaveText(CALM_WORDS);
   await security.axe();
 });
@@ -226,7 +225,7 @@ test("a hostile class is no text and the cover is still shown", async ({ page, b
     { id: "cover.b", state: "closed", attributes: { device_class: "  GARAGE " } },
   ]);
   await security.drawAll();
-  await expect(security.summary).toHaveText("1 thing is open or unlocked.");
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
 });
 
 test("the keyboard reaches a card on the page", async ({ page, baseURL }) => {

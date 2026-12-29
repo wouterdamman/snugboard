@@ -96,7 +96,7 @@ test("rooms are grouped by floor and the page root alone owns the theme", async 
   expect(result).toEqual({ attribute: "grey", card: "#3a3a3d", tileOwnsTheme: false });
 });
 
-test("Tab visits the six choices, then every tile followed by its lamp, with a focus ring", async ({
+test("Tab visits the choices, the navigation, the line on top and every tile followed by its lamp", async ({
   page,
 }) => {
   await openDemo(page, "?house=default");
@@ -128,6 +128,18 @@ test("Tab visits the six choices, then every tile followed by its lamp, with a f
     order.push(now.id);
   }
   expect(order).toEqual(["house", "network", "theme", "lang", "view", "screen"]);
+  // The navigation is at the bottom of a phone, so after the page there, and before it elsewhere.
+  const phone = await page.evaluate(
+    () =>
+      document
+        .querySelector("snugboard-demo-root")
+        ?.shadowRoot?.querySelector("snugboard-frame")
+        ?.getAttribute("screen") === "phone",
+  );
+  for (let i = 0; i < (phone ? 1 : 5); i += 1) {
+    await page.keyboard.press("Tab");
+    expect((await active()).ring).toBe("solid");
+  }
   // The controls of the tiles in the order of the page: the tile, then its lamp when it has one.
   const expected = await page.evaluate(() => {
     const out: string[] = [];

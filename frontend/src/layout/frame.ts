@@ -85,6 +85,8 @@ export class SnugboardFrame extends LitElement {
         /* Floats at the bottom while the page scrolls, and rests at the end of the page. */
         position: sticky;
         bottom: 0;
+        /* A layer of its own: what lies under it is never the target of a tap. */
+        z-index: 1;
       }
       /* Tablet and desktop: the navigation at the side, in front of the page in the order. The
          line wraps when the page would get narrower than a tile, so a wide choice on a narrow
