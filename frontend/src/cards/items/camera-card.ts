@@ -11,7 +11,7 @@ import type { Item } from "../../data/types.ts";
 import { languageOf, messagesFor } from "../../i18n/index.ts";
 import { icon } from "../../icons/icons.ts";
 import { cardStyles } from "../base/card-styles.ts";
-import { renderButton } from "../base/controls.ts";
+import { renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { localUrl } from "../base/url.ts";
 
@@ -168,12 +168,14 @@ export class CameraCard extends ItemCard {
       <p class="still">
         ${t.stillPicture}${this.loadedAt === null ? nothing : html`<span> \u00b7 ${t.loadedAt(formatClock(this.language, this.loadedAt))}</span>`}
       </p>
-      ${renderButton({
-        label: t.newPicture,
-        icon: "camera",
-        disabled: !usable,
-        onPress: () => this.refresh(),
-      })}
+      ${renderButtonRow([
+        {
+          label: t.newPicture,
+          icon: "camera",
+          disabled: !usable,
+          onPress: () => this.refresh(),
+        },
+      ])}
     `;
   }
 
