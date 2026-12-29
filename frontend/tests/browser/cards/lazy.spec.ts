@@ -14,13 +14,15 @@ test("the tiles view fetches no card code, the Cards view does", async ({ page }
   await page.goto("/demo.html?view=cards");
   await expect(page.locator("snugboard-card").first()).toBeVisible();
   const later = chunks(urls).filter((url) => !first.includes(url));
-  expect(later.length).toBeGreaterThan(0);
-  const size = await page.evaluate(
-    async (list) =>
-      (await Promise.all(list.map((url) => fetch(url).then((r) => r.text())))).join("").length,
-    later,
-  );
-  expect(size).toBeGreaterThan(50_000);
+  const textOf = (list: string[]) =>
+    page.evaluate(
+      async (all) =>
+        (await Promise.all(all.map((url) => fetch(url).then((r) => r.text())))).join("\n"),
+      list,
+    );
+  // A name that only the card code holds, so a build that moves it to the first load fails here.
+  expect(await textOf(later)).toContain("snugboard-slider");
+  expect(await textOf(["/demo.js", ...first])).not.toContain("snugboard-slider");
 });
 
 test("while the card code loads the shared loading state shows", async ({ page }) => {
