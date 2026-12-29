@@ -1,5 +1,6 @@
 // What the pages that are fetched on demand share: what the shell gives them, and cards in a grid.
 import { css, html, LitElement, type PropertyDeclarations, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
 import { noticeStyles } from "../cards/base/notice.ts";
 import { renderCard, spanOf } from "../cards/card-for.ts";
@@ -44,7 +45,9 @@ export abstract class PageBase extends LitElement {
       now: this.now,
     };
     return html`<snugboard-grid role="list">
-      ${items.map(
+      ${repeat(
+        items,
+        (item) => item.id,
         (item) => html`<snugboard-lazy-cell
           role="listitem"
           data-span=${spanOf(item)}

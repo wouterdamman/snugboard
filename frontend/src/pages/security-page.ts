@@ -4,14 +4,12 @@
 // Nothing here is built from data of the house except the cards, which draw names as text.
 //
 // The order rule (section 5): cards do not jump while a person looks. The order and the group of
-// each item are made when the page opens and when things are added or removed (or when the data
-// turns old or live again, which changes what everything is). A thing that starts to need
+// each item are made when the page opens and when things are added or removed. A thing that starts to need
 // attention is said in the summary and marked on its card; it moves on the next opening. One
 // exception: an alarm moves to the top at once.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
-import { noticeStyles, renderNotice } from "../cards/base/notice.ts";
 import { type CardContext, renderCard, spanOf } from "../cards/card-for.ts";
 import { modelOf } from "../data/cache.ts";
 import {
@@ -50,25 +48,25 @@ const LEVEL_RANK: Readonly<Record<SecurityLevel, number>> = {
   alarm: 0,
   open: 1,
   silent: 2,
+  // Old data moves nothing: the page says that it is old, and every card does.
   unsure: 3,
-  calm: 4,
+  calm: 3,
 };
 
 /** What the page decided when it opened: where each item sits, and in what order. */
 interface Frozen {
-  readonly live: boolean;
   readonly section: ReadonlyMap<string, Section>;
   readonly index: ReadonlyMap<string, number>;
 }
 
-/** A hidden or technical item that is calm is counted, not drawn (threat T33). */
+/** A hidden or technical item that is calm, or was calm before the data got old, is counted, not drawn (threat T33). */
 function drawn(item: Item, level: SecurityLevel): boolean {
   const plain = !item.entity.hidden && item.entity.category === null;
-  return plain || level !== "calm";
+  return plain || level === "alarm" || level === "open" || level === "silent";
 }
 
-function sameIds(frozen: Frozen, items: readonly Item[], live: boolean): boolean {
-  if (frozen.live !== live || frozen.index.size !== items.length) return false;
+function sameIds(frozen: Frozen, items: readonly Item[]): boolean {
+  if (frozen.index.size !== items.length) return false;
   for (const item of items) if (!frozen.index.has(item.id)) return false;
   return true;
 }
@@ -91,9 +89,12 @@ function freeze(items: readonly Item[], live: boolean): Frozen {
   ordered.forEach(({ item }, at) => {
     index.set(item.id, at);
     const level = levels.get(item.id) ?? "calm";
-    section.set(item.id, level === "calm" ? (securityGroupOf(item) ?? "doors") : "attention");
+    section.set(
+      item.id,
+      LEVEL_RANK[level] === LEVEL_RANK.calm ? (securityGroupOf(item) ?? "doors") : "attention",
+    );
   });
-  return { live, section, index };
+  return { section, index };
 }
 
 export class SecurityPage extends LitElement {
@@ -117,13 +118,9 @@ export class SecurityPage extends LitElement {
   static override styles = [
     baseStyles,
     iconStyles,
-    noticeStyles,
     css`
       :host {
         display: block;
-      }
-      .notice {
-        margin: 0 0 var(--sb-space-3);
       }
       .summary {
         display: flex;
@@ -185,7 +182,7 @@ export class SecurityPage extends LitElement {
     this.model = model;
     const items = securityItems(model);
     const live = isLive(model);
-    if (this.frozen === undefined || !sameIds(this.frozen, items, live)) {
+    if (this.frozen === undefined || !sameIds(this.frozen, items)) {
       this.frozen = freeze(items, live);
     }
   }
@@ -252,12 +249,6 @@ export class SecurityPage extends LitElement {
     }
     const summary = securitySummary(model);
     const live = isLive(model);
-    const notice =
-      home.connection === "offline"
-        ? "offline"
-        : home.freshness === "stale" || home.connection !== "connected"
-          ? "stale"
-          : null;
     const context: CardContext = {
       home,
       source: this.source,
@@ -276,10 +267,7 @@ export class SecurityPage extends LitElement {
       if (items !== undefined)
         sections.push(this.group(name, items, context, t.security.groups[name]));
     }
-    return html`${
-      notice === null ? nothing : html`<p class="notice">${renderNotice(notice, this.language)}</p>`
-    }
-      <p class="summary" role="status" data-state=${summary.state}>
+    return html`<p class="summary" role="status" data-state=${summary.state}>
         ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, t.homeSecurity)}</span>
       </p>
       ${summary.state === "none" ? html`<p class="plain">${t.security.empty}</p>` : nothing}

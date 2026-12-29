@@ -22,7 +22,8 @@ test("every page has an address that reads back as the same page", () => {
 });
 
 test("the forms of the home and one slash at the end", () => {
-  for (const path of [undefined, null, "", "/"]) assert.deepEqual(parsePath(path), { page: "home" });
+  for (const path of [undefined, null, "", "/"])
+    assert.deepEqual(parsePath(path), { page: "home" });
   assert.deepEqual(parsePath("/lamps/"), { page: "lamps" });
   assert.deepEqual(parsePath("/room/kitchen/"), { page: "room", areaId: "kitchen" });
 });

@@ -118,7 +118,10 @@ test("a drop that is undone in the same moment is still seen", async ({ page }) 
   await page.addScriptTag({ content: FAKE_HASS });
   // Three values in one task: Lit would show the panel only the last one.
   await step(page, "live", "dropped", "back");
-  await expect(page.locator("snugboard-panel snugboard-frame")).toHaveAttribute("data-freshness", "stale");
+  await expect(page.locator("snugboard-panel snugboard-frame")).toHaveAttribute(
+    "data-freshness",
+    "stale",
+  );
 });
 
 test("a panel that leaves the page and comes back reads its hass again", async ({ page }) => {

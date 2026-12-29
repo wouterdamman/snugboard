@@ -4,7 +4,6 @@
 // served by the page's own origin and the house is invented data.
 import { render } from "lit";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
-import { form } from "../src/pages/form.ts";
 import { systemClock } from "./clock.ts";
 import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
@@ -92,8 +91,6 @@ function draw(root: HTMLElement, search: string): void {
     source.subscribe((home) => renderHome(root, params, home));
     return;
   }
-  const wanted = new URLSearchParams(search).get("form");
-  if (wanted) Object.assign(form, { home: wanted[0], room: wanted[1] });
   const page = new DemoRoot();
   page.theme = params.theme;
   page.params = params;

@@ -5,6 +5,7 @@
 // - a long random-looking string: a run of at least LONG_RANDOM_MIN characters from
 //   [A-Za-z0-9+/_=-] that holds both a letter and a digit. Ordinary code, class names and
 //   words have no such run; a key or a hash has.
+import { readFileSync } from "node:fs";
 import { findInText } from "./private-patterns-lib.mjs";
 
 export const LONG_RANDOM_MIN = 40;
@@ -26,6 +27,17 @@ const URL_RE = /\b(?:https?|wss?|ftp):\/\/[^\s"'`<>)\]\\}{,;]+/gi;
 const TOKEN_WORDS = /(?:access|refresh)_token/gi;
 const LONG_RE = new RegExp(`[A-Za-z0-9+/_=-]{${LONG_RANDOM_MIN},}`, "g");
 
+// The outline of an icon is such a run too. Only the exact outlines of our own icon files are left
+// out of that check, so any other long string still counts.
+const ICON_OUTLINES = ["first-paths.ts", "paths.ts"].flatMap((name) =>
+  Array.from(
+    readFileSync(new URL(`../frontend/src/icons/${name}`, import.meta.url), "utf8").matchAll(
+      /"([Mm][\d ][^"\n]+)"/g,
+    ),
+    (match) => match[1],
+  ),
+);
+
 /**
  * @param {string} name file name for the messages
  * @param {string} text file content
@@ -40,7 +52,9 @@ export function bundleProblems(name, text) {
   for (const f of findInText(text)) problems.push(`${name}: ${f.rule} (line ${f.line})`);
   if (TOKEN_WORDS.test(text)) problems.push(`${name}: the word access_token or refresh_token`);
   TOKEN_WORDS.lastIndex = 0;
-  for (const m of text.matchAll(LONG_RE)) {
+  let rest = text;
+  for (const outline of ICON_OUTLINES) rest = rest.split(outline).join(" ");
+  for (const m of rest.matchAll(LONG_RE)) {
     if (/[A-Za-z]/.test(m[0]) && /\d/.test(m[0])) {
       problems.push(`${name}: a long random-looking string of ${m[0].length} characters`);
     }

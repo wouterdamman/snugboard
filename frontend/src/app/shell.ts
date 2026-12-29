@@ -79,6 +79,8 @@ export abstract class Shell extends LitElement {
   /** The file of the history dialog is on its way after a tap: the page says so at once. */
   declare waitingForHistory: boolean;
   private historyFileHere = false;
+  /** The rest of the files was asked for without a tap. */
+  private ahead = false;
   /** What gets the focus after the next draw: the title, or the tile of a room. */
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
 
@@ -165,8 +167,28 @@ export abstract class Shell extends LitElement {
       ?.open(detail.entityId, from);
   }
 
-  protected override willUpdate(_changed: PropertyValues): void {
-    if (this.needsRest() && this.rest === "idle") this.loadRest();
+  protected override willUpdate(changed: PropertyValues): void {
+    if (!this.needsRest()) return;
+    // Opening a page is a new reason to try, also when an earlier try failed.
+    if (this.rest === "idle" || (this.rest === "failed" && changed.has("address"))) this.loadRest();
+  }
+
+  /**
+   * The rest of the files, once the home is drawn and the browser has nothing to do: the first tap on a
+   * room then opens at once. A failure is not shown here; opening a page tries again.
+   */
+  private fetchAhead(): void {
+    if (this.ahead || this.rest !== "idle") return;
+    if (this.home === undefined || this.home.freshness === "loading") return;
+    this.ahead = true;
+    const start = () => {
+      if (!this.isConnected || this.rest !== "idle") return;
+      this.loadRest();
+    };
+    const idle = (window as { requestIdleCallback?: (f: () => void) => number })
+      .requestIdleCallback;
+    if (idle) idle(start);
+    else setTimeout(start, 1000);
   }
 
   /** The page that is open is made of files that are fetched on demand. */
@@ -181,6 +203,7 @@ export abstract class Shell extends LitElement {
   }
 
   protected override updated(_changed: PropertyValues): void {
+    this.fetchAhead();
     const next = this.focusNext;
     if (next === null) return;
     if ("tile" in next) {
@@ -277,6 +300,9 @@ export abstract class Shell extends LitElement {
         border-radius: var(--sb-radius-control);
         font-size: var(--sb-font-size-body);
       }
+      .wide.loose {
+        margin-top: var(--sb-space-6);
+      }
       .nav-items {
         display: flex;
         flex-wrap: wrap;
@@ -307,8 +333,11 @@ export abstract class Shell extends LitElement {
         position: absolute;
         top: var(--sb-space-1);
         left: calc(50% + var(--sb-space-2));
-        color: var(--sb-text-primary);
+        color: var(--sb-accent-text);
         --sb-icon-size: var(--sb-icon-size-small);
+      }
+      .nav-sign[data-state="alarm"] {
+        color: var(--sb-alarm);
       }
       .nav-items.side {
         flex-direction: column;
@@ -357,7 +386,7 @@ export abstract class Shell extends LitElement {
           @click=${() => this.go({ page })}
         >${firstIcon(icon)}<span class="word">${t[page]}</span>${
           page === "security" && sign !== null
-            ? html`<span class="nav-sign">${firstIcon(sign)}<span class="unseen">, ${t.attention}</span></span>`
+            ? html`<span class="nav-sign" data-state=${sign}>${firstIcon(sign)}<span class="unseen">, ${t.attention}</span></span>`
             : nothing
         }</button>`,
       )}

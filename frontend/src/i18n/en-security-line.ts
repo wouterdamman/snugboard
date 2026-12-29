@@ -6,14 +6,16 @@ const things = (count: number, one: string, many: string): string =>
 
 export const enSecurityLine: SecurityLineMessages = {
   loading: "Loading",
+  alarmNames: "Alarm",
+  openNames: "Needs a look",
   none: "No doors, locks or detectors to watch.",
   alarm: (count) => `Alarm: ${things(count, "thing needs", "things need")} you now.`,
-  open: (count) => `${things(count, "thing is", "things are")} open or unlocked.`,
+  open: (count) => `${things(count, "thing is", "things are")} open, unlocked or busy.`,
   silent: (count) => `${things(count, "thing is", "things are")} not reporting.`,
   unsure: (count) =>
     `Old data: the state of ${things(count, "thing", "things")} is not known right now.`,
   calm: (count) =>
     count === 1
-      ? "The 1 thing reports, and nothing needs attention."
+      ? "1 thing reports, and nothing needs attention."
       : `All ${count} report, and nothing needs attention.`,
 };
