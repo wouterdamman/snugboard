@@ -165,7 +165,7 @@ test("a picture loads only through localUrl: hostile addresses make no request a
     Array.from(
       document
         .querySelector("snugboard-cards-preview")
-        ?.shadowRoot?.querySelectorAll("#pictures img") ?? [],
+        ?.shadowRoot?.querySelectorAll("#pictures img[src]") ?? [],
     ).map((img) => img.getAttribute("referrerpolicy")),
   );
   expect(policies).toEqual(Array(good.length).fill("no-referrer"));
