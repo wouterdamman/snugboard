@@ -1,7 +1,195 @@
-// Stand-in until sub-phase 1.5 builds the media card. Replace this whole file.
-import { StandInCard } from "../base/stand-in.ts";
+// The media card (1.5). The state word is ours. Title, artist, app and the picture are hostile
+// input: texts are cleaned and isolated, the picture goes through `localUrl` only, is decorative
+// (empty alt) and, when it is refused or does not load, leaves a normal card. What is playing is
+// shown only while the data is live, so an old title never looks current. Each control is there
+// only when `supported_features` has it, and a state that is not reported draws no control.
+import { css, html, nothing, type TemplateResult } from "lit";
+import { flagAttr, hasFeature, MEDIA_FEATURES, numberAttr, textAttr } from "../../data/features.ts";
+import { meaning } from "../../data/meaning.ts";
+import type { Item } from "../../data/types.ts";
+import { formatNumber } from "../../i18n/format.ts";
+import { messagesFor } from "../../i18n/index.ts";
+import { cardStyles } from "../base/card-styles.ts";
+import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
+import { type Face, ItemCard } from "../base/item-card.ts";
+import { renderName } from "../base/text.ts";
+import { localUrl } from "../base/url.ts";
+import "../base/slider.ts";
 
-export class MediaCard extends StandInCard {}
+/** The picture address of the item, checked, or null. */
+export function pictureOf(item: Item): string | null {
+  return localUrl(item.entity.state?.attributes.get("entity_picture"));
+}
+
+/** The volume as a whole percentage, or null when it is not reported as 0 to 1. */
+export function volumeOf(item: Item): number | null {
+  const level = numberAttr(item, "volume_level", { min: 0, max: 1 });
+  return level === null ? null : Math.round(level * 100);
+}
+
+export class MediaCard extends ItemCard {
+  static override properties = { ...ItemCard.properties, pictureFailed: { state: true } };
+  declare pictureFailed: string;
+
+  static override styles = [
+    ...cardStyles,
+    css`
+      .now {
+        display: flex;
+        align-items: flex-start;
+      }
+      .cover {
+        flex: none;
+        width: var(--sb-height-row-large);
+        height: var(--sb-height-row-large);
+        margin-right: var(--sb-space-3);
+        border-radius: var(--sb-radius-inner);
+        background: var(--sb-track);
+        object-fit: cover;
+      }
+      .lines {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .title {
+        font-size: var(--sb-font-size-row-title);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .sub {
+        display: block;
+        color: var(--sb-text-secondary);
+        font-size: var(--sb-font-size-meta);
+      }
+    `,
+  ];
+
+  constructor() {
+    super();
+    this.pictureFailed = "";
+  }
+
+  protected override face(item: Item): Face {
+    const t = messagesFor(this.language).cards.media;
+    const state = meaning(item) as keyof typeof t.states;
+    const word = t.states[state];
+    switch (state) {
+      case "playing":
+        return { icon: "play", word, tone: "active" };
+      case "paused":
+        return { icon: "pause", word, tone: "idle" };
+      case "buffering":
+        return { icon: "loading", word, tone: "active" };
+      case "off":
+        return { icon: "power", word, tone: "idle" };
+      default:
+        return { icon: "music", word, tone: "idle" };
+    }
+  }
+
+  /** Title, artist and app, only for a state that plays, only with live data. */
+  private renderNow(item: Item): TemplateResult | typeof nothing {
+    const t = messagesFor(this.language).cards.media;
+    const state = meaning(item);
+    if (this.currentNotice() !== null || state === "off") return nothing;
+    if (state !== "playing" && state !== "paused" && state !== "buffering") {
+      return html`<p class="sub">${t.nothingPlaying}</p>`;
+    }
+    const title = textAttr(item, "media_title");
+    const artist = textAttr(item, "media_artist");
+    const app = textAttr(item, "app_name");
+    const picture = pictureOf(item);
+    const shown = picture !== null && this.pictureFailed !== picture ? picture : null;
+    if (title === null && artist === null && app === null && shown === null) return nothing;
+    return html`<div class="now">
+      ${
+        shown === null
+          ? nothing
+          : html`<img class="cover" src=${localUrl(shown) ?? nothing} alt="" referrerpolicy="no-referrer" @error=${() => {
+              this.pictureFailed = shown;
+            }} />`
+      }
+      <div class="lines">
+        ${title === null ? nothing : renderName(title, "", "title")}
+        ${artist === null ? nothing : html`<span class="sub">${renderName(artist, "")}</span>`}
+        ${app === null ? nothing : html`<span class="sub">${renderName(app, "")}</span>`}
+      </div>
+    </div>`;
+  }
+
+  protected override controls(item: Item, usable: boolean): TemplateResult {
+    const t = messagesFor(this.language).cards.media;
+    const common = messagesFor(this.language).cards.common;
+    const state = meaning(item);
+    const off = state === "off";
+    const playing = state === "playing" || state === "buffering";
+    const specs: ButtonSpec[] = [];
+    const add = (spec: Omit<ButtonSpec, "onPress" | "disabled">, service: string) =>
+      specs.push({
+        ...spec,
+        disabled: !usable,
+        onPress: (event) => this.act(event, service),
+      });
+
+    if (off) {
+      if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
+        add({ label: t.turnOn, icon: "power" }, "turn_on");
+      }
+      return html`${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}`;
+    }
+    if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
+      add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
+    }
+    if (playing && hasFeature(item, MEDIA_FEATURES.pause)) {
+      add({ label: t.pause, icon: "pause", iconOnly: true }, "media_pause");
+    } else if (!playing && hasFeature(item, MEDIA_FEATURES.play)) {
+      add({ label: t.play, icon: "play", iconOnly: true }, "media_play");
+    }
+    if (hasFeature(item, MEDIA_FEATURES.nextTrack)) {
+      add({ label: t.next, icon: "next", iconOnly: true }, "media_next_track");
+    }
+    const muted = flagAttr(item, "is_volume_muted");
+    const volume = volumeOf(item);
+    const extra: ButtonSpec[] = [];
+    if (hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
+      extra.push({
+        label: muted ? t.unmute : t.mute,
+        icon: muted ? "volume-off" : "volume",
+        disabled: !usable,
+        onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
+      });
+    }
+    if (hasFeature(item, MEDIA_FEATURES.turnOff)) {
+      extra.push({
+        label: t.turnOff,
+        icon: "power",
+        disabled: !usable,
+        onPress: (event) => this.act(event, "turn_off"),
+      });
+    }
+    return html`
+      ${this.renderNow(item)}
+      ${specs.length === 0 ? nothing : renderButtonRow(specs)}
+      ${
+        hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
+          ? html`<snugboard-slider
+              label=${t.volume}
+              .min=${0}
+              .max=${100}
+              .step=${1}
+              .value=${volume}
+              .format=${(value: number) => common.percent(formatNumber(this.language, value))}
+              language=${this.language}
+              ?disabled=${!usable}
+              ?busy=${this.busy}
+              @slider-commit=${(event: CustomEvent<{ value: number }>) =>
+                this.act(event, "volume_set", { volume_level: event.detail.value / 100 })}
+            ></snugboard-slider>`
+          : nothing
+      }
+      ${extra.length === 0 ? nothing : renderButtonRow(extra)}
+    `;
+  }
+}
 
 if (!customElements.get("snugboard-media-card")) {
   customElements.define("snugboard-media-card", MediaCard);

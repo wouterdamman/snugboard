@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { FALLBACK_ICON, ICON_NAMES, iconPath, isIconName } from "../../../src/icons/icons.ts";
@@ -55,4 +55,14 @@ test("the lookup only accepts names in our list and falls back otherwise", () =>
 
 test("the on and off versions of a symbol differ", () => {
   assert.notEqual(ICON_PATHS.light, ICON_PATHS["light-on"]);
+});
+
+test("every icon we ship is used by the code outside the icon list", () => {
+  const src = fileURLToPath(new URL("../../../src/", import.meta.url));
+  const code = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts") && !file.startsWith("icons/") && !file.includes("i18n/"))
+    .map((file) => readFileSync(src + file, "utf8"))
+    .join("\n");
+  const unused = ICON_NAMES.filter((name) => !code.includes(`"${name}"`));
+  assert.deepEqual(unused, []);
 });

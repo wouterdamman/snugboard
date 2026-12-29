@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <title>An invented album cover, the picture of the media player in the demo house</title>
+  <rect width="120" height="120" fill="#3d4f6b"/>
+  <circle cx="60" cy="60" r="38" fill="#c98f5a"/>
+  <circle cx="60" cy="60" r="24" fill="#e2c79a"/>
+  <path d="M0 88 Q30 74 60 88 T120 88 V120 H0Z" fill="#22304a"/>
+</svg>

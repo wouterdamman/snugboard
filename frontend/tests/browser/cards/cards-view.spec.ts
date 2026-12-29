@@ -108,3 +108,16 @@ test("the hostile house in the view shows no markup and makes no error", async (
   expect(injected).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("the camera and the media player of the demo show their invented pictures", async ({
+  page,
+}) => {
+  await page.goto(VIEW);
+  for (const id of ["camera.garden", "media_player.workshop_speaker"]) {
+    const picture = page.locator(`snugboard-card[item-id="${id}"] img`);
+    await picture.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth), id)
+      .toBeGreaterThan(0);
+  }
+});

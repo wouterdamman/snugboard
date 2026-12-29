@@ -144,7 +144,7 @@ Built in sub-phase 1.3 under `frontend/src/cards/base/`; every card uses them an
 - **Words** live in `frontend/src/i18n/en.ts` and `nl.ts`, typed by `messages.ts`: a missing key does not compile. `cards/strings.ts` is only a thin adapter over the tile part. The placeholder rows below that name `cards/strings.ts` now mean the same words in `i18n/en.ts` and `i18n/nl.ts`.
 - **Notices** (`notice.ts`): loading, no connection, old data, silent and empty each have their own icon and word, never a colour alone. When several apply, the first of loading, offline, old data, silent, empty wins. The room tile keeps its own look for offline and old data until sub-phase 1.4 moves it onto the notice, so nothing on the tile changed.
 - **Names** (`text.ts`): a name from Home Assistant is shown as text in its own element with `dir="auto"` and `unicode-bidi: isolate`, so it can neither reorder the words around it nor pose as one of our words. The state is always its own element.
-- **The deliberate dialog** (`deliberate-dialog.ts`): one dialog for the whole panel. It says the kind and the action in our words and shows the cleaned name. Its text says that the extra step prevents a wrong tap and never claims security. The confirm control is dead for 800 ms, cannot be passed with a double tap, a held key or a script, and the buttons swap when the first tap would land on the confirm control. Focus starts on Cancel, stays inside, and returns to the card.
+- **The deliberate dialog** (`deliberate-dialog.ts`): one dialog for the whole panel. It says the kind and the action in our words and shows the cleaned name. Its text says that the extra step prevents a wrong tap and never claims security. The confirm control is dead for 800 ms, cannot be passed with a double tap, a held key or a script, and the buttons swap when the first tap would land on the confirm control. Focus starts on Cancel, stays inside, and returns to the card. A lock or alarm panel that asks for a code adds a masked field with the label "Code" between the name and the buttons; focus still starts on Cancel, the field may stay empty, and it is emptied whenever the dialog closes.
 - **Hold** (`tap-hold.ts`): a long press is only a second way to something that has a visible control. It never calls a service by itself.
 - **Pictures** (`url.ts`): a picture address from data is shown only through `localUrl`, which allows four exact prefixes on our own origin. A lint rule refuses any other way for data to reach `src`, and `href` and `style` always.
 ### Shared look of an item card
@@ -397,6 +397,16 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The big button of a group turns everything off when at least one light is on | `groupControls` in `cards/items/lamp-card.ts` | Turn everything on when at least one is off |
 | "Motion" and "No motion" have the same icon and differ by word, colour and border | `face` in `cards/items/motion-card.ts` | Add a second icon |
 | A temperature or humidity shows at most one decimal | `MAX_DIGITS` in `cards/items/reading-card.ts` | Change the number |
+| Stopping a moving garage door, gate, door or window asks for the confirmation, like opening and closing | `requiresDeliberateAction` in `home/deliberate.ts`: the rule looks at the thing, not at the action | Let the rule skip `stop_cover`: one tap then stops the door at once |
+| A locked lock is quiet, an unlocked or moving lock has the accent colour, a jammed lock has the alarm look | `LOOK` in `cards/items/lock-card.ts` | Change the tones |
+| "Open the latch" is a button of its own on a lock that supports it | `controls` in `cards/items/lock-card.ts` | Leave the button out |
+| The code field always takes letters for a lock, also when the lock only wants digits: we never read the format, because it is a pattern from the house | `codeFor` in `cards/items/lock-card.ts` | Show digits when the format is one of a few known texts |
+| An alarm panel says "Sent" after an accepted call until it reports something new, because Home Assistant can refuse a code in silence | `sentOn` in `cards/items/alarm-card.ts` | Remove the line, or say something after a time |
+| A battery is low at 20 % or less | `cards/items/battery-card.ts` | Change the number |
+| A thermostat goes up and down by the step that Home Assistant reports, and by 1 degree when it reports none; the unit is a plain "°" | `cards/items/climate-card.ts` | Change the step or add C or F |
+| Controls that make no sense while a device is off (target temperature, speed of a fan) are hidden, not disabled | `controls` in `cards/items/climate-card.ts` and `fan-card.ts` | Show them disabled |
+| A media player hides its title and picture when the data is old, and has no volume slider when no volume is known | `cards/items/media-card.ts` | Show them with the words "Old data" |
+| The buttons of a vacuum have words and no icons | `cards/items/vacuum-card.ts` | Add icons |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
