@@ -8,7 +8,7 @@ import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { type ButtonSpec, renderButton, renderButtonRow } from "../base/controls.ts";
+import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import "../base/slider.ts";
 
@@ -46,6 +46,14 @@ export class FanCard extends ItemCard {
     }
     const speed = speedOf(item);
     const swing = flagAttr(item, "oscillating");
+    if (on && hasFeature(item, FAN_FEATURES.oscillate) && swing !== null) {
+      specs.push({
+        label: t.oscillation,
+        pressed: swing,
+        disabled: !usable,
+        onPress: (event) => this.act(event, "oscillate", { oscillating: !swing }),
+      });
+    }
     return html`
       ${specs.length === 0 ? nothing : renderButtonRow(specs)}
       ${
@@ -63,16 +71,6 @@ export class FanCard extends ItemCard {
               @slider-commit=${(event: CustomEvent<{ value: number }>) =>
                 this.act(event, "set_percentage", { percentage: Math.round(event.detail.value) })}
             ></snugboard-slider>`
-          : nothing
-      }
-      ${
-        on && hasFeature(item, FAN_FEATURES.oscillate) && swing !== null
-          ? renderButton({
-              label: t.oscillation,
-              pressed: swing,
-              disabled: !usable,
-              onPress: (event) => this.act(event, "oscillate", { oscillating: !swing }),
-            })
           : nothing
       }
     `;
