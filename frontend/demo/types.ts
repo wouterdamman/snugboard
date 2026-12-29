@@ -55,8 +55,4 @@ export interface DemoHouse {
 }
 
 /** Time for the demo source, so that tests can control it. */
-export interface Clock {
-  now(): number;
-  setTimeout(callback: () => void, ms: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
+export type { Clock } from "../src/home/types.ts";

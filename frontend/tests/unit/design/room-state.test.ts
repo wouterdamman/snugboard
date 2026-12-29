@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createSmallHouse } from "../../../demo/houses/small.ts";
 import {
   HUMIDITY_LIMITS,
   summariseRoom,
@@ -206,4 +207,22 @@ test("tiles of one snapshot share one model, and a new snapshot keeps the unchan
   const next = snapshotOf({ states: { "light.kitchen_counter": "on" } });
   assert.deepEqual(summariseRoom(next, "living-room"), first);
   assert.equal(summariseRoom(next, "kitchen").lightsOn, 1);
+});
+
+test("the tile of the small house shows its temperature and humidity", () => {
+  const house = createSmallHouse();
+  const byId = <T extends { readonly id: string }>(list: readonly T[]) =>
+    new Map(list.map((entry): [string, T] => [entry.id, entry]));
+  const summary = summariseRoom(
+    {
+      ...snapshotOf(),
+      floors: byId(house.floors),
+      areas: byId(house.areas),
+      devices: byId(house.devices),
+      entities: byId(house.entities),
+    },
+    "living-room",
+  );
+  assert.equal(summary.temperature, 21.5);
+  assert.equal(summary.humidity, 48);
 });
