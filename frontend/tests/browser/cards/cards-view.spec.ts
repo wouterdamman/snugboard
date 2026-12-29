@@ -64,10 +64,13 @@ test("a silent safety device is shown as not reporting, never as fine", async ({
 test("a switch works end to end: the card follows the demo source", async ({ page }) => {
   await page.goto(VIEW);
   const plug = page.locator('snugboard-card[item-id="switch.kitchen_plug"]');
-  await expect(plug).toContainText("On");
-  await plug.getByRole("button", { name: "Turn off" }).click();
-  await expect(plug).toContainText("Off");
-  await expect(plug.getByRole("button", { name: "Turn on" })).toBeVisible();
+  const toggle = plug.getByRole("switch");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toContainText("On");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).toContainText("Off");
+  await expect(toggle).toHaveAccessibleName(/^Off, switch .* on or off$/);
 });
 
 for (const lang of ["en", "nl"]) {
@@ -82,6 +85,11 @@ for (const theme of ["black", "grey", "white", "pastel"]) {
   test(`axe: the whole view has no violations in ${theme}`, async ({ page }) => {
     await page.goto(`${VIEW}&theme=${theme}`);
     await expect(page.locator("snugboard-card").first()).toBeVisible();
+    await page.waitForTimeout(300);
+    // As high as the page: a control that is half under the floating navigation looks small to axe.
+    const size = page.viewportSize();
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (size) await page.setViewportSize({ width: size.width, height });
     await page.waitForTimeout(300);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])

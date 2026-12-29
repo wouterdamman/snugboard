@@ -6,13 +6,14 @@ import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
 /** `security` is not a card but the Security page: no other page needs its code. */
-export type CardPart = "climate" | "covers" | "entries" | "lamps" | "media" | "security";
+export type CardPart = "climate" | "covers" | "entries" | "lamps" | "media" | "other" | "security";
 export const CARD_PARTS: readonly CardPart[] = [
   "lamps",
   "entries",
   "climate",
   "covers",
   "media",
+  "other",
   "security",
 ];
 
@@ -27,6 +28,9 @@ const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   media: "media",
   camera: "media",
   vacuum: "media",
+  valve: "other",
+  siren: "other",
+  other: "other",
 };
 
 /** Operated when the entity is a cover, and only shown when it is a binary sensor. */
@@ -46,6 +50,7 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   entries: () => import("./parts/entries.ts"),
   lamps: () => import("./parts/lamps.ts"),
   media: () => import("./parts/media.ts"),
+  other: () => import("./parts/other.ts"),
   security: () => import("./parts/security.ts"),
 };
 

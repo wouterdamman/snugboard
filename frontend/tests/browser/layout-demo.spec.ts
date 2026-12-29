@@ -67,15 +67,15 @@ for (const choice of CHOICES) {
   });
 }
 
-test("the room tiles keep the size and the place they had before the layouts", async ({ page }) => {
+test("the room tiles have the size and the place that were agreed", async ({ page }) => {
   // Measured on the demo before 1.8: 358 x 88 at 390, 188 x 118 in three columns at 820, and
-  // 190.84 wide in three columns at 1440 (the demo house, black, English). Since 1.9 the navigation
-  // stands at the side of a tablet and a desktop: it is as wide as leaves the tablet tile the same.
-  // Since decision 0023 two floors of three rooms share a row at 1440; the tiles kept their size.
+  // 190.84 wide in three columns at 1440 (the demo house, black, English). Since decision 0023 floors
+  // share a row at 1440. Since decision 0025 the navigation is at the bottom,
+  // and the tiles fill the width: columns that no floor uses are left out.
   const expected = [
     { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
-    { width: 820, columns: 3, tileWidth: 188, height: 118, compact: false, left: 216 },
-    { width: 1440, columns: 6, tileWidth: 191.33, height: 118, compact: false, left: 216 },
+    { width: 820, columns: 4, tileWidth: 180, height: 126, compact: false, left: 32 },
+    { width: 1440, columns: 7, tileWidth: 186.29, height: 126, compact: false, left: 32 },
   ];
   for (const want of expected) {
     await page.setViewportSize({ width: want.width, height: 900 });
@@ -102,7 +102,7 @@ test("the screen type, not the window, sets the arrangement: a desktop on a phon
   await waitForTiles(page);
   const all = await tiles(page);
   expect(all.every((tile) => !tile.compact)).toBe(true);
-  expect(all.every((tile) => tile.height >= 118)).toBe(true);
+  expect(all.every((tile) => tile.height >= 126)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await openDemo(page, "?screen=phone");
   await waitForTiles(page);

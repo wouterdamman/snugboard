@@ -22,16 +22,11 @@ export const cardStyles = [
     .card {
       display: flex;
       flex-direction: column;
-      min-height: var(--sb-height-tile-tablet);
-      padding: var(--sb-space-4);
+      padding: var(--sb-space-2) var(--sb-space-4) var(--sb-space-4);
       background: var(--sb-surface-card);
       color: var(--sb-text-primary);
       border: var(--sb-line-hairline) solid var(--sb-line);
       border-radius: var(--sb-radius-card);
-    }
-    .card[data-tone="active"],
-    .card[data-tone="attention"] {
-      border-color: var(--sb-accent);
     }
     .card[data-tone="alarm"] {
       border-color: var(--sb-alarm);
@@ -44,19 +39,31 @@ export const cardStyles = [
       border-style: dashed;
     }
 
-    /* The head: the state pill and the history button on one row, then the name and a detail. */
-    .head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: start;
-      min-height: var(--sb-height-row-large);
+    /* The head: one line with the name at the left and the value at the right. */
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-width: 0;
+      min-height: var(--sb-height-tap-min);
+    }
+    .line > .name,
+    .line > .history {
+      flex: 0 1 auto;
+    }
+    /* A name without a history has no target around it, and still keeps clear of the top edge. */
+    .line > .name {
+      padding: var(--sb-space-2) var(--sb-space-2) var(--sb-space-2) 0;
+    }
+    /* The name opens the history and the value switches: two targets that never touch. */
+    .line > .history {
+      margin-right: var(--sb-space-4);
     }
     .pill {
-      grid-row: 1;
-      grid-column: 1;
-      justify-self: start;
       max-width: 100%;
-      padding: var(--sb-space-1) var(--sb-space-2);
+      padding: var(--sb-space-1) 0;
       border-radius: var(--sb-radius-card);
       color: var(--sb-text-secondary);
       font-size: var(--sb-font-size-meta);
@@ -73,50 +80,188 @@ export const cardStyles = [
     }
     .card[data-tone="active"] .pill,
     .card[data-tone="attention"] .pill {
+      padding: var(--sb-space-1) var(--sb-space-2);
       background: var(--sb-accent-soft);
       color: var(--sb-accent-text);
+    }
+    .card[data-tone="attention"] .pill {
+      background: var(--sb-accent);
+      color: var(--sb-on-accent);
     }
     .card[data-tone="alarm"] .pill {
       color: var(--sb-alarm);
     }
-    .history {
-      grid-row: 1;
-      grid-column: 2;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: var(--sb-height-tap-min);
+    .history,
+    .switch {
       min-height: var(--sb-height-tap-min);
-      /* The glyph sits at the corner of the card; the target reaches over the padding. */
-      margin: calc((var(--sb-icon-size-medium) - var(--sb-height-tap-min)) / 2);
+      margin: 0;
       padding: 0;
       background: transparent;
-      color: var(--sb-text-secondary);
+      color: inherit;
       border: 0;
-      border-radius: var(--sb-radius-card);
       font: inherit;
+      letter-spacing: inherit;
+      word-spacing: inherit;
       cursor: pointer;
       -webkit-appearance: none;
       /* floor-ok: the prefixed form on the line above covers the floor */
       appearance: none;
     }
-    .history .sb-icon {
-      --sb-icon-size: var(--sb-icon-size-medium);
+    .history {
+      display: inline-flex;
+      align-items: center;
+      min-width: var(--sb-height-tap-min);
+      max-width: 100%;
+      border-radius: var(--sb-radius-inner);
+      text-align: start;
     }
-    .history[aria-disabled="true"] {
+    .history > .sb-icon {
+      --sb-icon-size: var(--sb-icon-size-medium);
+      flex: none;
+      margin-left: var(--sb-space-1);
+      color: var(--sb-text-secondary);
+    }
+    .history[aria-disabled="true"],
+    .switch[aria-disabled="true"] {
       cursor: default;
     }
-    .head .name {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      margin-top: var(--sb-space-2);
+    .name {
+      min-width: 0;
       font-size: var(--sb-font-size-row-title);
       font-weight: var(--sb-font-weight-strong);
     }
+
+    /* The value that is also the switch: a target of 64 by 44 px around a smaller pill. */
+    .switch {
+      flex: 0 1 auto;
+      max-width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: var(--sb-height-row-large);
+      margin-left: auto;
+      border-radius: var(--sb-radius-control);
+    }
+    .switch-face {
+      max-width: 100%;
+      display: inline-flex;
+      align-items: center;
+      padding: var(--sb-space-1) var(--sb-space-3) var(--sb-space-1) var(--sb-space-2);
+      background: var(--sb-surface-control);
+      border: var(--sb-line-hairline) solid transparent;
+      border-radius: var(--sb-radius-inner);
+      font-size: var(--sb-font-size-body);
+      font-weight: var(--sb-font-weight-strong);
+      line-height: var(--sb-icon-size-medium);
+    }
+    .switch-face .sb-icon {
+      --sb-icon-size: var(--sb-icon-size-medium);
+      margin-right: var(--sb-space-1);
+    }
+    .switch-face > span:last-child {
+      min-width: 0;
+      overflow-wrap: break-word;
+    }
+    .switch[aria-checked="true"] .switch-face {
+      background: var(--sb-accent-soft);
+      color: var(--sb-accent-text);
+    }
+    .switch[aria-disabled="true"] .switch-face {
+      background: transparent;
+      border: var(--sb-line-hairline) dashed var(--sb-text-secondary);
+      color: var(--sb-text-secondary);
+    }
+
+    /* One line of a list card. The list draws the surface and the hairlines. The name keeps its
+       longest word whole: when the value does not fit next to it, the value goes under it. */
+    .row {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: var(--sb-height-row);
+      padding: 0 var(--sb-space-4);
+      color: var(--sb-text-primary);
+      font-size: var(--sb-font-size-body);
+    }
+    .row .name {
+      color: var(--sb-text-soft);
+      font-size: var(--sb-font-size-body);
+      font-weight: var(--sb-font-weight-regular);
+    }
+    .row[data-kind="light"] .name,
+    .row[data-kind="light_group"] .name {
+      color: var(--sb-text-primary);
+      font-size: var(--sb-font-size-row-title);
+      font-weight: var(--sb-font-weight-strong);
+    }
+    .row .line {
+      min-height: calc(var(--sb-height-row) - var(--sb-line-hairline));
+      position: relative;
+    }
+    .row > .history.line {
+      display: flex;
+      padding-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
+    }
+    /* Inside the padding, and in the middle of a line that got higher. */
+    .row > .history.line > .sb-icon {
+      position: absolute;
+      top: calc(50% - var(--sb-icon-size-medium) / 2);
+      right: 0;
+      margin: 0;
+    }
+    .name-cell {
+      flex: 1 1 0;
+      min-width: min-content;
+      max-width: 100%;
+      margin-right: var(--sb-space-3);
+    }
+    .row .name {
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    .value-cell {
+      flex: 0 1 auto;
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      text-align: end;
+    }
+    .value {
+      min-width: 0;
+      display: inline-flex;
+      align-items: center;
+      font-weight: var(--sb-font-weight-strong);
+    }
+    .value .sb-icon {
+      --sb-icon-size: var(--sb-icon-size-medium);
+      margin-right: var(--sb-space-1);
+    }
+    .quiet {
+      margin-right: var(--sb-space-3);
+      color: var(--sb-text-secondary);
+      font-size: var(--sb-font-size-meta);
+    }
+    .row[data-tone="active"] .value,
+    .row[data-tone="attention"] .value {
+      color: var(--sb-accent-text);
+    }
+    .row[data-tone="alarm"] .value {
+      color: var(--sb-alarm);
+    }
+    .row[data-tone="alarm"] {
+      box-shadow: inset 0 0 0 var(--sb-line-strong) var(--sb-alarm);
+      border-radius: var(--sb-radius-inner);
+    }
+    .row > .meta {
+      margin: 0 0 var(--sb-space-2);
+    }
+    .row > .message:not(:empty) {
+      margin: 0 0 var(--sb-space-2);
+    }
     .detail {
-      grid-row: 3;
-      grid-column: 1 / -1;
-      margin-top: var(--sb-space-1);
+      display: block;
       font-size: var(--sb-font-size-number-small);
       font-weight: var(--sb-font-weight-light);
       letter-spacing: var(--sb-tracking-number);
@@ -135,18 +280,18 @@ export const cardStyles = [
     .meta {
       display: flex;
       flex-wrap: wrap;
-      margin-top: var(--sb-space-1);
       color: var(--sb-text-secondary);
       font-size: var(--sb-font-size-meta);
     }
     .meta > * {
+      min-width: 0;
       margin-right: var(--sb-space-3);
     }
     .sb-age {
       overflow-wrap: break-word;
     }
     .controls {
-      margin-top: var(--sb-space-3);
+      margin-top: var(--sb-space-2);
     }
     .controls > * + * {
       margin-top: var(--sb-space-3);
@@ -295,27 +440,6 @@ export const cardStyles = [
     .card[aria-busy="true"] snugboard-slider {
       cursor: progress;
     }
-
-    /* A list of members or entries, each with a button of its own. */
-    .rows {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .rows > li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      min-height: var(--sb-height-row);
-      border-top: var(--sb-line-hairline) solid var(--sb-line);
-    }
-    .rows > li > .sb-name {
-      flex: 1 1 auto;
-      margin-right: var(--sb-space-2);
-    }
-    .rows > li > .btn {
-      flex: none;
-    }
   `,
 ];
 
@@ -344,7 +468,7 @@ export const wideStyles = css`
   }
   :host([data-wide]) .controls {
     grid-area: side;
-    margin-top: 0;
+    margin-top: var(--sb-space-2);
   }
   :host([data-wide]) .message {
     grid-area: msg;

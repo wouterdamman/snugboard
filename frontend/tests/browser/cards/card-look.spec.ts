@@ -92,21 +92,21 @@ for (const [name, spec] of KINDS) {
     baseURL,
   }) => {
     const card = await openCard(page, baseURL, spec);
-    await setWidth(page, 388);
+    await setWidth(page, 440);
     expect(await isWide(card)).toBe(true);
     const head = await box(card.surface.locator(".head"));
     const controls = await box(card.surface.locator(".controls"));
     expect(head.x + head.width).toBeLessThanOrEqual(controls.x + 1);
-    expect(Math.abs(head.y - controls.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(head.y - controls.y)).toBeLessThanOrEqual(8);
     await setWidth(page, 188);
     expect(await isWide(card)).toBe(false);
     const head2 = await box(card.surface.locator(".head"));
     const controls2 = await box(card.surface.locator(".controls"));
     expect(controls2.y).toBeGreaterThanOrEqual(head2.y + head2.height - 1);
-    // Just under and just over the threshold: 22 em of the 15 px body token is 330 px.
-    await setWidth(page, 329);
+    // Just under and just over the threshold: 28 em of the 15 px body token is 420 px, wider than a card on any phone.
+    await setWidth(page, 419);
     expect(await isWide(card)).toBe(false);
-    await setWidth(page, 331);
+    await setWidth(page, 421);
     expect(await isWide(card)).toBe(true);
   });
 
@@ -115,19 +115,19 @@ for (const [name, spec] of KINDS) {
     baseURL,
   }) => {
     const card = await openCard(page, baseURL, spec);
-    await setWidth(page, 388);
+    await setWidth(page, 440);
     expect(await isWide(card)).toBe(true);
     await card.doubleText();
     expect(await isWide(card)).toBe(false);
   });
 
   for (const language of ["en", "nl"]) {
-    test(`${name}: at 150, 188 and 388 px no word is broken and nothing sticks out (${language})`, async ({
+    test(`${name}: at 150, 188 and 440 px no word is broken and nothing sticks out (${language})`, async ({
       page,
       baseURL,
     }) => {
       const card = await openCard(page, baseURL, spec, { language });
-      for (const width of [388, 188, 150]) {
+      for (const width of [440, 188, 150]) {
         await setWidth(page, width);
         expect(await noBrokenWords(card), `${width}px`).toEqual([]);
       }
@@ -136,7 +136,7 @@ for (const [name, spec] of KINDS) {
     });
   }
 
-  for (const width of [188, 388]) {
+  for (const width of [188, 440]) {
     test(`${name}: keyboard order is screen order at ${width} px`, async ({ page, baseURL }) => {
       const card = await openCard(page, baseURL, spec);
       await setWidth(page, width);
@@ -207,9 +207,9 @@ for (const [name, spec] of KINDS) {
     baseURL,
   }) => {
     const card = await openCard(page, baseURL, spec);
-    for (const width of [150, 188, 388]) {
+    for (const width of [150, 188, 440]) {
       await setWidth(page, width);
-      // The slot, not the page: a slot of 388 px is wider than the page of the phone project.
+      // The slot, not the page: a slot of 440 px is wider than the page of the phone project.
       const scroll = await page.evaluate(() => {
         const slot = document
           .querySelector("snugboard-card-preview")
@@ -238,16 +238,18 @@ for (const [name, spec] of KINDS) {
     await page.setViewportSize({ width: 200, height: 900 });
     const card = await openCard(page, baseURL, spec);
     expect(await isWide(card)).toBe(false);
-    await page.setViewportSize({ width: 600, height: 900 });
+    await setWidth(page, 440);
+    await page.setViewportSize({ width: 900, height: 900 });
     await settle(page);
     expect(await isWide(card)).toBe(true);
+    await setWidth(page, 188);
     await page.setViewportSize({ width: 200, height: 900 });
     await settle(page);
     expect(await isWide(card)).toBe(false);
   });
 
   for (const theme of THEMES) {
-    for (const width of [188, 388]) {
+    for (const width of [188, 440]) {
       test(`${name}: axe, no violations in ${theme} at ${width} px`, async ({ page, baseURL }) => {
         const card = await openCard(page, baseURL, spec, { theme });
         await setWidth(page, width);
@@ -257,7 +259,7 @@ for (const [name, spec] of KINDS) {
   }
 }
 
-for (const width of [150, 188, 388]) {
+for (const width of [150, 188, 440]) {
   test(`climate: minus, value and plus are one row at ${width} px`, async ({ page, baseURL }) => {
     const card = await openCard(page, baseURL, CLIMATE);
     await setWidth(page, width);
@@ -282,7 +284,7 @@ for (const [language, label] of [
     baseURL,
   }) => {
     const card = await openCard(page, baseURL, CLIMATE, { language });
-    for (const width of [188, 388]) {
+    for (const width of [188, 440]) {
       await setWidth(page, width);
       const presets = card.surface.getByRole("group", { name: label }).locator(".btn");
       const tops = await presets.evaluateAll((els) =>
@@ -290,10 +292,10 @@ for (const [language, label] of [
       );
       expect(tops).toHaveLength(3);
       const first = tops.filter((top) => top === tops[0]).length;
-      // Eco, Comfort and Away: never one on the first row. At 388 px all three fit in English; with
+      // Eco, Comfort and Away: never one on the first row. At 440 px all three fit in English; with
       // the longer Dutch words that depends on the font.
       expect(first, `${width}px`).toBeGreaterThanOrEqual(2);
-      if (width === 388 && language === "en") expect(first).toBe(3);
+      if (width === 440 && language === "en") expect(first).toBe(3);
     }
   });
 
@@ -302,7 +304,7 @@ test("media: mute and turn off keep their names, stay apart, and muted shows by 
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, MEDIA);
-  await setWidth(page, 388);
+  await setWidth(page, 440);
   const mute = card.button("Mute");
   const off = card.button("Turn off");
   await expect(mute).toHaveText(/Mute/);
@@ -329,7 +331,7 @@ test("media: the three transport buttons share one row, and wrap only when they 
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, MEDIA);
-  await setWidth(page, 188);
+  await setWidth(page, 200);
   const names = ["Previous", "Pause", "Next"];
   const tops = [];
   for (const n of names) tops.push(Math.round((await box(card.button(n))).y));

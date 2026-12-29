@@ -67,17 +67,22 @@ export function cueSignature(state: StateName): string {
  * `data-state` (the controls inside it are `.main` and `.lamp`). Focus is not here: it is the shared focus style of styles.ts.
  */
 export const stateStyles = css`
-  .tile[data-state="on"] {
-    border-color: var(--sb-accent);
-  }
-  .tile[data-state="attention"] {
-    border-color: var(--sb-accent);
+  /* The accent ring says that the room is in use and nothing else (decision 0025). Lamps and
+     attention have their pill. The alarm comes after it, so an alarm always wins. */
+  .tile[data-in-use],
+  .tile[data-state="alarm"] {
+    border-color: var(--ring, var(--sb-accent));
+    box-shadow: inset 0 0 0 var(--sb-line-hairline) var(--ring, var(--sb-accent));
   }
   .tile[data-state="alarm"] {
-    border-color: var(--sb-alarm);
-    box-shadow: inset 0 0 0 var(--sb-line-hairline) var(--sb-alarm);
+    --ring: var(--sb-alarm);
+  }
+  /* A pill without a colour is text, in line with the text around it. */
+  .tile[data-state="off"] {
+    --side: 0;
   }
   .tile[data-state="unavailable"] {
+    --side: 0;
     border-style: dashed;
     color: var(--sb-text-secondary);
   }
@@ -90,19 +95,18 @@ export const stateStyles = css`
     cursor: default;
   }
 
-  .state-icon {
-    color: var(--sb-text-secondary);
-  }
   .tile[data-state="on"] .state-pill {
     background: var(--sb-accent-soft);
     color: var(--sb-accent-text);
   }
+  /* Full colour: it stands out next to the soft pill of a lamp and the ring of a room in use. */
   .tile[data-state="attention"] .state-pill {
-    background: var(--sb-accent-soft);
-    color: var(--sb-accent-text);
+    background: var(--sb-accent);
+    color: var(--sb-on-accent);
   }
   .tile[data-state="alarm"] .state-pill {
-    color: var(--sb-alarm);
+    background: var(--sb-alarm);
+    color: var(--sb-surface-card);
   }
 
   .bar {

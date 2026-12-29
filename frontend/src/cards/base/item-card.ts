@@ -1,5 +1,6 @@
-// The shared card (contract 1.4 to 1.7, section 2). A card of one item: a head (state pill, name,
-// detail, history button), the controls of the kind under it, and one line for messages. The base
+// The shared card (contract 1.4 to 1.7, section 2; decision 0025). A card of one item: a head (the
+// name, which opens the history, and at the right the value, which is the switch of what switches),
+// the controls of the kind under it, and one line for messages. The base
 // decides what no card may decide for itself: loading, no connection, old data and silence win over
 // whatever the card would draw, a control works only on live data, and every action runs through
 // `startAction`, so through the deliberate step. A card that extends it writes `face()` and
@@ -11,6 +12,7 @@ import { meaning } from "../../data/meaning.ts";
 import { isReliedOn, warns } from "../../data/security.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
+import { formatRelative } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type IconName, icon } from "../../icons/icons.ts";
 import { HISTORY_KINDS, sendHistory } from "../history-event.ts";
@@ -40,6 +42,14 @@ export interface Face {
   readonly known?: string;
   /** Set by the base only: the last known state, when the state itself is not known now. */
   readonly last?: string;
+}
+
+/** The value of a card that switches: tapping it turns the thing on or off. */
+export interface Toggle {
+  readonly on: boolean;
+  /** "71%", "On", "Off", "2 of 3 on": the state, and the face of the switch. */
+  readonly text: string;
+  readonly press: (event: Event) => void;
 }
 
 /** A message goes away after this time, or when the card gets another item. */
@@ -76,6 +86,7 @@ export abstract class ItemCard extends LitElement {
     itemId: { attribute: "item-id" },
     language: {},
     now: { attribute: false },
+    form: { reflect: true },
     busy: { state: true },
     sending: { state: true },
     message: { state: true },
@@ -89,6 +100,8 @@ export abstract class ItemCard extends LitElement {
   declare language: string;
   /** The time of Home Assistant, for ages: `source.serverNow()`. Null while it is not known. */
   declare now: () => number | null;
+  /** "row": one line of a list card, without a surface of its own. */
+  declare form: "card" | "row";
   /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
   /** The call is on its way: only now the card says "Sending". */
@@ -123,6 +136,12 @@ export abstract class ItemCard extends LitElement {
     this.busy = false;
     this.sending = false;
     this.message = "";
+    this.form = "card";
+  }
+
+  /** A card whose value is its switch says how. Null: the value only tells something. */
+  protected toggle(_item: Item): Toggle | null {
+    return null;
   }
 
   /** What the item looks like when it reports. Called only for an item that is live and speaks. */
@@ -188,6 +207,8 @@ export abstract class ItemCard extends LitElement {
     if (!quiet) return face;
     if (!isReliedOn(item)) return { ...face, tone: "idle" };
     // A state that warns goes on warning; the notice next to it says that it is old.
+    // Motion is no danger: it keeps its word, but old data is not lit (decision 0025).
+    if (item.kind === "motion" && face.tone === "active") return { ...face, tone: "idle" };
     if ((face.tone !== "idle" && face.calm !== true) || warns(item)) return face;
     // A calm one is not known now. What it was is said smaller, never as the state.
     return {
@@ -317,9 +338,41 @@ export abstract class ItemCard extends LitElement {
     if (this.itemId !== "") sendHistory(this, { entityId: this.itemId });
   }
 
+  /** The name. With a history it is the button that opens it, with a chevron. */
+  private renderTitle(item: Item): TemplateResult {
+    const t = messagesFor(this.language).cards.common;
+    if (!this.hasHistory(item)) return renderName(item.name, t.unnamed, "name");
+    return html`<button
+      class="history"
+      type="button"
+      aria-label=${t.history(item.name)}
+      aria-disabled=${this.historyAvailable() ? "false" : "true"}
+      @click=${(event: MouseEvent) => this.onHistory(event)}
+    >${renderName(item.name, t.unnamed, "name")}${icon("forward")}</button>`;
+  }
+
+  /** The value at the right end of the line: a switch, or the state with its icon. */
+  private renderValue(item: Item, face: Face): TemplateResult {
+    const words = messagesFor(this.language).cards.common;
+    const toggle = this.isSilent(item) ? null : this.toggle(item);
+    if (toggle === null) return html`<span class="pill">${icon(face.icon)}${face.word}</span>`;
+    const usable = this.canAct();
+    return html`<button
+      class="switch"
+      type="button"
+      role="switch"
+      aria-checked=${toggle.on ? "true" : "false"}
+      aria-label=${`${toggle.text}, ${words.toggle(item.name)}`}
+      aria-disabled=${usable ? "false" : "true"}
+      @click=${(event: MouseEvent) => {
+        if (!this.hold.swallowClick(event) && usable) toggle.press(event);
+      }}
+    ><span class="switch-face">${icon(face.icon)}<span>${toggle.text}</span></span></button>`;
+  }
+
   private renderHead(item: Item, face: Face, notice: Notice | null): TemplateResult {
-    const t = messagesFor(this.language);
-    const history = this.hasHistory(item);
+    // The value of a switch says the detail already.
+    const plain = this.isSilent(item) || this.toggle(item) === null;
     return html`<div
       class="head"
       @pointerdown=${(event: PointerEvent) => this.hold.onPointerDown(event)}
@@ -328,26 +381,74 @@ export abstract class ItemCard extends LitElement {
       @pointercancel=${(event: PointerEvent) => this.hold.onPointerCancel(event)}
       @contextmenu=${(event: Event) => this.hold.onContextMenu(event)}
     >
-      <span class="pill">${icon(face.icon)}${face.word}</span>
-      ${
-        history
-          ? html`<button
-              class="history"
-              type="button"
-              aria-label=${t.cards.common.history(item.name)}
-              aria-disabled=${this.historyAvailable() ? "false" : "true"}
-              @click=${(event: MouseEvent) => this.onHistory(event)}
-            >${icon("history")}</button>`
-          : nothing
-      }
-      ${renderName(item.name, t.cards.common.unnamed, "name")}
-      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail" data-words=${isWords(face.detail) ? "true" : "false"}>${face.detail}</span>`}
+      <div class="line">${this.renderTitle(item)}${this.renderValue(item, face)}</div>
+      ${!plain || face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail" data-words=${isWords(face.detail) ? "true" : "false"}>${face.detail}</span>`}
     </div>
-    <div class="meta">
+    ${this.renderMeta(item, face, notice)}`;
+  }
+
+  private renderMeta(item: Item, face: Face, notice: Notice | null): TemplateResult {
+    const t = messagesFor(this.language);
+    return html`<div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
       ${face.last === undefined ? nothing : html`<span class="last">${t.cards.common.lastKnown(face.last)}</span>`}
       ${this.renderAgeOf(item, face)}
     </div>`;
+  }
+
+  /**
+   * One line of a list card: the name at the left, the value at the right, and a chevron when a tap
+   * opens the history. A live age is short ("25 minutes ago") and stands before the value; what a
+   * silent or old thing says is a whole sentence and gets a line of its own.
+   */
+  private renderRow(item: Item, face: Face, notice: Notice | null): TemplateResult {
+    const t = messagesFor(this.language).cards.common;
+    const silent = this.isSilent(item);
+    const calm = notice === null && !silent;
+    const toggle = silent ? null : this.toggle(item);
+    if (toggle !== null) {
+      return html`<div class="line">${this.renderTitle(item)}${this.renderValue(item, face)}</div>
+        ${notice === null ? nothing : this.renderMeta(item, face, notice)}`;
+    }
+    const at = item.entity.state?.lastChanged;
+    const now = this.now();
+    const live = calm ? ageText(item, now, this.language) : null;
+    // Without the time of Home Assistant there is no short age: then the whole sentence is there.
+    const short =
+      live !== null && now !== null && typeof at === "number"
+        ? formatRelative(this.language, Math.min(at, now), now)
+        : null;
+    this.ageNow = () => ageText(item, this.now(), this.language);
+    this.ageDrawn = this.ageNow();
+    // A number is the value and our word for it is the quiet part; for words it is the other way.
+    const number = face.detail !== undefined && !isWords(face.detail);
+    const strong = number ? face.detail : face.word;
+    const quiet = number ? face.word : face.detail;
+    // The quiet part is there for a sensor whose name says nothing; it is not said twice.
+    const said =
+      quiet === undefined || item.name.toLowerCase().includes(quiet.toLowerCase()) ? null : quiet;
+    const body = html`<span class="name-cell">${renderName(item.name, t.unnamed, "name")}</span
+      ><span class="value-cell">${
+        face.tone === "idle" && said !== null && !(number && item.kind === "battery")
+          ? html`<span class="quiet">${said}</span>`
+          : nothing
+      }${short === null ? nothing : html`<span class="quiet sb-age">${short}</span>`}<span
+        class="value"
+        >${face.tone === "idle" && !silent ? nothing : icon(face.icon)}${
+          number && face.tone !== "idle" ? `${face.word}, ${strong}` : strong
+        }</span
+      ></span>`;
+    const history = this.hasHistory(item);
+    return html`${
+      history
+        ? html`<button
+            class="line history"
+            type="button"
+            aria-disabled=${this.historyAvailable() ? "false" : "true"}
+            @click=${(event: MouseEvent) => this.onHistory(event)}
+          >${body}<span class="sr-only">${t.showHistory}</span>${icon("forward")}</button>`
+        : html`<div class="line">${body}</div>`
+    }${calm && (short !== null || live === null) ? nothing : this.renderMeta(item, face, notice)}`;
   }
 
   /** The sentence of the age (or nothing), remembering how to work it out again after a minute. */
@@ -383,6 +484,16 @@ export abstract class ItemCard extends LitElement {
           ${renderName(null, t.cards.common.unnamed, "name")}
         </div>
       </div>`;
+    }
+    if (this.form === "row") {
+      const text = this.sending ? t.cards.common.sending : this.message;
+      return html`<div
+        class="row"
+        data-kind=${item.kind}
+        data-tone=${face.tone}
+        data-notice=${notice ?? (this.isSilent(item) ? "silent" : "none")}
+        aria-busy=${this.busy ? "true" : "false"}
+      >${this.renderRow(item, face, notice)}<p class="message" role="status">${text}</p></div>`;
     }
     const usable = this.canAct();
     const silent = this.isSilent(item);

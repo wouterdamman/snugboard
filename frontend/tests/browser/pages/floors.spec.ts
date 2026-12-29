@@ -1,5 +1,5 @@
 // The floors of the home share a row when they fit (decision 0023): by the width, in the order of
-// Home Assistant, and without a tile changing its size.
+// Home Assistant, with tiles that are all equally wide and fill the page (decision 0025).
 import type { Page } from "@playwright/test";
 import { openDemo } from "../demo-page.ts";
 import { expect, test } from "../fixtures.ts";
@@ -80,7 +80,7 @@ test.beforeEach(({ page: _page }, info) => {
   test.skip(info.project.name !== "desktop", "sets its own widths, once is enough");
 });
 
-test("small floors share a row, each under its own heading, and no tile changes its size", async ({
+test("small floors share a row, each under its own heading, and all tiles are equally wide", async ({
   page,
 }) => {
   await openFloors(page, 1440, [
@@ -91,7 +91,7 @@ test("small floors share a row, each under its own heading, and no tile changes 
   ]);
   const all = await boxes(page);
   const [ground, first, attic, outside] = all as [Box, Box, Box, Box];
-  // Six columns: 3 + 2 + 1 fill the first row.
+  // 3 + 2 + 1 fill the first row: a seventh column that no floor uses is left out.
   expect([first.top, attic.top]).toEqual([ground.top, ground.top]);
   expect(outside.top).toBeGreaterThan(ground.top);
   expect(outside.left).toBe(ground.left);
@@ -103,9 +103,8 @@ test("small floors share a row, each under its own heading, and no tile changes 
     }
   const shared = widths(all);
   expect(shared).toHaveLength(1);
-  // The size is that of a floor that has the whole page.
-  await give(page, [["Ground", 20]]);
-  expect(widths(await boxes(page))).toEqual(shared);
+  // The first row reaches the right edge of the page: 1440 less twice 32 px.
+  expect(attic.right).toBe(1408);
 });
 
 test("a floor with many rooms has rows of its own, also between small ones", async ({ page }) => {
@@ -131,7 +130,7 @@ test("the width decides, also when it changes and when a floor gets a room", asy
   const rows = async () => new Set((await boxes(page)).map((b) => b.top)).size;
   expect(await rows()).toBe(1);
   for (const [width, expected] of [
-    [1000, 2],
+    [900, 2],
     [390, 3],
     [1440, 1],
   ] as const) {
@@ -141,7 +140,7 @@ test("the width decides, also when it changes and when a floor gets a room", asy
   }
   await give(page, [
     ["Ground", 3],
-    ["First", 2],
+    ["First", 3],
     ["Attic", 2],
   ]);
   await expect.poll(rows).toBe(2);

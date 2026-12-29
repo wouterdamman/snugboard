@@ -13,7 +13,12 @@ const REGENERATE = "node frontend/src/design/generate.ts";
 
 // Components may set --sb-icon-size locally (frontend/src/icons/icons.ts reads it with a fallback).
 // The slider writes how far its fill reaches into --sb-slider-fill, from a number it worked out.
-const LOCAL_VARIABLES: ReadonlySet<string> = new Set(["icon-size", "slider-fill", "span"]);
+const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
+  "grid-min",
+  "icon-size",
+  "slider-fill",
+  "span",
+]);
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

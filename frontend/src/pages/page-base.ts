@@ -1,18 +1,11 @@
 // What the pages that are fetched on demand share: what the shell gives them, and cards in a grid.
-import { css, html, LitElement, type PropertyDeclarations, type TemplateResult } from "lit";
-import { repeat } from "lit/directives/repeat.js";
+import { css, LitElement, type PropertyDeclarations, type TemplateResult } from "lit";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
 import { noticeStyles } from "../cards/base/notice.ts";
-import { renderCard, spanOf } from "../cards/card-for.ts";
-import type { ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
-import "../layout/grid.ts";
-import "../layout/lazy-cell.ts";
-
-/** Kinds whose card is about twice as high as the others: their cells keep more room until drawn. */
-const TALL_KINDS: readonly ItemKind[] = ["camera", "media", "climate"];
+import { cellStyles, renderCells, renderInOrder } from "./cells.ts";
 
 export abstract class PageBase extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -36,32 +29,30 @@ export abstract class PageBase extends LitElement {
   // floor-ok: serverNow is our own HomeSource method, not the browser one
   private readonly now = () => this.source?.serverNow() ?? null;
 
-  protected cells(items: readonly Item[]): TemplateResult {
-    const context = {
+  private context() {
+    return {
       home: this.home,
       source: this.source,
       dialog: this.dialog,
       language: this.language,
       now: this.now,
     };
-    return html`<snugboard-grid role="list">
-      ${repeat(
-        items,
-        (item) => item.id,
-        (item) => html`<snugboard-lazy-cell
-          role="listitem"
-          data-span=${spanOf(item)}
-          size=${TALL_KINDS.includes(item.kind) ? "tall" : "normal"}
-          .content=${() => renderCard(item, context)}
-        ></snugboard-lazy-cell>`,
-      )}
-    </snugboard-grid>`;
+  }
+
+  protected cells(items: readonly Item[]): TemplateResult {
+    return renderCells(items, this.context());
+  }
+
+  /** What needs attention: the worst first, whatever its form. */
+  protected inOrder(items: readonly Item[]): TemplateResult {
+    return renderInOrder(items, this.context());
   }
 
   static override styles = [
     baseStyles,
     focusStyles,
     noticeStyles,
+    cellStyles,
     css`
       :host {
         display: block;

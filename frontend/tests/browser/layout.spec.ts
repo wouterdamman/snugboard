@@ -73,13 +73,8 @@ for (const type of ["phone", "tablet", "desktop"] as const) {
     expect(tree).toContain("- banner");
     expect(tree).toContain('- navigation "Pages"');
     const at = (word: string) => tree.indexOf(word);
-    if (type === "phone") {
-      expect(at("- banner")).toBeLessThan(at("- main"));
-      expect(at("- main")).toBeLessThan(at("- navigation"));
-    } else {
-      expect(at("- banner")).toBeLessThan(at("- navigation"));
-      expect(at("- navigation")).toBeLessThan(at("- main"));
-    }
+    expect(at("- banner")).toBeLessThan(at("- main"));
+    expect(at("- main")).toBeLessThan(at("- navigation"));
     expect(errors).toEqual([]);
   });
 
@@ -88,20 +83,14 @@ for (const type of ["phone", "tablet", "desktop"] as const) {
     await openLayout(page, "?nav=1&header=1&tiles=3");
     const order = await tabOrder(page, 6);
     const tiles = ["tile-0", "tile-1", "tile-2"];
-    const expected =
-      type === "phone"
-        ? ["header-button", ...tiles, "nav-one", "nav-two"]
-        : ["header-button", "nav-one", "nav-two", ...tiles];
-    expect(order).toEqual(expected);
-    // And that really is where they are: top to bottom on a phone, the navigation left of the
-    // page at the side.
+    expect(order).toEqual(["header-button", ...tiles, "nav-one", "nav-two"]);
+    // And that really is where they are: top to bottom on every screen (decision 0025).
     const header = await rectOf(page, "header-button");
     const nav = await rectOf(page, "nav-one");
     const tile = await rectOf(page, "tile-0");
     if (!(header && nav && tile)) throw new Error("an element is not on the page");
     expect(header.y).toBeLessThan(Math.min(nav.y, tile.y));
-    if (type === "phone") expect(tile.y).toBeLessThan(nav.y);
-    else expect(nav.x + nav.width).toBeLessThanOrEqual(tile.x);
+    expect(tile.y).toBeLessThan(nav.y);
   });
 }
 
@@ -160,60 +149,46 @@ test("a region that gets its content later appears, and goes away again", async 
   expect(await page.locator("layout-test-host").ariaSnapshot()).not.toContain("navigation");
 });
 
-test("the navigation at the bottom never covers the control that has the focus", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 600 });
-  await openLayout(page, "?nav=1&header=1&tiles=30");
-  const covered: string[] = [];
-  const check = async () => {
+for (const width of [390, 820, 1280])
+  test(`the navigation at the bottom never covers the control that has the focus, at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await openLayout(page, "?nav=1&header=1&tiles=30");
+    const covered: string[] = [];
+    const check = async () => {
+      await settled(page);
+      const id = await focusedId(page);
+      if (id === "" || id.startsWith("nav-")) return;
+      const box = await rectOf(page, id);
+      const nav = await page.evaluate(() => {
+        const frame = document
+          .querySelector("layout-test-host")
+          ?.shadowRoot?.querySelector("snugboard-frame");
+        const rect = frame?.shadowRoot?.querySelector(".nav")?.getBoundingClientRect();
+        return rect ? { top: rect.top, bottom: rect.bottom } : null;
+      });
+      if (!box || !nav) return;
+      // It may touch the navigation, but not lie under it.
+      if (box.y + box.height > nav.top + 0.5 && box.y < nav.bottom) covered.push(`${id} ${box.y}`);
+    };
+    for (let i = 0; i < 33; i += 1) {
+      await page.keyboard.press("Tab");
+      await check();
+    }
+    for (let i = 0; i < 33; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      await check();
+    }
+    expect(covered).toEqual([]);
+    // The navigation did float: after scrolling, it sits at the bottom of the window.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await settled(page);
-    const id = await focusedId(page);
-    if (id === "" || id.startsWith("nav-")) return;
-    const box = await rectOf(page, id);
-    const nav = await page.evaluate(() => {
-      const frame = document
-        .querySelector("layout-test-host")
-        ?.shadowRoot?.querySelector("snugboard-frame");
-      const rect = frame?.shadowRoot?.querySelector(".nav")?.getBoundingClientRect();
-      return rect ? { top: rect.top, bottom: rect.bottom } : null;
-    });
-    if (!box || !nav) return;
-    // It may touch the navigation, but not lie under it.
-    if (box.y + box.height > nav.top + 0.5 && box.y < nav.bottom) covered.push(`${id} ${box.y}`);
-  };
-  for (let i = 0; i < 33; i += 1) {
-    await page.keyboard.press("Tab");
-    await check();
-  }
-  for (let i = 0; i < 33; i += 1) {
-    await page.keyboard.press("Shift+Tab");
-    await check();
-  }
-  expect(covered).toEqual([]);
-  // The navigation did float: after scrolling, it sits at the bottom of the window.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settled(page);
-  const bottom = await rectOf(page, "nav-two");
-  expect(bottom?.y ?? 0).toBeGreaterThan(300);
-});
-
-test("the navigation at the side is in the flow and does not float", async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 600 });
-  await openLayout(page, "?nav=1&tiles=30");
-  const position = await page.evaluate(() => {
-    const frame = document
-      .querySelector("layout-test-host")
-      ?.shadowRoot?.querySelector("snugboard-frame");
-    const nav = frame?.shadowRoot?.querySelector(".nav");
-    return nav ? getComputedStyle(nav).position : null;
+    const bottom = await rectOf(page, "nav-two");
+    expect(bottom?.y ?? 0).toBeGreaterThan(300);
   });
-  expect(position).toBe("static");
-});
 
-test("a side navigation on a screen too narrow for it wraps above the page and fits", async ({
-  page,
-}) => {
+test("the form for a desktop fits a screen of 320 px too", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await openLayout(page, "?nav=1&header=1&tiles=4&persist=1");
   await page.evaluate(() => window.__layout.controller.setChoice("desktop"));
@@ -222,7 +197,7 @@ test("a side navigation on a screen too narrow for it wraps above the page and f
   const nav = await rectOf(page, "nav-one");
   const tile = await rectOf(page, "tile-0");
   if (!(nav && tile)) throw new Error("an element is not on the page");
-  expect(nav.y).toBeLessThan(tile.y);
+  expect(nav.y).toBeGreaterThan(tile.y);
   expect(tile.width).toBeGreaterThanOrEqual(150);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

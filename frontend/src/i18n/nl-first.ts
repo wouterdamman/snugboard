@@ -4,6 +4,8 @@ import type { FirstMessages } from "./messages.ts";
 
 export const nlFirst: FirstMessages = {
   tile: {
+    inUse: "In gebruik",
+    playing: "Media speelt",
     on: (count) => `${count} aan`,
     off: "Uit",
     attention: "Open",

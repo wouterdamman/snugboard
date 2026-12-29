@@ -210,6 +210,28 @@ test("styles lose their indentation and comments, and nothing that was apart com
   ].join("\n");
   assert.equal(
     tightenStyles(source),
-    "const a = css`\n.a .b {\nmargin: 0\n1px;\n}`;\nconst b = html`<p>\n  x</p>`;",
+    "const a = css`\n.a .b{margin:0\n1px}`;\nconst b = html`<p>\n  x</p>`;",
+  );
+});
+
+test("tight styles keep what separates: descendants, values and what is filled in", () => {
+  const source = [
+    "css`",
+    "  @media (min-width: 2px) {",
+    "    .a:not(.b) .c,",
+    "    .a > .d {",
+    "      margin: 0 auto;",
+    "      --x: 1px;",
+    "    }",
+    "  }",
+    "  ${more}",
+    "  .e {",
+    "    ${rules}",
+    "  }",
+    "`",
+  ].join("\n");
+  assert.equal(
+    tightenStyles(source),
+    "css`\n@media (min-width: 2px){.a:not(.b) .c,.a > .d{margin:0 auto;--x:1px}}\n${more}\n.e{${rules}}\n`",
   );
 });

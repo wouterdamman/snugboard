@@ -71,7 +71,7 @@ test("a card that is moved in the page while a call runs does not stay busy", as
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("hang");
-  await card.press("Turn off");
+  await card.surface.getByRole("switch").click();
   await expect(card.surface).toHaveAttribute("aria-busy", "true");
   await moveCard(page);
   await expect(card.surface).toHaveAttribute("aria-busy", "false");
@@ -86,7 +86,7 @@ test("a message of a card that is moved in the page does not stay for ever", asy
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("rejected");
-  await card.press("Turn off");
+  await card.surface.getByRole("switch").click();
   await expect(card.surface.getByRole("status")).toHaveText("Did not work");
   await moveCard(page);
   await expect(card.surface.getByRole("status")).toHaveText("");

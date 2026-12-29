@@ -11,6 +11,10 @@ export type Language = "en" | "nl";
 export type NoticeName = "loading" | "offline" | "stale" | "silent" | "empty";
 
 export interface TileMessages {
+  /** A sensor of the room reports motion, occupancy or presence now. */
+  readonly inUse: string;
+  /** Media plays in the room. */
+  readonly playing: string;
   readonly on: (count: number) => string;
   readonly off: string;
   readonly attention: string;
@@ -92,6 +96,10 @@ export interface CardMessages {
     readonly noReportSince: (when: string) => string;
     /** The label of the history button, with the name of the item. */
     readonly history: (name: string) => string;
+    /** What a tap on a line of a list does, for a screen reader. */
+    readonly showHistory: string;
+    /** What the value of a card does when it is the switch. */
+    readonly toggle: (name: string) => string;
     readonly unnamed: string;
     readonly on: string;
     readonly off: string;
@@ -115,15 +123,8 @@ export interface CardMessages {
   };
   readonly lightGroup: {
     readonly count: (on: number, total: number) => string;
-    readonly turnAllOn: string;
-    readonly turnAllOff: string;
-    readonly members: string;
-    readonly memberOn: (name: string) => string;
-    readonly memberOff: (name: string) => string;
     /** Members that say nothing: never counted as off. */
     readonly silentCount: (count: number) => string;
-    /** The state of one member in its row. */
-    readonly memberSilent: string;
   };
   readonly cover: {
     readonly open: string;

@@ -179,6 +179,8 @@ test.describe("lazy cells in the Cards view", () => {
     });
     await page.goto(VIEW);
     await expect(page.locator("snugboard-card").first()).toBeVisible();
+    // What is on the screen is drawn first, card by card.
+    await page.waitForTimeout(500);
     const before = await counts(page);
     await page.waitForTimeout(1500);
     expect((await counts(page)).drawn).toBe(before.drawn);

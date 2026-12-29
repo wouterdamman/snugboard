@@ -444,3 +444,57 @@ test("a light is never in the list of calls twice", () => {
   const summary = bridgeRoom(entity("light.a", "on", {}, inRoom));
   assert.equal(new Set(summary.lightIds).size, summary.lightIds.length);
 });
+
+// Decision 0025: the ring says "in use", the dot is only for a sensor, and old data says neither.
+const used = (
+  things: readonly (readonly [string, string, string?])[],
+  over: Partial<HomeSnapshot> = {},
+) => {
+  const home = modelHome({
+    areas: [area("a")],
+    entities: things.map(([id, state, device_class]) =>
+      entity(id, state, device_class === undefined ? {} : { device_class }, { areaId: "a" }),
+    ),
+  });
+  const { inUse, motion, playing } = summariseRoom({ ...home, ...over }, "a");
+  return [inUse, motion, playing];
+};
+
+test("a room is in use by a sensor, a lamp that is on or media that plays", () => {
+  for (const kind of ["motion", "occupancy", "presence"])
+    assert.deepEqual(used([["binary_sensor.a", "on", kind]]), [true, true, false], kind);
+  assert.deepEqual(used([["light.a", "on"]]), [true, false, false]);
+  assert.deepEqual(used([["media_player.a", "playing"]]), [true, false, true]);
+  assert.deepEqual(used([["media_player.a", "buffering"]]), [true, false, true]);
+});
+
+test("nothing else makes a room look used", () => {
+  for (const thing of [
+    ["binary_sensor.a", "off", "motion"],
+    ["binary_sensor.a", "unavailable", "motion"],
+    ["binary_sensor.a", "on", "door"],
+    ["binary_sensor.a", "on", "vibration"],
+    ["light.a", "off"],
+    ["light.a", "unavailable"],
+    ["media_player.a", "paused"],
+    ["media_player.a", "idle"],
+    ["media_player.a", "unavailable"],
+    ["switch.a", "on"],
+  ] as const)
+    assert.deepEqual(used([thing]), [false, false, false], thing.join(" "));
+});
+
+test("old data never makes a room look used", () => {
+  const all = [
+    ["binary_sensor.a", "on", "motion"],
+    ["light.a", "on"],
+    ["media_player.a", "playing"],
+  ] as const;
+  assert.deepEqual(used(all), [true, true, true]);
+  for (const over of [
+    { freshness: "stale" },
+    { connection: "offline" },
+    { connection: "reconnecting", freshness: "stale" },
+  ] as Partial<HomeSnapshot>[])
+    assert.deepEqual(used(all, over), [false, false, false], JSON.stringify(over));
+});

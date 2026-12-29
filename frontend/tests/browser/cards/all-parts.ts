@@ -4,4 +4,5 @@ import "../../../src/cards/parts/covers.ts";
 import "../../../src/cards/parts/entries.ts";
 import "../../../src/cards/parts/lamps.ts";
 import "../../../src/cards/parts/media.ts";
+import "../../../src/cards/parts/other.ts";
 import "../../../src/cards/parts/security.ts";

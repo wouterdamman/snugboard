@@ -30,6 +30,7 @@ import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { securityItems, securitySummary } from "../data/security.ts";
+import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -42,6 +43,16 @@ import { homeStyles, renderHome } from "../pages/home-page.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
 import { preloadFiles } from "./preload.ts";
+
+/**
+ * What stands on the first screen of the climate page besides the thermostats: the fans of the rooms,
+ * with their card in another file. Behind more than two thermostats they wait until they are drawn.
+ */
+function climateItems(model: HomeModel): readonly Item[] {
+  const items = Array.from(model.items.values());
+  if (items.filter((item) => item.kind === "climate").length > 2) return [];
+  return items.filter((item) => item.kind === "fan");
+}
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
@@ -242,18 +253,23 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     if (this.askedFor === address) return;
     const parts = new Set<CardPart>();
-    if (address.page === "security") parts.add("security");
-    if (address.page === "lamps" || address.page === "climate") parts.add(address.page);
-    else {
+    const { page } = address;
+    if (page === "security" || page === "lamps" || page === "climate") parts.add(page);
+    if (page !== "lamps") {
       const home = this.home;
-      if (home === undefined || home.freshness === "loading") return;
+      if (home === undefined || home.freshness === "loading") {
+        needCardParts(Array.from(parts));
+        return;
+      }
       const model = modelOf(home);
       const items =
         address.page === "security"
           ? securityItems(model)
           : address.page === "room"
             ? model.rooms.get(address.areaId)?.items
-            : model.unassigned;
+            : address.page === "climate"
+              ? climateItems(model)
+              : model.unassigned;
       for (const item of items ?? []) {
         const part = partOf(item);
         if (part !== null) parts.add(part);
@@ -364,6 +380,12 @@ export abstract class Shell extends LitElement {
         color: inherit;
         cursor: pointer;
       }
+      .history-wait,
+      .round,
+      .wide {
+        background: var(--sb-surface-control);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+      }
       .history-wait {
         position: fixed;
         left: var(--sb-space-4);
@@ -371,8 +393,6 @@ export abstract class Shell extends LitElement {
         bottom: var(--sb-space-4);
         z-index: 1;
         padding: var(--sb-space-3) var(--sb-space-4);
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-control);
       }
       .top {
@@ -399,8 +419,6 @@ export abstract class Shell extends LitElement {
         height: var(--sb-height-tap-min);
         margin: 0 var(--sb-space-3) 0 0;
         padding: 0;
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-round);
         --sb-icon-size: var(--sb-icon-size-large);
       }
@@ -411,8 +429,6 @@ export abstract class Shell extends LitElement {
         min-height: var(--sb-height-control);
         margin-top: var(--sb-space-3);
         padding: 0 var(--sb-space-4);
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-control);
         font-size: var(--sb-font-size-body);
       }
@@ -455,23 +471,29 @@ export abstract class Shell extends LitElement {
       .nav-sign[data-state="alarm"] {
         color: var(--sb-alarm);
       }
-      .nav-items.side {
-        flex-direction: column;
-        padding: var(--sb-space-3);
+      /* The bar at the bottom of a tablet and a desktop: a row of 84 px with buttons of 52 px. */
+      .nav-items.wide-bar {
+        align-items: center;
+        justify-content: center;
+        min-height: calc(var(--sb-height-control) + var(--sb-space-4) * 2);
+        padding: var(--sb-space-1) var(--sb-space-7);
       }
-      .side .nav-item {
+      .wide-bar .nav-item {
         flex: none;
         flex-direction: row;
-        justify-content: flex-start;
-        padding: 0 var(--sb-space-4);
+        margin: 0 var(--sb-space-1);
+        padding: 0 var(--sb-space-6);
         font-size: var(--sb-font-size-body);
       }
-      .side .nav-item .word {
-        margin-left: var(--sb-space-3);
+      .wide-bar .nav-item .word {
+        margin-left: var(--sb-space-2);
       }
-      .side .nav-sign {
+      .wide-bar .nav-item[aria-current] {
+        background: var(--sb-surface-selected);
+      }
+      .wide-bar .nav-sign {
         position: static;
-        margin-left: auto;
+        margin-left: var(--sb-space-2);
       }
       .unseen {
         position: absolute;
@@ -491,8 +513,8 @@ export abstract class Shell extends LitElement {
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" ? "alarm" : state === "attention" ? "attention" : null;
-    const side = this.screen.screen === "phone" ? "" : "side";
-    return html`<div slot="nav" class="nav-items ${side}">
+    const wide = this.screen.screen === "phone" ? "" : "wide-bar";
+    return html`<div slot="nav" class="nav-items ${wide}">
       ${NAV.map(
         ({ page, icon }) => html`<button
           type="button"

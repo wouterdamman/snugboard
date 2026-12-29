@@ -1,9 +1,12 @@
-// The lamp card and the lamp group card in a real browser (contract 1.4 to 1.7, sections 3 and 8).
-// What is sent for each control, that nothing is sent when the data is old, busy or silent, the
-// sliders only while on, the group and its members, the keyboard, axe in four themes, 150 px, 200 %
-// text and the tree of a screen reader.
+// The lamp card and the lamp group card in a real browser (contract 1.4 to 1.7, sections 3 and 8,
+// decision 0025). The value in the head is the switch. What is sent for each control, that nothing is
+// sent when the data is old, busy or silent, the brightness slider that is there while off too, the
+// colour temperature behind its own button, the group as one card, the keyboard, axe in four themes,
+// 150 px, 200 % text and the tree of a screen reader.
+
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
-import { openCard, THEMES } from "./card-page.ts";
+import { type CardHandle, openCard, THEMES } from "./card-page.ts";
 
 const DIM = { supported_color_modes: ["brightness"], brightness: 128 };
 const WHITE = {
@@ -20,7 +23,7 @@ const GROUP = {
   id: "light.all",
   state: "on",
   name: "Downstairs",
-  attributes: { entity_id: ["light.a", "light.b", "light.c"] },
+  attributes: { entity_id: ["light.a", "light.b", "light.c"], ...DIM },
   others: [
     { id: "light.a", state: "on", name: "Lamp A" },
     { id: "light.b", state: "on", name: "Lamp B" },
@@ -28,25 +31,111 @@ const GROUP = {
   ],
 } as const;
 
-test("the button says what it does and sends exactly that", async ({ page, baseURL }) => {
+// The names of the switch: the value, then what it does (decision 0025).
+const ON_SWITCH = "50%, switch Desk lamp on or off";
+const OFF_SWITCH = "Off, switch Desk lamp on or off";
+const GROUP_SWITCH = "2 of 3 on, switch Downstairs on or off";
+const WHITE_BUTTON = /^Colour temperature, 3,?000 K$/;
+
+const toggleOf = (card: CardHandle) => card.surface.getByRole("switch");
+const brightnessOf = (card: CardHandle) => card.surface.getByRole("slider", { name: "Brightness" });
+
+/** The brightness_pct of the call with this index. */
+async function askedPct(card: CardHandle, index: number): Promise<number> {
+  const data = (await card.calls())[index]?.data as { brightness_pct?: number } | undefined;
+  if (data?.brightness_pct === undefined) throw new Error("no brightness_pct in the call");
+  return data.brightness_pct;
+}
+
+/** Drags the brightness slider with the mouse from one share of its width to another. */
+async function drag(page: Page, card: CardHandle, from: number, to: number): Promise<void> {
+  const box = await brightnessOf(card).boundingBox();
+  if (box === null) throw new Error("no slider");
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * from, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * ((from + to) / 2), y, { steps: 4 });
+  await page.mouse.move(box.x + box.width * to, y, { steps: 4 });
+  await page.mouse.up();
+}
+
+test("the value is the switch: it says the brightness and what it does, and sends exactly that", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, ON);
-  await expect(card.surface).toContainText("On");
-  await card.press("Turn off");
+  const toggle = toggleOf(card);
+  await expect(toggle).toHaveAccessibleName(ON_SWITCH);
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toHaveAttribute("aria-disabled", "false");
+  await expect(toggle).toContainText("50%");
+  // There is no separate button to turn it on or off.
+  await expect(card.surface.getByRole("button", { name: /Turn o/ })).toHaveCount(0);
+  await toggle.click();
   await expect.poll(() => card.calls()).toEqual([{ entityId: "light.desk", service: "turn_off" }]);
   await card.show(OFF);
-  await expect(card.surface).toContainText("Off");
-  await card.press("Turn on");
+  await expect(toggle).toHaveAccessibleName(OFF_SWITCH);
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).toContainText("Off");
+  await toggle.click();
   await expect.poll(async () => (await card.calls()).length).toBe(2);
   expect((await card.calls())[1]).toEqual({ entityId: "light.desk", service: "turn_on" });
 });
 
-test("sliders show only while the lamp is on", async ({ page, baseURL }) => {
+test("the name of the switch in Dutch", async ({ page, baseURL }) => {
+  const card = await openCard(
+    page,
+    baseURL,
+    { ...ON, name: "Bureaulamp", attributes: { ...DIM, brightness: 181 } },
+    { language: "nl" },
+  );
+  await expect(toggleOf(card)).toHaveAccessibleName("71%, Bureaulamp aan- of uitzetten");
+});
+
+test("the brightness slider is there while the lamp is off too, empty and without a visible label", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, ON);
-  await expect(card.surface.getByRole("slider", { name: "Brightness" })).toBeVisible();
+  await expect(brightnessOf(card)).toBeVisible();
+  // No visible label: the card says the value in its head, and the slider has an aria-label.
+  await expect(card.surface.locator("snugboard-slider label")).toHaveCount(0);
   await card.show(OFF);
-  await expect(card.surface.getByRole("slider")).toHaveCount(0);
+  await expect(brightnessOf(card)).toBeVisible();
+  await expect(brightnessOf(card)).toBeEnabled();
+  expect(await card.calls()).toEqual([]);
+  // A lamp that cannot dim has no slider, on or off.
   await card.show({ ...ON, attributes: { supported_color_modes: ["onoff"] } });
   await expect(card.surface.getByRole("slider")).toHaveCount(0);
+  await card.show({ ...OFF, attributes: { supported_color_modes: ["onoff"] } });
+  await expect(card.surface.getByRole("slider")).toHaveCount(0);
+});
+
+test("the card keeps its height when the lamp goes off", async ({ page, baseURL }) => {
+  const card = await openCard(page, baseURL, ON);
+  const on = await card.surface.boundingBox();
+  await card.show(OFF);
+  const off = await card.surface.boundingBox();
+  expect(off?.height).toBe(on?.height);
+});
+
+test("a lamp that is off, dragged by the mouse, sends one turn_on with brightness_pct", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, OFF);
+  await drag(page, card, 0.1, 0.75);
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  // Nothing else arrives afterwards: a drag is one call, not one per step.
+  await page.waitForTimeout(600);
+  const calls = await card.calls();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ entityId: "light.desk", service: "turn_on" });
+  const pct = await askedPct(card, 0);
+  expect(Number.isInteger(pct)).toBe(true);
+  expect(pct).toBeGreaterThan(55);
+  expect(pct).toBeLessThanOrEqual(90);
+  expect(Object.keys(calls[0]?.data as object)).toEqual(["brightness_pct"]);
 });
 
 test("the brightness slider sends brightness_pct once, when the key is pressed", async ({
@@ -54,7 +143,7 @@ test("the brightness slider sends brightness_pct once, when the key is pressed",
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
-  const slider = card.surface.getByRole("slider", { name: "Brightness" });
+  const slider = brightnessOf(card);
   await expect(slider).toHaveValue("50");
   await expect(slider).toHaveAttribute("aria-valuetext", "50%");
   await slider.focus();
@@ -67,12 +156,48 @@ test("the brightness slider sends brightness_pct once, when the key is pressed",
   await expect(slider).toHaveValue("50");
 });
 
+test("while the call runs the switch does not show the value that was asked for", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, ON);
+  await card.answer("hang");
+  await drag(page, card, 0.5, 0.9);
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  await expect(card.surface).toHaveAttribute("aria-busy", "true");
+  // The asked value is not the reported one, and only the reported one is said.
+  const asked = await askedPct(card, 0);
+  expect(asked).not.toBe(50);
+  await expect(toggleOf(card)).toContainText("50%");
+  await expect(toggleOf(card)).not.toContainText(`${asked}%`);
+  await expect(toggleOf(card)).toHaveAccessibleName(ON_SWITCH);
+  await expect(brightnessOf(card)).toHaveAttribute("aria-valuetext", /./);
+  await card.release();
+  await expect(card.surface).toHaveAttribute("aria-busy", "false");
+  await expect(toggleOf(card)).toContainText("50%");
+  expect(await card.calls()).toHaveLength(1);
+});
+
+test("the same with the keyboard: the switch says the reported value while the call runs", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, ON);
+  await card.answer("hang");
+  await brightnessOf(card).focus();
+  await page.keyboard.press("End");
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  await expect(toggleOf(card)).toContainText("50%");
+  await expect(toggleOf(card)).not.toContainText("100%");
+  await card.release();
+});
+
 test("the slider never goes below 1 and never to 0, which would switch the lamp off", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
-  const slider = card.surface.getByRole("slider", { name: "Brightness" });
+  const slider = brightnessOf(card);
   await expect(slider).toHaveAttribute("min", "1");
   await expect(slider).toHaveAttribute("max", "100");
   await slider.focus();
@@ -82,38 +207,54 @@ test("the slider never goes below 1 and never to 0, which would switch the lamp 
     .toEqual([{ entityId: "light.desk", service: "turn_on", data: { brightness_pct: 1 } }]);
 });
 
-test("the colour temperature slider has the limits of the lamp and sends kelvin", async ({
+test("the colour temperature opens behind its own button, and sends kelvin", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
+  const open = card.surface.getByRole("button", { name: WHITE_BUTTON });
+  await expect(open).toHaveAttribute("aria-expanded", "false");
   const slider = card.surface.getByRole("slider", { name: "Colour temperature" });
+  await expect(slider).toHaveCount(0);
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "true");
   await expect(slider).toHaveAttribute("min", "2000");
   await expect(slider).toHaveAttribute("max", "6500");
   await expect(slider).toHaveAttribute("aria-valuetext", /3,?000 K/);
+  expect(await card.calls()).toEqual([]);
   await slider.focus();
   await page.keyboard.press("End");
   await expect
     .poll(() => card.calls())
     .toEqual([{ entityId: "light.desk", service: "turn_on", data: { color_temp_kelvin: 6500 } }]);
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(slider).toHaveCount(0);
 });
 
-test("limits that cannot be true give no colour temperature slider", async ({ page, baseURL }) => {
+test("a lamp that is off has no colour temperature button", async ({ page, baseURL }) => {
+  const card = await openCard(page, baseURL, { ...OFF, attributes: WHITE });
+  await expect(brightnessOf(card)).toBeVisible();
+  await expect(card.surface.getByRole("button", { name: /^Colour temperature/ })).toHaveCount(0);
+});
+
+test("limits that cannot be true give no colour temperature button", async ({ page, baseURL }) => {
   const bad: unknown[] = ["2000", null, 500, 30000, Number.NaN, {}];
   const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
   for (const value of bad) {
     await card.show({ ...ON, attributes: { ...WHITE, min_color_temp_kelvin: value } });
-    await expect(card.surface.getByRole("slider", { name: "Colour temperature" })).toHaveCount(0);
+    await expect(card.surface.getByRole("button", { name: /^Colour temperature/ })).toHaveCount(0);
   }
   await card.show({
     ...ON,
     attributes: { ...WHITE, min_color_temp_kelvin: 6500, max_color_temp_kelvin: 2000 },
   });
-  await expect(card.surface.getByRole("slider", { name: "Colour temperature" })).toHaveCount(0);
+  await expect(card.surface.getByRole("button", { name: /^Colour temperature/ })).toHaveCount(0);
   // Wrong types of the modes: no slider at all.
   for (const modes of ["color_temp", [1, 2], null, {}]) {
     await card.show({ ...ON, attributes: { ...WHITE, supported_color_modes: modes } });
     await expect(card.surface.getByRole("slider")).toHaveCount(0);
+    await expect(card.surface.getByRole("button", { name: /^Colour temperature/ })).toHaveCount(0);
   }
 });
 
@@ -126,21 +267,101 @@ test("old data, no connection and loading: nothing can be pressed and nothing is
     connection: "reconnecting",
   });
   await expect(card.surface).toContainText("Old data");
-  await expect(card.button("Turn off")).toHaveAttribute("aria-disabled", "true");
-  await card.button("Turn off").click({ force: true });
-  const slider = card.surface.getByRole("slider", { name: "Brightness" });
+  await expect(toggleOf(card)).toHaveAttribute("aria-disabled", "true");
+  await toggleOf(card).click({ force: true });
+  const slider = brightnessOf(card);
   await expect(slider).toBeDisabled();
   await slider.focus({ timeout: 500 }).catch(() => undefined);
   await page.keyboard.press("ArrowRight");
+  // A mouse on a disabled slider does not send either.
+  await drag(page, card, 0.2, 0.8);
   await card.show(ON, { freshness: "stale", connection: "offline" });
   await expect(card.surface).toContainText("Offline");
-  await card.button("Turn off").click({ force: true });
+  await toggleOf(card).click({ force: true });
   await card.show(ON, { freshness: "loading" });
   await expect(card.surface).toHaveAttribute("aria-busy", "true");
   expect(await card.calls()).toEqual([]);
 });
 
-test("a silent lamp says 'Not reporting', has no button, no slider and no old state", async ({
+test("old data is never drawn lit: the switch stays disabled without accent, the slider without tone", async ({
+  page,
+  baseURL,
+}) => {
+  const face = (card: CardHandle) =>
+    card.surface.locator(".switch-face").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { background: style.backgroundColor, color: style.color };
+    });
+  const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
+  const live = await face(card);
+  await expect(card.surface.locator("snugboard-slider[tone=accent]")).toHaveCount(1);
+  for (const options of [
+    { freshness: "stale" },
+    { freshness: "stale", connection: "offline" },
+    { connection: "reconnecting" },
+  ] as const) {
+    await card.show({ ...ON, attributes: WHITE }, options);
+    const toggle = toggleOf(card);
+    await expect(toggle).toHaveAttribute("aria-disabled", "true");
+    // The switch is the value and says it is old by its look: no accent, no filled face.
+    const old = await face(card);
+    expect(old.background).toBe("rgba(0, 0, 0, 0)");
+    expect(old.background).not.toBe(live.background);
+    expect(old.color).not.toBe(live.color);
+    // The slider is disabled and has no tone, so it draws no accent fill.
+    const slider = card.surface.locator("snugboard-slider").first();
+    await expect(slider).toHaveAttribute("disabled", "");
+    expect(await slider.evaluate((el) => el.hasAttribute("tone"))).toBe(false);
+    await expect(brightnessOf(card)).toBeDisabled();
+    await expect(card.surface.locator("snugboard-slider[tone=accent]")).toHaveCount(0);
+  }
+  expect(await card.calls()).toEqual([]);
+});
+
+test("the name (history) and the switch are 16 px apart or below each other, and the switch is 44 px high", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, {
+    ...ON,
+    name: "Desk lamp of the long wall",
+    attributes: WHITE,
+  });
+  const measure = () =>
+    card.surface.evaluate((surface) => {
+      const history = surface.querySelector(".history")?.getBoundingClientRect();
+      const toggle = surface.querySelector(".switch")?.getBoundingClientRect();
+      if (!history || !toggle) throw new Error("no head");
+      const under = toggle.top >= history.bottom - 0.5;
+      return {
+        gap: under ? 16 : toggle.left - history.right,
+        height: toggle.height,
+        width: toggle.width,
+      };
+    });
+  for (const width of [360, 300, 220]) {
+    await page.evaluate((w) => {
+      const slot = document
+        .querySelector("snugboard-card-preview")
+        ?.shadowRoot?.querySelector<HTMLElement>(".slot");
+      if (slot) slot.style.maxWidth = `${w}px`;
+    }, width);
+    for (const [spec, name] of [
+      [ON, "Desk lamp of the long wall"],
+      [OFF, "Desk lamp of the long wall"],
+      [ON, "Lamp"],
+    ] as const) {
+      await card.show({ ...spec, name });
+      const { gap, height, width: wide } = await measure();
+      const what = `${spec.state} "${name}" at ${width} px`;
+      expect.soft(gap, `gap, ${what}`).toBeGreaterThan(15.5);
+      expect.soft(height, `height, ${what}`).toBeGreaterThanOrEqual(44);
+      expect.soft(wide, `width, ${what}`).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+test("a silent lamp says 'Not reporting', has no switch, no slider and no old state", async ({
   page,
   baseURL,
 }) => {
@@ -149,6 +370,7 @@ test("a silent lamp says 'Not reporting', has no button, no slider and no old st
     await card.show({ ...ON, state });
     await expect(card.surface).toContainText("Not reporting");
     await expect(card.surface).not.toContainText(/\bOn\b|\bOff\b|50%/);
+    await expect(card.surface.getByRole("switch")).toHaveCount(0);
     await expect(card.surface.getByRole("button", { name: /Turn/ })).toHaveCount(0);
     await expect(card.surface.getByRole("slider")).toHaveCount(0);
   }
@@ -161,10 +383,10 @@ test("busy: 'Sending', a second tap does nothing, and the answer is said once", 
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("hang");
-  await card.press("Turn off");
+  await toggleOf(card).click();
   await expect(card.surface).toHaveAttribute("aria-busy", "true");
   await expect(card.surface.getByRole("status")).toHaveText("Sending");
-  await card.button("Turn off").click({ force: true });
+  await toggleOf(card).click({ force: true });
   expect(await card.calls()).toHaveLength(1);
   await card.release();
   await expect(card.surface).toHaveAttribute("aria-busy", "false");
@@ -177,30 +399,30 @@ test("a refused call and a call without an answer have their own words", async (
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("rejected");
-  await card.press("Turn off");
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toHaveText("Did not work");
   await card.answer("no_answer");
-  await card.press("Turn off");
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toHaveText("No answer");
   await card.show({ ...OFF, id: "light.other" });
   await expect(card.surface.getByRole("status")).toHaveText("");
 });
 
-test("the keyboard: Enter and Space press the button, and focus is visible", async ({
+test("the keyboard: Enter and Space press the switch, and focus is visible", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
-  await card.button("Turn off").focus();
+  await toggleOf(card).focus();
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await card.calls()).length).toBe(1);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await card.calls()).length).toBe(2);
-  const outline = await card.button("Turn off").evaluate((el) => getComputedStyle(el).outlineStyle);
+  const outline = await toggleOf(card).evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).not.toBe("none");
 });
 
-test("history: the button sends the event", async ({ page, baseURL }) => {
+test("history: the name sends the event", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, ON);
   await card.button(/History of Desk lamp/).click();
   await expect.poll(() => card.history()).toEqual(["light.desk"]);
@@ -220,49 +442,71 @@ test("a hostile name stays text", async ({ page, baseURL }) => {
   expect(failed).toEqual([]);
 });
 
-// ---- the group ----
+// ---- the group: one card, its lamps have a card of their own ----
 
-test("group: '2 of 3 on', one button for all, and a row for each member", async ({
+test("group: '2 of 3 on' is the switch for all, and the members are not listed", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, GROUP);
-  await expect(card.surface).toContainText("2 of 3 on");
-  const rows = card.surface
-    .getByRole("list", { name: "Lights in this group" })
-    .getByRole("listitem");
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Lamp A");
-  await expect(rows.nth(0)).toContainText("On");
-  await expect(rows.nth(2)).toContainText("Off");
+  await expect(toggleOf(card)).toHaveAccessibleName(GROUP_SWITCH);
+  await expect(toggleOf(card)).toHaveAttribute("aria-checked", "true");
+  await expect(toggleOf(card)).toContainText("2 of 3 on");
+  await expect(card.surface.getByRole("list")).toHaveCount(0);
+  await expect(card.surface.getByRole("listitem")).toHaveCount(0);
+  await expect(card.surface).not.toContainText(/Lamp [ABC]/);
+  await expect(card.surface.getByRole("button", { name: /Lamp [ABC]|Turn all/ })).toHaveCount(0);
 });
 
-test("group: the button for all turns off the lights that report, one call each, lights only", async ({
+test("group: the switch turns off the lights that report, one call each, lights only", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, GROUP);
-  await card.press("Turn all off");
+  await toggleOf(card).click();
   await expect.poll(async () => (await card.calls()).length).toBe(3);
   const calls = await card.calls();
   expect(calls.map((c) => c.entityId).sort()).toEqual(["light.a", "light.b", "light.c"]);
-  expect(calls.every((c) => c.service === "turn_off")).toBe(true);
+  expect(calls.every((c) => c.service === "turn_off" && c.data === undefined)).toBe(true);
 });
 
-test("group: when none is on, the button turns all on", async ({ page, baseURL }) => {
+test("group: when none is on, the switch turns all on", async ({ page, baseURL }) => {
   const off = {
     ...GROUP,
     state: "off",
     others: GROUP.others.map((o) => ({ ...o, state: "off" })),
   };
   const card = await openCard(page, baseURL, off);
-  await expect(card.surface).toContainText("0 of 3 on");
-  await card.press("Turn all on");
+  await expect(toggleOf(card)).toContainText("0 of 3 on");
+  await expect(toggleOf(card)).toHaveAttribute("aria-checked", "false");
+  await toggleOf(card).click();
   await expect.poll(async () => (await card.calls()).length).toBe(3);
   expect((await card.calls()).every((c) => c.service === "turn_on")).toBe(true);
 });
 
-test("group: a member that is silent is 'not reporting', gets no call and no button", async ({
+test("group: brightness is exactly one call, to the group entity", async ({ page, baseURL }) => {
+  const card = await openCard(page, baseURL, GROUP);
+  const slider = brightnessOf(card);
+  await expect(slider).toBeVisible();
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => card.calls())
+    .toEqual([{ entityId: "light.all", service: "turn_on", data: { brightness_pct: 51 } }]);
+  await page.waitForTimeout(400);
+  expect(await card.calls()).toHaveLength(1);
+  // The same with the mouse: one call, and still to the group, never to a member.
+  await card.show(GROUP);
+  await drag(page, card, 0.5, 0.2);
+  await expect.poll(async () => (await card.calls()).length).toBe(2);
+  await page.waitForTimeout(400);
+  const calls = await card.calls();
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toMatchObject({ entityId: "light.all", service: "turn_on" });
+  expect(calls.map((call) => call.entityId)).toEqual(["light.all", "light.all"]);
+});
+
+test("group: a member that is silent is 'not reporting', gets no call, and the note says so", async ({
   page,
   baseURL,
 }) => {
@@ -274,34 +518,24 @@ test("group: a member that is silent is 'not reporting', gets no call and no but
       { id: "light.c", state: "unknown", name: "Lamp C" },
     ],
   });
-  await expect(card.surface).toContainText("1 of 3 on");
-  await expect(card.surface).toContainText("2 not reporting");
-  const rows = card.surface.getByRole("listitem");
-  await expect(rows.nth(1)).toContainText("Not reporting");
-  await expect(rows.nth(1).getByRole("button")).toHaveCount(0);
-  await expect(rows.nth(1)).not.toContainText(/\bOff\b/);
-  await card.press("Turn all off");
+  await expect(toggleOf(card)).toContainText("1 of 3 on");
+  await expect(card.surface.locator(".note")).toHaveText("2 not reporting");
+  await toggleOf(card).click();
   await expect.poll(async () => (await card.calls()).length).toBe(1);
   expect(await card.calls()).toEqual([{ entityId: "light.a", service: "turn_off" }]);
   await expect(card.surface.getByRole("status")).toContainText("2 lights are unavailable");
 });
 
-test("group: each member switches alone, and the label says which", async ({ page, baseURL }) => {
-  const card = await openCard(page, baseURL, GROUP);
-  await card.press("Turn off Lamp A");
-  await expect.poll(() => card.calls()).toEqual([{ entityId: "light.a", service: "turn_off" }]);
-  await card.press("Turn on Lamp C");
-  await expect.poll(async () => (await card.calls()).length).toBe(2);
-  expect((await card.calls())[1]).toEqual({ entityId: "light.c", service: "turn_on" });
-});
-
-test("group: only lights are listed and called, never a lock or a cover", async ({
+test("group: only lights are called, never a lock or a cover, and nothing else is listed", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, {
     ...GROUP,
-    attributes: { entity_id: ["light.a", "lock.front", "cover.garage", "switch.x", "light.c"] },
+    attributes: {
+      entity_id: ["light.a", "lock.front", "cover.garage", "switch.x", "light.c"],
+      ...DIM,
+    },
     others: [
       { id: "light.a", state: "on", name: "Lamp A" },
       { id: "lock.front", state: "locked", name: "Front lock" },
@@ -310,10 +544,9 @@ test("group: only lights are listed and called, never a lock or a cover", async 
       { id: "light.c", state: "off", name: "Lamp C" },
     ],
   });
-  const rows = card.surface.getByRole("listitem");
-  await expect(rows).toHaveCount(2);
+  await expect(toggleOf(card)).toContainText("1 of 2 on");
   await expect(card.surface).not.toContainText(/Front lock|Garage|Plug/);
-  await card.press("Turn all off");
+  await toggleOf(card).click();
   await expect.poll(async () => (await card.calls()).length).toBe(2);
   expect((await card.calls()).map((c) => c.entityId).sort()).toEqual(["light.a", "light.c"]);
 });
@@ -324,20 +557,19 @@ test("group: answers of the lamps are said as the room tile says them", async ({
 }) => {
   const card = await openCard(page, baseURL, GROUP);
   await card.answer("rejected");
-  await card.press("Turn all off");
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toHaveText("Could not switch");
   await card.answer("no_answer");
-  await card.press("Turn all off");
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toContainText("No answer from 3 of 3 lights");
 });
 
-test("group: busy blocks a second tap, also on a member", async ({ page, baseURL }) => {
+test("group: busy blocks a second tap", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, GROUP);
   await card.answer("hang");
-  await card.press("Turn all off");
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toHaveText("Sending");
-  await card.button("Turn all off").click({ force: true });
-  await card.button("Turn on Lamp C").click({ force: true });
+  await toggleOf(card).click({ force: true });
   await expect.poll(async () => (await card.calls()).length).toBe(3);
   await card.release();
   await expect(card.surface).toHaveAttribute("aria-busy", "false");
@@ -346,17 +578,23 @@ test("group: busy blocks a second tap, also on a member", async ({ page, baseURL
 
 test("group: old data and silence send nothing", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, GROUP, { freshness: "stale" });
-  await expect(card.button("Turn all off")).toHaveAttribute("aria-disabled", "true");
-  await card.button("Turn all off").click({ force: true });
-  await card.button("Turn off Lamp A").click({ force: true });
+  await expect(toggleOf(card)).toHaveAttribute("aria-disabled", "true");
+  await toggleOf(card).click({ force: true });
+  await expect(brightnessOf(card)).toBeDisabled();
+  expect(
+    await card.surface.locator("snugboard-slider").evaluate((el) => el.hasAttribute("tone")),
+  ).toBe(false);
   await card.show({ ...GROUP, state: "unavailable" });
   await expect(card.surface).toContainText("Not reporting");
-  await expect(card.surface.getByRole("button", { name: /Turn/ })).toHaveCount(0);
-  await expect(card.surface.getByRole("listitem")).toHaveCount(0);
+  await expect(card.surface.getByRole("switch")).toHaveCount(0);
+  await expect(card.surface.getByRole("slider")).toHaveCount(0);
   expect(await card.calls()).toEqual([]);
 });
 
-test("group: a hostile member name stays text", async ({ page, baseURL }) => {
+test("group: the name of a member never reaches the card, so a hostile one stays out", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, {
     ...GROUP,
     others: [
@@ -365,7 +603,8 @@ test("group: a hostile member name stays text", async ({ page, baseURL }) => {
       { id: "light.c", state: "off", name: "Lamp C" },
     ],
   });
-  await expect(card.surface.getByRole("listitem").first()).toContainText("<b onclick");
+  await expect(card.surface).not.toContainText("<b onclick");
+  await expect(card.surface).not.toContainText("All locked");
   expect(await card.surface.locator("b").count()).toBe(0);
 });
 
@@ -373,15 +612,22 @@ for (const theme of THEMES) {
   test(`axe: no violations in ${theme}, lamp, group and silent`, async ({ page, baseURL }) => {
     const card = await openCard(page, baseURL, { ...ON, attributes: WHITE }, { theme });
     await card.axe();
+    await card.surface.getByRole("button", { name: WHITE_BUTTON }).click();
+    await card.axe();
     await card.show(OFF);
     await card.axe();
     await card.show({ ...ON, state: "unavailable" });
+    await card.axe();
+    await card.show(ON, { freshness: "stale" });
     await card.axe();
     await card.show(GROUP);
     await card.axe();
     await card.show({
       ...GROUP,
-      others: [{ id: "light.a", state: "unavailable", name: "Lamp A" }],
+      others: [
+        { id: "light.a", state: "unavailable", name: "Lamp A" },
+        { id: "light.b", state: "on", name: "Lamp B" },
+      ],
     });
     await card.axe();
   });
@@ -389,7 +635,6 @@ for (const theme of THEMES) {
 
 for (const language of ["en", "nl"]) {
   test(`150 px wide, and with text at 200 %, in ${language}`, async ({ page, baseURL }) => {
-    // The lamp that is off and the group have no slider: see the next test for the sliders.
     const card = await openCard(
       page,
       baseURL,
@@ -407,116 +652,75 @@ for (const language of ["en", "nl"]) {
       { ...GROUP, name: "Lights of the long downstairs hall" },
       { language },
     );
-    await expect(card.surface).toContainText(language === "nl" ? "2 van 3 aan" : "2 of 3 on");
+    await expect(toggleOf(card)).toContainText(language === "nl" ? "2 van 3 aan" : "2 of 3 on");
     await card.fitsNarrow();
     await card.doubleText();
   });
 
-  test(`150 px wide with both sliders, in ${language}`, async ({ page, baseURL }) => {
-    const card = await openCard(page, baseURL, { ...ON, attributes: WHITE }, { language });
-    await card.fitsNarrow();
-  });
-}
-
-// The rows of the members are of one shape: the power button is always next to the name (never under
-// it), the name wraps in its own column and is never cut, whatever its length.
-const MIXED = {
-  ...GROUP,
-  name: "Downstairs",
-  attributes: { entity_id: ["light.a", "light.b", "light.c", "light.d"] },
-  others: [
-    { id: "light.a", state: "on", name: "Hob" },
-    { id: "light.b", state: "off", name: "Under the kitchen cabinet along the whole back wall" },
-    { id: "light.c", state: "on", name: "W".repeat(60) },
-    { id: "light.d", state: "off", name: "Lamp" },
-  ],
-} as const;
-
-async function rowShapes(card: Awaited<ReturnType<typeof openCard>>) {
-  return card.surface.locator(".rows > li").evaluateAll((rows) =>
-    rows.map((row) => {
-      const name = row.querySelector(".sb-name")?.getBoundingClientRect();
-      const button = row.querySelector(".btn")?.getBoundingClientRect();
-      const label = row.querySelector(".sb-name") as HTMLElement | null;
-      return {
-        beside: name !== undefined && button !== undefined && button.left >= name.right - 1,
-        aligned:
-          name !== undefined &&
-          button !== undefined &&
-          button.top < name.bottom - 1 &&
-          button.bottom > name.top + 1,
-        cut: label === null ? true : label.scrollWidth > label.clientWidth + 1,
-      };
-    }),
-  );
-}
-
-for (const language of ["en", "nl"]) {
-  test(`group: every row has its button next to the name, and no name is cut, in ${language}`, async ({
+  test(`150 px wide with the brightness slider and the colour temperature open, in ${language}`, async ({
     page,
     baseURL,
   }) => {
-    const card = await openCard(page, baseURL, MIXED, { language });
-    for (const shape of await rowShapes(card)) {
-      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
-    }
+    const card = await openCard(page, baseURL, { ...ON, attributes: WHITE }, { language });
     await card.fitsNarrow();
-    for (const shape of await rowShapes(card)) {
-      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
-    }
+    await card.surface.locator(".white").click();
+    await card.fitsNarrow();
     await card.doubleText();
-    for (const shape of await rowShapes(card)) {
-      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
-    }
   });
-}
 
-for (const theme of THEMES) {
-  test(`group: rows of one shape in the ${theme} theme`, async ({ page, baseURL }) => {
-    const card = await openCard(page, baseURL, MIXED, { theme });
-    for (const shape of await rowShapes(card)) {
-      expect(shape).toEqual({ beside: true, aligned: true, cut: false });
-    }
-    await card.axe();
+  test(`a group with long lamp names and a note stays inside its card, in ${language}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const card = await openCard(
+      page,
+      baseURL,
+      {
+        ...GROUP,
+        others: [
+          { id: "light.a", state: "on", name: "W".repeat(60) },
+          { id: "light.b", state: "unavailable", name: "Under the kitchen cabinet" },
+          { id: "light.c", state: "off", name: "Lamp" },
+        ],
+      },
+      { language },
+    );
+    await expect(card.surface.locator(".note")).toBeVisible();
+    await card.fitsNarrow();
+    await card.doubleText();
   });
 }
 
 test("a group says Sending while its lights are on their way", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, GROUP);
   await card.answer("hang");
-  await card.button("Turn all off").click();
+  await toggleOf(card).click();
   await expect(card.surface.getByRole("status")).toHaveText("Sending");
   await card.release();
   await expect(card.surface.getByRole("status")).not.toHaveText("Sending");
 });
 
-test("both sliders at 200 % text stay inside the card", async ({ page, baseURL }) => {
-  const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
-  await card.fitsNarrow();
-  await card.doubleText();
-});
-
-test("the tree of a screen reader names the card, its state and its controls", async ({
+test("the tree of a screen reader names the card, the switch with its state and the controls", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, { ...ON, attributes: WHITE });
   const tree = await card.surface.ariaSnapshot();
   expect(tree).toContain('button "History of Desk lamp"');
-  expect(tree).toContain('button "Turn off"');
+  expect(tree).toContain('switch "100%, switch Desk lamp on or off"');
+  expect(tree).toContain("checked");
+  expect(tree).not.toContain('button "Turn off"');
   expect(tree).toContain('slider "Brightness"');
-  expect(tree).toContain('slider "Colour temperature"');
-  expect(tree).toContain("Desk lamp");
-  expect(tree).toContain("On");
+  expect(tree).toMatch(/button "Colour temperature, 3,?000 K"/);
   await card.show(GROUP);
   const group = await card.surface.ariaSnapshot();
-  expect(group).toContain('button "Turn all off"');
-  expect(group).toContain('list "Lights in this group"');
-  expect(group).toContain('button "Turn off Lamp A"');
-  expect(group).toContain("2 of 3 on");
+  expect(group).toContain(`switch "${GROUP_SWITCH}"`);
+  expect(group).toContain('slider "Brightness"');
+  expect(group).not.toContain("list");
+  expect(group).not.toContain("Lamp A");
 });
 
-test("a member that needs the confirmation is listed without a button, and never called", async ({
+test("a member that needs the confirmation is never called, and is counted as not callable", async ({
   page,
   baseURL,
 }) => {
@@ -530,10 +734,8 @@ test("a member that needs the confirmation is listed without a button, and never
       { id: "lock.front", state: "locked", name: "Lock" },
     ],
   });
-  await expect(card.surface).toContainText("Lamp B");
-  await expect(card.surface.getByRole("button", { name: /Lamp A/ })).toHaveCount(1);
-  await expect(card.surface.getByRole("button", { name: /Lamp B/ })).toHaveCount(0);
-  await card.press(/^Turn all off/);
+  await expect(card.surface).not.toContainText("Lamp B");
+  await toggleOf(card).click();
   await expect.poll(async () => (await card.calls()).length).toBe(2);
   expect((await card.calls()).map((call) => call.entityId).sort()).toEqual(["light.a", "light.c"]);
 });

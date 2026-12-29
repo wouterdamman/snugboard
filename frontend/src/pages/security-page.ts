@@ -8,9 +8,8 @@
 // attention is said in the summary and marked on its card; it moves on the next opening, or
 // when nobody touched the page for five minutes. One exception: an alarm moves to the top at once.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { repeat } from "lit/directives/repeat.js";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
-import { type CardContext, renderCard, spanOf } from "../cards/card-for.ts";
+import type { CardContext } from "../cards/card-for.ts";
 import { modelOf } from "../data/cache.ts";
 import {
   isLive,
@@ -28,9 +27,8 @@ import { baseStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { pageMessagesFor } from "../i18n/messages-pages.ts";
 import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
-import "../layout/grid.ts";
-import "../layout/lazy-cell.ts";
 import type { ScreenType } from "../layout/screen.ts";
+import { cellStyles, renderCells, renderInOrder } from "./cells.ts";
 import { QuietOrder } from "./quiet-order.ts";
 
 type Section = "attention" | SecurityGroup;
@@ -43,6 +41,9 @@ const SUMMARY_ICONS: Readonly<Record<string, FirstIconName>> = {
   unsure: "stale",
   calm: "home",
 };
+
+/** The first of the two columns that stand next to each other when there is room (decision 0025). */
+const LEFT: readonly Section[] = ["attention", "locks", "entries"];
 
 /** What comes first inside "needs attention". */
 const LEVEL_RANK: Readonly<Record<SecurityLevel, number>> = {
@@ -119,6 +120,7 @@ export class SecurityPage extends LitElement {
   static override styles = [
     baseStyles,
     iconStyles,
+    cellStyles,
     css`
       :host {
         display: block;
@@ -154,6 +156,9 @@ export class SecurityPage extends LitElement {
         text-transform: uppercase;
         color: var(--sb-text-secondary);
         overflow-wrap: anywhere;
+      }
+      section:first-of-type h2 {
+        margin-top: var(--sb-space-2);
       }
       p.plain {
         margin: var(--sb-space-2) 0;
@@ -232,17 +237,7 @@ export class SecurityPage extends LitElement {
     const id = `title-${section}`;
     return html`<section data-section=${section}>
       <h2 id=${id}>${title}</h2>
-      <snugboard-grid role="list" aria-labelledby=${id}>
-        ${repeat(
-          items,
-          (item) => item.id,
-          (item) => html`<snugboard-lazy-cell
-            role="listitem"
-            data-span=${spanOf(item)}
-            .content=${() => renderCard(item, context)}
-          ></snugboard-lazy-cell>`,
-        )}
-      </snugboard-grid>
+      ${section === "attention" ? renderInOrder(items, context) : renderCells(items, context)}
     </section>`;
   }
 
@@ -266,21 +261,27 @@ export class SecurityPage extends LitElement {
       now: () => this.source?.serverNow() ?? null,
     };
     const { out, hidden } = this.section(securityItems(model), frozen, live);
-    const sections: TemplateResult[] = [];
-    const attention = out.get("attention");
-    if (attention !== undefined) {
-      sections.push(this.group("attention", attention, context, t.security.attention));
-    }
-    for (const name of SECURITY_GROUPS) {
-      const items = out.get(name);
-      if (items !== undefined)
-        sections.push(this.group(name, items, context, t.security.groups[name]));
-    }
+    const column = (names: readonly Section[]) => {
+      const mine = names.filter((name) => out.has(name));
+      return mine.length === 0
+        ? nothing
+        : html`<div class="column">${mine.map((name) =>
+            this.group(
+              name,
+              out.get(name) ?? [],
+              context,
+              name === "attention" ? t.security.attention : t.security.groups[name],
+            ),
+          )}</div>`;
+    };
+    const known: readonly Section[] = ["attention", ...SECURITY_GROUPS];
     return html`<p class="summary" role="status" data-state=${summary.state}>
         ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, t.homeSecurity)}</span>
       </p>
       ${summary.state === "none" ? html`<p class="plain">${t.security.empty}</p>` : nothing}
-      ${sections}
+      <div class="columns">${column(known.filter((name) => LEFT.includes(name)))}${column(
+        known.filter((name) => !LEFT.includes(name)),
+      )}</div>
       ${hidden > 0 ? html`<p class="plain">${t.security.hiddenCalm(hidden)}</p>` : nothing}`;
   }
 }

@@ -3,8 +3,7 @@
 // navigation, `nav-label`. The frame holds no words and no data.
 //
 // - One `main` landmark. A region without content takes no room and gives no landmark.
-// - Phone: the navigation sits at the bottom. Tablet and desktop: at the side. (Placeholder,
-//   Wouter decides; see the design guide.)
+// - The navigation sits at the bottom of every screen, a desktop too (decision 0025).
 // - The order of the elements is the order on the screen, so the order of focus is too.
 // - The navigation at the bottom floats over the page while it scrolls, so a control that gets
 //   the focus under it is scrolled into view (WCAG 2.4.11).
@@ -13,7 +12,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { scales } from "../design/scales.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
-import { SCREEN_TYPES, type ScreenType } from "./screen.ts";
+import type { ScreenType } from "./screen.ts";
 
 const RING = scales.line["ring-width"] + scales.line["ring-offset"];
 
@@ -99,26 +98,15 @@ export class SnugboardFrame extends LitElement {
         /* A layer of its own: what lies under it is never the target of a tap. */
         z-index: 1;
       }
-      /* Tablet and desktop: the navigation at the side, in front of the page in the order. The
-         line wraps when the page would get narrower than a tile, so a wide choice on a narrow
-         screen stays usable: the navigation then sits above the page, and does not float. */
-      :host([screen="tablet"]) .body,
-      :host([screen="desktop"]) .body {
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
+      /* More air at the sides from a tablet on, and a bar on the colour of the page. */
       :host([screen="tablet"]) .page,
       :host([screen="desktop"]) .page {
-        flex: 1 1 calc(var(--sb-height-tile-tablet) * 1.5 + var(--sb-space-4) * 2);
+        padding-left: var(--sb-space-7);
+        padding-right: var(--sb-space-7);
       }
       :host([screen="tablet"]) .nav,
       :host([screen="desktop"]) .nav {
-        position: static;
-        flex: 0 0 calc(var(--sb-height-control) * 4 - var(--sb-space-2));
-        max-width: 100%;
-        padding-bottom: 0;
-        border-top: 0;
-        border-right: var(--sb-line-hairline) solid var(--sb-line);
+        background: var(--sb-surface-page);
       }
     `,
   ];
@@ -136,7 +124,6 @@ export class SnugboardFrame extends LitElement {
 
   /** The navigation at the bottom must not cover the control that has the focus. */
   private keepFocusClear(event: Event): void {
-    if (this.screen !== "phone") return;
     const path = event.composedPath();
     const target = path[0];
     if (!(target instanceof Element)) return;
@@ -173,16 +160,11 @@ export class SnugboardFrame extends LitElement {
   }
 
   protected override render(): TemplateResult {
-    const type = SCREEN_TYPES.includes(this.screen) ? this.screen : "phone";
     // The order in the tree is the order on the screen and the order of focus.
-    const body =
-      type === "phone"
-        ? html`${this.page()}${this.navigation()}`
-        : html`${this.navigation()}${this.page()}`;
     return html`<header class="header" ?hidden=${!this.filled("header")}>
         <slot name="header" @slotchange=${this.redraw}></slot>
       </header>
-      <div class="body">${body}</div>`;
+      <div class="body">${this.page()}${this.navigation()}</div>`;
   }
 }
 

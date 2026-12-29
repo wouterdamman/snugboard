@@ -45,24 +45,32 @@ const cardsUsableAfter = (page: Page) =>
   page.evaluate(async () => {
     const CONTROL = '.btn[aria-disabled="false"], .history[aria-disabled="false"]';
     const found: HTMLElement[] = [];
+    // A cell on the screen that has not drawn its card yet: then the page is not ready.
+    const empty: HTMLElement[] = [];
     const walk = (root: ParentNode) => {
       for (const el of Array.from(root.querySelectorAll("*"))) {
         if (el.localName === "snugboard-card") found.push(el as HTMLElement);
+        if (el.localName === "snugboard-lazy-cell" && !el.hasAttribute("drawn"))
+          empty.push(el as HTMLElement);
         if (el.shadowRoot) walk(el.shadowRoot);
       }
     };
     const inner = (card: HTMLElement) =>
-      card.shadowRoot?.firstElementChild?.shadowRoot?.querySelector<HTMLElement>(".card") ?? null;
+      card.shadowRoot?.firstElementChild?.shadowRoot?.querySelector<HTMLElement>(".card, .row") ??
+      null;
     let onScreen: HTMLElement[] = [];
+    const isOnScreen = (el: HTMLElement) => {
+      const box = el.getBoundingClientRect();
+      return box.height > 0 && box.top < window.innerHeight && box.bottom > 0;
+    };
     const ready = () => {
       found.length = 0;
+      empty.length = 0;
       walk(document);
-      onScreen = found.filter((card) => {
-        const box = card.getBoundingClientRect();
-        return box.height > 0 && box.top < window.innerHeight && box.bottom > 0;
-      });
+      onScreen = found.filter(isOnScreen);
       return (
         onScreen.length > 0 &&
+        !empty.some(isOnScreen) &&
         onScreen.every((card) => {
           const face = inner(card);
           return face !== null && face.getAttribute("data-notice") !== "loading";
@@ -76,7 +84,6 @@ const cardsUsableAfter = (page: Page) =>
     const target = onScreen
       .map((card) => ({ face: inner(card), card }))
       .find(({ face }) => face?.querySelector(CONTROL));
-    // A screen full of detectors has nothing to tap; the test says where that is right.
     if (!target?.face)
       return { usable, onScreen: onScreen.length, drawn, reaction: 0, worked: null };
     // The demo page announces every call that a card makes to the home.
@@ -193,9 +200,7 @@ test.describe("the speed budget on a slowed-down browser", () => {
           `speed, ${name} page, ${house} house: usable after ${runs.map((r) => Math.round(r.usable)).join(", ")} ms; ` +
             `${runs[0]?.onScreen} cards on the screen`,
         );
-        // The first screen of the huge security page is all smoke and leak detectors: no controls.
-        const worked = name === "security" && house === "huge" ? null : true;
-        for (const run of runs) expect(run.worked).toBe(worked);
+        for (const run of runs) expect(run.worked).toBe(true);
         expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
       });
     }
