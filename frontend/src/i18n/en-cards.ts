@@ -14,6 +14,7 @@ export const enCards: CardMessages = {
     refused: "Not possible now",
     sent: "Sent",
     lastChanged: (when) => `Last changed ${when}`,
+    noReport: (span) => `No report for at least ${span}`,
     history: (name) => `History of ${name}`,
     unnamed: "Unknown item",
     on: "On",

@@ -25,6 +25,7 @@ import type {
 import { formatDateTime } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { icon } from "../../icons/icons.ts";
+import { ageText } from "../base/age.ts";
 import { renderName } from "../base/text.ts";
 import { formatDay, formatDuration, formatWithUnit, unitText } from "./format.ts";
 import { renderBar, renderLine } from "./graph.ts";
@@ -358,6 +359,7 @@ export class HistoryDialog extends LitElement {
             ${icon("close")}
           </button>
         </div>
+        ${this.renderAge(item)}
         <div class="periods" role="group" aria-label=${t.period}>
           ${PERIOD_IDS.map(
             (id) => html`<button
@@ -370,6 +372,13 @@ export class HistoryDialog extends LitElement {
         <div class="body">${item === undefined ? nothing : this.renderBody(item)}</div>
       </div>
     </dialog>`;
+  }
+
+  /** When the item last changed, or how long it has not reported: at the top, whatever the kind. */
+  private renderAge(item: Item | undefined): TemplateResult | typeof nothing {
+    if (item === undefined) return nothing;
+    const text = ageText(item, this.now(), this.language, "always");
+    return text === null ? nothing : html`<p class="age">${text}</p>`;
   }
 
   private renderBody(item: Item): TemplateResult {

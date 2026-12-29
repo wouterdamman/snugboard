@@ -75,6 +75,9 @@ export const nl: Messages = {
     hours: (count, future) => (future ? `over ${count} uur` : `${count} uur geleden`),
     days: (count, future) =>
       future ? `over ${plural(count, "dag", "dagen")}` : `${plural(count, "dag", "dagen")} geleden`,
+    spanMinutes: (count) => plural(count, "minuut", "minuten"),
+    spanHours: (count) => `${count} uur`,
+    spanDays: (count) => plural(count, "dag", "dagen"),
   },
   cards: nlCards,
 };

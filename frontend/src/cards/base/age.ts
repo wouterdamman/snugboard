@@ -1,24 +1,38 @@
-// How long ago an item changed (contract 1.4 to 1.7, section 2). A safety kind says it once the
-// last change is older than a day. It says when, never that all is well: a sensor that has not
-// changed for days is not proof of a fault, and not proof of anything else either (threat T15).
+// How long ago an item changed (contract 1.4 to 1.7, section 2). One rule, here: which kinds say it
+// always (a door, a window, a garage door, a gate, motion, a lock), which only when the last change
+// is older than a day (an alarm panel, a detector, a temperature, a humidity) and which never (the
+// rest; the history pop-up gives it). It says when, never that all is well (threat T15). A device
+// that does not report always says how long it has been silent, as a lower bound.
 import { html, nothing, type TemplateResult } from "lit";
-import { type ItemKind, SAFETY_KINDS } from "../../data/kinds.ts";
+import type { ItemKind } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
-import { formatRelative } from "../../i18n/format-relative.ts";
+import { formatRelative, formatSpan } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 
-/** One constant for the whole product: older than this, a safety kind shows its age. */
+/** One constant for the whole product: older than this, a kind of the rule "old" shows its age. */
 export const OLD_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/** A door, a window, a garage door and a gate that is a sensor: "last changed" is what the person asks. */
-const SENSORS_WITH_AGE: readonly ItemKind[] = ["door", "window", "garage_door", "gate"];
+export type AgeRule = "always" | "old" | "never";
 
-/** The default of `renderAge`: a safety kind (a lock, an alarm panel, a detector, a cover) says it once old. */
-function defaultWhen(item: Item): "old" | "always" {
-  if (item.entity.domain === "binary_sensor" && SENSORS_WITH_AGE.includes(item.kind)) {
-    return "always";
-  }
-  return SAFETY_KINDS.includes(item.kind) ? "old" : "always";
+/** A sensor or a cover of these kinds, motion and a lock: "last changed" is what the person asks. */
+const ALWAYS: readonly ItemKind[] = ["door", "window", "garage_door", "gate", "motion", "lock"];
+
+/** What can sit for a long time without being a fault, and what a person should look at then. */
+const WHEN_OLD: readonly ItemKind[] = [
+  "alarm_panel",
+  "smoke",
+  "co",
+  "gas",
+  "heat",
+  "water_leak",
+  "temperature",
+  "humidity",
+];
+
+/** The rule for an item, by its kind alone. */
+export function ageRule(item: Item): AgeRule {
+  if (ALWAYS.includes(item.kind)) return "always";
+  return WHEN_OLD.includes(item.kind) ? "old" : "never";
 }
 
 /** The time of the last change, or null when there is no state or the time is not a time. */
@@ -34,17 +48,35 @@ export function isOld(item: Item, now: number): boolean {
 }
 
 /**
- * "Last changed 3 days ago". `when` says if it is always shown (a door sensor, a motion sensor) or
- * only when old (the other safety kinds). Nothing for an item without a time. Plain text in an element of its own.
+ * The sentence of the age, or null when there is none to say. A device that does not report says
+ * "No report for at least 3 hours": Home Assistant sets the time when the state became unavailable
+ * and sets it again when it restarts itself, so only a lower bound is true. Without a time, or
+ * under a minute, nothing: a time is never invented. Otherwise `rule` decides ("last changed").
  */
+export function ageText(
+  item: Item,
+  now: number,
+  language: string,
+  rule: AgeRule = ageRule(item),
+): string | null {
+  const at = changedAt(item);
+  if (at === null) return null;
+  const t = messagesFor(language).cards.common;
+  if (item.report !== "live") {
+    const span = formatSpan(language, now - at);
+    return span === null ? null : t.noReport(span);
+  }
+  if (rule === "never" || (rule === "old" && !isOld(item, now))) return null;
+  return t.lastChanged(formatRelative(language, at, now));
+}
+
+/** The sentence of `ageText` in an element of its own, or nothing. Plain text. */
 export function renderAge(
   item: Item,
   now: number,
   language: string,
-  when: "old" | "always" = defaultWhen(item),
+  rule: AgeRule = ageRule(item),
 ): TemplateResult | typeof nothing {
-  const at = changedAt(item);
-  if (at === null || (when === "old" && !isOld(item, now))) return nothing;
-  const text = messagesFor(language).cards.common.lastChanged(formatRelative(language, at, now));
-  return html`<span class="sb-age">${text}</span>`;
+  const text = ageText(item, now, language, rule);
+  return text === null ? nothing : html`<span class="sb-age">${text}</span>`;
 }

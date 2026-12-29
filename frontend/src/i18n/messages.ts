@@ -58,6 +58,10 @@ export interface RelativeMessages {
   readonly minutes: (count: number, future: boolean) => string;
   readonly hours: (count: number, future: boolean) => string;
   readonly days: (count: number, future: boolean) => string;
+  /** A stretch of time on its own, for "at least ...": "45 minutes", "3 hours", "2 days". */
+  readonly spanMinutes: (count: number) => string;
+  readonly spanHours: (count: number) => string;
+  readonly spanDays: (count: number) => string;
 }
 
 /** The words of every card of 1.4 to 1.7, grouped per card. Plain, short, nothing that claims "safe". */
@@ -74,6 +78,8 @@ export interface CardMessages {
     /** The call was accepted: Home Assistant may still say no. */
     readonly sent: string;
     readonly lastChanged: (when: string) => string;
+    /** A device that does not report: a lower bound, never "last changed" (the span is a stretch of time). */
+    readonly noReport: (span: string) => string;
     /** The label of the history button, with the name of the item. */
     readonly history: (name: string) => string;
     readonly unnamed: string;

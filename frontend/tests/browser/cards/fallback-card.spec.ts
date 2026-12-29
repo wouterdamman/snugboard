@@ -6,7 +6,7 @@ import { openCard, THEMES } from "./card-page.ts";
 
 const VALVE = { id: "valve.garden", state: "open", name: "Garden valve" } as const;
 
-test("it shows the name, our word for the kind, the state as text and when it changed", async ({
+test("it shows the name, our word for the kind and the state as text, and no age", async ({
   page,
   baseURL,
 }) => {
@@ -14,7 +14,8 @@ test("it shows the name, our word for the kind, the state as text and when it ch
   await expect(card.surface).toContainText("Valve");
   await expect(card.surface).toContainText("Garden valve");
   await expect(card.surface.locator(".detail")).toHaveText("open");
-  await expect(card.surface).toContainText("Last changed 3 days ago");
+  // Changed: a valve and the other fallback kinds no longer show the age; the history gives it.
+  await expect(card.surface).not.toContainText("Last changed");
   await card.show({
     id: "sensor.power",
     state: "150",

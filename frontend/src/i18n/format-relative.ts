@@ -49,3 +49,21 @@ export function formatRelative(language: string, thenMs: number, nowMs: number):
   const words = { minute: messages.minutes, hour: messages.hours, day: messages.days }[parts.unit];
   return words(parts.count, future);
 }
+
+const MINUTE_S = 60;
+
+/**
+ * How long a stretch is, in our own words and in one unit, rounded down: "45 minutes", "3 hours",
+ * "2 days". Null under a minute, and for anything that is not a finite, positive length: a caller
+ * says nothing then. Own words only: `Intl.NumberFormat` with units and `Intl.DurationFormat` are
+ * newer than the floor.
+ */
+export function formatSpan(language: string, ms: number): string | null {
+  if (typeof ms !== "number" || !Number.isFinite(ms)) return null;
+  const seconds = ms / 1000;
+  if (seconds < MINUTE_S) return null;
+  const words = messagesFor(language).relative;
+  if (seconds < 3600) return words.spanMinutes(Math.floor(seconds / MINUTE_S));
+  if (seconds < 86_400) return words.spanHours(Math.floor(seconds / 3600));
+  return words.spanDays(Math.floor(seconds / 86_400));
+}
