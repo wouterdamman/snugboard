@@ -35,6 +35,8 @@ export interface SharedOptions {
   readonly words: { readonly en: string; readonly nl: string };
   /** Words that must never be in a silent card of this kind. */
   readonly neverWhenSilent: RegExp;
+  /** The control is gone, not disabled, while the data is old (the camera draws no picture then). */
+  readonly goneWhenOld?: boolean;
   /** The kind has a history button (contract section 6). */
   readonly history: boolean;
   /** Accessible name parts that the tree must hold. */
@@ -56,11 +58,16 @@ export function sharedChecks(options: SharedOptions): void {
       });
       await expect(card.surface).toContainText("Old data");
       const button = card.button(control).first();
-      await expect(button).toHaveAttribute("aria-disabled", "true");
-      await button.click({ force: true });
+      if (options.goneWhenOld === true) await expect(button).toHaveCount(0);
+      else await expect(button).toHaveAttribute("aria-disabled", "true");
+      await button.click({ force: true, timeout: 500 }).catch(() => undefined);
       await card.show(spec, { freshness: "stale", connection: "offline" });
       await expect(card.surface).toContainText("Offline");
-      await card.button(control).first().click({ force: true });
+      await card
+        .button(control)
+        .first()
+        .click({ force: true, timeout: 500 })
+        .catch(() => undefined);
       await card.show(spec, { freshness: "loading" });
       await expect(card.surface).toHaveAttribute("aria-busy", "true");
       await page.waitForTimeout(800);
