@@ -2,7 +2,7 @@
 // Same command locally and in CI: pnpm build. No timestamps, so the same commit
 // gives the same bytes.
 
-import { readdir, rm } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -37,7 +37,7 @@ await build({
 // repository exists only to call mountDemo.
 const demoOut = `${root}dist/demo`;
 await rm(demoOut, { recursive: true, force: true });
-await build({
+const demo = await build({
   stdin: {
     contents:
       'import { mountDemo } from "./frontend/demo/main.ts";\n' +
@@ -63,5 +63,8 @@ await build({
   minify: true,
   sourcemap: false,
   legalComments: "none",
+  metafile: true,
   logLevel: "info",
 });
+// What is in which file, for the size check (check-bundle.mjs). Next to the demo, never served.
+await writeFile(`${root}dist/demo-meta.json`, JSON.stringify(demo.metafile));

@@ -7,6 +7,7 @@ import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
 import { renderNotice } from "../src/cards/base/notice.ts";
 import type { HistoryDialog } from "../src/cards/history/history-dialog.ts";
 import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../src/cards/history-event.ts";
+import { loadFailureStyles, renderLoadFailure } from "../src/cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../src/cards/navigate.ts";
 import "../src/cards/room-tile.ts";
 import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
@@ -181,6 +182,7 @@ export class DemoRoot extends LitElement {
     themeStyles,
     baseStyles,
     focusStyles,
+    loadFailureStyles,
     css`
       :host {
         background: var(--sb-surface-page);
@@ -391,12 +393,9 @@ export class DemoRoot extends LitElement {
     </section>`;
   }
 
-  private cards(t: DemoStrings): TemplateResult {
+  private cards(): TemplateResult {
     if (this.cardCode === "failed") {
-      return html`<p role="alert">
-        ${t.cardsFailed}
-        <button type="button" @click=${() => this.loadCards()}>${t.retry}</button>
-      </p>`;
+      return renderLoadFailure(this.params?.lang ?? "en", () => this.loadCards());
     }
     if (this.cardCode !== "ready") {
       return html`<p>${renderNotice("loading", this.params?.lang ?? "en")}</p>`;
@@ -409,17 +408,11 @@ export class DemoRoot extends LitElement {
     ></snugboard-demo-cards>`;
   }
 
-  private historyFailure(t: DemoStrings): TemplateResult {
+  private historyFailure(): TemplateResult {
     const failed = this.failedHistory;
-    return html`<p role="alert">
-      ${t.cardsFailed}
-      <button
-        type="button"
-        @click=${() => failed && void this.openHistory(failed.detail, failed.from)}
-      >
-        ${t.retry}
-      </button>
-    </p>`;
+    return renderLoadFailure(this.params?.lang ?? "en", () => {
+      if (failed) void this.openHistory(failed.detail, failed.from);
+    });
   }
 
   protected override render(): TemplateResult {
@@ -429,7 +422,7 @@ export class DemoRoot extends LitElement {
       this.room !== null
         ? this.roomPage(t)
         : this.params?.view === "cards"
-          ? this.cards(t)
+          ? this.cards()
           : this.tiles(t);
     return html`<snugboard-frame screen=${this.screen.screen}>
         <div slot="header">
@@ -437,7 +430,7 @@ export class DemoRoot extends LitElement {
           ${this.bar(t)}
         </div>
         ${page}
-        ${this.failedHistory === null ? "" : this.historyFailure(t)}
+        ${this.failedHistory === null ? "" : this.historyFailure()}
       </snugboard-frame>
       <snugboard-deliberate-dialog
         .home=${this.home}

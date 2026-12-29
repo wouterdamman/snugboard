@@ -36,6 +36,8 @@ What you write:
   deliberate item gets the confirmation dialog, and it shows busy and the answer. Allowed service
   data is in `home/deliberate.ts`. Never call the source yourself.
 - Plus and minus: `this.wantedValue(send)` adds up taps and sends once after 600 ms.
+- Words and icons: `messagesFor` from `i18n/index.ts` and `icon` from `icons/icons.ts`. Code that the first
+  screen uses takes `i18n/first.ts` and `icons/first.ts`; `pnpm check:bundle` fails when card code gets in there.
 - Words: add them under your group in `i18n/en-cards.ts` and `nl-cards.ts`; no word may claim safe
   or secure, and a silent device never gets a reassuring word.
 - Override `isSilent(item)` only when a state outside the usual list is still readable.

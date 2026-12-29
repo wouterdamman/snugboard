@@ -2,7 +2,7 @@
 // an icon, a word, a border shape, or a ring. The table below is data, so a unit test can prove
 // it; the CSS at the bottom draws it with tokens only.
 import { css } from "lit";
-import type { IconName } from "../icons/icons.ts";
+import type { FirstIconName } from "../icons/first.ts";
 
 export const STATE_NAMES = [
   "on",
@@ -20,7 +20,7 @@ export type BorderShape = "solid" | "dashed" | "dotted";
 
 export interface StateCue {
   /** The icon that sits next to the word. Null when the state has none. */
-  readonly icon: IconName | null;
+  readonly icon: FirstIconName | null;
   /** Key of the word in the tile strings. Null when the state shows no word of its own. */
   readonly word: string | null;
   /** Shape of the border. Colour is not part of it. */

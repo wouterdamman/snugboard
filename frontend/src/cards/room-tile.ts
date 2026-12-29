@@ -3,7 +3,7 @@ import { STATE_CUES, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { formatNumber } from "../i18n/format.ts";
-import { icon, iconStyles } from "../icons/icons.ts";
+import { firstIcon, iconStyles } from "../icons/first.ts";
 import { NOTICE_ICONS } from "./base/notice.ts";
 import { nameStyles, renderName } from "./base/text.ts";
 import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
@@ -480,10 +480,10 @@ export class RoomTile extends LitElement {
   private meta(summary: RoomSummary): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
     if (summary.connection === "offline") {
-      return html`<span class="meta moves">${icon("unavailable")} ${t.offline}</span>`;
+      return html`<span class="meta moves">${firstIcon("unavailable")} ${t.offline}</span>`;
     }
     if (summary.freshness === "stale") {
-      return html`<span class="meta moves">${icon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
+      return html`<span class="meta moves">${firstIcon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
     }
     if (this.busy) return html`<span class="meta moves lamp-message">${t.switching}</span>`;
     const outcome = this.outcome(summary, true);
@@ -516,7 +516,7 @@ export class RoomTile extends LitElement {
     const meta = this.meta(summary);
     const metaOrSpace =
       meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
-    const pillContent = html`${cue.icon ? icon(cue.icon) : nothing}${word}`;
+    const pillContent = html`${cue.icon ? firstIcon(cue.icon) : nothing}${word}`;
     const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
     return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${summary.state}>
       <button
@@ -571,7 +571,7 @@ export class RoomTile extends LitElement {
                 aria-busy=${this.busy ? "true" : "false"}
                 aria-disabled=${lampOff ? "true" : "false"}
                 @click=${() => this.onLamp()}
-              >${icon(lit ? "light-on" : "light")}</button>
+              >${firstIcon(lit ? "light-on" : "light")}</button>
             </span>`
           : nothing
       }

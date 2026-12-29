@@ -4,7 +4,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { type ItemKind, SAFETY_KINDS } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
-import { formatRelative } from "../../i18n/format.ts";
+import { formatRelative } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 
 /** One constant for the whole product: older than this, a safety kind shows its age. */

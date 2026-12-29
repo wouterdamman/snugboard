@@ -248,9 +248,22 @@ export interface CardMessages {
   };
 }
 
-export interface Messages {
+/** A file of our own code that does not arrive: no connection, or a new version since the page opened. */
+export interface LoadMessages {
+  readonly failed: string;
+  readonly retry: string;
+  readonly reload: string;
+}
+
+/** The words that the first screen needs. They are in the first load, so keep them few. */
+export interface FirstMessages {
   readonly tile: TileMessages;
   readonly notice: Readonly<Record<NoticeName, string>>;
+  readonly load: LoadMessages;
+}
+
+/** Every word. Fetched together with the cards. */
+export interface Messages extends FirstMessages {
   /** The kind of a thing, in our own words, for the dialog. Never taken from a name. */
   readonly kind: Readonly<Record<ItemKind, string>>;
   /** What the dialog and its confirm control say, per confirmable action. */
