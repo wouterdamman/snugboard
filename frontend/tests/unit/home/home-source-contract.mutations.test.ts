@@ -43,6 +43,7 @@ const defects: ReadonlyArray<readonly [Break, string]> = [
   ["intent-reuse", ONCE],
   ["toggle", TOGGLE],
   ["fresh", LIVE],
+  ["freshness", "freshness() says at this moment what the snapshots say"],
 ];
 
 function run(defect?: Break) {

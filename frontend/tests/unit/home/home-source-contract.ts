@@ -564,6 +564,21 @@ export function defineHomeSourceContract(
     assert.equal(c.last().staleSince, null);
   });
 
+  t("freshness() says at this moment what the snapshots say", async (h) => {
+    const c = collect(h.source);
+    assert.equal(h.source.freshness(), "loading", "before the first data");
+    await h.settle();
+    assert.equal(h.source.freshness(), "live");
+    assert.equal(c.last().freshness, "live");
+    await h.dropConnection();
+    await h.settle();
+    assert.equal(h.source.freshness(), "stale", "the connection is down");
+    assert.equal(c.last().freshness, "stale");
+    await h.restoreConnection();
+    await h.settle();
+    assert.equal(h.source.freshness(), "live");
+  });
+
   tt("calls and history before the first data are refused and not queued", async (h) => {
     // No settle yet: the source is still loading.
     const c = collect(h.source);

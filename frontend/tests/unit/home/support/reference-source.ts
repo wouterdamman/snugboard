@@ -47,7 +47,8 @@ export type Break =
   | "intent-old"
   | "intent-reuse"
   | "toggle"
-  | "fresh";
+  | "fresh"
+  | "freshness"; // freshness() always says live
 
 /** The properties of a confirmation that a hand-written check can forget. */
 export const WEAK_DEFECTS: readonly Break[] = [
@@ -297,6 +298,7 @@ export function createReferenceHarness(broken?: Break, empty = false): HomeSourc
       publish();
     },
     connection: () => connection,
+    freshness: () => (broken === "freshness" ? "live" : freshness),
     async history(request: HistoryRequest): Promise<HistoryResult> {
       if (request.signal?.aborted) throw new HomeSourceError("aborted", "aborted");
       if (connection !== "connected" || (freshness === "loading" && broken !== "loading"))

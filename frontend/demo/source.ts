@@ -311,6 +311,8 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
 
     connection: () => link,
 
+    freshness: () => freshness,
+
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal } = request;
       if (signal?.aborted) throw new HomeSourceError("aborted", "the history request was aborted");

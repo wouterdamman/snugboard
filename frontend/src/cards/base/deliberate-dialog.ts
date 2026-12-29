@@ -197,6 +197,8 @@ export class DeliberateDialog extends LitElement {
     if (this.session !== null || !this.source || !this.isConnected) {
       return Promise.resolve("refused");
     }
+    // The snapshot can say "live" for hours of old data after a sleep: ask the source itself.
+    if (!this.sourceIsLive()) return Promise.resolve("refused");
     const plan = planDeliberate(this.home, request);
     if (!plan.ok) return Promise.resolve("refused");
     // What is shown, confirmed and sent is this copy: the caller can change its own object. One
@@ -223,6 +225,15 @@ export class DeliberateDialog extends LitElement {
       this.swapped = false;
       void this.show();
     });
+  }
+
+  /** Whether the source judges its data live right now. A source that throws is not live. */
+  private sourceIsLive(): boolean {
+    try {
+      return this.source?.freshness() === "live";
+    } catch {
+      return false;
+    }
   }
 
   private dialogElement(): HTMLDialogElement | null {
@@ -386,6 +397,11 @@ export class DeliberateDialog extends LitElement {
     const session = this.session;
     if (session === null || session.confirmed) return;
     if (!session.gate?.click(monotonic(), event.isTrusted)) return;
+    // The data may have grown old while the dialog was open (a sleep): nothing is sent on it.
+    if (!this.sourceIsLive()) {
+      this.end("changed");
+      return;
+    }
     this.confirm(session);
   }
 

@@ -360,12 +360,15 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   }
 
   /**
-   * Checks the connection. After a long time without an answer (the page was hidden, the device
-   * slept) the data is stale at once and not only when this check fails: until then a person would
-   * see, and could confirm an action on, the state of hours ago. A check from before that time says
-   * nothing either, and neither do new states: both may have waited since then.
+   * Judges how old the last proof is. After a long time without an answer (the page was hidden, the
+   * device slept) the data is stale at once and not only when a check fails: until then a person
+   * would see, and could confirm an action on, the state of hours ago. A check from before that
+   * time says nothing either, and neither do new states: both may have waited since then. A clock
+   * that went back gives a negative age, which proves nothing. Asked by the tick, by a look, by
+   * `call` and by `freshness()`: a browser runs a late timer only when it gets to it, so the age
+   * is judged at the moment it matters and not only when a timer happens to run.
    */
-  function look(): void {
+  function judgeAge(): void {
     const age = clock.now() - provenAt;
     if (loadedOnce && linked === true && (age < 0 || age > PROOF_MAX_AGE_MS)) {
       const before = signature();
@@ -374,6 +377,11 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       judge();
       if (signature() !== before) changed();
     }
+  }
+
+  /** Checks the connection: the age first, then an active check. */
+  function look(): void {
+    judgeAge();
     check();
   }
 
@@ -424,6 +432,8 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       if (typeof action.service !== "string" || !SERVICE.test(action.service)) {
         throw new HomeSourceError("invalid", "the service name is not valid");
       }
+      // Before the connection and the entity: a timer that is late must not let old data through.
+      judgeAge();
       requireConnection();
       const entity = entities.get(action.entityId);
       if (entity === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
@@ -465,6 +475,11 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     },
 
     connection: connectionOf,
+
+    freshness() {
+      judgeAge();
+      return freshness;
+    },
 
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal, start, end, shape } = request;

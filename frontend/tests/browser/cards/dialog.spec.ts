@@ -571,6 +571,37 @@ test("it closes by itself when the data turns old, or the connection goes", asyn
   }
 });
 
+test("a source that finds its data old after a sleep: the dialog does not open", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  // The snapshot still says live: only `freshness()` of the source knows that the device slept.
+  await page.evaluate(() => {
+    window.__cards.late(true);
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await expect.poll(() => results(page)).toEqual(["refused"]);
+  expect(await isOpen(page)).toBe(false);
+  expect(await calls(page)).toBe(0);
+});
+
+test("data that grows old while the dialog is open: the confirm press sends nothing", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() => {
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await armed(page);
+  await page.evaluate(() => window.__cards.late(true));
+  await page.locator(`${DIALOG} .confirm`).click();
+  await expect.poll(() => results(page)).toEqual(["changed"]);
+  expect(await isOpen(page)).toBe(false);
+  expect(await calls(page)).toBe(0);
+});
+
 test("it closes when the entity disappears", async ({ page, baseURL }) => {
   await openCards(page, baseURL);
   await page.evaluate(() => {

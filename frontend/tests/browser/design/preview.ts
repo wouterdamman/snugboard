@@ -33,6 +33,7 @@ const source = {
     return Promise.resolve();
   },
   connection: () => "connected" as const,
+  freshness: () => "live" as const,
   history: () => Promise.reject(new Error("no history in the preview")),
 } satisfies HomeSource;
 
