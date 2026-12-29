@@ -7,7 +7,6 @@ import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import type { IconName } from "../../icons/icons.ts";
 import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 
@@ -30,30 +29,29 @@ export class VacuumCard extends ItemCard {
     const t = messagesFor(this.language).cards.vacuum;
     const state = meaning(item);
     const specs: ButtonSpec[] = [];
-    const add = (label: string, service: string, icon: IconName) =>
+    const add = (label: string, service: string) =>
       specs.push({
         label,
-        icon,
         disabled: !usable,
         onPress: (event) => this.act(event, service),
       });
     const cleaning = state === "cleaning";
-    if (cleaning && hasFeature(item, VACUUM_FEATURES.pause)) add(t.pause, "pause", "pause");
-    if (!cleaning && hasFeature(item, VACUUM_FEATURES.start)) add(t.start, "start", "play");
+    if (cleaning && hasFeature(item, VACUUM_FEATURES.pause)) add(t.pause, "pause");
+    if (!cleaning && hasFeature(item, VACUUM_FEATURES.start)) add(t.start, "start");
     if (
       (cleaning || state === "paused" || state === "returning") &&
       hasFeature(item, VACUUM_FEATURES.stop)
     ) {
-      add(t.stop, "stop", "stop");
+      add(t.stop, "stop");
     }
     if (
       state !== "docked" &&
       state !== "returning" &&
       hasFeature(item, VACUUM_FEATURES.returnHome)
     ) {
-      add(t.dock, "return_to_base", "home");
+      add(t.dock, "return_to_base");
     }
-    if (hasFeature(item, VACUUM_FEATURES.locate)) add(t.locate, "locate", "vacuum");
+    if (hasFeature(item, VACUUM_FEATURES.locate)) add(t.locate, "locate");
     return specs.length === 0 ? nothing : renderButtonRow(specs);
   }
 }
