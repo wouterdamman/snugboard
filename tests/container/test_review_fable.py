@@ -365,6 +365,81 @@ def test_09_a_user_who_is_switched_off_or_deleted(ha: Any) -> None:
     assert left is None, "the settings of a deleted user stay in .storage/snugboard.settings"
 
 
+def test_10_an_administrator_who_is_demoted_on_an_open_connection(ha: Any) -> None:
+    created = ha.owner_ws.call("config/auth/create", name="Helper Four", group_ids=["system-admin"])
+    user_id = created["user"]["id"]
+    ha.owner_ws.call("config/auth_provider/homeassistant/create", user_id=user_id, username="helper", password="helper-pass-invented-4")
+    session = h.login(ha.inst, "helper", "helper-pass-invented-4")
+    ws = ha.inst.ws(session.access_token)
+    try:
+        assert ws.send({"type": SETTINGS + "save_house", "settings": {"theme": "grey"}})["success"]
+        ha.owner_ws.call("config/auth/update", user_id=user_id, group_ids=["system-users"])
+        answer = ws.send({"type": SETTINGS + "save_house", "settings": {"theme": "pastel"}})
+        note(f"demoted administrator, open connection, save_house: success={answer.get('success')} {json.dumps(answer.get('error'))}")
+        status, _, body = raw(ha, "POST", URL_SAVE, json.dumps({"layer": "house", "settings": {"theme": "pastel"}}).encode(), session.access_token)
+        note(f"demoted administrator, action with the old token: status {status}, {body[:120]!r}")
+        assert not answer["success"] and status == 400
+        assert stored(ha)["house"] == {"theme": "grey"}
+    finally:
+        ws.close()
+        ha.owner_ws.call("config/auth/delete", user_id=user_id)
+
+
+def test_11_very_large_settings_from_a_normal_user(ha: Any) -> None:
+    """Threat model check list 4. The slowest answer of another user is measured meanwhile."""
+    import threading
+
+    token = ha.guest.access_token
+    before = stored(ha)
+    slowest = {"value": 0.0, "errors": 0}
+    stop = threading.Event()
+
+    def ping() -> None:
+        while not stop.is_set():
+            started = time.monotonic()
+            try:
+                raw(ha, "GET", "/api/", None, ha.owner.access_token)
+            except OSError:
+                slowest["errors"] += 1
+            slowest["value"] = max(slowest["value"], time.monotonic() - started)
+            time.sleep(0.1)
+
+    thread = threading.Thread(target=ping, daemon=True)
+    thread.start()
+    try:
+        for label, path, body in (
+            ("200,000 unknown keys, REST validate", URL_VALIDATE, json.dumps({"layer": "user", "settings": {f"k{i}": i for i in range(200_000)}}).encode()),
+            ("200,000 unknown keys, REST save", URL_SAVE, json.dumps({"layer": "user", "settings": {f"k{i}": i for i in range(200_000)}}).encode()),
+            ("1,000,000 unknown keys, REST save", URL_SAVE, json.dumps({"layer": "user", "settings": {f"k{i}": i for i in range(1_000_000)}}).encode()),
+            ("1,000,000 unknown keys, REST validate", URL_VALIDATE, json.dumps({"layer": "user", "settings": {f"k{i}": i for i in range(1_000_000)}}).encode()),
+            ("one value nested 5,000 deep, REST validate", URL_VALIDATE, ('{"layer": "user", "settings": {"theme": %s}}' % ("[" * 5000 + "]" * 5000)).encode()),
+            ("a body of 20 MiB, REST validate", URL_VALIDATE, json.dumps({"layer": "user", "settings": {"theme": "x" * (20 * 1024 * 1024)}}).encode()),
+        ):
+            slowest["value"] = 0.0
+            started = time.monotonic()
+            try:
+                status, _, answer = raw(ha, "POST", path, body, token)
+                note(f"{label} ({len(body):,} bytes sent): status {status}, {len(answer):,} bytes back in {time.monotonic() - started:.2f} s; slowest answer to the owner meanwhile {slowest['value']:.2f} s")
+            except OSError as err:
+                note(f"{label} ({len(body):,} bytes sent): {type(err).__name__} {err} after {time.monotonic() - started:.2f} s; slowest answer to the owner meanwhile {slowest['value']:.2f} s")
+            time.sleep(1)
+        ws = ha.inst.ws(token)
+        try:
+            started = time.monotonic()
+            answer = ws.send({"type": SETTINGS + "validate", "layer": "user", "settings": {f"k{i}": i for i in range(150_000)}})
+            note(f"150,000 unknown keys over the WebSocket: success={answer.get('success')}, {len(json.dumps(answer)):,} bytes back in {time.monotonic() - started:.2f} s")
+        except (OSError, h.HarnessError, ValueError) as err:
+            note(f"150,000 unknown keys over the WebSocket: {type(err).__name__} {str(err)[:120]}")
+        finally:
+            ws.close()
+    finally:
+        stop.set()
+        thread.join(timeout=5)
+    alive = get_layers(ha, ha.owner.access_token)
+    note(f"after the large payloads: Home Assistant answers, store unchanged: {stored(ha) == before}, failed pings {slowest['errors']}")
+    assert alive["version"] == 1 and stored(ha) == before
+
+
 def _write_store(ha: Any, text: str) -> None:
     result = subprocess.run(
         [h.CONTAINER_CLI, "exec", "-i", ha.inst.name, "sh", "-c", "cat > /config/.storage/snugboard.settings"],
