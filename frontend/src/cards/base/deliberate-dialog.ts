@@ -295,15 +295,51 @@ export class DeliberateDialog extends LitElement {
     }
   }
 
-  /** The dialog went away by itself (Escape): that is a "no". */
-  private onNativeClose(): void {
-    const session = this.session;
-    if (session !== null && !session.confirmed) this.end("cancelled");
+  /**
+   * The dialog went away by itself (Escape: `cancel` first, `close` after): that is a "no". The
+   * `close` of a dialog that we closed ourselves arrives a moment later, when another session
+   * may already be open, so it only counts for the session it was bound to.
+   */
+  private onNativeClose(session: Session): void {
+    if (this.session === session && !session.confirmed) this.end("cancelled");
   }
 
   /** A click on the backdrop reaches the dialog element itself, never the panel inside. */
   private onDialogClick(event: MouseEvent): void {
     if (event.target === this.dialogElement()) this.end("cancelled");
+  }
+
+  /** The controls that take the focus: whatever is slotted (the code field of 1.5), then the buttons. */
+  private focusables(): HTMLElement[] {
+    const selector = "button, input, select, textarea, [tabindex]";
+    const found: HTMLElement[] = [];
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="code"]');
+    for (const element of slot?.assignedElements() ?? []) {
+      if (element.matches(selector)) found.push(element as HTMLElement);
+      found.push(...Array.from(element.querySelectorAll<HTMLElement>(selector)));
+    }
+    found.push(...Array.from(this.renderRoot.querySelectorAll<HTMLElement>("button")));
+    return found.filter((element) => element.getAttribute("tabindex") !== "-1");
+  }
+
+  /**
+   * The browser lets Tab leave a modal dialog for its own controls. The focus stays inside:
+   * Tab on the last control goes to the first, Shift+Tab on the first goes to the last.
+   */
+  private onDialogKey(event: KeyboardEvent): void {
+    if (event.key !== "Tab") return;
+    const controls = this.focusables();
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (first === undefined || last === undefined) return;
+    const current = event.composedPath()[0];
+    if (event.shiftKey && current === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && current === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   /** A key that is held down must not press anything: a person releases a key to press it. */
@@ -373,8 +409,10 @@ export class DeliberateDialog extends LitElement {
     return html`<dialog
       aria-labelledby="kind title name"
       aria-describedby="note"
-      @close=${this.onNativeClose}
+      @cancel=${() => this.onNativeClose(session)}
+      @close=${() => this.onNativeClose(session)}
       @click=${this.onDialogClick}
+      @keydown=${this.onDialogKey}
     >
       <p class="kind" id="kind">${kind}</p>
       <h2 id="title">${action}</h2>
