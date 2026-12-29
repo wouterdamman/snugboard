@@ -105,6 +105,7 @@ test("the dialog never says secure, safe or protected, and says what it is for (
       ...texts(messages.dialog),
       ...texts(messages.actions),
       ...texts(messages.notice),
+      ...texts(messages.cards),
     ];
     for (const text of dialogTexts) assert.doesNotMatch(text, words, text);
   }

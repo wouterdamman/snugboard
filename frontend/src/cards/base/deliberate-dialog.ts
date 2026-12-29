@@ -49,6 +49,8 @@ interface Session {
   readonly trigger: HTMLElement | null;
   readonly origin: DeliberateOrigin;
   readonly resolve: (result: DeliberateResult) => void;
+  /** Called once, at the moment the call is sent. */
+  readonly onSending: (() => void) | undefined;
   gate: ConfirmGate | null;
   /** The press that goes on now started on the backdrop. */
   backdropPress: boolean;
@@ -196,7 +198,11 @@ export class DeliberateDialog extends LitElement {
    * `changed` (the data changed while it was open) or with `refused` (it did not open, see
    * `planDeliberate`). Nothing is sent unless the person confirms.
    */
-  open(request: DeliberateOpen, origin: DeliberateOrigin): Promise<DeliberateResult> {
+  open(
+    request: DeliberateOpen,
+    origin: DeliberateOrigin,
+    onSending?: () => void,
+  ): Promise<DeliberateResult> {
     if (this.session !== null || !this.source || !this.isConnected) {
       return Promise.resolve("refused");
     }
@@ -221,6 +227,7 @@ export class DeliberateDialog extends LitElement {
         trigger: origin.trigger ?? deepActiveElement(),
         origin,
         resolve,
+        onSending,
         gate: null,
         backdropPress: false,
         confirmed: false,
@@ -443,6 +450,11 @@ export class DeliberateDialog extends LitElement {
     this.closeNative(this.dialogElement());
     const trigger = session.trigger;
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    try {
+      session.onSending?.();
+    } catch {
+      // A card that fails here must not stop the call that the person confirmed.
+    }
     void runAction(source, { ...action, deliberate }).then((outcome) => {
       if (this.session === session) {
         this.session = null;

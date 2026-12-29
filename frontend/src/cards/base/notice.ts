@@ -4,16 +4,16 @@
 import { css, html, type TemplateResult } from "lit";
 import type { Item } from "../../data/types.ts";
 import type { HomeSnapshot } from "../../home/types.ts";
-import { messagesFor } from "../../i18n/index.ts";
+import { firstMessagesFor } from "../../i18n/first.ts";
 import type { NoticeName } from "../../i18n/messages.ts";
-import { type IconName, icon, iconStyles } from "../../icons/icons.ts";
+import { type FirstIconName, firstIcon, iconStyles } from "../../icons/first.ts";
 
 export type Notice = NoticeName;
 
 export const NOTICES: readonly Notice[] = ["loading", "offline", "stale", "silent", "empty"];
 
 /** One icon each, and no two alike. */
-export const NOTICE_ICONS: Readonly<Record<Notice, IconName>> = {
+export const NOTICE_ICONS: Readonly<Record<Notice, FirstIconName>> = {
   loading: "loading",
   offline: "unavailable",
   stale: "stale",
@@ -47,8 +47,8 @@ export function noticeOf(input: NoticeInput): Notice | null {
 
 /** The icon and the word of a notice, in an element of its own. */
 export function renderNotice(notice: Notice, language: string): TemplateResult {
-  const word = messagesFor(language).notice[notice];
-  return html`<span class="sb-notice" data-notice=${notice}>${icon(NOTICE_ICONS[notice])}${word}</span>`;
+  const word = firstMessagesFor(language).notice[notice];
+  return html`<span class="sb-notice" data-notice=${notice}>${firstIcon(NOTICE_ICONS[notice])}${word}</span>`;
 }
 
 export const noticeStyles = [

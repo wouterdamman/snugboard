@@ -32,6 +32,11 @@ export const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// The demo's other files, fetched on demand (see scripts/build.mjs): chunk-<hash>.js, where the hash
+// is eight capital letters and digits. Only this exact shape is served, so no path of the
+// working tree can be asked for through it.
+export const CHUNK = /^\/chunk-[A-Z0-9]{8}\.js$/;
+
 export const DEFAULT_PORT = 4173;
 export function portFrom(env) {
   const port = Number(env.PORT ?? DEFAULT_PORT);
@@ -48,13 +53,14 @@ export function portFrom(env) {
 export function startServer(port, demo) {
   const fromMemory =
     demo &&
-    new Map([
-      ["/demo.html", demo.html],
-      ["/demo.js", demo.js],
-    ]);
+    new Map([["/demo.html", demo.html], ["/demo.js", demo.js], ...(demo.chunks ?? new Map())]);
   const server = createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? "/", "http://localhost");
-    const entry = fromMemory && !fromMemory.has(pathname) ? undefined : files.get(pathname);
+    const entry =
+      fromMemory && !fromMemory.has(pathname)
+        ? undefined
+        : (files.get(pathname) ??
+          (CHUNK.test(pathname) ? [`dist/demo${pathname}`, JS, true] : undefined));
     const headers = {
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",

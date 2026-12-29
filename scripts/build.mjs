@@ -2,7 +2,7 @@
 // Same command locally and in CI: pnpm build. No timestamps, so the same commit
 // gives the same bytes.
 
-import { readdir, rm } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -37,7 +37,7 @@ await build({
 // repository exists only to call mountDemo.
 const demoOut = `${root}dist/demo`;
 await rm(demoOut, { recursive: true, force: true });
-await build({
+const demo = await build({
   stdin: {
     contents:
       'import { mountDemo } from "./frontend/demo/main.ts";\n' +
@@ -47,13 +47,24 @@ await build({
     sourcefile: "demo-entry.ts",
     loader: "ts",
   },
-  outfile: `${demoOut}/demo.js`,
+  // Code that only some views need (the cards, the history dialog) is a separate file that the
+  // page fetches on demand. The entry keeps the name demo.js; the others are chunk-<hash>.js, and
+  // the hash is of the content, so the same commit gives the same files.
+  outdir: demoOut,
+  entryNames: "demo",
+  chunkNames: "chunk-[hash]",
+  splitting: true,
   bundle: true,
   format: "esm",
   platform: "browser",
   target: TARGETS,
-  minify: false,
+  // Like the panel. The speed test loads this page, and the size of the files decides most of its
+  // result: until 2026-12-29 the demo was not minified and the test loaded about 50 % too much.
+  minify: true,
   sourcemap: false,
   legalComments: "none",
+  metafile: true,
   logLevel: "info",
 });
+// What is in which file, for the size check (check-bundle.mjs). Next to the demo, never served.
+await writeFile(`${root}dist/demo-meta.json`, JSON.stringify(demo.metafile));

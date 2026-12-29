@@ -1,45 +1,13 @@
 // The English words. One typed object: a key that is missing or extra does not compile.
+import { enCards } from "./en-cards.ts";
+import { enFirst } from "./en-first.ts";
 import type { Messages } from "./messages.ts";
 
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
 export const en: Messages = {
-  tile: {
-    on: (count) => `${count} on`,
-    off: "Off",
-    attention: "Open",
-    checkSensor: "Check sensor",
-    alarm: "Alarm",
-    unavailable: "Unavailable",
-    loading: "Loading",
-    empty: "Empty",
-    stale: "Old data",
-    offline: "Offline",
-    unnamed: "Room",
-    failed: "Could not switch",
-    failedSome: (failed, total) => `${failed} of ${total} failed`,
-    failedSomeLong: (failed, total) => `${failed} of ${total} lights did not switch`,
-    noAnswer: "No answer",
-    noAnswerLong: (unknown, total) =>
-      `No answer from ${unknown} of ${total} lights, they may have switched`,
-    lightsUnavailable: (count) => `${count} unavailable`,
-    lightsUnavailableLong: (count) =>
-      count === 1 ? "1 light is unavailable" : `${count} lights are unavailable`,
-    noLights: (room) => `The lights in ${room} are unavailable`,
-    switching: "Switching",
-    noTemperature: "No temperature",
-    humidity: "Humidity",
-    lightsOff: (room) => `Turn off the lights in ${room}`,
-    lightsOn: (room) => `Turn on the lights in ${room}`,
-  },
-  notice: {
-    loading: "Loading",
-    offline: "Offline",
-    stale: "Old data",
-    silent: "Not reporting",
-    empty: "Empty",
-  },
+  ...enFirst,
   kind: {
     light: "Light",
     light_group: "Group of lights",
@@ -108,4 +76,5 @@ export const en: Messages = {
     days: (count, future) =>
       future ? `in ${plural(count, "day", "days")}` : `${plural(count, "day", "days")} ago`,
   },
+  cards: enCards,
 };

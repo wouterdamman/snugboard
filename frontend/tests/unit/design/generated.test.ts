@@ -12,7 +12,8 @@ const GENERATED_DIR = join(SRC, "design/generated");
 const REGENERATE = "node frontend/src/design/generate.ts";
 
 // Components may set --sb-icon-size locally (frontend/src/icons/icons.ts reads it with a fallback).
-const LOCAL_VARIABLES: ReadonlySet<string> = new Set(["icon-size"]);
+// The slider writes how far its fill reaches into --sb-slider-fill, from a number it worked out.
+const LOCAL_VARIABLES: ReadonlySet<string> = new Set(["icon-size", "slider-fill"]);
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

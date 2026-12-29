@@ -20,3 +20,19 @@ test("the policy allows nothing from outside and no inline or eval script", () =
   assert.doesNotMatch(CSP, /unsafe-eval/);
   assert.doesNotMatch(CSP, /https?:|\*/);
 });
+
+test("only a chunk file of the exact shape is served from the working tree", async () => {
+  const { CHUNK } = await import("../../../scripts/serve.mjs");
+  assert.ok(CHUNK.test("/chunk-4AOXHT7C.js"));
+  for (const bad of [
+    "/chunk-4aoxht7c.js",
+    "/chunk-4AOXHT7.js",
+    "/chunk-4AOXHT7C.js.map",
+    "/chunk-../package.json",
+    "/chunk-4AOXHT7C.jsx",
+    "//chunk-4AOXHT7C.js",
+    "/x/chunk-4AOXHT7C.js",
+  ]) {
+    assert.equal(CHUNK.test(bad), false, bad);
+  }
+});

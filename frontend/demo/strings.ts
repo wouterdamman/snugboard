@@ -23,6 +23,11 @@ export interface DemoStrings {
   readonly back: string;
   readonly roomNotFound: string;
   readonly roomLoading: string;
+  readonly cardsTitle: string;
+  readonly cardsLoading: string;
+  /** Says what the code of the demo is. The code is invented. */
+  readonly demoCode: (code: string) => string;
+  readonly moreCards: (count: number) => string;
   readonly houses: Readonly<Record<DemoHouseId, string>>;
   readonly networks: Readonly<Record<DemoNetwork, string>>;
   readonly themes: Readonly<Record<DemoTheme, string>>;
@@ -45,6 +50,10 @@ const en: DemoStrings = {
   back: "Back to the rooms",
   roomNotFound: "Room not found",
   roomLoading: "Loading",
+  cardsTitle: "Cards",
+  cardsLoading: "Loading",
+  demoCode: (code) => `Code for every lock and alarm panel in this demo: ${code}`,
+  moreCards: (count) => `${count} more not shown`,
   houses: {
     default: "Default",
     small: "Small",
@@ -55,7 +64,7 @@ const en: DemoStrings = {
   networks: { normal: "Normal", slow: "Slow", offline: "Offline", dropping: "Dropping" },
   themes: { black: "Black", grey: "Grey", white: "White", pastel: "Pastel" },
   languages: { en: "English", nl: "Nederlands" },
-  views: { tiles: "Tiles", list: "List" },
+  views: { tiles: "Tiles", list: "List", cards: "Cards" },
   screens: { auto: "Automatic", phone: "Phone", tablet: "Tablet", desktop: "Desktop" },
 };
 
@@ -73,6 +82,10 @@ const nl: DemoStrings = {
   back: "Terug naar de kamers",
   roomNotFound: "Kamer niet gevonden",
   roomLoading: "Laden",
+  cardsTitle: "Kaarten",
+  cardsLoading: "Laden",
+  demoCode: (code) => `Code voor elk slot en elk alarmpaneel in deze demo: ${code}`,
+  moreCards: (count) => `${count} meer niet getoond`,
   houses: {
     default: "Standaard",
     small: "Klein",
@@ -83,7 +96,7 @@ const nl: DemoStrings = {
   networks: { normal: "Normaal", slow: "Traag", offline: "Offline", dropping: "Wegvallend" },
   themes: { black: "Zwart", grey: "Grijs", white: "Wit", pastel: "Pastel" },
   languages: { en: "English", nl: "Nederlands" },
-  views: { tiles: "Tegels", list: "Lijst" },
+  views: { tiles: "Tegels", list: "Lijst", cards: "Kaarten" },
   screens: { auto: "Automatisch", phone: "Telefoon", tablet: "Tablet", desktop: "Desktop" },
 };
 

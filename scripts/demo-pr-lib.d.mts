@@ -11,4 +11,8 @@ export function pickRun(
   }[],
   repo: string,
 ): number;
-export function readDemo(dir: string): { html: Buffer; js: Buffer };
+export function readDemo(dir: string): {
+  html: Buffer;
+  js: Buffer;
+  chunks: Map<string, Buffer>;
+};

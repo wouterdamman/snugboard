@@ -1,5 +1,8 @@
-import { css, type SVGTemplateResult, svg } from "lit";
+import type { SVGTemplateResult } from "lit";
+import { drawPath } from "./first.ts";
 import { ICON_PATHS } from "./paths.ts";
+
+export { iconStyles } from "./first.ts";
 
 /** Every icon the product can draw. Names are ours; paths come from Material Symbols (decision 0007). */
 export type IconName = keyof typeof ICON_PATHS;
@@ -19,15 +22,5 @@ export function iconPath(name: string): string {
 
 /** An icon for decoration. Meaning is always carried by text next to it. */
 export function icon(name: string): SVGTemplateResult {
-  return svg`<svg class="sb-icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d=${iconPath(name)}></path></svg>`;
+  return drawPath(iconPath(name));
 }
-
-/** Size follows the icon scale. A component sets `--sb-icon-size` or accepts the medium default. */
-export const iconStyles = css`
-  .sb-icon {
-    width: var(--sb-icon-size, var(--sb-icon-size-medium));
-    height: var(--sb-icon-size, var(--sb-icon-size-medium));
-    fill: currentColor;
-    flex: none;
-  }
-`;

@@ -147,6 +147,16 @@ Built in sub-phase 1.3 under `frontend/src/cards/base/`; every card uses them an
 - **The deliberate dialog** (`deliberate-dialog.ts`): one dialog for the whole panel. It says the kind and the action in our words and shows the cleaned name. Its text says that the extra step prevents a wrong tap and never claims security. The confirm control is dead for 800 ms, cannot be passed with a double tap, a held key or a script, and the buttons swap when the first tap would land on the confirm control. Focus starts on Cancel, stays inside, and returns to the card.
 - **Hold** (`tap-hold.ts`): a long press is only a second way to something that has a visible control. It never calls a service by itself.
 - **Pictures** (`url.ts`): a picture address from data is shown only through `localUrl`, which allows four exact prefixes on our own origin. A lint rule refuses any other way for data to reach `src`, and `href` and `style` always.
+### Shared look of an item card
+
+Built in sub-phase 1.4 (`cards/base/item-card.ts`, `card-styles.ts`, `controls.ts`, `slider.ts`); the 17 cards of 1.4 to 1.7 are the same family as the room tile.
+
+- **Surface**: `surface-card`, radius `card`, no shadow. An on card gets the accent border; a silent one a dashed border; old data or no connection makes the tone quiet, not red.
+- **Head**: a pill with the state icon and the state word at the top left, the history button (44 by 44 px) at the top right, then the name, then the detail in a light large number. A hold on the head opens the history, as does the button.
+- **Meta line**: the notice (old data, no connection) and, for a safety kind or after a day, "Last changed ... ago". Never a time that Home Assistant did not report.
+- **Controls**: buttons, a row of buttons, a segmented choice and the slider come from `controls.ts` and `slider.ts`, at least 44 by 44 px, in a grid that wraps at 150 px. A pressed or wanted state has a word or a shape, not colour alone. A silent card has no controls; with old data they are present but `aria-disabled`.
+- **Feedback**: a control shows "Sending" while busy and keeps the card state until Home Assistant reports; one polite status line (`role="status"`) says a failure, no answer, a changed device or a refusal for 20 seconds.
+- **Words**: all card words are under the key `cards` in `i18n/en-cards.ts` and `i18n/nl-cards.ts`, grouped per card, and no word claims safe or secure.
 
 ## Scales
 
@@ -285,6 +295,46 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `loading` | `symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg` |
 | `stale` | `symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg` |
 | `silent` | `symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg` |
+| `history` | `symbols/web/history/materialsymbolsoutlined/history_24px.svg` |
+| `toggle-on` | `symbols/web/toggle_on/materialsymbolsoutlined/toggle_on_24px.svg` |
+| `toggle-off` | `symbols/web/toggle_off/materialsymbolsoutlined/toggle_off_24px.svg` |
+| `blinds` | `symbols/web/blinds/materialsymbolsoutlined/blinds_24px.svg` |
+| `blinds-closed` | `symbols/web/blinds_closed/materialsymbolsoutlined/blinds_closed_24px.svg` |
+| `garage` | `symbols/web/garage_door/materialsymbolsoutlined/garage_door_24px.svg` |
+| `gate` | `symbols/web/gate/materialsymbolsoutlined/gate_24px.svg` |
+| `door-closed` | `symbols/web/door_front/materialsymbolsoutlined/door_front_24px.svg` |
+| `window` | `symbols/web/window/materialsymbolsoutlined/window_24px.svg` |
+| `add` | `symbols/web/add/materialsymbolsoutlined/add_24px.svg` |
+| `remove` | `symbols/web/remove/materialsymbolsoutlined/remove_24px.svg` |
+| `music` | `symbols/web/music_note/materialsymbolsoutlined/music_note_24px.svg` |
+| `play` | `symbols/web/play_arrow/materialsymbolsoutlined/play_arrow_24px.svg` |
+| `pause` | `symbols/web/pause/materialsymbolsoutlined/pause_24px.svg` |
+| `stop` | `symbols/web/stop/materialsymbolsoutlined/stop_24px.svg` |
+| `next` | `symbols/web/skip_next/materialsymbolsoutlined/skip_next_24px.svg` |
+| `previous` | `symbols/web/skip_previous/materialsymbolsoutlined/skip_previous_24px.svg` |
+| `volume` | `symbols/web/volume_up/materialsymbolsoutlined/volume_up_24px.svg` |
+| `volume-off` | `symbols/web/volume_off/materialsymbolsoutlined/volume_off_24px.svg` |
+| `power` | `symbols/web/power_settings_new/materialsymbolsoutlined/power_settings_new_24px.svg` |
+| `camera` | `symbols/web/videocam/materialsymbolsoutlined/videocam_24px.svg` |
+| `camera-off` | `symbols/web/videocam_off/materialsymbolsoutlined/videocam_off_24px.svg` |
+| `lock` | `symbols/web/lock/materialsymbolsoutlined/lock_24px.svg` |
+| `lock-open` | `symbols/web/lock_open/materialsymbolsoutlined/lock_open_24px.svg` |
+| `lock-moving` | `symbols/web/lock_clock/materialsymbolsoutlined/lock_clock_24px.svg` |
+| `shield` | `symbols/web/shield/materialsymbolsoutlined/shield_24px.svg` |
+| `shield-armed` | `symbols/web/shield_lock/materialsymbolsoutlined/shield_lock_24px.svg` |
+| `fan` | `symbols/web/mode_fan/materialsymbolsoutlined/mode_fan_24px.svg` |
+| `vacuum` | `symbols/web/vacuum/materialsymbolsoutlined/vacuum_24px.svg` |
+| `battery` | `symbols/web/battery_full/materialsymbolsoutlined/battery_full_24px.svg` |
+| `battery-low` | `symbols/web/battery_alert/materialsymbolsoutlined/battery_alert_24px.svg` |
+| `smoke` | `symbols/web/detector_smoke/materialsymbolsoutlined/detector_smoke_24px.svg` |
+| `co` | `symbols/web/detector_co/materialsymbolsoutlined/detector_co_24px.svg` |
+| `gas` | `symbols/web/gas_meter/materialsymbolsoutlined/gas_meter_24px.svg` |
+| `heat` | `symbols/web/local_fire_department/materialsymbolsoutlined/local_fire_department_24px.svg` |
+| `leak` | `symbols/web/water_damage/materialsymbolsoutlined/water_damage_24px.svg` |
+| `valve` | `symbols/web/valve/materialsymbolsoutlined/valve_24px.svg` |
+| `siren` | `symbols/web/notifications_active/materialsymbolsoutlined/notifications_active_24px.svg` |
+| `other` | `symbols/web/devices_other/materialsymbolsoutlined/devices_other_24px.svg` |
+| `close` | `symbols/web/close/materialsymbolsoutlined/close_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -300,7 +350,6 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The dialog waits 800 ms before the confirm control works, swaps the buttons when the first tap is within 24 px of it, and puts focus on Cancel | `CONFIRM_DELAY_MS`, `NEAR_TAP_PX` in `cards/base/deliberate-plan.ts`; the layout in `cards/base/deliberate-dialog.ts` | Change the numbers or the styles; the tests use the constants |
 | A hold is 500 ms and may move 10 px | `HOLD_MS`, `HOLD_MOVE_PX` in `cards/base/tap-hold.ts` | Change the numbers |
 | A picture whose file name has anything but plain letters, digits and `. _ ~ - /` is not shown (the icon shows instead), also when the name is fine for Home Assistant | `PATH` in `cards/base/url.ts` | Widen the pattern; the url tests must still pass |
-| The room tile shows "Old data" without an icon, unlike the shared notice, until 1.4 | the `t.stale` line of the meta text in `cards/room-tile.ts` | Use `renderNotice` on the tile; this changes the look |
 | Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
 | Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
@@ -327,6 +376,27 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | A band of 32 px (the space token 7) around a border where the screen type does not change | `SETTLE_MARGIN` in `layout/screen.ts` | Change the token, or 0 for the strict border; a scroll bar can then make the layout flip |
 | The choice of this device is kept until it is changed, with no expiry, and `auto` is stored as the word `auto` | `writeScreenChoice` in `layout/device-store.ts` | Remove the item for `auto` (the lint then also has to allow `removeItem`) |
 | The demo's choice "Screen" is the last in the bar, with the words Automatic, Phone, Tablet, Desktop (Automatisch, Telefoon, Tablet, Desktop) | `screens` in `demo/strings.ts`, `bar` in `demo/root.ts` | Change the words or the place |
+| A card says a result for 20 seconds, then clears it | `MESSAGE_MS` in `cards/base/item-card.ts` | Change the number |
+| "Last changed ... ago" shows always for every kind except the safety kinds that are not a door, window, garage door or gate sensor; those (a lock, an alarm panel, a detector, a cover) show it once it is older than 24 hours | `OLD_AFTER_MS` and `defaultWhen` in `cards/base/age.ts` | Change the number or the rule |
+| A silent item ("Not reporting") shows no "Last changed": that time is when it went silent, and would read as if it still reports. Applies to every kind | `renderHead` in `cards/base/item-card.ts` | Show `renderAge` also for a silent item |
+| Repeated taps on a plus or minus are added up and sent once, 600 ms after the last | `WANTED_DELAY_MS` in `cards/base/wanted.ts` | Change the number |
+| A slider sends on release only, not while dragging | `slider-commit` in `cards/base/slider.ts` | Send on `input` (this raises the number of calls) |
+| A silent device hides its controls and shows "Not reporting" with the attention tone for a safety kind | `isSilent` and `describe` in `cards/base/item-card.ts` | Show the controls disabled |
+| The history button has the icon `history` and the name "History of ..." ("Geschiedenis van ...") | `history` in `i18n/en-cards.ts` and `nl-cards.ts` | Change the words or the icon |
+| The words of all cards of 1.4 to 1.7, for example Dutch "Aan, thuis" for the alarm and "Niet laag" for a battery that reports only low or not low | `cards` in `i18n/en-cards.ts` and `i18n/nl-cards.ts` | Change the words; the unit test keeps them free of claims of security |
+| The demo code for the lock and alarm cards is 1234; any other code is rejected | `DEMO_CODE` in `demo/services.ts` | Change the number |
+| In the demo a lock takes 1.5 s, an alarm 2 s, a cover or valve 3 s to reach its state | `LOCK_MS`, `ARM_MS`, `MOVE_MS` in `demo/services.ts` | Change the numbers |
+| The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
+| When a file of our own code does not arrive: "Part of the page could not be loaded.", with "Try again" and "Reload the page" | `load` in `i18n/en-first.ts` and `nl-first.ts`, `cards/load-failure.ts` | Change the words, or reload by itself |
+| The size limits of the first load: 36.7 kB for the panel and 55.6 kB for our own code on the demo page, today's sizes plus 5 % | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `OPEN_KINDS` and `NOT_CLOSED` in `cards/room-state.ts` | Take `garage_door` and `gate` out of `OPEN_KINDS`; the unit tests of the garage and gate then fail on purpose |
+| "Old data" on the room tile has the icon of the shared notice (a clock) before the words. This changes the approved room tile | the `stale` line of `meta()` in `cards/room-tile.ts` | Remove the `firstIcon(NOTICE_ICONS.stale)` part |
+| "Offline" and "Old data" on the room tile move under the room name when the name would get less than 4.5 em, like the message about the lamp (class `moves`). This changes the approved room tile at narrow widths | `NAME_MIN_EM`, the class `moves` in `cards/room-tile.ts` | Remove the class `moves` from the two spans; they then stay next to the name |
+| "Open" and "Close" of a blind have no icon, because the two blind icons look almost the same | `controls` in `cards/items/cover-card.ts` | Add `icon: "blinds"` and `icon: "blinds-closed"` to the two buttons |
+| The lights of a group each have a round power button without a word; the name and the state stand next to it, and a screen reader hears "Turn off ..." | `renderMember` in `cards/items/lamp-card.ts` | Remove `iconOnly` |
+| The big button of a group turns everything off when at least one light is on | `groupControls` in `cards/items/lamp-card.ts` | Turn everything on when at least one is off |
+| "Motion" and "No motion" have the same icon and differ by word, colour and border | `face` in `cards/items/motion-card.ts` | Add a second icon |
+| A temperature or humidity shows at most one decimal | `MAX_DIGITS` in `cards/items/reading-card.ts` | Change the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

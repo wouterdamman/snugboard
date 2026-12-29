@@ -36,18 +36,28 @@ export function pickRun(pr, runs, repo) {
   return green.id;
 }
 
-/** Reads the downloaded folder: exactly the two known files, plain files, not too large. */
+const CHUNK_NAME = /^chunk-[A-Z0-9]{8}\.js$/;
+const MAX_CHUNKS = 50;
+
+/**
+ * Reads the downloaded folder: the page, the entry and the chunk files of the entry (the code that
+ * is fetched on demand), nothing else, plain files, not too large.
+ */
 export function readDemo(dir) {
   const names = readdirSync(dir).sort();
-  if (names.join() !== FILES.join()) {
-    throw new Error(`the artifact must hold exactly ${FILES.join(" and ")}`);
+  const chunkNames = names.filter((name) => CHUNK_NAME.test(name));
+  const rest = names.filter((name) => !CHUNK_NAME.test(name));
+  if (rest.join() !== FILES.join() || chunkNames.length > MAX_CHUNKS) {
+    throw new Error(`the artifact must hold exactly ${FILES.join(" and ")} and chunk files`);
   }
-  const [html, js] = FILES.map((name) => {
+  const read = (name) => {
     const path = join(dir, name);
     const info = lstatSync(path);
     if (!info.isFile()) throw new Error(`${name} is not a plain file`);
     if (info.size === 0 || info.size > MAX_BYTES) throw new Error(`${name} has a strange size`);
     return readFileSync(path);
-  });
-  return { html, js };
+  };
+  const [html, js] = FILES.map(read);
+  const chunks = new Map(chunkNames.map((name) => [`/${name}`, read(name)]));
+  return { html, js, chunks };
 }
