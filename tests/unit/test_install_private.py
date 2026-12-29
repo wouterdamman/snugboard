@@ -576,6 +576,13 @@ def good_entries() -> list[Entry]:
     return package_entries("1.0.0")
 
 
+def package_with_pycache() -> list[Entry]:
+    """Its own list names the cache file, so only the rule about cache files can refuse it."""
+    files = {**make_files("1.0.0"), "__pycache__/evil.cpython-314.pyc": b"x"}
+    files["package-info.json"] = make_info(files, "1.0.0")
+    return [Entry(name, data) for name, data in files.items()]
+
+
 def zip_cases() -> dict[str, tuple[Callable[[], bytes], str]]:
     big_zeros = b"\0" * (9 * 1024 * 1024)
     return {
@@ -586,6 +593,10 @@ def zip_cases() -> dict[str, tuple[Callable[[], bytes], str]]:
         "zip slip in the middle": (
             lambda: build_zip(with_extra(good_entries(), Entry("a/../../evil.py", b"x"))),
             "unsafe name",
+        ),
+        "cache file of Python": (
+            lambda: build_zip(package_with_pycache()),
+            "a cache file of Python",
         ),
         "absolute path": (
             lambda: build_zip(with_extra(good_entries(), Entry("/etc/evil.py", b"x"))),
@@ -1299,6 +1310,79 @@ def test_a_signal_during_the_swap_puts_everything_back(
     assert result.code == 1, result.text
     assert "signal" in result.err
     assert snap(two_versions) == before
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["status"],
+        ["install", "--dry-run"],
+        ["rollback", "--dry-run"],
+        ["remove", "--dry-run"],
+        ["install"],
+        ["rollback"],
+        ["remove"],
+    ],
+    ids=" ".join,
+)
+def test_ctrl_c_while_it_only_looks_gives_a_message_and_changes_nothing(
+    two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    before = snap(two_versions)
+
+    def ctrl_c(_root: str) -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(1)
+
+    monkeypatch.setattr(mod, "inspect_install", ctrl_c)
+    args = [*argv, "--config", str(two_versions)]
+    if argv[0] == "install":
+        args += [str(pkgs["1.1.0"].path), "--sha256", pkgs["1.1.0"].sha]
+    result = run(*args)
+    assert result.code == 1, result.text
+    assert "nothing was changed" in result.err
+    assert "HALF DONE" not in result.err
+    assert "Traceback" not in result.err
+    assert snap(two_versions) == before
+
+
+def test_ctrl_c_after_the_work_is_done_does_not_say_that_nothing_changed(
+    two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def ctrl_c(_path: str) -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(1)
+
+    # "describe" is only used for the last message, after everything is in place.
+    monkeypatch.setattr(mod, "describe", ctrl_c)
+    result = install(two_versions, pkgs["1.1.0"])
+    assert result.code == 0, result.text
+    assert "already done" in result.err
+    assert "nothing was changed" not in result.err
+    assert installed_version(two_versions) == "1.1.0"
+
+
+def test_status_tells_that_files_are_left_that_may_need_another_user(
+    two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: str) -> None:
+        raise PermissionError(13, "Permission denied", path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mod.shutil, "rmtree", refuse)
+        assert install(two_versions, pkgs["1.1.0"]).code == 2
+        assert run("status", "--config", str(two_versions)).code == 2
+    for result in (
+        run("status", "--config", str(two_versions)),
+        install(two_versions, pkgs["1.1.0"], "--dry-run"),
+    ):
+        assert result.code == 2
+        assert "no extra step is needed" not in result.text
+        assert "snugboard-install/old" in result.text
+        assert "sudo" in result.text
+    # With the permission repaired, the same command finishes.
+    assert install(two_versions, pkgs["1.1.0"]).code == 0
+    assert run("status", "--config", str(two_versions)).code == 0
 
 
 def test_a_failure_while_unpacking_leaves_no_half_unpacked_folder(

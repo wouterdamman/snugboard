@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { summariseRoom, switchableLights } from "../../../src/cards/room-state.ts";
+import {
+  HUMIDITY_LIMITS,
+  summariseRoom,
+  switchableLights,
+  TEMPERATURE_LIMITS,
+} from "../../../src/cards/room-state.ts";
 import { scenes, snapshotOf } from "../../browser/design/preview-data.ts";
 
 const expected: Record<string, string> = {
@@ -90,4 +95,56 @@ test("an open window says open, not check sensor", () => {
   const summary = summariseRoom(snapshotOf(), "bedroom-1");
   assert.equal(summary.state, "attention");
   assert.equal(summary.attention, "open");
+});
+
+/** The living room with these two raw states in its temperature and humidity sensors. */
+function measured(temperature: string, humidity: string) {
+  const area = snapshotOf().areas.get("living-room");
+  assert.ok(area?.temperatureEntityId && area.humidityEntityId);
+  return summariseRoom(
+    snapshotOf({
+      states: { [area.temperatureEntityId]: temperature, [area.humidityEntityId]: humidity },
+    }),
+    "living-room",
+  );
+}
+
+test("a sensor state that is not a plain number gives no value", () => {
+  for (const text of [
+    "",
+    " ",
+    "0x1F",
+    "0b11",
+    "1e3",
+    "1e308",
+    "Infinity",
+    "NaN",
+    "21,5",
+    "21.",
+    ".5",
+    " 21.5",
+    "21.5\n",
+    "\u0662\u0661",
+    "on",
+    "0".repeat(100000),
+  ]) {
+    const summary = measured(text, text);
+    const shown = JSON.stringify(text.slice(0, 20));
+    assert.equal(summary.temperature, null, `temperature ${shown}`);
+    assert.equal(summary.humidity, null, `humidity ${shown}`);
+  }
+});
+
+test("a value outside the limits gives no value, and the limits themselves are fine", () => {
+  assert.equal(measured("-5.5", "0").temperature, -5.5);
+  assert.equal(measured("+21", "48.6").humidity, 48.6);
+  const { min, max } = TEMPERATURE_LIMITS;
+  assert.equal(measured(`${min}`, "50").temperature, min);
+  assert.equal(measured(`${max}`, "50").temperature, max);
+  assert.equal(measured(`${min - 0.1}`, "50").temperature, null);
+  assert.equal(measured(`${max + 0.1}`, "50").temperature, null);
+  assert.equal(measured("20", `${HUMIDITY_LIMITS.min}`).humidity, 0);
+  assert.equal(measured("20", `${HUMIDITY_LIMITS.max}`).humidity, 100);
+  assert.equal(measured("20", "-5").humidity, null);
+  assert.equal(measured("20", "100.1").humidity, null);
 });

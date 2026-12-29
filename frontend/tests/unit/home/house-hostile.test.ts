@@ -7,6 +7,7 @@ import { createManualClock } from "../../../demo/clock.ts";
 import {
   BIG_GROUP_EXISTING,
   BIG_GROUP_SIZE,
+  BROKEN_NUMBERS,
   createHostileHouse,
   EMOJI_FLOOD,
   HOSTILE_UNIT,
@@ -106,7 +107,7 @@ test("hostile house: every entity is a valid Entity with a unique id and a match
       assert.ok(entity.state.attributes instanceof Map, `attributes of ${entity.id}`);
     }
   }
-  assert.ok(house.entities.length >= 60 && house.entities.length <= 120, "about 90 entities");
+  assert.ok(house.entities.length >= 60 && house.entities.length <= 130, "about 100 entities");
 });
 
 test("class: markup and script names, states and attribute values", () => {
@@ -187,6 +188,37 @@ test("class: U+202D and the isolates U+2066 to U+2069 in names", () => {
 test("class: zero-width characters U+200B, U+200C, U+200D and U+FEFF in names", () => {
   const house = createHostileHouse();
   for (const char of ZERO_WIDTH_CHARS) assert.ok(nameContains(house, char), "zero-width");
+});
+
+test("class: direction and zero-width characters in room and floor names, with a lamp in the room", () => {
+  const house = createHostileHouse();
+  const rooms = house.areas.filter((area) =>
+    house.entities.some((entity) => entity.areaId === area.id && entity.domain === "light"),
+  );
+  for (const char of [RTL_OVERRIDE, "\u2067", ...ZERO_WIDTH_CHARS]) {
+    const code = `U+${char.charCodeAt(0).toString(16)}`;
+    assert.ok(
+      rooms.some((area) => area.name.includes(char)),
+      `room name with ${code}`,
+    );
+  }
+  assert.ok(
+    house.floors.some((floor) => floor.name.includes(RTL_OVERRIDE)),
+    "floor name",
+  );
+});
+
+test("class: a room for every broken number, as temperature and as humidity", () => {
+  const house = createHostileHouse();
+  for (const text of BROKEN_NUMBERS) {
+    const sensor = house.entities.find((entity) => entity.state?.value === text);
+    assert.ok(sensor, `state ${JSON.stringify(text.slice(0, 20))}`);
+    assert.ok(
+      house.areas.some(
+        (area) => area.temperatureEntityId === sensor.id && area.humidityEntityId === sensor.id,
+      ),
+    );
+  }
 });
 
 test("class: Arabic and Hebrew text, and a Zalgo combining flood", () => {

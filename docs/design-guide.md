@@ -279,6 +279,9 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
 | A watched sensor (smoke, CO, gas, heat, water leak, door, window) that is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `watched` branch in `summariseRoom`; the room then reads as before |
 | The lamp icon of a tile whose pill is not the lamp (attention, alarm, unavailable) sits in the bottom right corner, in the row of the name and the humidity, and the name gives way to it | `.corner` and `.has-corner .meta` in `cards/room-tile.ts` | Remove the `corner` element and the `has-corner` rule; the lamp is then only the pill (on and off) and those rooms have no lamp button |
+| While the lights of a room are switched, the tile shows the word "Switching" ("Schakelt") in the place of the humidity | `meta` in `cards/room-tile.ts` and `switching` in `cards/strings.ts` | Show something else there. The tile must react within 100 ms, so not nothing |
+| When some lights fail, the same place says "1 of 3 failed" ("1 van 3 mislukt") until the next tap | `failedSome` in `cards/strings.ts` | Change the words |
+| The Dutch word for an unavailable room is "Geen data", because "Niet beschikbaar" was cut off | `unavailable` in `cards/strings.ts` | Put the old word back; it is then cut off on a tablet and a desktop |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

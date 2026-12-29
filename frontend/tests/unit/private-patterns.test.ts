@@ -125,7 +125,9 @@ test("the CLI reports tree, range and pull request text, and prints no value", (
     assert.match(range.stdout, /commit [0-9a-f]{10} message:1/);
     assert.match(range.stdout, /pull request body:2/);
     assert.equal((range.stdout + range.stderr).includes(value), false);
-    assert.equal((range.stdout + range.stderr).includes("99"), false);
+    // Not even a part of it. The commit ids are random and can hold "99" themselves.
+    const words = (range.stdout + range.stderr).replace(/commit [0-9a-f]{10}/g, "commit");
+    assert.equal(words.includes("99"), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
