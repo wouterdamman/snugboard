@@ -2,25 +2,36 @@
 // no Home Assistant. `search` is `location.search`, for example
 // `?house=huge&network=slow`. Nothing here makes a request: every file is
 // served by the page's own origin and the house is invented data.
+import { render } from "lit";
+import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import { systemClock } from "./clock.ts";
 import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
-import { createHostileHouse } from "./houses/hostile.ts";
 import { createHugeHouse } from "./houses/huge.ts";
-import { createSmallHouse } from "./houses/small.ts";
 import { addPageStyle, renderHome } from "./page.ts";
 import { parseDemoParams, parseRoom } from "./params.ts";
 import { DemoRoot } from "./root.ts";
 import { createDemoSource } from "./source.ts";
+import { demoStrings } from "./strings.ts";
 import type { DemoHouse, DemoHouseId } from "./types.ts";
 
-const HOUSES: Readonly<Record<DemoHouseId, () => DemoHouse>> = {
+/**
+ * The houses, by id. The hostile and the small one are for tests and trials, so a normal visit does
+ * not download them: each is a file of its own, fetched when it is asked for.
+ */
+const HOUSES: Partial<Record<DemoHouseId, () => DemoHouse>> = {
   default: createDefaultHouse,
-  small: createSmallHouse,
   empty: createEmptyHouse,
   huge: () => createHugeHouse(),
-  hostile: createHostileHouse,
 };
+
+const LATER: Partial<Record<DemoHouseId, () => Promise<() => DemoHouse>>> = {
+  small: () => import("./houses/small.ts").then((file) => file.createSmallHouse),
+  hostile: () => import("./houses/hostile.ts").then((file) => file.createHostileHouse),
+};
+
+/** Counts the draws, so that a house that arrives late never replaces a newer choice. */
+let drawing = 0;
 
 let stop: (() => void) | null = null;
 /** The page that is drawn now, so that the back button can change only the room. */
@@ -34,11 +45,41 @@ function sameChoices(a: string, b: string): boolean {
   return KEYS.every((key) => left[key] === right[key]);
 }
 
+/** Fetches the file of a house, then draws the page again. Says so while it waits or fails. */
+function fetchHouse(root: HTMLElement, search: string, id: DemoHouseId, language: "en" | "nl") {
+  const mine = drawing;
+  const box = document.createElement("div");
+  root.textContent = "";
+  root.appendChild(box);
+  render(demoStrings(language).roomLoading, box);
+  LATER[id]?.().then(
+    (create) => {
+      HOUSES[id] = create;
+      if (mine === drawing) draw(root, search);
+    },
+    () => {
+      if (mine === drawing)
+        render(
+          renderLoadFailure(language, () => draw(root, search)),
+          box,
+        );
+    },
+  );
+}
+
 function draw(root: HTMLElement, search: string): void {
   stop?.();
+  stop = null;
   current = null;
+  drawing += 1;
   const params = parseDemoParams(search);
-  const house = HOUSES[params.house]();
+  const create = HOUSES[params.house];
+  if (!create) {
+    document.documentElement.lang = params.lang;
+    fetchHouse(root, search, params.house, params.lang);
+    return;
+  }
+  const house = create();
   const source = createDemoSource(house, params.network, systemClock);
   // floor-ok: dispose is our own DemoSource method, not the browser one
   stop = () => source.dispose();

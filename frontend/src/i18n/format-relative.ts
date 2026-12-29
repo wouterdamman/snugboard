@@ -67,3 +67,28 @@ export function formatSpan(language: string, ms: number): string | null {
   if (seconds < 86_400) return words.spanHours(Math.floor(seconds / 3600));
   return words.spanDays(Math.floor(seconds / 86_400));
 }
+
+const momentFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * A moment on its own, with no clock to compare it to: "29 Dec, 09:12", in the zone of the browser.
+ * The year is left out; the history pop-up gives the full date. An en dash for a value that is not
+ * a time.
+ */
+export function formatMoment(language: string, ms: number): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || Number.isNaN(new Date(ms).getTime())) {
+    return DASH;
+  }
+  const lang = languageOf(language);
+  let format = momentFormats.get(lang);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat(lang, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    momentFormats.set(lang, format);
+  }
+  return format.format(new Date(ms));
+}

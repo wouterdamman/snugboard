@@ -27,3 +27,16 @@ export const MAX_REGISTRY_ID_LENGTH = 255;
 /** Numeric history: the number of buckets when none is asked, and the limits. */
 export const DEFAULT_BUCKETS = 24;
 export const MAX_BUCKETS = 500;
+
+/** The request for the time of Home Assistant (`GET /api/`) is given up after this time, and an answer that took longer says too little. */
+export const TIME_TIMEOUT_MS = 5_000;
+
+/** The time of Home Assistant is asked again after this long, while the page is visible. */
+export const TIME_REFRESH_MS = 3_600_000;
+
+/** The clock of the tablet and its monotonic clock may differ by this much before it counts as a jump. */
+export const TIME_JUMP_MS = 2_000;
+
+/** A `Date` header before this or after `TIME_LATEST` is not a time of Home Assistant. */
+export const TIME_EARLIEST = Date.UTC(2024, 0, 1);
+export const TIME_LATEST = Date.UTC(2100, 0, 1);

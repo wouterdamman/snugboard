@@ -15,7 +15,7 @@ const JS = "text/javascript; charset=utf-8";
 const files = new Map([
   ["/", ["frontend/tests/browser/page.html", HTML, false]],
   ["/snugboard-panel.js", ["custom_components/snugboard/frontend/snugboard-panel.js", JS, false]],
-  ["/demo.html", ["frontend/demo/index.html", HTML, true]],
+  ["/demo.html", ["dist/demo/demo.html", HTML, true]],
   ["/demo.js", ["dist/demo/demo.js", JS, true]],
   // The pictures of the camera and the media player of the demo house: our own drawings, at the
   // addresses that the cards ask.

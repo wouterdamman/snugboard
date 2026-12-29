@@ -21,6 +21,8 @@ export interface Hass {
   readonly areas?: unknown;
   readonly floors?: unknown;
   readonly connected?: unknown;
+  /** Only `time_zone` is read: the zone that the days of the history start in. */
+  readonly config?: { readonly time_zone?: unknown };
   readonly callService?: (
     domain: string,
     service: string,
@@ -29,6 +31,11 @@ export interface Hass {
     notifyOnError: boolean,
   ) => Promise<unknown>;
   readonly callWS?: (message: WsMessage) => Promise<unknown>;
+  /**
+   * Same-origin request with the login of the page. Only used for `GET /api/`, to read the `Date`
+   * header of the answer: the time of Home Assistant (contract 1.2, section 4).
+   */
+  readonly fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response>;
 }
 
 export interface Route {

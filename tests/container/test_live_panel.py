@@ -211,6 +211,23 @@ def test_a_group_has_the_members_the_source_expects(panel: lp.PanelDriver) -> No
     assert all(home["entities"][member] is not None for member in GROUP_MEMBERS)
 
 
+def test_the_source_knows_the_time_and_the_zone_of_home_assistant(panel: lp.PanelDriver) -> None:
+    """The time comes from the Date header of an answer of Home Assistant (contract 1.2)."""
+    panel.wait_freshness("live", timeout=30)
+    seen: list[dict[str, Any]] = []
+
+    def knows() -> bool:
+        seen.append(panel.snapshot([]))
+        return seen[-1]["serverNow"] is not None
+
+    h.wait_for(knows, timeout=30, interval=1, what="the time of Home Assistant in the source")
+    home = seen[-1]
+    # The browser and the container run on one machine, so the two clocks agree. The header has
+    # whole seconds.
+    assert abs(home["serverNow"] - home["browserNow"]) < 3000, home
+    assert home["timeZone"] == "UTC"
+
+
 def test_history_gives_real_rows(ha: Any, panel: lp.PanelDriver) -> None:
     panel.wait_freshness("live", timeout=30)
     seen: list[Any] = []

@@ -95,6 +95,7 @@ const api: CardApi = {
 
 const source: HomeSource = {
   subscribe: () => () => undefined,
+  serverNow: () => Date.now(),
   call: (action) => {
     calls.push(action);
     if (api.answer === "rejected") return Promise.reject({ code: "rejected" });

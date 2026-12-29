@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleProblems } from "./bundle-check-lib.mjs";
-import { firstLoad, LIMITS, sizeProblems } from "./first-load-lib.mjs";
+import { firstLoad, LIMITS, onDemandBytes, sizeProblems } from "./first-load-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 if (!process.argv.includes("--no-build")) {
@@ -22,11 +22,10 @@ const problems = files.flatMap((name) =>
   bundleProblems(name, readFileSync(join(dir, name), "utf8")),
 );
 const panelBytes = readFileSync(join(dir, files[0])).length;
-const load = firstLoad(
-  JSON.parse(readFileSync(join(root, "dist/demo-meta.json"), "utf8")),
-  "demo.js",
-);
-problems.push(...sizeProblems(panelBytes, load));
+const meta = JSON.parse(readFileSync(join(root, "dist/demo-meta.json"), "utf8"));
+const load = firstLoad(meta, "demo.js");
+const fetched = onDemandBytes(meta, "demo.js");
+problems.push(...sizeProblems(panelBytes, load, fetched));
 for (const p of problems) console.error(`check-bundle: ${p}`);
 if (problems.length > 0) process.exit(1);
 console.log(`check-bundle: ok (${files.join(", ")})`);
@@ -34,4 +33,8 @@ console.log(
   `check-bundle: panel ${panelBytes} of ${LIMITS.panelBytes} bytes; first load of the demo page ` +
     `${load.total} bytes in ${load.files} files: our code ${load.product} of ${LIMITS.productBytes}, ` +
     `libraries ${load.libraries}, demo houses and services ${load.demo}`,
+);
+console.log(
+  `check-bundle: fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
+    `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,
 );

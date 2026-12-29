@@ -54,8 +54,9 @@ export function renderBar(row: Row): SVGTemplateResult {
   return svg`<svg class="bar" viewBox="0 0 ${BAR_WIDTH} ${BAR_HEIGHT}" preserveAspectRatio="none" focusable="false" aria-hidden="true">
     <rect class="track" x="0" y="0" width=${BAR_WIDTH} height=${BAR_HEIGHT}></rect>
     ${row.pieces.map((piece) => {
-      const x = piece.x0 * BAR_WIDTH;
-      const width = Math.max(1, (piece.x1 - piece.x0) * BAR_WIDTH);
+      // At least one unit wide so that a short piece is seen, and never past the end of the bar.
+      const x = Math.min(BAR_WIDTH - 1, Math.max(0, piece.x0 * BAR_WIDTH));
+      const width = Math.min(BAR_WIDTH - x, Math.max(1, (piece.x1 - piece.x0) * BAR_WIDTH));
       return svg`<rect class="piece" data-tone=${piece.tone satisfies Tone} x=${fixed(x)} y="0" width=${fixed(width)} height=${BAR_HEIGHT}></rect>`;
     })}
   </svg>`;

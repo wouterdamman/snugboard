@@ -53,6 +53,16 @@ export async function problems(page: Page, seen: Watch, strict: boolean): Promis
       if (element.tagName === "SCRIPT") return false;
       // The page's own empty icon (`data:,`), which stops the favicon request.
       if (element.tagName === "LINK" && element.getAttribute("href") === "data:,") return false;
+      // The first files of the page, named by our own build (scripts/build.mjs): only in the head, and
+      // only an address with exactly the shape that the build gives.
+      if (
+        element.tagName === "LINK" &&
+        element.parentNode === document.head &&
+        element.getAttribute("rel") === "modulepreload" &&
+        /^\/chunk-[A-Z0-9]{8}\.js$/.test(element.getAttribute("href") ?? "")
+      ) {
+        return false;
+      }
       if (forbidden.indexOf(element.tagName.toUpperCase()) >= 0) return true;
       if (element.hasAttribute("src") || element.hasAttribute("href")) return true;
       return Array.from(element.attributes).some((attribute) => attribute.name.indexOf("on") === 0);

@@ -77,12 +77,29 @@ test("no file reads the login or the token storage, or names a token command", (
     [/\bhassTokens\b/, "hassTokens"],
     [/\blocalStorage\b|\bsessionStorage\b/, "browser storage"],
     [/long_lived_access_token/, "the token command"],
-    [/\bfetchWithAuth\b|\bcallApi(Raw)?\b/, "an API call of hass"],
+    [/\bcallApi(Raw)?\b/, "an API call of hass"],
   ];
   for (const file of files) {
     const text = withoutScreenChoice(file.name, code(file.text));
     for (const [pattern, what] of patterns) {
       assert.ok(!pattern.test(text), `${file.name} mentions ${what}`);
+    }
+  }
+});
+
+test("the one request outside the socket is GET /api/ for the time, made by the source", () => {
+  for (const file of files) {
+    const text = code(file.text);
+    if (!/\bfetchWithAuth\b/.test(text)) continue;
+    // The type of `hass` names it; the source calls it, with this path and nothing else.
+    assert.ok(
+      ["types.ts", "home/ha/source.ts"].includes(file.name),
+      `${file.name} uses fetchWithAuth`,
+    );
+    if (file.name === "home/ha/source.ts") {
+      const calls = [...text.matchAll(/\bfetchWithAuth\(([^)]*)\)/g)];
+      assert.equal(calls.length, 1, "one call");
+      assert.match(calls[0]?.[1] ?? "", /^"\/api\/",/, "the path is /api/");
     }
   }
 });

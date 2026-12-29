@@ -6,7 +6,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { ItemKind } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
-import { formatRelative, formatSpan } from "../../i18n/format-relative.ts";
+import { formatMoment, formatRelative, formatSpan } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 
 /** One constant for the whole product: older than this, a kind of the rule "old" shows its age. */
@@ -41,10 +41,15 @@ export function changedAt(item: Item): number | null {
   return typeof at === "number" && Number.isFinite(at) ? at : null;
 }
 
-/** True when the item has a state that changed more than OLD_AFTER_MS before `now`. */
-export function isOld(item: Item, now: number): boolean {
+/**
+ * True when the item has a state that changed more than OLD_AFTER_MS before `now`. Without a known
+ * time of Home Assistant (`now` is null) nothing says it is recent, so it counts as old: the age is
+ * shown rather than hidden.
+ */
+export function isOld(item: Item, now: number | null): boolean {
   const at = changedAt(item);
-  return at !== null && now - at > OLD_AFTER_MS;
+  if (at === null) return false;
+  return now === null || !Number.isFinite(now) || now - at > OLD_AFTER_MS;
 }
 
 /**
@@ -52,28 +57,36 @@ export function isOld(item: Item, now: number): boolean {
  * "No report for at least 3 hours": Home Assistant sets the time when the state became unavailable
  * and sets it again when it restarts itself, so only a lower bound is true. Without a time, or
  * under a minute, nothing: a time is never invented. Otherwise `rule` decides ("last changed").
+ * `now` is the time of Home Assistant (`source.serverNow()`). When it is not known (null) there is
+ * no relative age and none is made up: the time of the change itself is said, "Last changed 29 Dec,
+ * 09:12", which needs no clock, and a kind that shows its age only when old counts as old.
  */
 export function ageText(
   item: Item,
-  now: number,
+  now: number | null,
   language: string,
   rule: AgeRule = ageRule(item),
 ): string | null {
   const at = changedAt(item);
   if (at === null) return null;
   const t = messagesFor(language).cards.common;
+  const known = now !== null && Number.isFinite(now);
   if (item.report !== "live") {
+    if (!known) return t.noReportSince(formatMoment(language, at));
     const span = formatSpan(language, now - at);
     return span === null ? null : t.noReport(span);
   }
   if (rule === "never" || (rule === "old" && !isOld(item, now))) return null;
-  return t.lastChanged(formatRelative(language, at, now));
+  // The two clocks can differ by a second: a change is never said to be in the future.
+  return t.lastChanged(
+    known ? formatRelative(language, Math.min(at, now), now) : formatMoment(language, at),
+  );
 }
 
 /** The sentence of `ageText` in an element of its own, or nothing. Plain text. */
 export function renderAge(
   item: Item,
-  now: number,
+  now: number | null,
   language: string,
   rule: AgeRule = ageRule(item),
 ): TemplateResult | typeof nothing {

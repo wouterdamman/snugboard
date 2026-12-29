@@ -83,6 +83,7 @@ export function createHaHarness(house: DemoHouse, targets: HarnessTargets | null
       await flush();
     },
     now: () => clock.now(),
+    serverTime: () => fake.serverTime(),
     targets,
     dispose: () => source.dispose(),
   };

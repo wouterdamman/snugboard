@@ -1,5 +1,6 @@
 // The speed budget on a slowed-down browser, on every pull request (PROJECT.md section 5.4).
-// Usable means: every room tile shows live data. Every number is the middle one of three loads, so
+// Usable means: on the room overview every room tile shows live data; on the Cards view the cards of
+// the first screen are drawn and one of their controls works. Every number is the middle one of three loads, so
 // one hiccup of a shared machine does not decide. The demo page is measured, not the panel inside
 // Home Assistant: the panel has no pages yet.
 import type { Page } from "@playwright/test";
@@ -32,6 +33,66 @@ const usableAfter = (page: Page) =>
     };
     while (!live()) await new Promise((resolve) => requestAnimationFrame(resolve));
     return performance.now();
+  });
+
+/**
+ * Milliseconds from the start of the navigation until the Cards view is usable: every card that is
+ * on the first screen is drawn with a state (no loading bar) and one of them has a control that is
+ * ready. Then that control is clicked, to prove that it works. Returns the time, the number of cards
+ * that were on the screen and the number of cards that exist in the page at that moment.
+ */
+const cardsUsableAfter = (page: Page) =>
+  page.evaluate(async () => {
+    const found: HTMLElement[] = [];
+    const walk = (root: ParentNode) => {
+      for (const el of Array.from(root.querySelectorAll("*"))) {
+        if (el.localName === "snugboard-card") found.push(el as HTMLElement);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    const inner = (card: HTMLElement) =>
+      card.shadowRoot?.firstElementChild?.shadowRoot?.querySelector<HTMLElement>(".card") ?? null;
+    let onScreen: HTMLElement[] = [];
+    const ready = () => {
+      found.length = 0;
+      walk(document);
+      onScreen = found.filter((card) => {
+        const box = card.getBoundingClientRect();
+        return box.height > 0 && box.top < window.innerHeight && box.bottom > 0;
+      });
+      return (
+        onScreen.length > 0 &&
+        onScreen.every((card) => {
+          const face = inner(card);
+          return face !== null && face.getAttribute("data-notice") !== "loading";
+        })
+      );
+    };
+    while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const usable = performance.now();
+    const drawn = found.length;
+    // One control works: a tap on an enabled button of a card on the screen makes its call.
+    const target = onScreen
+      .map((card) => ({ face: inner(card), card }))
+      .find(({ face }) => face?.querySelector('.btn[aria-disabled="false"]'));
+    if (!target?.face) throw new Error("no card on the first screen has a ready control");
+    // The demo page announces every call that a card makes to the home.
+    let called = false;
+    document.addEventListener("demo-call", () => {
+      called = true;
+    });
+    target.face.querySelector<HTMLElement>('.btn[aria-disabled="false"]')?.click();
+    const start = performance.now();
+    while (!called && performance.now() - start < 3000) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return {
+      usable,
+      onScreen: onScreen.length,
+      drawn,
+      reaction: performance.now() - start,
+      worked: called,
+    };
   });
 
 /** Milliseconds from a click until `done` is true in a drawn frame. */
@@ -89,6 +150,26 @@ test.describe("the speed budget on a slowed-down browser", () => {
     });
   }
 
+  for (const house of ["default", "huge"]) {
+    test(`the Cards view of the ${house} house is usable in time`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await slowDown(page);
+      const runs: Awaited<ReturnType<typeof cardsUsableAfter>>[] = [];
+      for (let i = 0; i < LOADS; i += 1) {
+        await page.goto("about:blank");
+        await openDemo(page, `?house=${house}&view=cards`);
+        runs.push(await cardsUsableAfter(page));
+      }
+      console.log(
+        `speed, cards view, ${house} house: usable after ${runs.map((r) => Math.round(r.usable)).join(", ")} ms; ` +
+          `${runs[0]?.onScreen} cards on the screen, ${runs.map((r) => r.drawn).join(", ")} drawn at that moment; ` +
+          `the tap made its call after ${runs.map((r) => Math.round(r.reaction)).join(", ")} ms`,
+      );
+      for (const run of runs) expect(run.worked).toBe(true);
+      expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
+    });
+  }
+
   test("a tap shows a reaction in time, also when the home itself is slow", async ({ page }) => {
     test.setTimeout(60_000);
     await slowDown(page);
@@ -106,5 +187,56 @@ test.describe("the speed budget on a slowed-down browser", () => {
     );
     expect(middle(lamp)).toBeLessThan(SPEED_BUDGET.reactionMs);
     expect(middle(room)).toBeLessThan(SPEED_BUDGET.reactionMs);
+  });
+
+  test("the first tap on a history button shows a busy state at once, while the file is on its way", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await slowDown(page);
+    const reaction: number[] = [];
+    for (let i = 0; i < LOADS; i += 1) {
+      await page.goto("about:blank");
+      await openDemo(page, "?house=default&view=cards");
+      await cardsUsableAfter(page);
+      reaction.push(
+        await page.evaluate(async () => {
+          const root = document.querySelector("snugboard-demo-root")?.shadowRoot as ShadowRoot;
+          let button: HTMLElement | null = null;
+          const walk = (scope: ParentNode) => {
+            for (const el of Array.from(scope.querySelectorAll("*"))) {
+              if (button === null && el.localName === "snugboard-card") {
+                const box = el.getBoundingClientRect();
+                const found =
+                  el.shadowRoot?.firstElementChild?.shadowRoot?.querySelector<HTMLElement>(
+                    ".history",
+                  );
+                if (found && box.top < window.innerHeight) button = found;
+              }
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          walk(document);
+          if (button === null) throw new Error("no history button on the first screen");
+          const answered = () =>
+            root.querySelector('.history-wait[role="status"]') !== null ||
+            root
+              .querySelector("snugboard-history-dialog")
+              ?.shadowRoot?.querySelector("dialog[open]") != null;
+          const start = performance.now();
+          (button as HTMLElement).click();
+          while (!answered() && performance.now() - start < 5000) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          return performance.now() - start;
+        }),
+      );
+      // And the dialog does come.
+      await expect(page.locator("snugboard-history-dialog dialog[open]")).toBeVisible({
+        timeout: 15_000,
+      });
+    }
+    console.log(`speed, first tap on a history button: ${reaction.map(Math.round).join(", ")} ms`);
+    expect(middle(reaction)).toBeLessThan(SPEED_BUDGET.reactionMs);
   });
 });

@@ -23,11 +23,12 @@ test("the folder has the files that the test must read", () => {
   assert.ok(FILES.length >= 6, FILES.join(", "));
 });
 
-test("no file of the history can call a service: only `source.history` is read", () => {
+// `serverNow` is the time of Home Assistant: it reads a number and cannot call anything.
+test("no file of the history can call a service: only `source.history` and `source.serverNow` are read", () => {
   for (const file of FILES) {
     const text = code(readFileSync(DIR + file, "utf8"));
     assert.deepEqual(
-      sourceMembers(text).filter((member) => member !== "history"),
+      sourceMembers(text).filter((member) => member !== "history" && member !== "serverNow"),
       [],
       `${file} uses the source for more than history`,
     );

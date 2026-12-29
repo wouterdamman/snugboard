@@ -3,6 +3,7 @@ export interface Meta {
     string,
     {
       bytes: number;
+      entryPoint?: string;
       imports: { path: string; kind: string }[];
       inputs: Record<string, { bytesInOutput: number }>;
     }
@@ -16,7 +17,18 @@ export interface FirstLoad {
   libraries: number;
   sources: string[];
 }
-export const LIMITS: { panelBytes: number; productBytes: number };
+export const LIMITS: {
+  panelBytes: number;
+  productBytes: number;
+  cardFileBytes: number;
+  historyFileBytes: number;
+};
+export const ON_DEMAND_ENTRIES: { cards: string; history: string };
+export interface OnDemand {
+  cards: number;
+  history: number;
+}
+export function onDemandBytes(meta: Meta, entryName: string): OnDemand;
 export const ON_DEMAND: RegExp[];
 export function firstLoad(meta: Meta, entryName: string): FirstLoad;
-export function sizeProblems(panelBytes: number, load: FirstLoad): string[];
+export function sizeProblems(panelBytes: number, load: FirstLoad, fetched?: OnDemand): string[];

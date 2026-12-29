@@ -93,7 +93,7 @@ export interface CardContext {
   readonly source: HomeSource | undefined;
   readonly dialog: Pick<DeliberateDialog, "open"> | null;
   readonly language: string;
-  readonly now: () => number;
+  readonly now: () => number | null;
 }
 
 /**
@@ -118,7 +118,7 @@ export class SnugboardCard extends LitElement {
   declare source: HomeSource | undefined;
   declare dialog: Pick<DeliberateDialog, "open"> | null;
   declare language: string;
-  declare now: () => number;
+  declare now: () => number | null;
 
   static override styles = css`
     :host {
@@ -132,7 +132,7 @@ export class SnugboardCard extends LitElement {
     this.tag = "snugboard-fallback-card";
     this.dialog = null;
     this.language = "en";
-    this.now = () => Date.now();
+    this.now = () => this.source?.serverNow() ?? null;
   }
 
   protected override updated(_changed: PropertyValues): void {

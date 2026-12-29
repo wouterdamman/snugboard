@@ -26,6 +26,7 @@ function sourceThat(call: (action: ActionRequest) => Promise<void>): HomeSource 
     subscribe: () => () => undefined,
     connection: () => "connected",
     freshness: () => "live",
+    serverNow: () => Date.now(),
     history: () => Promise.reject(new Error("no")),
   };
 }

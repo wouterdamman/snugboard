@@ -33,6 +33,7 @@ import {
   readEntities,
   readFloors,
 } from "./read.ts";
+import { parseDateHeader } from "./server-time.ts";
 import {
   CALL_TIMEOUT_MS,
   DEFAULT_BUCKETS,
@@ -41,6 +42,9 @@ import {
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   PROOF_MAX_AGE_MS,
+  TIME_JUMP_MS,
+  TIME_REFRESH_MS,
+  TIME_TIMEOUT_MS,
 } from "./settings.ts";
 import { sendWs } from "./socket.ts";
 
@@ -80,6 +84,9 @@ function saidBy(error: unknown): string {
   return `Home Assistant said ${cleanName(code) ?? "unknown"}${message === null ? "" : `: ${message}`}`;
 }
 
+/** The wait for an answer ran out of time. */
+const noAnswer = () => new HomeSourceError("no_answer", "no answer within the time limit");
+
 function clampBuckets(requested: number | undefined): number {
   const wanted =
     typeof requested !== "number" || Number.isNaN(requested) ? DEFAULT_BUCKETS : requested;
@@ -117,6 +124,8 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   };
   /** `hass.states` as of the last update: the loss of the connection is measured against it. */
   let statesRef: unknown;
+  /** `hass.config.time_zone` as it is: hostile input, checked by the one who uses it. */
+  let timeZone: string | undefined;
   /** Whether the last update had states and all four registries. */
   let complete = false;
 
@@ -136,6 +145,19 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** The check that waits for its answer. An answer to any other check is ignored. */
   let checking: object | null = null;
   let ticker: unknown = null;
+
+  // The time of Home Assistant (contract 1.2, section 4): how far it is ahead of the tablet's clock.
+  let offset: number | null = null;
+  /** When it was measured on the monotonic clock, and how far that clock was from the tablet's. */
+  let measured = 0;
+  let measuredSkew = 0;
+  /** The request for the time waits for its answer. */
+  let askingTime = false;
+  /** The monotonic clock does not follow a change of the time of the device. Without one: the clock. */
+  const mono = (): number => clock.monotonic?.() ?? clock.now();
+  /** How far the clock of the tablet is from the monotonic one: it changes when the clock jumps. */
+  const skew = (): number => clock.now() - mono();
+  const jumped = (from: number): boolean => Math.abs(skew() - from) > TIME_JUMP_MS;
 
   const ledger = createIntentLedger();
   const listeners = new Set<Listener>();
@@ -157,6 +179,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       connection: connectionOf(),
       freshness,
       staleSince,
+      timeZone,
       floors: new Map(loaded ? floors : []),
       areas: new Map(loaded ? areas : []),
       devices: new Map(loaded ? devices : []),
@@ -238,6 +261,12 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     const floorsRaw: unknown = raw.floors;
     statesRef = states;
     let data = false;
+    const zone = raw.config?.time_zone;
+    if (zone !== timeZone) {
+      // Not checked here: the history pop-up takes only a name that is text and that `Intl` accepts.
+      timeZone = zone as string | undefined;
+      data = true;
+    }
     if (
       isRaw(states) &&
       isRaw(registry) &&
@@ -285,7 +314,10 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** The two timers of the active check: the tick every PING_INTERVAL_MS, and each check's timeout. */
   function tick(): void {
     arm();
-    if (page.visible()) look();
+    if (page.visible()) {
+      look();
+      void askTime();
+    }
   }
 
   function arm(): void {
@@ -337,11 +369,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     if (disposed || checking !== null || !loadedOnce || linked !== true) return;
     const id = {};
     checking = id;
-    waitFor(
-      send({ type: "ping" }),
-      PING_TIMEOUT_MS,
-      () => new HomeSourceError("no_answer", "no answer to the check"),
-    ).then(
+    waitFor(send({ type: "ping" }), PING_TIMEOUT_MS, noAnswer).then(
       () => settleCheck(id, true),
       () => settleCheck(id, false),
     );
@@ -379,6 +407,48 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     }
   }
 
+  /**
+   * Asks Home Assistant for its time: `GET /api/` answers any signed-in user and its `Date` header
+   * says the second. Asked when it is not known or was measured an hour ago (or at once with
+   * `force`), one request at a time, never cached, with a time limit. The offset is the time of the
+   * header minus the middle of the request, both on the tablet's clock. An answer that is not a
+   * valid time, or that came while the tablet's clock jumped, is not used.
+   */
+  async function askTime(force = false): Promise<void> {
+    const from = hass;
+    // A `fetchWithAuth` that is not a function throws below, and the catch leaves the time unknown.
+    if (disposed || askingTime || linked !== true || !from?.fetchWithAuth) return;
+    if (!force && offset !== null && mono() - measured < TIME_REFRESH_MS) return;
+    askingTime = true;
+    const controller = new AbortController();
+    const sentAt = clock.now();
+    const sentSkew = skew();
+    try {
+      const response = await waitFor(
+        from.fetchWithAuth("/api/", { cache: "no-store", signal: controller.signal }),
+        TIME_TIMEOUT_MS,
+        () => {
+          controller.abort();
+          return noAnswer();
+        },
+      );
+      const receivedAt = clock.now();
+      const header = response.ok ? parseDateHeader(response.headers.get("Date")) : null;
+      // The wait is limited, so only a clock that went back can make the request negative.
+      if (header !== null && receivedAt >= sentAt && !jumped(sentSkew)) {
+        offset = header - (sentAt + receivedAt) / 2;
+        measured = mono();
+        measuredSkew = skew();
+        // Cards draw their ages again: the time may just have become known.
+        changed();
+      }
+    } catch {
+      // no answer, or a hostile one: the time stays as it was
+    } finally {
+      askingTime = false;
+    }
+  }
+
   /** Checks the connection: the age first, then an active check. */
   function look(): void {
     judgeAge();
@@ -389,6 +459,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     if (disposed || !page.visible()) return;
     arm();
     look();
+    void askTime();
   };
   const stopWatching = page.onChange(onVisible);
   arm();
@@ -414,6 +485,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     update(next) {
       if (disposed) return;
       hass = next;
+      const wasLinked = linked;
       const before = signature();
       let moved: boolean;
       try {
@@ -425,6 +497,8 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         moved = true;
       }
       if (moved || signature() !== before) changed();
+      // After connecting and after every reconnect: the time of Home Assistant.
+      if (linked === true && wasLinked !== true) void askTime(true);
     },
 
     async call(request: ActionRequest): Promise<void> {
@@ -469,11 +543,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         throw new HomeSourceError("failed", saidBy(error));
       }
       try {
-        await waitFor(
-          answer,
-          CALL_TIMEOUT_MS,
-          () => new HomeSourceError("no_answer", "no answer within the time limit"),
-        );
+        await waitFor(answer, CALL_TIMEOUT_MS, noAnswer);
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         // The connection went down after the call was sent: it may have been carried out.
@@ -488,6 +558,15 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     freshness() {
       judgeAge();
       return freshness;
+    },
+
+    serverNow() {
+      if (offset !== null && jumped(measuredSkew)) {
+        // The time of the tablet changed: the offset is no longer true. Ask again.
+        offset = null;
+        void askTime();
+      }
+      return offset === null ? null : clock.now() + offset;
     },
 
     async history(request: HistoryRequest): Promise<HistoryResult> {
@@ -512,12 +591,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       } as const;
       let answer: unknown;
       try {
-        answer = await waitFor(
-          send(message),
-          HISTORY_TIMEOUT_MS,
-          () => new HomeSourceError("no_answer", "no answer within the time limit"),
-          signal,
-        );
+        answer = await waitFor(send(message), HISTORY_TIMEOUT_MS, noAnswer, signal);
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         throw isConnectionLost(error)
@@ -525,13 +599,15 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
           : new HomeSourceError("rejected", saidBy(error));
       }
       const rows = rowsOf(answer, entity.id);
+      // The future is judged by the clock of Home Assistant. Without it, the end that was asked for.
+      const now = source.serverNow() ?? end;
       if (shape === "spans") {
         return {
           shape,
           entityId: entity.id,
           start,
           end,
-          spans: spansOf(rows, start, end, clock.now()),
+          spans: spansOf(rows, start, end, now),
         };
       }
       const unit = cleanName(entity.state?.attributes.get("unit_of_measurement"));
@@ -541,7 +617,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         start,
         end,
         unit,
-        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), clock.now()),
+        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), now),
       };
     },
 
