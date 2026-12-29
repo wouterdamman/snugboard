@@ -29,7 +29,8 @@ export interface DeliberateOpen {
   /**
    * Ask for a code, in a field of its own (contract 1.4 to 1.7, section 4). Only the kind of code
    * is here; the code itself is typed in the field and goes into the one call, nowhere else. Kept
-   * only for a service that takes a `code`, and `data` must not carry one.
+   * only for a service that takes a `code`. A card never puts a code in `data`: that copy would
+   * stay in the request.
    */
   readonly code?: CodeKind;
 }

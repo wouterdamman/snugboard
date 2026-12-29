@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant is merged, and cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) follow. See [phase 1](phases/phase-1.md). 1.9 and 1.10 do not start before the product owner says so.
+Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4) and cards B (1.5) are built, and the fallback card (1.6) and the history pop-up (1.7) follow. See [phase 1](phases/phase-1.md). 1.9 and 1.10 do not start before the product owner says so.
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -68,7 +68,7 @@ Fable reviewed wave A: no blocker. The findings are repaired, each with a test t
 |---|---|
 | Live panel test (moved forward from 1.10) | Merged (#79) |
 | 1.4 Cards A | Built: lamp, lamp group, switch, cover, door, window, motion, temperature, humidity, and the open points of the room tile. [Contract](contracts/1.4-1.7-cards.md) |
-| 1.5 Cards B | In progress |
+| 1.5 Cards B | Built: thermostat, media, camera, lock, garage door, gate, alarm panel, fan, vacuum, battery, detectors, and the code field of the confirmation |
 | 1.6 Fallback card, 1.7 History | In progress. Until then every other kind has a plain stand-in |
 
 - **Live panel test:** in Chromium against a disposable Home Assistant with invented entities, inside `Containers / current`. The panel reaches `live`, follows a change from outside, turns stale when Home Assistant restarts and recovers without a reload. A harmless call arrives, and a lock call without a confirmation is refused and not sent. Group members and history rows are read as well.
@@ -77,7 +77,6 @@ Fable reviewed wave A: no blocker. The findings are repaired, each with a test t
 
 Left for later sub-phases:
 
-- 1.5: stopping a garage door that moves asks for a confirmation too, which costs about a second. Decide whether stop may skip it. The code field of the dialog.
 - 1.9: a cover without a class is kind `other` and not in the safety list; the Security page must not forget it. The panel owns the one confirmation dialog and uses the page frame.
 - 1.9: decide which other things belong in the safety list. Now it holds locks, alarm panels, garage doors, gates, doors, windows, smoke, CO, gas, heat and water leaks. Not in it, all kind `other`: binary sensors of class `lock`, `safety`, `tamper` and `problem`, and a `sensor` that measures CO in ppm. Also not in it: `valve` and `siren`, which have a kind of their own and do ask for the confirmation. A binary sensor without a state has no class, so it is `other` too: the room tile asks to check it, the safety list misses it.
 - 1.9: the message when another copy took the name of the panel element (T29).
@@ -95,6 +94,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and no "Last changed".
+- **Stopping a garage door** (1.5): stopping a door that moves asks for the confirmation too, which costs about a second. It stays that way until you choose otherwise. The other choices of 1.5 (lock colours, battery low at 20 %, steps of the thermostat) are in the same list.
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
@@ -102,7 +102,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-1.5, 1.6 and 1.7, then a report to the product owner. After that 1.9 and 1.10.
+1.6 and 1.7, then a report to the product owner. After that 1.9 and 1.10.
 
 ## Not proven yet
 

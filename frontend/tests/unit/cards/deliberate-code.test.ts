@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { dialogWithCode } from "../../../src/cards/base/code-card.ts";
 import { CODE_MAX_LENGTH } from "../../../src/cards/base/code-field.ts";
 import {
   CONFIRM_DELAY_MS,
@@ -198,4 +199,27 @@ test("the confirmation still holds with a code: it is for exactly that call", as
     );
   }
   assert.throws(() => assertDeliberate(base, lock, () => undefined, context()), /deliberate step/);
+});
+
+test("the wrapper of a card adds the kind of code and passes on everything else", async () => {
+  const seen: unknown[][] = [];
+  const dialog = dialogWithCode(
+    {
+      open: (...args) => {
+        seen.push(args);
+        args[2]?.();
+        return Promise.resolve("done");
+      },
+    },
+    "number",
+  );
+  let sending = 0;
+  const origin = { trigger: null };
+  const onSending = () => {
+    sending += 1;
+  };
+  const request = { entityId: "lock.a", service: "unlock" };
+  assert.equal(await dialog.open(request, origin, onSending), "done");
+  assert.deepEqual(seen, [[{ ...request, code: "number" }, origin, onSending]]);
+  assert.equal(sending, 1, "the card hears when the call is sent");
 });

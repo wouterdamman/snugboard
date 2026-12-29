@@ -13,10 +13,8 @@ export function dialogWithCode(
   dialog: Pick<DeliberateDialog, "open">,
   code: CodeKind,
 ): Pick<DeliberateDialog, "open"> {
-  // Whatever else `open` takes (another lead adds a third argument, `onSending`) is passed on.
   return {
-    open: (request, ...rest) =>
-      dialog.open({ ...request, code }, ...(rest as [Parameters<typeof dialog.open>[1]])),
+    open: (request, origin, onSending) => dialog.open({ ...request, code }, origin, onSending),
   };
 }
 
