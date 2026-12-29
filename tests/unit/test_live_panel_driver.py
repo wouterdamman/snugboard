@@ -158,6 +158,7 @@ def test_the_protocol_end_to_end(fake: tuple[FakeState, str], driver: Any) -> No
     driver.wait_state("input_boolean.one", "on", timeout=10)
     snap = driver.snapshot(["input_boolean.one", "nothing.here"])
     assert snap["freshness"] == "live"
+    assert snap["serverNow"] == 1_800_000_000_000
     assert snap["entities"]["input_boolean.one"]["state"] == "on"
     assert snap["entities"]["nothing.here"] is None
 

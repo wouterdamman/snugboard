@@ -12,6 +12,7 @@ class FakePanel extends HTMLElement {
     this.revision = 0;
     this.freshness = "loading";
     this.source = {
+      serverNow: () => 1_800_000_000_000,
       subscribe: (listener) => {
         queueMicrotask(() => listener(this.snapshot()));
         return () => {};
