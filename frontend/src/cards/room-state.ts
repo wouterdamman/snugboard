@@ -1,7 +1,13 @@
-// What a room tile shows, worked out from a snapshot. Pure functions, no DOM. Every name and
-// state in the snapshot is hostile input: this file only compares and counts, it never builds
-// markup or styles from them.
+// What a room tile shows, worked out from the model of a snapshot (src/data). Pure functions, no
+// DOM. Every name and state in the snapshot is hostile input: this file only compares and counts,
+// it never builds markup or styles from them.
+
+import type { ItemKind } from "../data/kinds.ts";
+import { meaning } from "../data/meaning.ts";
+import { buildHome } from "../data/model.ts";
+import type { HomeModel, Item } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";
+import { parseDecimal } from "../home/text.ts";
 import type { Entity, HomeSnapshot } from "../home/types.ts";
 
 /** The states a room tile can be in, without focus (focus belongs to the person, not the room). */
@@ -24,12 +30,10 @@ export interface RoomSummary {
   readonly freshness: HomeSnapshot["freshness"];
 }
 
-const ALARM_CLASSES = ["smoke", "carbon_monoxide", "gas", "heat", "moisture"];
-const OPEN_CLASSES = ["door", "window", "opening"];
-
-function deviceClass(entity: Entity): string {
-  return String(entity.state?.attributes.get("device_class") ?? "");
-}
+/** Binary sensors that raise the alarm when they are on. */
+const ALARM_KINDS: readonly ItemKind[] = ["smoke", "co", "gas", "heat", "water_leak"];
+/** Binary sensors that ask for attention when they are on (open). */
+const OPEN_KINDS: readonly ItemKind[] = ["door", "window"];
 
 interface Limits {
   readonly min: number;
@@ -40,38 +44,32 @@ interface Limits {
 export const TEMPERATURE_LIMITS: Limits = { min: -100, max: 400 };
 export const HUMIDITY_LIMITS: Limits = { min: 0, max: 100 };
 
-/** A plain decimal number, at most 20 characters: no hex, no exponent, no empty text. */
-const DECIMAL = /^[+-]?\d+(\.\d+)?$/;
-const MAX_NUMBER_LENGTH = 20;
-
-/**
- * The value of a sensor, or null when it is not a number that can be true. A state is hostile
- * input: `Number("")` is 0, `Number("0x1F")` is 31 and `Number("1e308")` is 309 digits long.
- */
+/** The value of a sensor, or null when it is not a plain decimal that can be true. */
 function numberOf(entity: Entity | undefined, limits: Limits): number | null {
   if (entity === undefined || entity.state === null) return null;
   if (entity.state.availability !== "available") return null;
-  const text = entity.state.value;
-  if (text.length > MAX_NUMBER_LENGTH || !DECIMAL.test(text)) return null;
-  const value = Number(text);
-  return value >= limits.min && value <= limits.max ? value : null;
+  const value = parseDecimal(entity.state.value);
+  return value !== null && value >= limits.min && value <= limits.max ? value : null;
 }
 
 /**
- * The entities of one area. The entity's own area wins over the area of its device. Hidden and
- * diagnostic entities are included only when `everything` is true: a hidden smoke detector that
- * goes off must still raise the alarm, so the safety check looks at everything.
+ * The model of a snapshot, made once per snapshot however many tiles ask. The model of the last
+ * snapshot is the `previous` of the next, so items and rooms that did not change keep their object.
  */
-export function entitiesOfArea(home: HomeSnapshot, areaId: string, everything = false): Entity[] {
-  const found: Entity[] = [];
-  home.entities.forEach((entity) => {
-    const area =
-      entity.areaId ?? (entity.deviceId ? home.devices.get(entity.deviceId)?.areaId : null);
-    if (area !== areaId) return;
-    if (everything || (!entity.hidden && entity.category === null)) found.push(entity);
-  });
-  return found;
+const models = new WeakMap<HomeSnapshot, HomeModel>();
+let latest: HomeModel | undefined;
+
+function modelOf(home: HomeSnapshot): HomeModel {
+  let model = models.get(home);
+  if (model === undefined) {
+    model = buildHome(home, latest);
+    models.set(home, model);
+    latest = model;
+  }
+  return model;
 }
+
+const reports = (item: Item) => item.report === "live";
 
 export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): RoomSummary {
   const base = {
@@ -91,25 +89,19 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
       freshness: "loading",
     };
   }
-  const area = home.areas.get(areaId);
-  const entities = entitiesOfArea(home, areaId);
-  const lights = entities.filter((e) => e.domain === "light");
-  const lightsOn = lights.filter(
-    (e) => e.state?.value === "on" && e.state.availability === "available",
+  const room = modelOf(home).rooms.get(areaId);
+  const items = room?.items ?? [];
+  const lights = items.filter((i) => i.kind === "light" || i.kind === "light_group");
+  const lightsOn = lights.filter((i) => meaning(i) === "on");
+  const callable = lights.filter(
+    (i) => i.entity.state !== null && i.entity.state.availability !== "unavailable",
   );
-  const callable = lights.filter((e) => e.state !== null && e.state.availability !== "unavailable");
   const common = {
-    name: area?.name ?? "",
-    temperature: numberOf(
-      area?.temperatureEntityId ? home.entities.get(area.temperatureEntityId) : undefined,
-      TEMPERATURE_LIMITS,
-    ),
-    humidity: numberOf(
-      area?.humidityEntityId ? home.entities.get(area.humidityEntityId) : undefined,
-      HUMIDITY_LIMITS,
-    ),
+    name: room?.name ?? "",
+    temperature: numberOf(room?.temperature?.entity, TEMPERATURE_LIMITS),
+    humidity: numberOf(room?.humidity?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
-    lightIds: callable.map((e) => e.id),
+    lightIds: callable.map((i) => i.id),
     lightsUnavailable: lights.length - callable.length,
     connection: home.connection,
     freshness: home.freshness,
@@ -117,30 +109,25 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
 
   let state: RoomState;
   let attention: RoomSummary["attention"] = null;
-  const live = entities.filter((e) => e.state !== null && e.state.availability === "available");
-  // Safety sensors are judged over every entity of the room, hidden or not.
-  const sensors = entitiesOfArea(home, areaId, true).filter((e) => e.domain === "binary_sensor");
-  const watched = sensors.filter((e) => {
-    const cls = deviceClass(e);
-    return ALARM_CLASSES.includes(cls) || OPEN_CLASSES.includes(cls);
-  });
-  const reports = (e: Entity) => e.state !== null && e.state.availability === "available";
-  const alarming = sensors.some(
-    (e) => reports(e) && e.state?.value === "on" && ALARM_CLASSES.includes(deviceClass(e)),
+  const live = items.filter(reports);
+  // Safety sensors are judged over every item of the room, hidden or not: a hidden smoke detector
+  // that goes off must still raise the alarm.
+  const sensors = (room?.safety ?? []).filter((i) => i.entity.domain === "binary_sensor");
+  const watched = sensors.filter(
+    (i) => ALARM_KINDS.includes(i.kind) || OPEN_KINDS.includes(i.kind),
   );
-  if (area === undefined || entitiesOfArea(home, areaId, true).length === 0) state = "empty";
+  const alarming = sensors.some((i) => ALARM_KINDS.includes(i.kind) && meaning(i) === "detected");
+  if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
   else if (alarming) state = "alarm";
-  else if (live.length === 0 && watched.every((e) => !reports(e))) state = "unavailable";
-  else if (watched.some((e) => !reports(e))) {
+  else if (live.length === 0 && watched.every((i) => !reports(i))) state = "unavailable";
+  else if (watched.some((i) => !reports(i))) {
     // A watched sensor that does not report is never "fine": the room must not say Off or on.
     state = "attention";
     attention = "sensor";
-  } else if (
-    sensors.some((e) => e.state?.value === "on" && OPEN_CLASSES.includes(deviceClass(e)))
-  ) {
+  } else if (sensors.some((i) => OPEN_KINDS.includes(i.kind) && meaning(i) === "open")) {
     state = "attention";
     attention = "open";
-  } else if (lights.length > 0 && lights.every((e) => !reports(e))) {
+  } else if (lights.length > 0 && lights.every((i) => !reports(i))) {
     // No light of the room reports, so "Off" would be a guess.
     state = "unavailable";
   } else if (lightsOn.length > 0) state = "on";

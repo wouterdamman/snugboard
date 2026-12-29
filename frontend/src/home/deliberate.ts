@@ -18,7 +18,7 @@ const ALWAYS_DELIBERATE = ["lock", "alarm_control_panel", "valve", "siren"];
  * `shutter` is in this list: Wouter decided on 2026-12-28 that roller shutters move
  * without a confirmation. A cover without a class still asks.
  */
-const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
+export const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
 
 /** Domains whose members are listed in the attribute `entity_id`. */
 const GROUP_DOMAINS = ["group", "scene"];

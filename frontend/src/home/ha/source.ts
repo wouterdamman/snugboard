@@ -1,0 +1,510 @@
+// The real HomeSource: turns Home Assistant's `hass` object into the HomeSnapshot that the demo
+// house gives too (docs/contracts/1.2-data-layer.md, section 1). The panel calls `update(hass)` every
+// time Home Assistant sets `hass`. The source reads `states`, the four registries and `connected`,
+// and calls `callService` and `callWS`. It never reads the login (threat model T10), opens no
+// subscription of its own, and has no real timers: all time comes from the clock.
+
+import type { Hass } from "../../types.ts";
+import { assertActionShape, assertDeliberate, createIntentLedger } from "../deliberate.ts";
+import { HomeSourceError } from "../errors.ts";
+import { cleanName } from "../text.ts";
+import type {
+  ActionRequest,
+  Area,
+  Clock,
+  ConnectionState,
+  Device,
+  Entity,
+  Floor,
+  Freshness,
+  HistoryRequest,
+  HistoryResult,
+  HomeSnapshot,
+  HomeSource,
+} from "../types.ts";
+import { bucketsOf, rowsOf, spansOf } from "./history.ts";
+import { browserPage, type PageVisibility } from "./page.ts";
+import {
+  type EntityCache,
+  isRaw,
+  type RecordCache,
+  readAreas,
+  readDevices,
+  readEntities,
+  readFloors,
+} from "./read.ts";
+import {
+  CALL_TIMEOUT_MS,
+  DEFAULT_BUCKETS,
+  HISTORY_TIMEOUT_MS,
+  MAX_BUCKETS,
+  PING_INTERVAL_MS,
+  PING_TIMEOUT_MS,
+} from "./settings.ts";
+import { sendWs } from "./socket.ts";
+
+/** The real source, plus the two hooks of the panel. */
+export interface HaSource extends HomeSource {
+  /** Gives the source the new `hass`. Call it every time Home Assistant sets it. */
+  update(hass: Hass | undefined): void;
+  /** Cancels every timer and wait, and forgets every listener. */
+  dispose(): void;
+}
+
+interface Listener {
+  readonly fn: (home: HomeSnapshot) => void;
+  delivered: number;
+}
+
+/** Ends a wait early, rejecting it with the given error. */
+type Stop = (error: HomeSourceError) => void;
+
+/** A service name of Home Assistant: lower case, digits and underscores. */
+const SERVICE = /^[a-z0-9_]+$/;
+
+/** Home Assistant's code for "connection lost", as a number or inside an error result. */
+const ERR_CONNECTION_LOST = 3;
+
+function isConnectionLost(error: unknown): boolean {
+  if (error === ERR_CONNECTION_LOST) return true;
+  const inner = isRaw(error) ? error.error : undefined;
+  return isRaw(inner) && inner.code === ERR_CONNECTION_LOST;
+}
+
+/** What Home Assistant said, for the log and never for the screen: short, and only text. */
+function saidBy(error: unknown): string {
+  const source = isRaw(error) && isRaw(error.error) ? error.error : error;
+  const code = isRaw(source) && typeof source.code === "string" ? source.code : "unknown";
+  const message = isRaw(source) ? cleanName(source.message) : null;
+  return `Home Assistant said ${cleanName(code) ?? "unknown"}${message === null ? "" : `: ${message}`}`;
+}
+
+function clampBuckets(requested: number | undefined): number {
+  const wanted =
+    typeof requested !== "number" || Number.isNaN(requested) ? DEFAULT_BUCKETS : requested;
+  return Math.min(MAX_BUCKETS, Math.max(1, Math.floor(wanted)));
+}
+
+function isoOf(time: number): string {
+  try {
+    return new Date(time).toISOString();
+  } catch {
+    throw new HomeSourceError("invalid", "start or end is not a time");
+  }
+}
+
+export function createHaSource(clock: Clock, page: PageVisibility = browserPage): HaSource {
+  let hass: Hass | undefined;
+  let disposed = false;
+
+  // What was read the last time. Replaced, never changed, so a snapshot can share them.
+  let floors: ReadonlyMap<string, Floor> = new Map();
+  let areas: ReadonlyMap<string, Area> = new Map();
+  let devices: ReadonlyMap<string, Device> = new Map();
+  let entities: ReadonlyMap<string, Entity> = new Map();
+  const floorCache: RecordCache<Floor> = new WeakMap();
+  const areaCache: RecordCache<Area> = new WeakMap();
+  const deviceCache: RecordCache<Device> = new WeakMap();
+  const entityCache: EntityCache = new Map();
+  /** The `hass` collections that the maps above were built from. */
+  const readFrom: Record<"states" | "entities" | "devices" | "areas" | "floors", unknown> = {
+    states: undefined,
+    entities: undefined,
+    devices: undefined,
+    areas: undefined,
+    floors: undefined,
+  };
+  /** `hass.states` as of the last update: the loss of the connection is measured against it. */
+  let statesRef: unknown;
+  /** Whether the last update had states and all four registries. */
+  let complete = false;
+
+  // Freshness (threat model T14).
+  let loadedOnce = false;
+  let linked: boolean | null = null;
+  let freshness: Freshness = "loading";
+  let staleSince: number | null = null;
+  let lastLiveAt: number | null = null;
+  /** After the connection was lost: stale until Home Assistant has replaced `states`. */
+  let awaitingStates = false;
+  let statesAtLoss: unknown;
+  /** The last active check got no answer. */
+  let pingFailed = false;
+  let checking = false;
+  let ticker: unknown = null;
+
+  const ledger = createIntentLedger();
+  const listeners = new Set<Listener>();
+  const waits = new Set<Stop>();
+  let revision = 0;
+  let flushQueued = false;
+  let dirty = true;
+
+  function connectionOf(): ConnectionState {
+    if (linked === true) return "connected";
+    return linked === false ? "reconnecting" : "offline";
+  }
+
+  function build(): HomeSnapshot {
+    revision += 1;
+    const loaded = freshness !== "loading";
+    return {
+      revision,
+      connection: connectionOf(),
+      freshness,
+      staleSince,
+      floors: new Map(loaded ? floors : []),
+      areas: new Map(loaded ? areas : []),
+      devices: new Map(loaded ? devices : []),
+      entities: new Map(loaded ? entities : []),
+    };
+  }
+
+  let latest: HomeSnapshot = build();
+  dirty = false;
+
+  function current(): HomeSnapshot {
+    if (dirty) {
+      latest = build();
+      dirty = false;
+    }
+    return latest;
+  }
+
+  function deliver(listener: Listener): void {
+    if (!listeners.has(listener)) return;
+    const home = current();
+    if (listener.delivered >= home.revision) return;
+    listener.delivered = home.revision;
+    try {
+      listener.fn(home);
+    } catch {
+      // a failing listener must not stop the others
+    }
+  }
+
+  function flush(): void {
+    flushQueued = false;
+    if (disposed) return;
+    for (const listener of Array.from(listeners)) deliver(listener);
+  }
+
+  function changed(): void {
+    dirty = true;
+    if (flushQueued) return;
+    flushQueued = true;
+    Promise.resolve().then(flush);
+  }
+
+  /** What a listener sees of connection and freshness: when it differs, a new snapshot is due. */
+  const signature = () => `${connectionOf()}|${freshness}|${staleSince}`;
+
+  /** Works out freshness from what is known now. */
+  function judge(): void {
+    if (linked !== true) {
+      pingFailed = false;
+      if (!awaitingStates) {
+        awaitingStates = true;
+        statesAtLoss = statesRef;
+      }
+    } else if (awaitingStates && statesRef !== statesAtLoss) {
+      awaitingStates = false;
+    }
+    if (!loadedOnce) {
+      freshness = "loading";
+    } else if (linked === true && !awaitingStates && !pingFailed && complete) {
+      freshness = "live";
+      lastLiveAt = clock.now();
+      staleSince = null;
+    } else {
+      if (freshness !== "stale") staleSince = lastLiveAt ?? clock.now();
+      freshness = "stale";
+    }
+  }
+
+  /** Reads `hass` into the maps. Returns true when a map changed. */
+  function read(source: Hass | undefined): boolean {
+    const raw = source ?? {};
+    linked = typeof raw.connected === "boolean" ? raw.connected : null;
+    const states: unknown = raw.states;
+    const registry: unknown = raw.entities;
+    const devicesRaw: unknown = raw.devices;
+    const areasRaw: unknown = raw.areas;
+    const floorsRaw: unknown = raw.floors;
+    statesRef = states;
+    let data = false;
+    if (
+      isRaw(states) &&
+      isRaw(registry) &&
+      isRaw(devicesRaw) &&
+      isRaw(areasRaw) &&
+      isRaw(floorsRaw)
+    ) {
+      complete = true;
+      // A collection that is the same object as last time is not read again.
+      if (readFrom.floors !== floorsRaw) {
+        const next = readFloors(floorsRaw, floorCache, floors);
+        data = data || next !== floors;
+        floors = next;
+        readFrom.floors = floorsRaw;
+      }
+      if (readFrom.areas !== areasRaw) {
+        const next = readAreas(areasRaw, areaCache, areas);
+        data = data || next !== areas;
+        areas = next;
+        readFrom.areas = areasRaw;
+      }
+      const devicesChanged = readFrom.devices !== devicesRaw;
+      if (devicesChanged) {
+        const next = readDevices(devicesRaw, deviceCache, devices);
+        data = data || next !== devices;
+        devices = next;
+        readFrom.devices = devicesRaw;
+      }
+      if (devicesChanged || readFrom.states !== states || readFrom.entities !== registry) {
+        const next = readEntities(states, registry, devices, entityCache, entities);
+        data = data || next !== entities;
+        entities = next;
+        readFrom.states = states;
+        readFrom.entities = registry;
+      }
+      loadedOnce = true;
+    } else {
+      complete = false;
+    }
+    judge();
+    return data;
+  }
+
+  /** The two timers of the active check: the tick every PING_INTERVAL_MS, and each check's timeout. */
+  function tick(): void {
+    arm();
+    if (page.visible()) check();
+  }
+
+  function arm(): void {
+    if (ticker !== null) clock.clearTimeout(ticker);
+    ticker = clock.setTimeout(tick, PING_INTERVAL_MS);
+  }
+
+  /** Waits for `promise` for `ms` on the clock. An abort or `dispose` ends the wait at once. */
+  function waitFor<T>(
+    promise: PromiseLike<T>,
+    ms: number,
+    onTimeout: () => HomeSourceError,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let finished = false;
+      let handle: unknown = null;
+      const finish = (act: () => void): void => {
+        if (finished) return;
+        finished = true;
+        waits.delete(stop);
+        signal?.removeEventListener("abort", onAbort);
+        if (handle !== null) clock.clearTimeout(handle);
+        act();
+      };
+      const stop: Stop = (error) => finish(() => reject(error));
+      const onAbort = () => stop(new HomeSourceError("aborted", "the request was aborted"));
+      waits.add(stop);
+      signal?.addEventListener("abort", onAbort);
+      handle = clock.setTimeout(() => stop(onTimeout()), ms);
+      Promise.resolve(promise).then(
+        (value) => finish(() => resolve(value)),
+        (error) => finish(() => reject(error)),
+      );
+    });
+  }
+
+  function send(message: Parameters<typeof sendWs>[1]): Promise<unknown> {
+    try {
+      if (hass === undefined) throw new HomeSourceError("not_connected", "no data yet");
+      return sendWs(hass, message);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  /** The active check: a ping. No answer within PING_TIMEOUT_MS makes the data stale. */
+  function check(): void {
+    if (disposed || checking || !loadedOnce || linked !== true) return;
+    checking = true;
+    waitFor(
+      send({ type: "ping" }),
+      PING_TIMEOUT_MS,
+      () => new HomeSourceError("no_answer", "no answer to the check"),
+    ).then(
+      () => settleCheck(true),
+      () => settleCheck(false),
+    );
+  }
+
+  function settleCheck(answered: boolean): void {
+    checking = false;
+    if (disposed || linked !== true) return;
+    // A refused check ends in dispose or a lost connection: neither says anything about the data.
+    const before = signature();
+    pingFailed = !answered;
+    judge();
+    if (signature() !== before) changed();
+  }
+
+  const onVisible = () => {
+    if (disposed || !page.visible()) return;
+    arm();
+    check();
+  };
+  const stopWatching = page.onChange(onVisible);
+  arm();
+
+  function requireConnection(): void {
+    if (linked !== true || freshness === "loading") {
+      throw new HomeSourceError("not_connected", "the connection is down or the data is loading");
+    }
+  }
+
+  const source: HaSource = {
+    subscribe(fn) {
+      const listener: Listener = { fn, delivered: 0 };
+      listeners.add(listener);
+      // The first delivery is a microtask later, so it never happens during subscribe.
+      Promise.resolve().then(() => deliver(listener));
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    update(next) {
+      if (disposed) return;
+      hass = next;
+      const before = signature();
+      let moved: boolean;
+      try {
+        moved = read(next);
+      } catch {
+        // `hass` is hostile: an object that throws when it is read is data we cannot trust.
+        complete = false;
+        judge();
+        moved = true;
+      }
+      if (moved || signature() !== before) changed();
+    },
+
+    async call(action: ActionRequest): Promise<void> {
+      assertActionShape(action);
+      if (typeof action.service !== "string" || !SERVICE.test(action.service)) {
+        throw new HomeSourceError("invalid", "the service name is not valid");
+      }
+      requireConnection();
+      const entity = entities.get(action.entityId);
+      if (entity === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
+      if (entity.state === null || entity.state.availability === "unavailable") {
+        throw new HomeSourceError("unavailable", "the entity is unavailable");
+      }
+      assertDeliberate(action, entity, (id) => entities.get(id), {
+        now: clock.now(),
+        freshness,
+        ledger,
+      });
+      const sent = hass;
+      if (sent === undefined || typeof sent.callService !== "function") {
+        throw new HomeSourceError("failed", "Home Assistant has no callService");
+      }
+      const domain = entity.domain;
+      // The target is the entity and nothing else, and never part of the data.
+      const target = { entity_id: entity.id };
+      const data = { ...action.data };
+      let answer: Promise<unknown>;
+      try {
+        answer = sent.callService(domain, action.service, data, target, false);
+      } catch (error) {
+        throw new HomeSourceError("failed", saidBy(error));
+      }
+      try {
+        await waitFor(
+          answer,
+          CALL_TIMEOUT_MS,
+          () => new HomeSourceError("no_answer", "no answer within the time limit"),
+        );
+      } catch (error) {
+        if (error instanceof HomeSourceError) throw error;
+        // The connection went down after the call was sent: it may have been carried out.
+        if (isConnectionLost(error))
+          throw new HomeSourceError("no_answer", "the connection was lost");
+        throw new HomeSourceError("rejected", saidBy(error));
+      }
+    },
+
+    connection: connectionOf,
+
+    async history(request: HistoryRequest): Promise<HistoryResult> {
+      const { signal, start, end, shape } = request;
+      if (signal?.aborted) throw new HomeSourceError("aborted", "the history request was aborted");
+      if (shape !== "spans" && shape !== "numeric") {
+        throw new HomeSourceError("invalid", "the shape is not spans or numeric");
+      }
+      if (typeof start !== "number" || typeof end !== "number" || !(start < end)) {
+        throw new HomeSourceError("invalid", "start must be before end");
+      }
+      requireConnection();
+      const entity = entities.get(request.entityId);
+      if (entity === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
+      const message = {
+        type: "history/history_during_period",
+        start_time: isoOf(start),
+        end_time: isoOf(end),
+        entity_ids: [entity.id],
+        minimal_response: true,
+        no_attributes: true,
+      } as const;
+      let answer: unknown;
+      try {
+        answer = await waitFor(
+          send(message),
+          HISTORY_TIMEOUT_MS,
+          () => new HomeSourceError("no_answer", "no answer within the time limit"),
+          signal,
+        );
+      } catch (error) {
+        if (error instanceof HomeSourceError) throw error;
+        throw isConnectionLost(error)
+          ? new HomeSourceError("not_connected", "the connection was lost")
+          : new HomeSourceError("rejected", saidBy(error));
+      }
+      const rows = rowsOf(answer, entity.id);
+      if (shape === "spans") {
+        return {
+          shape,
+          entityId: entity.id,
+          start,
+          end,
+          spans: spansOf(rows, start, end, clock.now()),
+        };
+      }
+      const unit = cleanName(entity.state?.attributes.get("unit_of_measurement"));
+      return {
+        shape,
+        entityId: entity.id,
+        start,
+        end,
+        unit,
+        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets)),
+      };
+    },
+
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopWatching();
+      if (ticker !== null) clock.clearTimeout(ticker);
+      ticker = null;
+      for (const stop of Array.from(waits)) {
+        stop(new HomeSourceError("aborted", "the source was stopped"));
+      }
+      listeners.clear();
+    },
+  };
+
+  return source;
+}

@@ -214,3 +214,10 @@ export interface HomeSource {
   /** Rejects with a `HomeSourceError` (also when aborted, code "aborted"). */
   history(request: HistoryRequest): Promise<HistoryResult>;
 }
+
+/** Time for a source, so that tests can control it. Only a clock file touches the real timers. */
+export interface Clock {
+  now(): number;
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}

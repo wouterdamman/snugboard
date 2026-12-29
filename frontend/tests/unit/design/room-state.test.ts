@@ -174,3 +174,36 @@ test("a room whose lights are all silent is not Off", () => {
     assert.equal(summary.state, "unavailable", value);
   }
 });
+
+test("the name of a room is cleaned and cut before a tile sees it", () => {
+  const home = snapshotOf({
+    renameArea: { areaId: "kitchen", name: `Kit\u202Echen\u200b ${"x".repeat(200)}` },
+  });
+  const { name } = summariseRoom(home, "kitchen");
+  assert.ok(name.startsWith("Kitchen x"));
+  assert.ok(!/[\u202e\u200b]/.test(name));
+  assert.ok(Array.from(name).length <= 80);
+});
+
+test("a temperature sensor with a unit that is not one gives no temperature", () => {
+  const home = snapshotOf();
+  const area = home.areas.get("living-room");
+  assert.ok(area?.temperatureEntityId);
+  const sensor = home.entities.get(area.temperatureEntityId);
+  assert.ok(sensor?.state);
+  const attributes = new Map(sensor.state.attributes);
+  attributes.set("unit_of_measurement", "<b>C</b>");
+  const entities = new Map(home.entities);
+  entities.set(sensor.id, { ...sensor, state: { ...sensor.state, attributes } });
+  assert.equal(summariseRoom({ ...home, entities }, "living-room").temperature, null);
+  assert.equal(typeof summariseRoom(home, "living-room").temperature, "number");
+});
+
+test("tiles of one snapshot share one model, and a new snapshot keeps the unchanged rooms", () => {
+  const home = snapshotOf();
+  const first = summariseRoom(home, "living-room");
+  assert.deepEqual(summariseRoom(home, "living-room"), first);
+  const next = snapshotOf({ states: { "light.kitchen_counter": "on" } });
+  assert.deepEqual(summariseRoom(next, "living-room"), first);
+  assert.equal(summariseRoom(next, "kitchen").lightsOn, 1);
+});
