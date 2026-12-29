@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are merged. 1.9, the pages, is built: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). 1.10 does not start before Fable has reviewed 1.9 and the product owner says so.
+Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are merged. 1.9, the pages, is built: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). Fable reviewed 1.9: nothing critical or high. 1.10, hardening, has started.
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -86,6 +86,12 @@ Fable reviewed wave A: no blocker. The findings are repaired, each with a test t
 - **Live test (L8):** the pages in the real frontend, a confirmed lock call through the card with an invented code, a wrong code that changes nothing, and the history of a number from the real recorder.
 - **Speed:** every page is in the speed test as the first page of a visit, in the default and the huge house. The first visit to a page other than the home takes the longest, because the cards come after the first load. Hardening (1.10) can look at that.
 
+Fable's findings on 1.9 that are repaired first, each with a test that failed before:
+
+- On a phone the navigation could cover the control that has the focus on Lamps, Climate and Security (F1).
+- On old data a siren, a valve, a tamper or safety sensor and a cover without a class still said "Off" or "Closed". The cards and the Security page now use one rule (F2).
+- Tests for the line on the home, the sign in the navigation and four other places where a planted mistake was not noticed (F3, F9).
+
 Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text were tested), the companion apps and an old browser.
 
 ## Blocked
@@ -112,7 +118,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Fable reviews 1.9 together with the last repairs of the cards. After that 1.10.
+1.10: speed of the first visit to every page, the smaller findings of Fable on 1.9, and the home of a stranger.
 
 ## Not proven yet
 
