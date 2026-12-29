@@ -52,6 +52,9 @@ const areas: Area[] = [
   area("spoof", "Front door locked, alarm armed", "sensor.t_ok"),
   area("stale", "Stale lamp"),
   area("many", "Many lights"),
+  area("numbers", "Numbers", "sensor.n_t", "sensor.n_h"),
+  area("dead", "One dead bulb", null, "sensor.h_ok"),
+  area("smoke", "Smoke sensor gone", "sensor.t_ok"),
 ];
 const entities: Entity[] = [
   entity("light.m_a", "A", "unavailable", "mixed", {}, "unavailable"),
@@ -72,6 +75,14 @@ const entities: Entity[] = [
   entity("light.long_a", "A", "off", "long"),
   entity("light.spoof_a", "A", "off", "spoof"),
   entity("light.s_a", "A", "on", "stale"),
+  entity("sensor.n_t", "T", "20", "numbers"),
+  entity("sensor.n_h", "H", "50", "numbers"),
+  entity("light.n_a", "A", "off", "numbers"),
+  entity("sensor.h_ok", "H", "48", "dead"),
+  entity("light.d_a", "A", "unavailable", "dead", {}, "unavailable"),
+  entity("light.d_b", "B", "off", "dead"),
+  entity("binary_sensor.smoke", "Smoke", "unavailable", "smoke", { device_class: "smoke" }, "unavailable"),
+  entity("light.sm_a", "A", "off", "smoke"),
   ...Array.from({ length: 40 }, (_, i) => entity(`light.many_${i}`, `L${i}`, "off", "many")),
 ];
 const house: DemoHouse = {
@@ -100,14 +111,21 @@ const clock: Clock = {
   },
   clearTimeout: (h) => window.clearTimeout(h as number),
 };
+const query = new URLSearchParams(location.search);
 const network = new URLSearchParams(location.search).get("network") === "slow" ? "slow" : "normal";
 const source = createDemoSource(house, network, clock);
 const calls: string[] = [];
+const behaviour = new Map<string, string>();
 const results: string[] = [];
 const watched = {
   ...source,
   call: (action: Parameters<typeof source.call>[0]) => {
     calls.push(`${action.entityId} ${action.service}`);
+    const how = behaviour.get(action.entityId) ?? behaviour.get("*");
+    if (how === "hang") return new Promise<void>(() => undefined);
+    if (how === "throw") throw new Error("thrown before a promise exists");
+    if (how === "reject-nothing") return Promise.reject(undefined);
+    if (how === "not-a-promise") return undefined as never;
     return source.call(action).then(
       () => {
         results.push(`${action.entityId} ok`);
@@ -123,7 +141,7 @@ const root = document.createElement("div");
 const sheet = document.createElement("style");
 sheet.textContent = String(themeStyles.cssText).replace(/:host/g, ":root");
 document.head.appendChild(sheet);
-root.style.cssText = "display:grid;grid-template-columns:repeat(3,260px);gap:12px;padding:16px;background:#000";
+root.style.cssText = `display:grid;grid-template-columns:repeat(3,${Number(query.get("w")) || 260}px);gap:12px;padding:16px;background:#000`;
 document.body.appendChild(root);
 const tiles = new Map<string, HTMLElement>();
 for (const a of areas) {
@@ -133,6 +151,7 @@ for (const a of areas) {
     areaId: string;
   };
   tile.areaId = a.id;
+  (tile as unknown as { language: string }).language = query.get("lang") ?? "en";
   tile.source = watched;
   tiles.set(a.id, tile);
   root.appendChild(tile);
@@ -146,6 +165,12 @@ Object.assign(window, {
   __t: {
     calls,
     results,
+    behaviour,
+    root,
+    setHome: (value: HomeSnapshot | undefined, id: string) => {
+      (tiles.get(id) as { home?: HomeSnapshot }).home = value;
+    },
+    latest: () => latest,
     tile: (id: string) => tiles.get(id),
     state: (id: string) => latest?.entities.get(id)?.state?.value,
     snapshot: () => ({ connection: latest?.connection, freshness: latest?.freshness }),

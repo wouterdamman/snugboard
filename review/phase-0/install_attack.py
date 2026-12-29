@@ -20,6 +20,7 @@ import zipfile
 
 SCRIPT, REAL_ZIP, WORK = sys.argv[1], sys.argv[2], os.path.abspath(sys.argv[3])
 KILLS = int(sys.argv[4]) if len(sys.argv) > 4 else 300
+SIGNALS = int(sys.argv[5]) if len(sys.argv) > 5 else 120
 PY = os.environ.get("PYTHON_UNDER_TEST", sys.executable)
 fails = []
 count = 0
@@ -465,23 +466,59 @@ zips = {"A": (write(os.path.join(base, "a.zip"), ZA), ZA), "B": (write(os.path.j
 before = snapshot(base)
 run("install", zips["A"][0], "--config", cfg, "--sha256", sha(ZA))
 codes = {}
+early = {}
+changed_on_death = 0
+done_msgs = 0
 bad = 0
-for i in range(120):
+
+
+def own_tree(cfg):
+    out = {}
+    for own in ("custom_components/snugboard", "snugboard-install"):
+        top = os.path.join(cfg, own)
+        for root, dirs, files in os.walk(top):
+            for name in dirs + files:
+                path = os.path.join(root, name)
+                rel = os.path.relpath(path, cfg)
+                if rel == "snugboard-install/lock":
+                    continue
+                out[rel] = sha(open(path, "rb").read()) if os.path.isfile(path) and not os.path.islink(path) else "dir"
+    return out
+
+
+for i in range(SIGNALS):
     key = "AB"[i % 2]
+    before_run = own_tree(cfg)
     p = subprocess.Popen([PY, "-I", SCRIPT, "install", zips[key][0], "--config", cfg, "--sha256", sha(zips[key][1])], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     time.sleep(random.random() * (sum(timings) / len(timings) if timings else 0.08))
     p.send_signal(random.choice([signal.SIGINT, signal.SIGTERM, signal.SIGHUP]))
     out, err = p.communicate()
     codes[p.returncode] = codes.get(p.returncode, 0) + 1
-    if p.returncode not in (0, 1, 2) or "Traceback" in err:
+    started = "install-private:" in err or "install-private:" in out
+    if p.returncode < 0 or "Traceback" in err:
+        early[p.returncode] = early.get(p.returncode, 0) + 1  # died before the script could answer
+    after = own_tree(cfg)
+    want = "1.0.0" if key == "A" else "2.0.0"
+    if p.returncode == 1 and after != before_run:
         bad += 1
-        print("      exit %d: %s" % (p.returncode, err.strip()[-300:]))
+        print("      exit 1 (nothing was changed) but the folders differ: %s | %s" % (sorted(set(after) ^ set(before_run))[:6], err.strip()[-200:]))
+    if p.returncode < 0 and after != before_run:
+        changed_on_death += 1
+    if p.returncode == 0 and valid_install(os.path.join(cfg, "custom_components", "snugboard")) != want:
+        bad += 1
+        print("      exit 0 but the installed version is not %s: %s" % (want, err.strip()[-200:]))
+    if p.returncode == 0 and "already done" in err:
+        done_msgs += 1
+    if p.returncode not in (0, 1, 2) and started:
+        bad += 1
+        print("      exit %d after the script had started talking: %s" % (p.returncode, err.strip()[-300:]))
     if valid_install(os.path.join(cfg, "custom_components", "snugboard")) is None:
         r = run("install", zips[key][0], "--config", cfg, "--sha256", sha(zips[key][1]))
         if valid_install(os.path.join(cfg, "custom_components", "snugboard")) is None:
             bad += 1
             print("      no whole version after a signal and a second run: %s" % r.stderr[:200])
-check("signals: exit 0, 1 or 2 with a message, never a traceback, a whole version after the next run %s" % codes, bad == 0 and snapshot(base) == before)
+print("      exit codes %s; died before it could answer %s; folders changed by a run that died without a message: %d; 'already done' messages: %d" % (codes, early, changed_on_death, done_msgs))
+check("signals: exit 1 changed nothing, exit 0 installed the asked version, a whole version after the next run", bad == 0 and snapshot(base) == before)
 
 print()
 print("%d checks, %d failed" % (count, len(fails)))

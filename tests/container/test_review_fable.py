@@ -100,7 +100,8 @@ def test_01_two_normal_users_never_see_or_change_each_other(ha: Any) -> None:
         assert third_id not in json.dumps(guest_view) and "text_scale" not in json.dumps(guest_view)
         assert second_id not in json.dumps(third_view)
         # Ways a message could try to name the other user.
-        for extra in ({"user_id": third_id}, {"user": third_id}, {"layer": "house"}, {"users": {third_id: {}}}):
+        extras: list[dict[str, Any]] = [{"user_id": third_id}, {"user": third_id}, {"layer": "house"}, {"users": {third_id: {}}}]
+        for extra in extras:
             refused = guest_ws.send({"type": SETTINGS + "save_user", "settings": {"theme": "black"}, **extra})
             assert not refused["success"], extra
             refused = guest_ws.send({"type": SETTINGS + "get", **extra})

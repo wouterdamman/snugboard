@@ -112,5 +112,22 @@ for (const at of [Number.NaN, Number.POSITIVE_INFINITY, "1000000", null, undefin
 expect("empty id", attempt({ ...unlock, deliberate: { ...good(), id: "" } }, T), "deliberate_required");
 expect("id that is a number", attempt({ ...unlock, deliberate: { ...good(), id: 5 as never } }, T), "deliberate_required");
 console.log(`   note: data NaN confirmed, null sent: ${attempt({ entityId: "lock.front", service: "unlock", data: { code: null } as never, deliberate: createDeliberateIntent({ entityId: "lock.front", service: "unlock", data: { code: Number.NaN } as never }, T) }, T)}`);
+console.log("== recheck: the allow list of data keys");
+const blind = world.get("cover.blind") as Entity;
+const shape = (data: unknown) => attempt({ entityId: "cover.blind", service: "open_cover", data: data as never }, T, "live", createIntentLedger(), blind);
+for (const key of ["Area_Id", "target", "entity_id ", "ENTITY_ID", "__proto__", "constructor", "toJSON", "areaId", "data", "service_data", "rgb_color", "effect", "flash"]) expect(`key ${JSON.stringify(key)} is refused`, shape(JSON.parse(`{${JSON.stringify(key)}: "x"}`)), "invalid");
+for (const key of ["brightness", "brightness_pct", "code", "color_temp_kelvin", "position", "temperature", "tilt_position", "transition"]) expect(`key ${key} is allowed`, shape({ [key]: 1 }), "passes");
+class Sneaky { toJSON() { return { area_id: "garage" }; } }
+console.log(`   note: data that is an object with toJSON on its prototype (sends area_id when turned into JSON): ${shape(new Sneaky())}`);
+console.log(`   note: allowed key with a nested value {"position": {"entity_id": "lock.front"}}: ${shape({ position: { entity_id: "lock.front" } })}`);
+console.log(`   note: allowed key whose value has toJSON: ${shape({ position: { toJSON: () => 5 } })}`);
+console.log(`   note: data given as a list [["area_id","x"]]: ${shape([["area_id", "x"]])}`);
+console.log(`   note: data given as a text "area_id": ${shape("area_id")}`);
+const codeIntent = createDeliberateIntent({ entityId: "lock.front", service: "unlock", data: { code: "1234" } }, T);
+expect("unlock with a code, confirmed with the same code", attempt({ entityId: "lock.front", service: "unlock", data: { code: "1234" }, deliberate: codeIntent }, T), "passes");
+expect("unlock with a code, confirmed without a code", attempt({ entityId: "lock.front", service: "unlock", data: { code: "1234" }, deliberate: good() }, T), "deliberate_required");
+expect("code as number 1234, confirmed as text", attempt({ entityId: "lock.front", service: "unlock", data: { code: 1234 } as never, deliberate: codeIntent }, T), "deliberate_required");
+try { attempt({ entityId: "lock.front", service: "unlock", data: { code: "9876", area_id: "x" } as never }, T); assertActionShape({ entityId: "lock.front", service: "unlock", data: { code: "9876", zone: "x" } as never }); } catch (error) { console.log(`   note: the refusal text when a code is in the data: ${JSON.stringify((error as Error).message)} (must not hold 9876)`); }
+console.log(`   recheck L7: member list as one text: ${needs(entity("light.g", { entity_id: "lock.front" }))}; list inside: ${needs(entity("light.g", { entity_id: [["lock.front"]] }))}; class as a list: ${needs(entity("cover.a", { device_class: ["shutter"] }))}; member list null: ${needs(entity("light.g", { entity_id: null }))}; member list {}: ${needs(entity("light.g", { entity_id: {} }))}; empty list on a light: ${needs(entity("light.g", { entity_id: [] }))}`);
 console.log(`\n${count} checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);
