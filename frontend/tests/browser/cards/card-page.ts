@@ -135,6 +135,7 @@ export async function openCard(
           ?.shadowRoot?.querySelector<HTMLElement>(".slot");
         if (slot) slot.style.maxWidth = "150px";
       });
+      await settle(page);
       await checkFit(page);
     },
     async doubleText() {
@@ -146,10 +147,19 @@ export async function openCard(
           if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
         }
       });
+      await settle(page);
       await checkFit(page);
     },
   };
   return handle;
+}
+
+/** Two frames: a card that measures its own width (the wide form) has seen the new size. */
+export async function settle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 }
 
 /** Nothing sticks out of the card, and no text is cut by its box. */

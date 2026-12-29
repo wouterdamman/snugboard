@@ -107,9 +107,12 @@ export class AlarmCard extends CodeCard {
     entityId?: string,
   ): Promise<DeliberateResult | undefined> {
     const before = seenOf(this.currentItem());
+    // A new action, so what the last one said is over.
+    if (!this.busy && this.canAct()) this.forgetSent();
     return super.act(from, service, data, entityId).then((result) => {
       // Only a call that was accepted, and only when the panel has not answered already.
-      if (result === "done" && before !== null && same(before, seenOf(this.currentItem()))) {
+      const now = this.currentNotice() === null ? seenOf(this.currentItem()) : null;
+      if (result === "done" && before !== null && same(before, now)) {
         this.sentOn = before;
         this.sent = true;
       }
@@ -119,10 +122,14 @@ export class AlarmCard extends CodeCard {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.sentOn !== null && !same(this.sentOn, seenOf(this.currentItem()))) {
-      this.sentOn = null;
-      this.sent = false;
-    }
+    // On old data and after a reconnect we do not know what the panel did with the call.
+    const now = this.currentNotice() === null ? seenOf(this.currentItem()) : null;
+    if (this.sentOn !== null && !same(this.sentOn, now)) this.forgetSent();
+  }
+
+  private forgetSent(): void {
+    this.sentOn = null;
+    this.sent = false;
   }
 
   protected override face(item: Item): Face {
@@ -132,7 +139,12 @@ export class AlarmCard extends CodeCard {
       return { icon: "silent", word: messagesFor(this.language).notice.silent, tone: "idle" };
     }
     const t = messagesFor(this.language).cards.alarm;
-    return { icon: LOOK[mode].icon, word: t.modes[mode], tone: LOOK[mode].tone };
+    return {
+      icon: LOOK[mode].icon,
+      word: t.modes[mode],
+      tone: LOOK[mode].tone,
+      calm: mode.startsWith("armed_"),
+    };
   }
 
   protected override controls(item: Item, usable: boolean): TemplateResult {

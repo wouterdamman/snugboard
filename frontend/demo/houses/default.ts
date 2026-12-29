@@ -6,8 +6,49 @@ import { createHistory } from "../history.ts";
 import type { DemoHouse } from "../types.ts";
 
 const SEED = 20261228;
-/** A fixed time for every "last changed", so the house is the same on every call. */
-const LAST_CHANGED = Date.UTC(2026, 11, 28, 6, 0, 0);
+/** A fixed moment that every "last changed" counts back from, so the house is the same on every call. */
+const LAST_CHANGED = Date.UTC(2026, 11, 29, 6, 0, 0);
+
+const MINUTE = 60_000;
+/** Minutes before LAST_CHANGED for an entity that has no entry below: an ordinary, recent change. */
+const DEFAULT_AGE_MINUTES = 90;
+/**
+ * How long ago each entity changed, so that the view shows the age rule: a door, a window, motion and
+ * a lock always say it, a detector, an alarm panel, a temperature and a humidity only after a day,
+ * and a device that says nothing says how long it has been quiet.
+ */
+const AGE_MINUTES: ReadonlyMap<string, number> = new Map([
+  ["binary_sensor.front_door", 25],
+  ["binary_sensor.bedroom_1_window", 180],
+  ["binary_sensor.bedroom_2_window", 2900],
+  ["binary_sensor.hall_motion", 8],
+  ["binary_sensor.garage_motion", 600],
+  ["binary_sensor.hall_smoke", 4320],
+  ["binary_sensor.kitchen_carbon_monoxide", 2400],
+  ["binary_sensor.bathroom_water_leak", 7200],
+  ["binary_sensor.workshop_gas", 60],
+  ["binary_sensor.workshop_heat", 1800],
+  ["sensor.living_room_temperature", 12],
+  ["sensor.living_room_humidity", 12],
+  ["sensor.kitchen_temperature", 5],
+  ["sensor.bedroom_1_temperature", 45],
+  ["sensor.bedroom_1_humidity", 4300],
+  ["lock.front_door", 240],
+  ["lock.side_door", 2900],
+  ["lock.shed", 8600],
+  ["alarm_control_panel.home", 540],
+  ["alarm_control_panel.workshop", 4400],
+  ["cover.garage_door", 180],
+  ["cover.side_gate", 300],
+  ["binary_sensor.cellar_smoke", 420],
+  ["binary_sensor.cellar_leak", 2900],
+  ["binary_sensor.cellar_door", 20],
+  ["lock.cellar_door", 3000],
+]);
+
+function lastChangedOf(id: string): number {
+  return LAST_CHANGED - (AGE_MINUTES.get(id) ?? DEFAULT_AGE_MINUTES) * MINUTE;
+}
 
 type Value = string | number | boolean | readonly string[];
 
@@ -40,7 +81,7 @@ function toEntity(spec: Spec): Entity {
           value: spec.state,
           availability: availabilityOf(spec.state),
           attributes: new Map<string, unknown>(Object.entries(spec.attributes ?? {})),
-          lastChanged: LAST_CHANGED,
+          lastChanged: lastChangedOf(spec.id),
         };
   return {
     id: spec.id,
@@ -658,6 +699,23 @@ function entityList(): readonly Entity[] {
       attributes: { device_class: "door" },
     },
     { id: "lock.cellar_door", name: "Cellar door lock", state: "unavailable" },
+    // What the fallback card shows in our words: states that Home Assistant defines, and moments.
+    { id: "sun.sun", name: "Sun", state: "above_horizon" },
+    { id: "weather.home", name: "Weather", state: "partlycloudy" },
+    { id: "update.hub", name: "Hub update", state: "on" },
+    {
+      id: "binary_sensor.dryer_running",
+      name: "Dryer cycle",
+      state: "off",
+      attributes: { device_class: "running" },
+    },
+    { id: "button.doorbell", name: "Doorbell button", state: "2026-12-29T05:40:00+00:00" },
+    {
+      id: "sensor.router_restart",
+      name: "Router last restart",
+      state: "2026-12-27T21:15:00+00:00",
+      attributes: { device_class: "timestamp" },
+    },
     // Persons, without a device or an area
     { id: "person.parent_1", name: "Parent 1", state: "home" },
     { id: "person.child_1", name: "Child 1", state: "not_home" },

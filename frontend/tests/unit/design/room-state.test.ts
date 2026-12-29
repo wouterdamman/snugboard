@@ -7,7 +7,7 @@ import {
   switchableLights,
   TEMPERATURE_LIMITS,
 } from "../../../src/cards/room-state.ts";
-import type { Entity } from "../../../src/home/types.ts";
+import type { Entity, HomeSnapshot } from "../../../src/home/types.ts";
 import { scenes, snapshotOf } from "../../browser/design/preview-data.ts";
 import { area, entity, snapshotOf as modelHome } from "../data/support/snapshots.ts";
 
@@ -350,4 +350,30 @@ for (const [label, id, attributes] of [
 test("a gate cover that is opening is not closed", () => {
   const summary = roomWith(entity("cover.gate", "opening", { device_class: "gate" }));
   assert.equal(summary.attention, "open");
+});
+
+test("on old data a room with something to watch is not Off or on, and a warning stays", () => {
+  const home = (door: string, options: Partial<HomeSnapshot> = {}) => ({
+    ...modelHome({
+      areas: [area("hall")],
+      entities: [
+        entity("binary_sensor.door", door, { device_class: "door" }, { areaId: "hall" }),
+        entity("light.lamp", "off", {}, { areaId: "hall" }),
+      ],
+    }),
+    ...options,
+  });
+  const state = (h: ReturnType<typeof home>) => {
+    const { state, notKnown } = summariseRoom(h, "hall");
+    return [state, notKnown];
+  };
+  assert.deepEqual(state(home("off")), ["off", false]);
+  for (const old of [
+    { freshness: "stale" },
+    { freshness: "stale", connection: "offline" },
+    { connection: "reconnecting" },
+  ] as const) {
+    assert.deepEqual(state(home("off", old)), ["unavailable", true]);
+    assert.deepEqual(state(home("on", old)), ["attention", false]);
+  }
 });

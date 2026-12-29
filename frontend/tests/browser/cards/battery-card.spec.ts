@@ -56,7 +56,7 @@ test("there is nothing to press, and no request is sent", async ({ page, baseURL
   expect(await card.calls()).toEqual([]);
 });
 
-test("old data keeps the reading, quiet, with the notice", async ({ page, baseURL }) => {
+test("old data keeps a low battery low, with the notice", async ({ page, baseURL }) => {
   const card = await openCard(
     page,
     baseURL,
@@ -64,7 +64,7 @@ test("old data keeps the reading, quiet, with the notice", async ({ page, baseUR
     { freshness: "stale", connection: "reconnecting" },
   );
   await expect(card.surface.locator(".pill")).toHaveText("Low");
-  await expect(card.surface).toHaveAttribute("data-tone", "idle");
+  await expect(card.surface).toHaveAttribute("data-tone", "attention");
   await expect(card.surface).toContainText("Old data");
 });
 

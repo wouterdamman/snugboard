@@ -26,6 +26,8 @@ export interface RoomSummary {
   readonly lightsUnavailable: number;
   /** Why the room needs attention: something is open, or a watched sensor does not report. */
   readonly attention: "open" | "sensor" | null;
+  /** The data is old and the room has something to watch, so its calm state is not known now. */
+  readonly notKnown: boolean;
   readonly connection: HomeSnapshot["connection"];
   readonly freshness: HomeSnapshot["freshness"];
 }
@@ -71,6 +73,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     lightIds: [] as readonly string[],
     lightsUnavailable: 0,
     attention: null,
+    notKnown: false,
   };
   if (home === undefined || home.freshness === "loading") {
     return {
@@ -144,7 +147,11 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     state = "unavailable";
   } else if (lightsOn.length > 0) state = "on";
   else state = "off";
-  return { ...common, state, attention };
+  // "Off" says that nothing needs attention. On old data nobody knows that about a door.
+  const old = home.connection !== "connected" || home.freshness !== "live";
+  const notKnown = old && watched.length > 0 && (state === "on" || state === "off");
+  if (notKnown) state = "unavailable";
+  return { ...common, state, attention, notKnown };
 }
 
 /** Only lights are switched from a tile. Locks, covers and alarm panels are shown, never toggled. */

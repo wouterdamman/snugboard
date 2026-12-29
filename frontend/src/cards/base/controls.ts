@@ -40,9 +40,21 @@ export function renderButton(spec: ButtonSpec): TemplateResult {
   </button>`;
 }
 
-/** Buttons side by side, wrapping under each other on a narrow card. */
-export function renderButtonRow(specs: readonly ButtonSpec[]): TemplateResult {
-  return html`<div class="buttons">${specs.map(renderButton)}</div>`;
+/**
+ * Buttons side by side as segments as wide as their words, wrapping under each other when the row
+ * is full. `icons` is for icon buttons: they share one row and never wrap, each needs only the
+ * 44 px of a target. `apart` is for two buttons that must not touch (mute and turn off): one at
+ * each end of the row.
+ */
+export function renderButtonRow(
+  specs: readonly ButtonSpec[],
+  variant?: "icons" | "apart",
+): TemplateResult {
+  const name =
+    variant === undefined
+      ? "buttons"
+      : `buttons buttons-${variant === "icons" ? "compact" : "apart"}`;
+  return html`<div class=${name}>${specs.map(renderButton)}</div>`;
 }
 
 export interface ChoiceOption {
@@ -64,7 +76,7 @@ export interface ChoiceSpec {
   readonly disabled?: boolean;
 }
 
-/** A group of buttons of which one is selected (a segmented choice). */
+/** A group of buttons of which one is selected (a segmented choice, wrapping like a row of buttons). */
 export function renderChoice(spec: ChoiceSpec): TemplateResult {
   return html`<div role="group" aria-label=${spec.label}>
     <p class="choice-label" aria-hidden="true">${spec.label}</p>

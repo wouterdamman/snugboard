@@ -101,7 +101,7 @@ test("entry: a state that Home Assistant does not define for a cover is not draw
   }
 });
 
-test("entry: old data keeps the state and loses the accent", () => {
+test("entry: an open garage door keeps its state and its accent on old data", () => {
   const face = faceOf(EntryCard, cover("garage", "open"), { freshness: "stale" });
-  assert.deepEqual([face.word, face.tone], ["Open", "idle"]);
+  assert.deepEqual([face.word, face.tone], ["Open", "active"]);
 });

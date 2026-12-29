@@ -22,7 +22,8 @@ test("the fallback gets the icon and our word of the kind, and the state as it i
     const face = faceOf(FallbackCard, entity(id, "whatever"));
     assert.equal(face.word, word, id);
     assert.equal(face.icon, icon, id);
-    assert.equal(face.detail, "whatever", id);
+    // Changed: a text in snake case is made readable now ("whatever" becomes "Whatever").
+    assert.equal(face.detail, "Whatever", id);
     assert.equal(face.tone, "idle", "it says nothing about good or bad");
   }
 });
@@ -35,12 +36,21 @@ test("every kind that the table could give it has an icon and a word in both lan
   }
 });
 
-test("on and off of a class that we do not know are shown as they are", () => {
-  assert.equal(faceOf(FallbackCard, entity("siren.hall", "on")).detail, "on");
-  assert.equal(faceOf(FallbackCard, entity("valve.garden", "off")).detail, "off");
+// Changed: the states that Home Assistant defines get our word (before: the raw `on`, `open`).
+// A class that we do not know still gets on and off only, and no claim about what they mean.
+test("on and off of a class that we do not know are On and Off, and nothing more", () => {
+  assert.equal(faceOf(FallbackCard, entity("siren.hall", "on")).detail, "On");
+  assert.equal(faceOf(FallbackCard, entity("valve.garden", "off")).detail, "Off");
+  assert.equal(faceOf(FallbackCard, entity("valve.garden", "open")).detail, "Open");
   assert.equal(
     faceOf(FallbackCard, entity("binary_sensor.thing", "on", { device_class: "banana" })).detail,
-    "on",
+    "On",
+  );
+  assert.equal(
+    faceOf(FallbackCard, entity("binary_sensor.thing", "closed", { device_class: "banana" }))
+      .detail,
+    "closed",
+    "a state that the class does not define stays the text of the device",
   );
 });
 
@@ -76,6 +86,7 @@ test("hostile state text is cleaned and cut, never cut inside a character", () =
       modelOf(cardOf(FallbackCard, valve("a\n\t b")).home as never).items.get(
         "valve.garden",
       ) as never,
+      "en",
     ),
     "a b",
   );
@@ -83,6 +94,7 @@ test("hostile state text is cleaned and cut, never cut inside a character", () =
     modelOf(cardOf(FallbackCard, valve("\u{1F600}".repeat(100))).home as never).items.get(
       "valve.garden",
     ) as never,
+    "en",
   );
   assert.ok(!/\ud83d$/.test(long), "no lone surrogate");
   assert.ok(Array.from(long).length <= 41);

@@ -172,3 +172,11 @@ export function renderCard(item: Item, context: CardContext): TemplateResult {
     .now=${context.now}
   ></snugboard-card>`;
 }
+
+/** Kinds whose card has so many controls that it takes two grid columns where the grid has room. */
+const WIDE_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>(["climate", "media"]);
+
+/** The number of grid columns the card of this item wants: the owner of the grid sets `data-span`. */
+export function spanOf(item: Pick<Item, "kind">): 1 | 2 {
+  return WIDE_KINDS.has(item.kind) ? 2 : 1;
+}

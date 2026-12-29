@@ -82,9 +82,9 @@ test("alarm: in Dutch", () => {
   }
 });
 
-test("alarm: old data is quiet, and a triggered panel keeps its word", () => {
+test("alarm: a triggered panel keeps its word and its tone on old data", () => {
   const face = faceOf(AlarmCard, panel("triggered"), { freshness: "stale" });
-  assert.deepEqual([face.word, face.tone], ["Triggered", "idle"]);
+  assert.deepEqual([face.word, face.tone], ["Triggered", "alarm"]);
 });
 
 const item = (attributes: Record<string, unknown>) =>

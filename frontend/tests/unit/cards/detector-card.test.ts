@@ -62,14 +62,17 @@ test("a state that is not on or off is not drawn as clear", () => {
   }
 });
 
-test("old data: the reading stays readable and quiet, and a detection is not shown as an alarm", () => {
+test("old data: a detection stays an alarm, and clear is not known now", () => {
   const stale = faceOf(DetectorCard, sensor("smoke", "on"), { freshness: "stale" });
-  assert.deepEqual([stale.word, stale.tone], ["Detected", "idle"]);
+  assert.deepEqual([stale.word, stale.tone], ["Detected", "alarm"]);
   const offline = faceOf(DetectorCard, sensor("smoke", "off"), {
     connection: "offline",
     freshness: "stale",
   });
-  assert.equal(offline.tone, "idle");
+  assert.deepEqual(
+    [offline.word, offline.last, offline.detail, offline.tone],
+    ["Not known", "Clear", "Smoke detector", "idle"],
+  );
 });
 
 test("no word claims safe or secure", () => {

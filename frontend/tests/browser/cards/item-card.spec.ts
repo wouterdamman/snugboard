@@ -114,18 +114,31 @@ test("with a confirmation first, the card says Sending only when the call is on 
   await expect(card.surface.getByRole("status")).toHaveText("");
 });
 
-test("a silent item shows no 'Last changed': that time is when it went silent", async ({
+// Changed: a silent item used to show no age at all. It now says how long it has not reported, as a
+// lower bound, and never "Last changed" (Home Assistant sets that time when the state went silent).
+test("a silent item says how long it has not reported, never 'Last changed'", async ({
   page,
   baseURL,
 }) => {
-  for (const state of ["unavailable", "unknown", null]) {
+  for (const state of ["unavailable", "unknown"]) {
     const card = await openCard(page, baseURL, { ...ON, state, changedAgo: 3 * 24 * 3600 * 1000 });
     await expect(card.surface).toContainText("Not reporting");
+    await expect(card.surface).toContainText("No report for at least 3 days");
     await expect(card.surface).not.toContainText("Last changed");
     await page.unroute(`${baseURL}/__card/preview.html`);
   }
+  // No state at all means no time: nothing is said, and nothing is invented.
+  const none = await openCard(page, baseURL, {
+    ...ON,
+    state: null,
+    changedAgo: 3 * 24 * 3600 * 1000,
+  });
+  await expect(none.surface).toContainText("Not reporting");
+  await expect(none.surface).not.toContainText(/No report for|Last changed/);
+  await page.unroute(`${baseURL}/__card/preview.html`);
+  // A switch is a kind that never shows its age on the card while it reports.
   const live = await openCard(page, baseURL, { ...ON, changedAgo: 3 * 24 * 3600 * 1000 });
-  await expect(live.surface).toContainText("Last changed 3 days ago");
+  await expect(live.surface).not.toContainText("Last changed");
 });
 
 test("a door sensor shows its age at once, not only when it is old", async ({ page, baseURL }) => {
@@ -137,4 +150,34 @@ test("a door sensor shows its age at once, not only when it is old", async ({ pa
     changedAgo: 3600 * 1000,
   });
   await expect(card.surface).toContainText("Last changed 1 hour ago");
+});
+
+test("the history does not open on old data: not with a tap, a key or a hold", async ({
+  page,
+  baseURL,
+}) => {
+  const plug = { id: "switch.plug", state: "on", name: "Plug" };
+  const card = await openCard(page, baseURL, plug);
+  const button = card.surface.locator(".history");
+  for (const options of [
+    { freshness: "stale" },
+    { freshness: "stale", connection: "offline" },
+    { connection: "reconnecting" },
+  ] as const) {
+    await card.show(plug, options);
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await button.click({ force: true });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const box = await card.surface.locator(".name").boundingBox();
+    if (box === null) throw new Error("no name");
+    await page.mouse.move(box.x + 5, box.y + 5);
+    await page.mouse.down();
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+    expect(await card.history()).toEqual([]);
+  }
+  await card.show(plug);
+  await button.click();
+  await expect.poll(() => card.history()).toEqual(["switch.plug"]);
 });

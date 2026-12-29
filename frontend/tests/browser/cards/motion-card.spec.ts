@@ -58,7 +58,7 @@ test("a sensor that says nothing is 'Not reporting', never 'No motion'", async (
   }
 });
 
-test("old data and no connection keep the last state, quiet, with their notice", async ({
+test("old data and no connection keep a state that warns, with their notice", async ({
   page,
   baseURL,
 }) => {
@@ -68,7 +68,7 @@ test("old data and no connection keep the last state, quiet, with their notice",
   });
   await expect(card.surface).toContainText("Old data");
   await expect(card.surface).toContainText("Motion");
-  await expect(card.surface).toHaveAttribute("data-tone", "idle");
+  await expect(card.surface).toHaveAttribute("data-tone", "active");
   await card.show(SEEN, { freshness: "stale", connection: "offline" });
   await expect(card.surface).toContainText("Offline");
 });

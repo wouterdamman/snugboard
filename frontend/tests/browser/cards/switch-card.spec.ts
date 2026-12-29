@@ -141,12 +141,10 @@ test("a hostile name stays text", async ({ page, baseURL }) => {
   expect(failed).toEqual([]);
 });
 
-test("a safety kind is not involved, but the age is shown for a switch that changed days ago", async ({
-  page,
-  baseURL,
-}) => {
+// Changed: the age is no longer on a switch card (the rule of cards/base/age.ts); the history shows it.
+test("a switch that changed days ago shows no age on the card", async ({ page, baseURL }) => {
   const card = await openCard(page, baseURL, { ...ON, changedAgo: 3 * 24 * 3600 * 1000 });
-  await expect(card.surface).toContainText("Last changed 3 days ago");
+  await expect(card.surface).not.toContainText("Last changed");
 });
 
 for (const theme of THEMES) {

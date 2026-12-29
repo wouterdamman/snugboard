@@ -8,7 +8,7 @@ export const LIMITS = {
   /** The panel that Home Assistant loads, one minified file (35.0 kB that day). */
   panelBytes: 36_700,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (53.0 kB). */
-  productBytes: 55_600,
+  productBytes: 57_000,
 };
 
 /** Files that only the cards need: words, icons and the cards themselves. Never in the first load. */

@@ -6,7 +6,7 @@
 // `controls()` and nothing else (cards/README.md, "Making a card").
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
-import { SAFETY_KINDS } from "../../data/kinds.ts";
+import { type ItemKind, SAFETY_KINDS } from "../../data/kinds.ts";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
@@ -32,12 +32,19 @@ export interface Face {
   readonly tone: Tone;
   /** A second, quieter text: "21.5\u00b0", "60%". A number or a cleaned text. */
   readonly detail?: string;
+  /** A state that reassures although it is not quiet ("Armed, away"). A quiet one always does. */
+  readonly calm?: boolean;
+  /** Set by the base only: the last known state, when the state itself is not known now. */
+  readonly last?: string;
 }
 
 /** A message goes away after this time, or when the card gets another item. */
 export const MESSAGE_MS = 20_000;
 
 const SCREEN_ONLY = "sr-only";
+
+/** A number is large; words, and a sentence with a date in it, have the size of text. */
+const isWords = (detail: string) => detail.length > 12 || !/\d/.test(detail);
 
 /** Where a tap was, for the confirmation: the control gets the focus back, and is not under the finger. */
 export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {
@@ -56,6 +63,12 @@ export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {
     ...(hasPoint ? { x: pointer.clientX as number, y: pointer.clientY as number } : {}),
   };
 }
+
+/**
+ * The kinds whose calm state a person relies on. On old data that state is never the main word of a
+ * card: a lock that was locked an hour ago is a lock we know nothing about (threat T15).
+ */
+export const RELIED_ON_KINDS: readonly ItemKind[] = [...SAFETY_KINDS, "motion", "battery"];
 
 export abstract class ItemCard extends LitElement {
   static override properties = {
@@ -89,6 +102,8 @@ export abstract class ItemCard extends LitElement {
 
   /** Rises when the card gets another item: an answer for the old one is dropped. */
   private run = 0;
+  /** Aborts the question that this card asked, when the card leaves or shows another item. */
+  private asking: AbortController | undefined;
   private seen: Item | undefined;
   private seenId = "";
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -168,7 +183,19 @@ export abstract class ItemCard extends LitElement {
       };
     }
     const face = this.face(item);
-    return quiet ? { ...face, tone: "idle" } : face;
+    if (!quiet) return face;
+    if (!RELIED_ON_KINDS.includes(item.kind)) return { ...face, tone: "idle" };
+    // A state that warns goes on warning; the notice next to it says that it is old.
+    if (face.tone !== "idle" && face.calm !== true) return face;
+    // A calm one is not known now. What it was is said smaller, never as the state.
+    const percent = item.kind === "battery" ? face.detail : undefined;
+    return {
+      icon: NOTICE_ICONS.stale,
+      word: t.cards.common.notKnown,
+      tone: "idle",
+      ...(percent === undefined && face.detail !== undefined ? { detail: face.detail } : {}),
+      last: percent === undefined ? face.word : `${face.word}, ${percent}`,
+    };
   }
 
   /** True when a control may work now: live data, an item that reports, and not silent. */
@@ -202,11 +229,13 @@ export abstract class ItemCard extends LitElement {
     if (this.busy || !this.canAct()) return undefined;
     const run = this.run;
     this.busy = true;
+    const asking = new AbortController();
+    this.asking = asking;
     this.say(null);
     const result = await startAction(
       { source: this.source, home: this.home, dialog: this.dialog },
       { entityId, service, ...(data === undefined ? {} : { data }) },
-      originOf(from),
+      { ...originOf(from), signal: asking.signal },
       () => {
         if (run === this.run) this.sending = true;
       },
@@ -240,6 +269,7 @@ export abstract class ItemCard extends LitElement {
     const other = changed.has("itemId") && this.itemId !== this.seenId;
     if (other) {
       this.run += 1;
+      this.asking?.abort();
       this.busy = false;
       this.sending = false;
     }
@@ -254,6 +284,7 @@ export abstract class ItemCard extends LitElement {
   override disconnectedCallback(): void {
     // The answer of a call that is still running is dropped (run), so nothing else would end it.
     this.run += 1;
+    this.asking?.abort();
     this.busy = false;
     this.sending = false;
     this.say(null);
@@ -294,11 +325,12 @@ export abstract class ItemCard extends LitElement {
           : nothing
       }
       ${renderName(item.name, t.cards.common.unnamed, "name")}
-      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail">${face.detail}</span>`}
+      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail" data-words=${isWords(face.detail) ? "true" : "false"}>${face.detail}</span>`}
     </div>
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
-      ${this.isSilent(item) ? nothing : renderAge(item, this.now(), this.language)}
+      ${face.last === undefined ? nothing : html`<span class="last">${t.cards.common.lastKnown(face.last)}</span>`}
+      ${this.isSilent(item) && item.report === "live" ? nothing : renderAge(item, this.now(), this.language, face.last === undefined ? undefined : "always")}
     </div>`;
   }
 

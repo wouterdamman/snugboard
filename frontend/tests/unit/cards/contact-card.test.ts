@@ -63,7 +63,7 @@ test("a sensor without a class is not a door: on and off claim nothing here", ()
   }
 });
 
-test("old data keeps the state, quiet", () => {
+test("old data keeps an open door open and loud", () => {
   const face = faceOf(ContactCard, sensor("door", "on"), { freshness: "stale" });
-  assert.deepEqual([face.word, face.tone], ["Open", "idle"]);
+  assert.deepEqual([face.word, face.tone], ["Open", "attention"]);
 });

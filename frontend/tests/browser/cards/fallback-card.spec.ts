@@ -6,15 +6,17 @@ import { openCard, THEMES } from "./card-page.ts";
 
 const VALVE = { id: "valve.garden", state: "open", name: "Garden valve" } as const;
 
-test("it shows the name, our word for the kind, the state as text and when it changed", async ({
+// Changed: the state is our word now ("Open", "On"), not the raw text of Home Assistant.
+test("it shows the name, our word for the kind and the state as text, and no age", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, { ...VALVE, changedAgo: 3 * 24 * 3600 * 1000 });
   await expect(card.surface).toContainText("Valve");
   await expect(card.surface).toContainText("Garden valve");
-  await expect(card.surface.locator(".detail")).toHaveText("open");
-  await expect(card.surface).toContainText("Last changed 3 days ago");
+  await expect(card.surface.locator(".detail")).toHaveText("Open");
+  // Changed: a valve and the other fallback kinds no longer show the age; the history gives it.
+  await expect(card.surface).not.toContainText("Last changed");
   await card.show({
     id: "sensor.power",
     state: "150",
@@ -39,7 +41,7 @@ test("it never has a control, a history button or a tap that sends anything", as
   expect(await card.history()).toEqual([]);
 });
 
-test("on and off of a class that we do not know are shown as they are, without a verdict", async ({
+test("on and off of a class that we do not know are On and Off in our words, without a verdict", async ({
   page,
   baseURL,
 }) => {
@@ -48,7 +50,7 @@ test("on and off of a class that we do not know are shown as they are, without a
     state: "on",
     name: "Hall siren",
   });
-  await expect(card.surface.locator(".detail")).toHaveText("on");
+  await expect(card.surface.locator(".detail")).toHaveText("On");
   await expect(card.surface).toHaveAttribute("data-tone", "idle");
   await expect(card.surface).not.toContainText(/safe|secure|fine|ok\b|good|bad/i);
 });
@@ -72,7 +74,7 @@ test("old data and no connection keep the state readable but quiet", async ({ pa
     connection: "reconnecting",
   });
   await expect(card.surface).toContainText("Old data");
-  await expect(card.surface.locator(".detail")).toHaveText("open");
+  await expect(card.surface.locator(".detail")).toHaveText("Open");
   await card.show(VALVE, { freshness: "stale", connection: "offline" });
   await expect(card.surface).toContainText("Offline");
 });
@@ -131,12 +133,15 @@ test("the tree of a screen reader names the card and its state, and has no butto
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, {
-    ...VALVE,
+    id: "sensor.power",
+    state: "42",
+    name: "Garden valve",
     attributes: { unit_of_measurement: "%" },
   });
   const tree = await card.surface.ariaSnapshot();
   expect(tree).toContain("Garden valve");
-  expect(tree).toContain("Valve");
-  expect(tree).toContain("open %");
+  expect(tree).toContain("Device");
+  // Changed: a state with our own word ("Open") has no unit; a number keeps it.
+  expect(tree).toContain("42 %");
   expect(tree).not.toContain("button");
 });

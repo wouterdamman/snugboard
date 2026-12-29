@@ -48,6 +48,18 @@ test("nothing is asked before a tap, and then one request asks for 24 hours that
   expect((await history.requests())[1]).toMatchObject({ shape: "spans", buckets: null });
 });
 
+test("the pop-up says when the item last changed, at the top, for a lamp and for a reading", async ({
+  page,
+  baseURL,
+}) => {
+  const history = await openHistoryPage(page, baseURL);
+  for (const id of ["light.kitchen", TEMP]) {
+    await history.open(id);
+    await expect(history.dialog.locator(".age")).toContainText("Last changed");
+    await history.dialog.getByRole("button", { name: "Close" }).click();
+  }
+});
+
 test("an item without a history, or one that is not in the house, opens nothing and asks nothing", async ({
   page,
   baseURL,

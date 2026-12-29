@@ -26,7 +26,7 @@ function wordOf(summary: RoomSummary, t: TileStrings): string {
     case "alarm":
       return t.alarm;
     case "unavailable":
-      return t.unavailable;
+      return summary.notKnown ? t.notKnown : t.unavailable;
     case "loading":
       return t.loading;
     case "empty":

@@ -72,17 +72,16 @@ test("lock: a state that Home Assistant does not define for a lock is not drawn"
   }
 });
 
-test("lock: old data and no connection are quiet, the state stays readable", () => {
+test("lock: on old data and without a connection locked is not known now, and jammed stays loud", () => {
   for (const options of [
     { freshness: "stale" as const },
     { connection: "offline" as const, freshness: "stale" as const },
   ]) {
     const face = faceOf(LockCard, lock("locked"), options);
-    assert.equal(face.word, "Locked");
-    assert.equal(face.tone, "idle");
+    assert.deepEqual([face.word, face.last, face.tone], ["Not known", "Locked", "idle"]);
   }
   const jammed = faceOf(LockCard, lock("jammed"), { freshness: "stale" });
-  assert.equal(jammed.tone, "idle", "old data has no accent, not even for jammed");
+  assert.deepEqual([jammed.word, jammed.tone, jammed.last], ["Jammed", "alarm", undefined]);
 });
 
 test("lock: it asks for a code only when code_format is a text that is there", () => {

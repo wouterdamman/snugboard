@@ -40,6 +40,8 @@ export interface DeliberateOrigin {
   /** Client coordinates of the first tap. */
   readonly x?: number;
   readonly y?: number;
+  /** Aborts when the card that asked is gone or shows another item: the question closes with it. */
+  readonly signal?: AbortSignal;
 }
 
 export type { DeliberateOpen };
@@ -223,10 +225,11 @@ export class DeliberateDialog extends LitElement {
     }
     const plan = planDeliberate(this.home, copy);
     if (!plan.ok) return Promise.resolve("refused");
+    if (origin.signal?.aborted) return Promise.resolve("cancelled");
     // A field that is still there from an earlier dialog starts empty.
     this.codeField()?.clear();
     return new Promise<DeliberateResult>((resolve) => {
-      this.session = {
+      const session: Session = {
         request: copy,
         key: plan.key,
         kind: plan.kind,
@@ -240,6 +243,10 @@ export class DeliberateDialog extends LitElement {
         backdropPress: false,
         confirmed: false,
       };
+      this.session = session;
+      origin.signal?.addEventListener("abort", () => {
+        if (this.session === session && !session.confirmed) this.end("cancelled");
+      });
       this.armed = false;
       this.swapped = false;
       void this.show();

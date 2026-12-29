@@ -71,7 +71,9 @@ Fable reviewed wave A: no blocker. The findings are repaired, each with a test t
 | 1.5 Cards B | Built: thermostat, media, camera, lock, garage door, gate, alarm panel, fan, vacuum, battery, detectors, and the code field of the confirmation |
 | 1.6 Fallback card, 1.7 History | Built: a card for every kind without its own card, and the history of lamps, doors, locks, motion, temperature, humidity and batteries |
 
-- **Live panel test:** in Chromium against a disposable Home Assistant with invented entities, inside `Containers / current`. The panel reaches `live`, follows a change from outside, turns stale when Home Assistant restarts and recovers without a reload. A harmless call arrives, and a lock call without a confirmation is refused and not sent. Group members and history rows are read as well.
+- **Live panel test:** in Chromium against a disposable Home Assistant with invented entities, inside `Containers / current`. The panel reaches `live`, follows a change from outside, turns stale when Home Assistant restarts and recovers without a reload. A harmless call arrives, and a lock call without a confirmation is refused and not sent. Group members and history rows of a switch are read as well.
+- **Not proved yet in a real Home Assistant:** a lock call that was confirmed, with an invented code, and the history of a number (a temperature). Both have tests against our own copy of its answers only. They go into the live test with 1.9.
+- Fable reviewed the cards (1.4 to 1.7): nothing critical or high. The findings are repaired in two steps. Done: old data never reads as closed, locked or clear, on a card and on a room tile (M1); "Sent" ends with a new action or old data (L1); a confirmation closes when its card leaves (L5); a battery is judged on the number it shows (L7). Next: one clock (M2), speed of the Cards view (M3), and an honest history (M4, L2, L4).
 - Home Assistant sometimes replaces the panel element after a restart, for any custom panel. What a card keeps only in the element can then be lost.
 - The code of the cards is a file of its own that the demo page fetches when it needs it. The panel does not show the cards yet: that is 1.9.
 
@@ -80,6 +82,9 @@ Left for later sub-phases:
 - 1.9: a cover without a class is kind `other` and not in the safety list; the Security page must not forget it. The panel owns the one confirmation dialog and uses the page frame.
 - 1.9: decide which other things belong in the safety list. Now it holds locks, alarm panels, garage doors, gates, doors, windows, smoke, CO, gas, heat and water leaks. Not in it, all kind `other`: binary sensors of class `lock`, `safety`, `tamper` and `problem`, and a `sensor` that measures CO in ppm. Also not in it: `valve` and `siren`, which have a kind of their own and do ask for the confirmation. A binary sensor without a state has no class, so it is `other` too: the room tile asks to check it, the safety list misses it.
 - 1.9: the message when another copy took the name of the panel element (T29).
+- 1.9: files that are fetched on demand (L3): an empty answer, a file that never answers, and an old file after an upgrade each need a clear state and a way on. The panel needs this itself, the demo page has its own.
+- 1.9: the summary of the Security page never counts an item with old data as fine, just like the room tile.
+- 1.9: the live test gets a confirmed lock call with an invented code, and the history of a number (L8).
 
 ## Blocked
 
@@ -93,7 +98,9 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **The gate of phase 0**: does the demo look like your dashboard, and may phase 1 continue? The product owner passed it for one night only.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
-- **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and no "Last changed".
+- **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
+- **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
+- **The size limits of the first load** are placeholders. The limit for our own code went from 55.6 to 57 kB for the stop rule and the grid that measures itself.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.

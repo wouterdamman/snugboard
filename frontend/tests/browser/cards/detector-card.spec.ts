@@ -57,10 +57,7 @@ test("a silent smoke detector is never Clear: 'Not reporting', attention, no old
   await expect(stale.surface).toContainText("Not reporting");
 });
 
-test("old data: the last reading stays, quiet, with the notice, and a detection is not an alarm tone", async ({
-  page,
-  baseURL,
-}) => {
+test("old data: a detection stays an alarm, with the notice", async ({ page, baseURL }) => {
   const card = await openCard(
     page,
     baseURL,
@@ -68,7 +65,7 @@ test("old data: the last reading stays, quiet, with the notice, and a detection 
     { freshness: "stale", connection: "reconnecting" },
   );
   await expect(card.surface.locator(".pill")).toHaveText("Detected");
-  await expect(card.surface).toHaveAttribute("data-tone", "idle");
+  await expect(card.surface).toHaveAttribute("data-tone", "alarm");
   await expect(card.surface).toContainText("Old data");
 });
 
