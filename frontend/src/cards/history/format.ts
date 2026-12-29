@@ -73,6 +73,7 @@ export function formatDuration(language: string, ms: number): string {
 }
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const dayYearFormats = new Map<string, Intl.DateTimeFormat>();
 const clockFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** A formatter for these fields in the language and the zone; a zone that is not accepted is ignored. */
@@ -102,11 +103,29 @@ function formatFor(
 const isTime = (ms: unknown): ms is number =>
   typeof ms === "number" && Number.isFinite(ms) && !Number.isNaN(new Date(ms).getTime());
 
-/** "Mon 28 Dec": the day of a moment in the zone (the calendar of the browser without one). */
-export function formatDay(language: string, ms: number, zone?: string): string {
+const yearFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * "Mon 28 Dec": the day of a moment in the zone (the calendar of the browser without one). The year
+ * is added ("Mon 28 Dec 2025") unless `now`, the time of Home Assistant, is known and in the same
+ * year: without a clock "this year" is not known either.
+ */
+export function formatDay(
+  language: string,
+  ms: number,
+  zone?: string,
+  now?: number | null,
+): string {
   if (!isTime(ms)) return DASH;
-  const fields = { weekday: "short", day: "numeric", month: "short" } as const;
-  return formatFor(dayFormats, language, zone, fields).format(new Date(ms));
+  const yearOf = (at: number): string =>
+    formatFor(yearFormats, language, zone, { year: "numeric" }).format(new Date(at));
+  const sameYear = isTime(now) && yearOf(now) === yearOf(ms);
+  const fields = sameYear
+    ? ({ weekday: "short", day: "numeric", month: "short" } as const)
+    : ({ weekday: "short", day: "numeric", month: "short", year: "numeric" } as const);
+  return formatFor(sameYear ? dayFormats : dayYearFormats, language, zone, fields).format(
+    new Date(ms),
+  );
 }
 
 /** "09:12": the time of day of a moment in the zone. */

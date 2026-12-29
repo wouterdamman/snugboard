@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatDateTime, formatNumber } from "../../../src/i18n/format.ts";
-import { formatRelative } from "../../../src/i18n/format-relative.ts";
+import { formatMoment, formatRelative } from "../../../src/i18n/format-relative.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -28,7 +28,38 @@ test("formatNumber uses the language and a fixed count of digits", () => {
   assert.equal(formatNumber("nl", 1234.5, 1), "1.234,5");
   assert.equal(formatNumber("en", 7), "7");
   assert.equal(formatNumber("en", 2, 2), "2.00");
-  assert.equal(formatNumber("en", -0.4, 0), "-0");
+  assert.equal(formatNumber("en", -0.4, 0), "0", "a minus zero reads 0");
+});
+
+test("no number anywhere shows a minus zero", () => {
+  for (const language of ["en", "nl"]) {
+    for (const [value, digits] of [
+      [-0, 0],
+      [-0.4, 0],
+      [-0.04, 1],
+      [-0.004, 2],
+      [-0.00004, 4],
+    ] as const) {
+      const text = formatNumber(language, value, digits);
+      assert.doesNotMatch(text, /^[-\u2212]/, `${value} with ${digits} digits gave ${text}`);
+    }
+  }
+  assert.equal(formatNumber("en", -0.5, 0), "-1", "a real minus stays");
+  assert.equal(formatNumber("en", -0.06, 1), "-0.1");
+});
+
+test("a moment says its year unless Home Assistant's time shows it is this year", () => {
+  const then = Date.UTC(2025, 9, 3, 14, 5);
+  const inYear = Date.UTC(2026, 2, 10, 14, 5);
+  const now = Date.UTC(2026, 11, 29, 12, 0);
+  for (const language of ["en", "nl"]) {
+    assert.match(formatMoment(language, then, now), /2025/, "another year");
+    assert.match(formatMoment(language, then), /2025/, "no clock: the year is said");
+    assert.match(formatMoment(language, then, null), /2025/, "unknown clock: the year is said");
+    assert.match(formatMoment(language, inYear), /2026/, "no clock, this year: the year is said");
+    assert.doesNotMatch(formatMoment(language, inYear, now), /2026/, "this year: no year");
+    assert.match(formatMoment(language, inYear, Number.NaN), /2026/, "a clock that is not a time");
+  }
 });
 
 test("formatNumber gives a dash for what is not a finite number, and survives a hostile language", () => {

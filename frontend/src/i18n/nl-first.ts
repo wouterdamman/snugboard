@@ -8,7 +8,7 @@ export const nlFirst: FirstMessages = {
     off: "Uit",
     attention: "Open",
     // Short on purpose: "Controleer sensor" needs two lines in a tile (placeholder, see the design guide).
-    checkSensor: "Check sensor",
+    checkSensor: "Controleer sensor",
     alarm: "Alarm",
     // Short on purpose: "Niet beschikbaar" is cut off in a tile (placeholder, see the design guide).
     unavailable: "Geen data",

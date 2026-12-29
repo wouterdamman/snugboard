@@ -195,3 +195,13 @@ test("a change is never said to be in the future, also when the two clocks diffe
   assert.equal(age(door, NOW - 1500), justNow);
   assert.equal(age(door, NOW - 33 * 60_000), justNow);
 });
+
+test("without the time of Home Assistant a moment says its year, in both languages", () => {
+  const year = String(new Date(NOW).getFullYear());
+  const door = itemOf(entity("binary_sensor.d", "off", { device_class: "door" }));
+  const silent = itemOf(entity("light.a", "unavailable"));
+  for (const language of ["en", "nl"]) {
+    assert.match(ageText(door, null, language) ?? "", new RegExp(year), `${language} last changed`);
+    assert.match(ageText(silent, null, language) ?? "", new RegExp(year), `${language} no report`);
+  }
+});

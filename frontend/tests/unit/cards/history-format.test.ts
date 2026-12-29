@@ -114,6 +114,13 @@ test("a day in the calendar of the browser, and a dash for a time that is not on
   assert.match(formatDay("en", new Date(2026, 5, 10).getTime()), /Wed/);
   assert.match(formatDay("nl", new Date(2026, 5, 10).getTime()), /wo/);
   assert.equal(formatDay("en", Number.NaN), "\u2013");
+  // the year is said unless the clock shows it is this year, or when the clock is not known
+  const june = new Date(2026, 5, 10).getTime();
+  const january = new Date(2027, 0, 5).getTime();
+  assert.doesNotMatch(formatDay("en", june, undefined, june), /2026/);
+  assert.match(formatDay("en", june, undefined, january), /2026/);
+  assert.match(formatDay("nl", june, undefined, null), /2026/);
+  assert.match(formatDay("en", june), /2026/);
   assert.equal(formatDay("hostile<lang>", 0).length > 0, true);
 });
 

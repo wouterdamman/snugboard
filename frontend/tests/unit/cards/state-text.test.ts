@@ -110,6 +110,13 @@ test("a state that the domain does not define stays text, and is made readable o
   }
 });
 
+test("a snake case state that is one of our words is said in the language of the page", () => {
+  assert.equal(say("sensor.backup_state", "idle"), "Idle");
+  assert.equal(say("sensor.backup_state", "idle", {}, "nl"), "Rust");
+  assert.equal(say("select.s", "paused", {}, "nl"), "Gepauzeerd");
+  assert.equal(say("select.s", "not_idle", {}, "nl"), "Not idle", "only a whole word of ours");
+});
+
 test("a text of the device that reads like a word of ours that says closed, locked or fine keeps its own look", () => {
   for (const text of [
     "closed",

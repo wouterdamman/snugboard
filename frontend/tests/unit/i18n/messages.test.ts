@@ -137,3 +137,53 @@ test("languageOf: Dutch in its usual spellings, English for everything else", ()
   assert.equal(messagesFor("fr"), en);
   assert.equal(messagesFor(undefined), en);
 });
+
+// A Dutch text that is the same as the English one is almost always a word that was never
+// translated. These are the words that really are the same in both languages, and the units.
+const SAME_IN_BOTH = new Set([
+  "open",
+  "offline",
+  "camera",
+  "alarm",
+  "code",
+  "stop",
+  "start",
+  "auto",
+  "volume",
+  "eco",
+  "gas",
+  "warmer",
+  "k",
+  "d",
+  "min",
+  "%",
+]);
+
+test("no Dutch text is the English text, apart from the words that really are the same", () => {
+  const same: string[] = [];
+  const compare = (a: unknown, b: unknown, path: string): void => {
+    if (typeof a === "string" && typeof b === "string") {
+      const words = a
+        .toLowerCase()
+        .replace(/[0-9]+|room|[,.]/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      if (a === b && words.some((word) => !SAME_IN_BOTH.has(word))) same.push(`${path}: ${a}`);
+    } else if (typeof a === "function" && typeof b === "function") {
+      for (const args of [[1], ["Room"], [1, 3], [1, true]]) {
+        if (args.length !== a.length) continue;
+        compare(a(...args), b(...args), `${path}(${args.join(",")})`);
+      }
+    } else if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
+      for (const key of Object.keys(a)) {
+        compare(
+          (a as Record<string, unknown>)[key],
+          (b as Record<string, unknown>)[key],
+          path === "" ? key : `${path}.${key}`,
+        );
+      }
+    }
+  };
+  compare(en, nl, "");
+  assert.deepEqual(same, []);
+});

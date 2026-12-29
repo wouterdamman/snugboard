@@ -22,7 +22,8 @@ export function formatNumber(language: string, value: number, digits = 0): strin
     });
     numberFormats.set(key, format);
   }
-  return format.format(value);
+  // A value that rounds to zero is zero: "-0" and "-0%" are never shown.
+  return format.format(Number(value.toFixed(fraction)) === 0 ? 0 : value);
 }
 
 /**

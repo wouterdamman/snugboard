@@ -9,7 +9,7 @@
 //      sensor that says `closed` or `ok` must not read like our "Closed").
 // It never says good or bad, and never gives an unknown state an icon or tone of its own.
 import { domainKey } from "../../data/kinds.ts";
-import { stateWordOf } from "../../data/state-words.ts";
+import { STATE_WORDS, stateWordOf } from "../../data/state-words.ts";
 import type { Item } from "../../data/types.ts";
 import { cleanName } from "../../home/text.ts";
 import { en } from "../../i18n/en.ts";
@@ -161,6 +161,23 @@ export function readable(raw: string): string | null {
   return approvalWords().has(text.toLowerCase()) ? null : text;
 }
 
+let ownWords: ReadonlyMap<string, keyof typeof en.cards.states> | null = null;
+
+/**
+ * Our word in the language of the page for a raw state that reads exactly like one of our English
+ * words ("idle" as "Rust" in Dutch), so a sensor that says `idle` never shows an English word in a
+ * Dutch page. Null for any other text: a word that is not ours stays as the device said it.
+ */
+function ownWordFor(text: string, language: string): string | null {
+  if (ownWords === null) {
+    const words = new Map<string, keyof typeof en.cards.states>();
+    for (const key of STATE_WORDS) words.set(en.cards.states[key].toLowerCase(), key);
+    ownWords = words;
+  }
+  const key = ownWords.get(text.toLowerCase());
+  return key === undefined ? null : messagesFor(language).cards.states[key];
+}
+
 /** The state of an item as the text it is, followed by its unit. Empty when there is nothing to say. */
 export function stateText(item: Item, language: string): string {
   const state = item.entity.state;
@@ -186,6 +203,7 @@ export function stateText(item: Item, language: string): string {
   }
   const clean = cleanName(raw);
   if (clean === null) return "";
-  const text = readable(raw) ?? clean;
+  const spoken = readable(raw);
+  const text = spoken === null ? clean : (ownWordFor(spoken, language) ?? spoken);
   return withUnit(clip(text, STATE_LIMIT));
 }
