@@ -350,7 +350,6 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The dialog waits 800 ms before the confirm control works, swaps the buttons when the first tap is within 24 px of it, and puts focus on Cancel | `CONFIRM_DELAY_MS`, `NEAR_TAP_PX` in `cards/base/deliberate-plan.ts`; the layout in `cards/base/deliberate-dialog.ts` | Change the numbers or the styles; the tests use the constants |
 | A hold is 500 ms and may move 10 px | `HOLD_MS`, `HOLD_MOVE_PX` in `cards/base/tap-hold.ts` | Change the numbers |
 | A picture whose file name has anything but plain letters, digits and `. _ ~ - /` is not shown (the icon shows instead), also when the name is fine for Home Assistant | `PATH` in `cards/base/url.ts` | Widen the pattern; the url tests must still pass |
-| The room tile shows "Old data" without an icon, unlike the shared notice, until 1.4 | the `t.stale` line of the meta text in `cards/room-tile.ts` | Use `renderNotice` on the tile; this changes the look |
 | Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
 | Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
@@ -387,6 +386,9 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The demo code for the lock and alarm cards is 1234; any other code is rejected | `DEMO_CODE` in `demo/services.ts` | Change the number |
 | In the demo a lock takes 1.5 s, an alarm 2 s, a cover or valve 3 s to reach its state | `LOCK_MS`, `ARM_MS`, `MOVE_MS` in `demo/services.ts` | Change the numbers |
 | The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
+| A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `OPEN_KINDS` and `NOT_CLOSED` in `cards/room-state.ts` | Take `garage_door` and `gate` out of `OPEN_KINDS`; the unit tests of the garage and gate then fail on purpose |
+| "Old data" on the room tile has the icon of the shared notice (a clock) before the words. This changes the approved room tile | the `stale` line of `meta()` in `cards/room-tile.ts` | Remove the `icon(NOTICE_ICONS.stale)` part |
+| "Offline" and "Old data" on the room tile move under the room name when the name would get less than 4.5 em, like the message about the lamp (class `moves`). This changes the approved room tile at narrow widths | `NAME_MIN_EM`, the class `moves` in `cards/room-tile.ts` | Remove the class `moves` from the two spans; they then stay next to the name |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log

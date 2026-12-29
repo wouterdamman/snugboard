@@ -317,3 +317,37 @@ test("a sensor that is not a binary sensor, or is hidden, and has no class chang
   const hidden = roomWith(lamp(), entity("binary_sensor.s", "unavailable", {}, { hidden: true }));
   assert.equal(hidden.state, "off", "a hidden one is the person's own choice");
 });
+
+// Contract 1.4 to 1.7, section 3 "Room tile": a garage door or gate that is open or silent counts
+// like a door, as a binary sensor and as a cover, so that a room does not look fine with its garage open.
+for (const [label, id, attributes] of [
+  ["a garage door sensor", "binary_sensor.g", { device_class: "garage_door" }],
+  ["a garage door cover", "cover.g", { device_class: "garage" }],
+  ["a gate cover", "cover.gate", { device_class: "gate" }],
+] as const) {
+  test(`${label} that is open asks for attention like an open door`, () => {
+    const open = entity(id, id.startsWith("cover") ? "open" : "on", attributes);
+    const summary = roomWith(open);
+    assert.equal(summary.state, "attention");
+    assert.equal(summary.attention, "open");
+  });
+
+  test(`${label} that is closed leaves the room alone`, () => {
+    const closed = entity(id, id.startsWith("cover") ? "closed" : "off", attributes);
+    assert.equal(roomWith(closed).state, "off");
+  });
+
+  test(`${label} that is silent is never fine`, () => {
+    for (const state of ["unavailable", "unknown", "something else"]) {
+      // The rest of the room reports, so the room is not simply unavailable.
+      const summary = roomWith(entity(id, state, attributes), entity("light.g", "off"));
+      assert.equal(summary.state, "attention", state);
+      assert.equal(summary.attention, "sensor", state);
+    }
+  });
+}
+
+test("a gate cover that is opening is not closed", () => {
+  const summary = roomWith(entity("cover.gate", "opening", { device_class: "gate" }));
+  assert.equal(summary.attention, "open");
+});

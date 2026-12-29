@@ -1161,3 +1161,59 @@ test("when the tile gets another room, the old room gets no more calls", async (
   });
   expect(await lampFacts(page, "off")).toMatchObject({ calls: sent, busy: "false", status: "" });
 });
+
+// Contract 1.4 to 1.7, section 3 "Room tile": "Offline" and "Old data" are placed like the message
+// about the lamp, and "Old data" has the shared icon.
+for (const language of ["en", "nl"]) {
+  test(`"Offline" and "Old data" leave room for the room name at every width, and move below when needed (${language})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPreview(page, baseURL, "black");
+    const result = await page.evaluate(async (lang) => {
+      const found: string[] = [];
+      let movedBelow = 0;
+      for (const scene of ["stale", "offline"]) {
+        const tile = window.__tile(scene) as HTMLElement & {
+          language: string;
+          updateComplete: Promise<unknown>;
+        };
+        tile.language = lang;
+        const root = tile.shadowRoot as ShadowRoot;
+        for (const width of [150, 177, 200, 236, 358]) {
+          tile.style.width = `${width}px`;
+          await tile.updateComplete;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const meta = root.querySelector(".meta") as Element;
+          const text = document.createRange();
+          text.selectNodeContents(meta);
+          const message = text.getBoundingClientRect();
+          const name = (root.querySelector(".name") as Element).getBoundingClientRect();
+          const box = (root.querySelector(".tile") as Element).getBoundingClientRect();
+          const where = `${scene} ${width} px "${text.toString().trim()}"`;
+          if (name.width < 70) found.push(`${where}: the name has ${name.width} px`);
+          if (message.right > box.right || message.left < box.left)
+            found.push(`${where}: the message leaves the tile`);
+          if (root.querySelector(".main")?.classList.contains("below")) movedBelow += 1;
+        }
+      }
+      return { found, movedBelow };
+    }, language);
+    expect(result.found).toEqual([]);
+    expect(result.movedBelow, "it moves below at the narrow widths").toBeGreaterThan(0);
+  });
+}
+
+test("old data on a tile has the icon of the shared notice, and sits next to the name when there is room", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await page.evaluate(() => {
+    (window.__tile("stale") as HTMLElement).style.width = "358px";
+  });
+  const root = (id: string) => `snugboard-room-tile[data-scene="${id}"]`;
+  await expect(page.locator(`${root("stale")} .meta .sb-icon`)).toHaveCount(1);
+  await page.waitForTimeout(200);
+  await expect(page.locator(`${root("stale")} .main.below`)).toHaveCount(0);
+});

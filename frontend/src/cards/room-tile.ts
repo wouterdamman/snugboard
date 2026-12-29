@@ -4,6 +4,7 @@ import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { formatNumber } from "../i18n/format.ts";
 import { icon, iconStyles } from "../icons/icons.ts";
+import { NOTICE_ICONS } from "./base/notice.ts";
 import { nameStyles, renderName } from "./base/text.ts";
 import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
@@ -86,14 +87,14 @@ export class RoomTile extends LitElement {
   }
 
   /**
-   * A message about the lamp stands next to the room name, and moves under it when the name would
-   * get less than NAME_MIN_EM. Only a measurement can tell: it depends on the width of the tile,
-   * the language and the font. It is done at every update, and again when the width changes, but
-   * only while there is a message to place.
+   * A message (about the lamp, "Offline" or "Old data": the element with the class `moves`) stands
+   * next to the room name, and moves under it when the name would get less than NAME_MIN_EM. Only a
+   * measurement can tell: it depends on the width of the tile, the language and the font. It is done
+   * at every update, and again when the width changes, but only while there is a message to place.
    */
   protected override updated(): void {
     this.place();
-    if (this.renderRoot.querySelector(".lamp-message") === null) this.stopWatching();
+    if (this.renderRoot.querySelector(".moves") === null) this.stopWatching();
     else this.watchWidth();
   }
 
@@ -103,7 +104,7 @@ export class RoomTile extends LitElement {
     if (main === null) return;
     main.classList.remove("below");
     this.placedWidth = this.getBoundingClientRect().width;
-    if (name === null || this.renderRoot.querySelector(".lamp-message") === null) return;
+    if (name === null || this.renderRoot.querySelector(".moves") === null) return;
     const room = name.getBoundingClientRect().width;
     const size = Number.parseFloat(getComputedStyle(name).fontSize);
     main.classList.toggle("below", room < size * NAME_MIN_EM);
@@ -357,6 +358,10 @@ export class RoomTile extends LitElement {
       .below .name {
         grid-column: 1 / -1;
       }
+      /* With the lamp icon in the corner the name still keeps clear of the glyph when it has the full row. */
+      .has-corner .below .name {
+        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
+      }
       .below .meta {
         grid-row: 3;
         grid-column: 1 / -1;
@@ -475,12 +480,14 @@ export class RoomTile extends LitElement {
   private meta(summary: RoomSummary): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
     if (summary.connection === "offline") {
-      return html`<span class="meta">${icon("unavailable")} ${t.offline}</span>`;
+      return html`<span class="meta moves">${icon("unavailable")} ${t.offline}</span>`;
     }
-    if (summary.freshness === "stale") return html`<span class="meta">${t.stale}</span>`;
-    if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
+    if (summary.freshness === "stale") {
+      return html`<span class="meta moves">${icon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
+    }
+    if (this.busy) return html`<span class="meta moves lamp-message">${t.switching}</span>`;
     const outcome = this.outcome(summary, true);
-    if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
+    if (outcome !== "") return html`<span class="meta moves lamp-message">${outcome}</span>`;
     if (summary.humidity === null) return nothing;
     return html`<span class="sr-only">${t.humidity}</span>
       <span class="meta">${Math.round(summary.humidity)}%</span>`;

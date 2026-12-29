@@ -32,8 +32,14 @@ export interface RoomSummary {
 
 /** Binary sensors that raise the alarm when they are on. */
 const ALARM_KINDS: readonly ItemKind[] = ["smoke", "co", "gas", "heat", "water_leak"];
-/** Binary sensors that ask for attention when they are on (open). */
-const OPEN_KINDS: readonly ItemKind[] = ["door", "window"];
+/**
+ * Things that ask for attention when they are open, as a binary sensor or as a cover. A garage door
+ * and a gate count like a door: the room must not look fine while its garage is open.
+ */
+const OPEN_KINDS: readonly ItemKind[] = ["door", "window", "garage_door", "gate"];
+
+/** A cover that is moving is not closed either. */
+const NOT_CLOSED = ["open", "opening", "closing"];
 
 interface Limits {
   readonly min: number;
@@ -97,7 +103,9 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const live = items.filter(reports);
   // Safety sensors are judged over every item of the room, hidden or not: a hidden smoke detector
   // that goes off must still raise the alarm.
-  const sensors = (room?.safety ?? []).filter((i) => i.entity.domain === "binary_sensor");
+  const sensors = (room?.safety ?? []).filter(
+    (i) => i.entity.domain === "binary_sensor" || OPEN_KINDS.includes(i.kind),
+  );
   const watched = sensors.filter(
     (i) => ALARM_KINDS.includes(i.kind) || OPEN_KINDS.includes(i.kind),
   );
@@ -115,7 +123,12 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     const kind: unknown = state.attributes.get("device_class");
     return state.availability === "unavailable" && (typeof kind !== "string" || kind === "");
   });
-  const alarming = sensors.some((i) => ALARM_KINDS.includes(i.kind) && meaning(i) === "detected");
+  const alarming = sensors.some(
+    (i) =>
+      i.entity.domain === "binary_sensor" &&
+      ALARM_KINDS.includes(i.kind) &&
+      meaning(i) === "detected",
+  );
   if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
   else if (alarming) state = "alarm";
   else if (live.length === 0 && watched.every((i) => !speaks(i))) state = "unavailable";
@@ -123,7 +136,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     // A watched sensor that says nothing we know is never "fine": the room must not say Off or on.
     state = "attention";
     attention = "sensor";
-  } else if (sensors.some((i) => OPEN_KINDS.includes(i.kind) && meaning(i) === "open")) {
+  } else if (sensors.some((i) => OPEN_KINDS.includes(i.kind) && NOT_CLOSED.includes(meaning(i)))) {
     state = "attention";
     attention = "open";
   } else if (lights.length > 0 && lights.every((i) => !speaks(i))) {
