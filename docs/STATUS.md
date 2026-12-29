@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are merged. 1.9, the pages, is built: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). Fable reviewed 1.9: nothing critical or high. 1.10, hardening, has started.
+Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are merged. 1.9, the pages, is built: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). Fable reviewed 1.9: nothing critical or high. 1.10, hardening, is built and waits for Fable.
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -96,10 +96,15 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 
 ## Phase 1, sub-phase 1.10: hardening
 
-- **Speed:** a page fetches only the cards that it shows, and the files share two files instead of many. The first visit to every page is about 0.1 s faster in the test.
+- **Speed:** a page fetches only the cards that it shows, and the files share two files instead of many. In CI every page of the huge house was usable in 1.71 to 1.81 s on its first visit (#90); after that the covers and the Security page got files of their own.
 - **A broken file** offers only the reload, because asking again gives the same file (F6). The time of Home Assistant is compared with the newest states, and without a time the panel asks less and less often (F4). A date says its year unless it is this year (F8).
-- **Look (F10):** the rows of a lamp group have one shape, no "-0", an armed alarm panel is calm, "Measurement" for a sensor without a kind of its own, and a long room name is never cut.
+- **Look (F10):** the rows of a lamp group have one shape, no "-0", an armed alarm panel is calm, "Measurement" for a sensor without a kind of its own, and a long room name is never cut. Cards in one row are equally high.
 - **The home of a stranger:** "Rooms" where there are no floors, no services and places on the page of things without a room, "Not used yet" for a button that nobody pressed, and a room group of a Hue or deCONZ bridge is no extra lamp. A ZHA group has no mark in Home Assistant and still counts as a lamp.
+- **Temperature of a room** (vote 2-1, [0020](decisions/0020-temperature-of-a-room.md)): when the area names no sensor, the tile shows the one thermostat of the room, or else its only sensor when that says 10 to 40 °C.
+- **A page that stays open** (vote 3-0, [0021](decisions/0021-order-on-a-page-left-open.md)): it puts its things in order again after five minutes without a touch.
+- **The memory of a stop** belongs to the open panel ([0022](decisions/0022-memory-of-a-stop.md), F5).
+- **An old browser** (T36) gets a message instead of an empty page. Tested only in a new browser with a feature taken away.
+- The manifest has an `issue_tracker`.
 
 ## Blocked
 
@@ -115,7 +120,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
-- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 85.5 kB, or 117.5 kB with every card.
+- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 81.5 kB, or 117.5 kB with every card.
 - **New choices of 1.9**, in the same list: every door and window counts as an outside one until the settings of phase 2, the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
@@ -125,7 +130,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-1.10: speed of the first visit to every page, the smaller findings of Fable on 1.9, and the home of a stranger.
+Fable reviews 1.10, and then comes Wouter's gate of phase 1. Three points wait for Wouter's taste: the number of columns of room tiles on a phone, floors next to each other on a wide screen, and which doors and sensors count on the Security page.
 
 ## Not proven yet
 

@@ -3,12 +3,13 @@
 // it never builds markup or styles from them.
 
 import { modelOf } from "../data/cache.ts";
+import { numberAttr } from "../data/features.ts";
 import { countedLights } from "../data/groups.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
-import type { Item } from "../data/types.ts";
+import type { Item, RoomReading } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";
-import { parseDecimal } from "../home/text.ts";
+import { cleanName, parseDecimal } from "../home/text.ts";
 import type { Entity, HomeSnapshot } from "../home/types.ts";
 
 /** The states a room tile can be in, without focus (focus belongs to the person, not the room). */
@@ -52,6 +53,8 @@ interface Limits {
 /** A room or a sauna, in degrees Celsius, Fahrenheit or kelvin. Anything else is a broken sensor. */
 export const TEMPERATURE_LIMITS: Limits = { min: -100, max: 400 };
 export const HUMIDITY_LIMITS: Limits = { min: 0, max: 100 };
+/** In degrees Celsius. A sensor that nobody named can be in a fridge, a freezer or an oven. */
+const ROOM_CELSIUS: Limits = { min: 10, max: 40 };
 
 /** The value of a sensor, or null when it is not a plain decimal that can be true. */
 function numberOf(entity: Entity | undefined, limits: Limits): number | null {
@@ -59,6 +62,24 @@ function numberOf(entity: Entity | undefined, limits: Limits): number | null {
   if (entity.state.availability !== "available") return null;
   const value = parseDecimal(entity.state.value);
   return value !== null && value >= limits.min && value <= limits.max ? value : null;
+}
+
+function celsius(item: Item, value: number): number {
+  const unit = cleanName(item.entity.state?.attributes.get("unit_of_measurement"));
+  if (unit === "K") return value - 273.15;
+  return unit === "\u00b0F" ? ((value - 32) * 5) / 9 : value;
+}
+
+function temperatureOf({ item, from }: RoomReading): number | null {
+  if (item === null) return null;
+  if (from === "thermostat")
+    return item.report === "live"
+      ? numberAttr(item, "current_temperature", TEMPERATURE_LIMITS)
+      : null;
+  const value = numberOf(item.entity, TEMPERATURE_LIMITS);
+  if (value === null || from === "named") return value;
+  const degrees = celsius(item, value);
+  return degrees >= ROOM_CELSIUS.min && degrees <= ROOM_CELSIUS.max ? value : null;
 }
 
 const reports = (item: Item) => item.report === "live";
@@ -93,8 +114,8 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   );
   const common = {
     name: room?.name ?? "",
-    temperature: numberOf(room?.temperature?.entity, TEMPERATURE_LIMITS),
-    humidity: numberOf(room?.humidity?.entity, HUMIDITY_LIMITS),
+    temperature: room === undefined ? null : temperatureOf(room.temperature),
+    humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
     lightIds: callable.map((i) => i.id),
     lightsUnavailable: lights.length - callable.length,

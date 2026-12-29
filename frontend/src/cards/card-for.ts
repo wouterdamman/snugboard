@@ -116,8 +116,10 @@ export class SnugboardCard extends LitElement {
     noticeStyles,
     nameStyles,
     css`
+      /* Cards in one row are equally high, whatever stands in them. */
       :host {
-        display: block;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
       }
       .wait {
         min-height: var(--sb-height-tile-tablet);

@@ -9,6 +9,8 @@ export interface BuildMeta {
   >;
 }
 export const PANEL_FILE: string;
+export const START_FILE: string;
+export function startOptions(where: { entry: string; outdir: string }): object;
 export const PANEL_META: string;
 export const PANEL_DIR: string;
 export const REST_ENTRY: string;

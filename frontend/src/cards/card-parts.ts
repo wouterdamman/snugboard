@@ -1,18 +1,26 @@
-// The cards that not every page needs, in four files that are fetched when a page shows them
+// The cards that not every page needs, in files that are fetched when a page shows them
 // (contract 1.9, section 8). The small cards come with the pages (card-for.ts). This file is in the first
 // load: the shell asks for the parts of a page together with the page itself.
 import { loadPart, type PartResult } from "../app/load-part.ts";
 import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
-export type CardPart = "climate" | "entries" | "lamps" | "media";
-export const CARD_PARTS: readonly CardPart[] = ["lamps", "entries", "climate", "media"];
+/** `security` is not a card but the Security page: no other page needs its code. */
+export type CardPart = "climate" | "covers" | "entries" | "lamps" | "media" | "security";
+export const CARD_PARTS: readonly CardPart[] = [
+  "lamps",
+  "entries",
+  "climate",
+  "covers",
+  "media",
+  "security",
+];
 
 const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   light: "lamps",
   light_group: "lamps",
-  cover: "lamps",
-  fan: "lamps",
+  cover: "covers",
+  fan: "covers",
   climate: "climate",
   lock: "entries",
   alarm_panel: "entries",
@@ -34,9 +42,11 @@ export function partOf(item: Pick<Item, "kind" | "entity">): CardPart | null {
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> = {
   climate: () => import("./parts/climate.ts"),
+  covers: () => import("./parts/covers.ts"),
   entries: () => import("./parts/entries.ts"),
   lamps: () => import("./parts/lamps.ts"),
   media: () => import("./parts/media.ts"),
+  security: () => import("./parts/security.ts"),
 };
 
 /**
@@ -73,10 +83,20 @@ export function fetchCardParts(parts: readonly CardPart[]): void {
   }
 }
 
+/** Fetches ahead what nobody asked for yet. A part that failed stays so: the page says it, with a button. */
+export function fetchOtherCardParts(): void {
+  fetchCardParts(CARD_PARTS.filter((part) => !states.has(part)));
+}
+
 /** The same, for something that is on the screen: a failure is said on the page. */
 export function needCardParts(parts: readonly CardPart[]): void {
   for (const part of parts) needed.add(part);
   fetchCardParts(parts);
+}
+
+/** The file of the Security page: null when nobody asked for it yet. */
+export function securityPageState(): "loading" | PartResult | null {
+  return states.get("security") ?? null;
 }
 
 /** What the page says about the parts it needs: `broken` when only a reload can help. */

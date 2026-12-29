@@ -20,6 +20,7 @@ export const REQUIRED = [
   "manifest.json",
   "__init__.py",
   "frontend/snugboard-panel.js",
+  "frontend/snugboard-start.js",
   "LICENSE",
   INFO_NAME,
 ];

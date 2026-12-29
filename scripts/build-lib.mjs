@@ -9,6 +9,8 @@
 import { readFile } from "node:fs/promises";
 
 export const PANEL_FILE = "snugboard-panel.js";
+/** The first file for an old browser (frontend/src/start.ts). */
+export const START_FILE = "snugboard-start.js";
 /** Where the build writes the metafile of the panel. Relative to the root of the repository. */
 export const PANEL_META = "dist/panel-meta.json";
 /** The folder that the panel is built into, relative to the root of the repository. */
@@ -21,13 +23,16 @@ export const PART_ENTRIES = {
   lamps: "frontend/src/cards/parts/lamps.ts",
   entries: "frontend/src/cards/parts/entries.ts",
   climate: "frontend/src/cards/parts/climate.ts",
+  covers: "frontend/src/cards/parts/covers.ts",
   media: "frontend/src/cards/parts/media.ts",
+  security: "frontend/src/cards/parts/security.ts",
 };
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
 export const PARTS_PLACEHOLDER = "@@part-files@@";
 
 /** A file made by the build, by its name: the panel, a chunk (eight capitals or digits), or a licence file of one. */
-export const SHIPPED_NAME = /^(?:snugboard-panel|chunk-[A-Z0-9]{8})\.js(?:\.LEGAL\.txt)?$/;
+export const SHIPPED_NAME =
+  /^(?:snugboard-panel|snugboard-start|chunk-[A-Z0-9]{8})\.js(?:\.LEGAL\.txt)?$/;
 export const CHUNK_NAME = /^chunk-[A-Z0-9]{8}\.js$/;
 
 const baseName = (path) => path.split("/").pop() ?? "";
@@ -148,6 +153,26 @@ export const tightStyles = {
     }));
   },
 };
+
+/**
+ * The esbuild options of the first file for an old browser: one classic script, for browsers of
+ * 2016 and later, so that even a browser that is far too old can read it and say so.
+ */
+export function startOptions({ entry, outdir }) {
+  return {
+    entryPoints: { "snugboard-start": entry },
+    outdir,
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2015",
+    minify: true,
+    sourcemap: false,
+    legalComments: "none",
+    metafile: true,
+    logLevel: "info",
+  };
+}
 
 /**
  * The esbuild options of the panel, shared by the build and by the tests of the build.

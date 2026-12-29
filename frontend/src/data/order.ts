@@ -99,11 +99,17 @@ export function groupsOf(model: HomeModel, areaId: string | null): readonly Grou
 
 /**
  * Keeps things in their place while a person looks at them. The groups are made again when a thing
- * is added or removed, and when an alarm starts or ends; any other change only changes the card.
+ * is added or removed, when an alarm starts or ends, and after `again()` (nobody touched the page
+ * for a while); any other change only changes the card.
  */
 export class SteadyGroups {
   private key = "";
   private places: readonly { readonly name: GroupName; readonly ids: readonly string[] }[] = [];
+
+  /** The next call makes the groups again. */
+  again(): void {
+    this.key = "";
+  }
 
   of(model: HomeModel, areaId: string | null): readonly Group[] {
     const fresh = groupsOf(model, areaId);

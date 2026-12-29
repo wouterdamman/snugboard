@@ -7,17 +7,17 @@ import { PART_ENTRIES } from "./build-lib.mjs";
 // Placeholders, Wouter decides: the sizes of 2026-12-29 plus about 5 %. Raise a limit only on purpose, in
 // the pull request that needs it, with the reason.
 export const LIMITS = {
-  /** The first load of the panel of Home Assistant: its file and what that imports (109.2 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, and what belongs in a room). It holds the frame, the navigation, the home page and the state of every safety item. */
+  /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 113_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (81.3 kB since the bigger cards have files of their own). */
-  restFileBytes: 85_500,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (77.6 kB since the bigger cards and the Security page have files of their own). */
+  restFileBytes: 81_500,
   /** The same with the files of all the other cards. A page fetches only the ones that it shows. */
   allFileBytes: 117_500,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
   restFiles: 2,
-  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (74.1 kB with 1.10, for the same reasons). */
+  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (76.5 kB with 1.10, for the same reasons). */
   productBytes: 77_500,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 116.6 kB that day; the base is not counted in the first load). */
   cardFileBytes: 122_400,

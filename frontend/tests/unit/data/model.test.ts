@@ -252,14 +252,14 @@ test("a room names the temperature and humidity sensors of its area, only when t
       ],
     }),
   );
-  assert.equal(model.rooms.get("a")?.temperature?.id, "sensor.t");
-  assert.equal(model.rooms.get("a")?.humidity?.id, "sensor.h");
-  assert.equal(model.rooms.get("b")?.temperature, null);
-  assert.equal(model.rooms.get("b")?.humidity, null);
+  assert.equal(model.rooms.get("a")?.temperature.item?.id, "sensor.t");
+  assert.equal(model.rooms.get("a")?.humidity.item?.id, "sensor.h");
+  assert.equal(model.rooms.get("b")?.temperature.item, null);
+  assert.equal(model.rooms.get("b")?.humidity.item, null);
   // The area names a humidity sensor as its temperature: not a temperature.
-  assert.equal(model.rooms.get("c")?.temperature, null);
-  assert.equal(model.rooms.get("c")?.humidity, null);
-  assert.equal(model.rooms.get("d")?.temperature, null);
+  assert.equal(model.rooms.get("c")?.temperature.item, null);
+  assert.equal(model.rooms.get("c")?.humidity.item, null);
+  assert.equal(model.rooms.get("d")?.temperature.item, null);
 });
 
 test("names of floors, rooms and items are cleaned, and the id stands in when nothing is left", () => {

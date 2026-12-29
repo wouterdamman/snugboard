@@ -5,8 +5,8 @@
 //
 // The order rule (section 5): cards do not jump while a person looks. The order and the group of
 // each item are made when the page opens and when things are added or removed. A thing that starts to need
-// attention is said in the summary and marked on its card; it moves on the next opening. One
-// exception: an alarm moves to the top at once.
+// attention is said in the summary and marked on its card; it moves on the next opening, or
+// when nobody touched the page for five minutes. One exception: an alarm moves to the top at once.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
@@ -31,6 +31,7 @@ import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
 import "../layout/grid.ts";
 import "../layout/lazy-cell.ts";
 import type { ScreenType } from "../layout/screen.ts";
+import { QuietOrder } from "./quiet-order.ts";
 
 type Section = "attention" | SecurityGroup;
 
@@ -168,6 +169,14 @@ export class SecurityPage extends LitElement {
     this.dialog = null;
     this.language = "en";
     this.screen = "phone";
+    new QuietOrder(
+      this,
+      () => {
+        this.frozen = undefined;
+        this.requestUpdate();
+      },
+      () => this.home?.freshness !== "live",
+    );
   }
 
   /** Makes the order when the page opens, and again only when it has to. */

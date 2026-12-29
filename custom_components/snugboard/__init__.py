@@ -11,10 +11,12 @@ from homeassistant.exceptions import ConfigEntryError
 from .const import (
     DOMAIN,
     FRONTEND_DIR,
+    MODULE_URL,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
     PANEL_WEBCOMPONENT,
+    START_URL,
     STATIC_URL_PATH,
 )
 from .panel_files import PanelFileError, panel_module_url
@@ -69,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_WEBCOMPONENT,
         module_url=module_url,
+        js_url=module_url.replace(MODULE_URL, START_URL),
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         require_admin=False,

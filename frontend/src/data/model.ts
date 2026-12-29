@@ -6,8 +6,9 @@ import { cleanName } from "../home/text.ts";
 import type { Area, Entity, Floor, HomeSnapshot } from "../home/types.ts";
 import { membersOf } from "./groups.ts";
 import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, SAFETY_KINDS, UNUSED_DOMAINS } from "./kinds.ts";
+import { roomReading } from "./room-reading.ts";
 import { securityGroupOf } from "./security.ts";
-import type { FloorGroup, HomeModel, Item, Report, Room } from "./types.ts";
+import type { FloorGroup, HomeModel, Item, Report, Room, RoomReading } from "./types.ts";
 
 function reportOf(entity: Entity): Report {
   if (entity.state === null) return "missing";
@@ -88,10 +89,7 @@ interface Bucket {
   readonly safety: Item[];
 }
 
-function roomItem(items: ReadonlyMap<string, Item>, id: string | null, kind: Item["kind"]) {
-  const item = id === null ? undefined : items.get(id);
-  return item !== undefined && item.kind === kind ? item : null;
-}
+const sameReading = (a: RoomReading, b: RoomReading) => a.item === b.item && a.from === b.from;
 
 function roomFor(
   area: Area,
@@ -104,14 +102,14 @@ function roomFor(
   const floorId = area.floorId !== null && snapshot.floors.has(area.floorId) ? area.floorId : null;
   const roomItems = bucket?.items ?? [];
   const safety = bucket?.safety ?? [];
-  const temperature = roomItem(items, area.temperatureEntityId, "temperature");
-  const humidity = roomItem(items, area.humidityEntityId, "humidity");
+  const temperature = roomReading("temperature", area.temperatureEntityId, items, roomItems);
+  const humidity = roomReading("humidity", area.humidityEntityId, items, roomItems);
   if (
     before !== undefined &&
     before.name === name &&
     before.floorId === floorId &&
-    before.temperature === temperature &&
-    before.humidity === humidity &&
+    sameReading(before.temperature, temperature) &&
+    sameReading(before.humidity, humidity) &&
     sameList(before.items, roomItems) &&
     sameList(before.safety, safety)
   ) {

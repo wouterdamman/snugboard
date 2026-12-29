@@ -1,7 +1,5 @@
-// The cards with a slider: lamps, covers and fans.
+// Lamps and groups of lamps.
 // Fetched for a page that shows them (cards/card-parts.ts).
-import "../items/cover-card.ts";
-import "../items/fan-card.ts";
 import "../items/lamp-card.ts";
 import "../../app/shared.ts";
 
