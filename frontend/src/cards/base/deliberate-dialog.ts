@@ -410,8 +410,8 @@ export class DeliberateDialog extends LitElement {
   private confirm(session: Session): void {
     const source = this.source;
     session.confirmed = true;
-    const { entityId, service, data } = session.request;
-    const action = { entityId, service, ...(data === undefined ? {} : { data }) };
+    const { entityId, service: name, data } = session.request;
+    const action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
     // The only confirmation in the product, made at the moment of the press, on the clock of the source.
     const deliberate = createDeliberateIntent(action, this.now());
     this.closeNative(this.dialogElement());

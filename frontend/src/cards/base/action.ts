@@ -82,8 +82,8 @@ export async function startAction(
   // confirmations: whatever it passes as `deliberate` is never read.
   let action: ActionRequest;
   try {
-    const { entityId, service, data } = request;
-    action = { entityId, service, ...(data === undefined ? {} : { data }) };
+    const { entityId, service: name, data } = request;
+    action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
   } catch {
     return "failed";
   }
