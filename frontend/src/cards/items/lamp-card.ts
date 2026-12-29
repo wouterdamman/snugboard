@@ -44,9 +44,11 @@ export class LampCard extends ItemCard {
       }
       .level {
         display: flex;
+        flex-wrap: wrap;
       }
+      /* On a very narrow card the button goes under it, so there is always room to slide. */
       .level > snugboard-slider {
-        flex: 1 1 auto;
+        flex: 1 1 calc(var(--sb-height-tap-min) * 2.5);
         min-width: 0;
       }
       /* The colour temperature: its value, and behind it its slider. */
@@ -174,17 +176,19 @@ export class LampCard extends ItemCard {
    * the card keeps its height. The lamps of a group are cards of their own and not listed here.
    */
   protected override controls(item: Item, usable: boolean): TemplateResult | typeof nothing {
-    if (!canDim(item)) return nothing;
     const t = messagesFor(this.language).cards;
+    const quiet = this.isGroup(item)
+      ? this.members(item).filter((member) => member.state === null).length
+      : 0;
+    const note =
+      quiet === 0 ? nothing : html`<p class="note">${t.lightGroup.silentCount(quiet)}</p>`;
+    if (!canDim(item)) return note;
     const on = meaning(item) === "on";
     const white = on && !this.isGroup(item) ? this.whiteLimits(item) : null;
     const kelvin =
       white === null ? null : numberAttr(item, "color_temp_kelvin", { ...white, whole: true });
     const kelvinText = (value: number) => t.light.kelvin(formatNumber(this.language, value));
     const shown = kelvin === null ? "K" : kelvinText(kelvin);
-    const quiet = this.isGroup(item)
-      ? this.members(item).filter((member) => member.state === null).length
-      : 0;
     return html`<div class="level">
         <snugboard-slider
           plain
@@ -233,7 +237,7 @@ export class LampCard extends ItemCard {
               @slider-commit=${(event: CustomEvent<SliderCommit>) =>
                 this.act(event, "turn_on", { color_temp_kelvin: Math.round(event.detail.value) })}
             ></snugboard-slider>`
-      }${quiet === 0 ? nothing : html`<p class="note">${t.lightGroup.silentCount(quiet)}</p>`}`;
+      }${note}`;
   }
 
   /** The two limits of the lamp, when it has a colour temperature and the limits make sense. */

@@ -261,7 +261,7 @@ export class RoomTile extends LitElement {
       .pill-space {
         display: inline-block;
         max-width: 100%;
-        padding: var(--sb-space-1) var(--sb-space-2);
+        padding: var(--sb-space-1) var(--side, var(--sb-space-2));
         border-radius: var(--sb-radius-card);
         font-size: var(--sb-font-size-meta);
         font-weight: var(--sb-font-weight-strong);
@@ -461,6 +461,8 @@ export class RoomTile extends LitElement {
     // The dot is for a sensor only: a lamp or music does not say that somebody is there.
     const dot = summary.motion ? html`<span class="dot" aria-hidden="true"></span>` : nothing;
     const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
+    // The name of the main control comes from its content, in this order: the room, the state word, the
+    // temperature, then humidity or status. The lamp is its sibling, so focus goes tile, then lamp.
     return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse}>
       <button
         class="main"
@@ -469,8 +471,6 @@ export class RoomTile extends LitElement {
         aria-busy=${summary.state === "loading" ? "true" : "false"}
         @click=${() => this.onOpen(summary)}
       >
-        <!-- The name of this control comes from its content, in this order: the room, the state
-             word, the temperature, then humidity or status. The grid places them. -->
         ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         <span class="sr-only">${word}</span>
         ${summary.motion ? html`<span class="sr-only">${t.inUse}</span>` : nothing}
@@ -486,7 +486,6 @@ export class RoomTile extends LitElement {
         </span>
         ${metaOrSpace}
       </button>
-      <!-- Siblings of the main control, so focus goes tile, then lamp. -->
       <span class="top">
         ${
           cue.skeleton

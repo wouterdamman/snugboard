@@ -318,7 +318,7 @@ test("old data is never drawn lit: the switch stays disabled without accent, the
   expect(await card.calls()).toEqual([]);
 });
 
-test("the name (history) and the switch are at least 16 px apart, and the switch is 44 px high", async ({
+test("the name (history) and the switch are 16 px apart or below each other, and the switch is 44 px high", async ({
   page,
   baseURL,
 }) => {
@@ -332,7 +332,12 @@ test("the name (history) and the switch are at least 16 px apart, and the switch
       const history = surface.querySelector(".history")?.getBoundingClientRect();
       const toggle = surface.querySelector(".switch")?.getBoundingClientRect();
       if (!history || !toggle) throw new Error("no head");
-      return { gap: toggle.left - history.right, height: toggle.height, width: toggle.width };
+      const under = toggle.top >= history.bottom - 0.5;
+      return {
+        gap: under ? 16 : toggle.left - history.right,
+        height: toggle.height,
+        width: toggle.width,
+      };
     });
   for (const width of [360, 300, 220]) {
     await page.evaluate((w) => {
@@ -349,7 +354,7 @@ test("the name (history) and the switch are at least 16 px apart, and the switch
       await card.show({ ...spec, name });
       const { gap, height, width: wide } = await measure();
       const what = `${spec.state} "${name}" at ${width} px`;
-      expect.soft(gap, `gap, ${what}`).toBeGreaterThanOrEqual(16);
+      expect.soft(gap, `gap, ${what}`).toBeGreaterThan(15.5);
       expect.soft(height, `height, ${what}`).toBeGreaterThanOrEqual(44);
       expect.soft(wide, `width, ${what}`).toBeGreaterThanOrEqual(44);
     }

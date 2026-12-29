@@ -284,7 +284,7 @@ export class SnugboardSlider extends LitElement {
     if (this.press?.id !== event.pointerId) return;
     const value = this.valueAt(event.clientX);
     this.leave();
-    if (value !== this.value) this.commit(value);
+    if (value !== this.value) this.ask(value);
   }
 
   private onCancel(event: PointerEvent): void {
@@ -318,10 +318,10 @@ export class SnugboardSlider extends LitElement {
   private onChange(event: Event): void {
     if (this.isEcho()) return;
     const value = Number((event.target as HTMLInputElement).value);
-    if (Number.isFinite(value)) this.commit(value);
+    if (Number.isFinite(value)) this.ask(value);
   }
 
-  private commit(value: number): void {
+  private ask(value: number): void {
     if (this.disabled) return;
     // The card is waiting for an answer and refuses a second action: nothing is sent, so the thumb
     // must not keep a value that was never asked for.
@@ -331,6 +331,8 @@ export class SnugboardSlider extends LitElement {
     }
     this.draft = value;
     this.committed = true;
+    // With the keyboard the draft is this value already: the card must hear that it is over.
+    this.requestUpdate("draft", null);
     this.dispatchEvent(
       new CustomEvent<SliderCommit>(SLIDER_COMMIT, { detail: { value }, bubbles: true }),
     );

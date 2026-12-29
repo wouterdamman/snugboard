@@ -129,7 +129,7 @@ test("a finger that drags a lamp that is off turns it on at that brightness", as
   const calls = await card.calls();
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({ entityId: "light.desk", service: "turn_on" });
-  const asked = (calls[0]?.data as { brightness_pct: number }).brightness_pct;
+  const asked = Number((calls[0]?.data as { brightness_pct?: number } | undefined)?.brightness_pct);
   expect(asked).toBeGreaterThan(40);
   expect(asked).toBeLessThan(60);
   await expect(card.surface.getByRole("switch")).toHaveAttribute("aria-checked", "false");
@@ -143,7 +143,7 @@ test("a tap on the slider sets the value there, once", async ({ page, baseURL })
   await settled(page);
   const calls = await card.calls();
   expect(calls).toHaveLength(1);
-  const asked = (calls[0]?.data as { brightness_pct: number }).brightness_pct;
+  const asked = Number((calls[0]?.data as { brightness_pct?: number } | undefined)?.brightness_pct);
   expect(asked).toBeGreaterThan(18);
   expect(asked).toBeLessThan(32);
 });

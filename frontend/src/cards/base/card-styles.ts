@@ -133,7 +133,8 @@ export const cardStyles = [
 
     /* The value that is also the switch: a target of 64 by 44 px around a smaller pill. */
     .switch {
-      flex: none;
+      flex: 0 1 auto;
+      max-width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
@@ -142,6 +143,7 @@ export const cardStyles = [
       border-radius: var(--sb-radius-control);
     }
     .switch-face {
+      max-width: 100%;
       display: inline-flex;
       align-items: center;
       padding: var(--sb-space-1) var(--sb-space-3) var(--sb-space-1) var(--sb-space-2);
@@ -155,6 +157,10 @@ export const cardStyles = [
     .switch-face .sb-icon {
       --sb-icon-size: var(--sb-icon-size-medium);
       margin-right: var(--sb-space-1);
+    }
+    .switch-face > span:last-child {
+      min-width: 0;
+      overflow-wrap: break-word;
     }
     .switch[aria-checked="true"] .switch-face {
       background: var(--sb-accent-soft);
