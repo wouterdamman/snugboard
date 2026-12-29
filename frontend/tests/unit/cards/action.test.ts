@@ -334,3 +334,50 @@ test("a request that throws when it is read is failed, and nothing is sent", asy
   assert.equal(await startAction(context(source, null), request as never, TAP), "failed");
   assert.equal(source.calls.length, 0);
 });
+
+test("a garage door that moves is stopped at once, and a second stop of that movement asks", async () => {
+  const garage = (value: string, lastChanged: number) => {
+    const door = entity("cover.garage", value, { device_class: "garage", supported_features: 11 });
+    return { ...door, state: door.state && { ...door.state, lastChanged } };
+  };
+  const at = (value: string, lastChanged: number) =>
+    snapshotOf({ entities: [garage(value, lastChanged)] });
+  const stop = { entityId: "cover.garage", service: "stop_cover" };
+  const asked: unknown[] = [];
+  const dialog = {
+    open: (request: unknown) => {
+      asked.push(request);
+      return Promise.resolve("cancelled" as const);
+    },
+  };
+  let answer: () => Promise<void> = ok;
+  const source = sourceThat(() => answer());
+  const press = (home: ReturnType<typeof at>, from: HomeSource = source) =>
+    startAction({ source: from, home, dialog }, stop, TAP);
+
+  assert.equal(await press(at("opening", 1)), "done");
+  assert.deepEqual(source.calls, [stop], "sent without a confirmation");
+  assert.equal(await press(at("opening", 1)), "cancelled");
+  assert.deepEqual([source.calls.length, asked.length], [1, 1], "the same movement asks");
+  assert.equal(await press(at("closing", 2)), "done");
+  assert.equal(source.calls.length, 2, "a new movement stops at once again");
+
+  answer = () => Promise.reject(new HomeSourceError("rejected", "no"));
+  assert.equal(await press(at("opening", 3)), "failed");
+  answer = ok;
+  assert.equal(await press(at("opening", 3)), "done", "a stop that failed may be tried again");
+  assert.equal(asked.length, 1);
+
+  // It stands still, or the data is old in the snapshot or in the source: the dialog decides.
+  assert.equal(await press(at("open", 4)), "cancelled");
+  assert.equal(await press({ ...at("opening", 5), freshness: "stale" }), "cancelled");
+  assert.equal(await press(at("opening", 6), { ...source, freshness: () => "stale" }), "cancelled");
+  const broken = {
+    ...source,
+    freshness: () => {
+      throw new Error("x");
+    },
+  };
+  assert.equal(await press(at("opening", 7), broken), "cancelled");
+  assert.equal(source.calls.length, 4);
+});

@@ -2,7 +2,8 @@
 // window that is a cover. Open, close and stop, each through the deliberate dialog, and only what
 // the device supports. No slider: a position is never sent from here. A binary sensor of these
 // kinds is shown by the contact card, and if one ever reaches this card it gets no control.
-// Stopping a moving door keeps the confirmation (placeholder, the sponsor decides).
+// Stopping a garage door or a gate that moves goes at once: `stopsAtOnce` in home/deliberate.ts
+// decides that, not this card (decision 0016).
 import { html, nothing, type TemplateResult } from "lit";
 import { COVER_FEATURES, hasFeature, numberAttr } from "../../data/features.ts";
 import { domainKey } from "../../data/kinds.ts";

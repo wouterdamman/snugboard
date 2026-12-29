@@ -427,7 +427,16 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       if (moved || signature() !== before) changed();
     },
 
-    async call(action: ActionRequest): Promise<void> {
+    async call(request: ActionRequest): Promise<void> {
+      // Read once: what is judged is what is sent, also when the object of the caller changes or
+      // answers differently each time.
+      const { entityId, service: name, data: asked, deliberate } = request;
+      const action: ActionRequest = {
+        entityId,
+        service: name,
+        ...(asked === undefined ? {} : { data: asked }),
+        ...(deliberate === undefined ? {} : { deliberate }),
+      };
       assertActionShape(action);
       if (typeof action.service !== "string" || !SERVICE.test(action.service)) {
         throw new HomeSourceError("invalid", "the service name is not valid");

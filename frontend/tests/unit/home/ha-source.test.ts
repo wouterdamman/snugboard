@@ -1306,3 +1306,66 @@ test("the demo houses go through the source and come out with the same ids", asy
     assert.equal(got?.category, original.category, original.id);
   }
 });
+
+test("a moving garage door takes a stop without a confirmation, and nothing else", async () => {
+  const h = await live();
+  const door = "cover.garage_door";
+  const sent: unknown[][] = [];
+  const show = (state: string, attributes: Record<string, unknown> = {}) => {
+    h.fake.setState(door, state, {
+      device_class: "garage",
+      supported_features: 11,
+      ...attributes,
+    });
+    h.source.update({
+      ...h.fake.hass(),
+      callService: (...args: unknown[]) => {
+        sent.push(args);
+        return Promise.resolve({});
+      },
+    });
+  };
+  const ask = (service: string, data?: Record<string, never>) =>
+    code(h.source.call({ entityId: door, service, ...(data === undefined ? {} : { data }) }));
+  show("opening");
+  for (const service of ["open_cover", "close_cover", "stop_cover_tilt"]) {
+    assert.equal(await ask(service), "deliberate_required", service);
+  }
+  assert.equal(await ask("toggle"), "invalid");
+  assert.equal(await ask("stop_cover", {}), "deliberate_required", "with data");
+  show("open");
+  assert.equal(await ask("stop_cover"), "deliberate_required", "it stands still");
+  show("closing", { entity_id: ["cover.a", "cover.b"] });
+  assert.equal(await ask("stop_cover"), "deliberate_required", "a group");
+  assert.deepEqual(sent, []);
+
+  show("closing");
+  await h.source.call({ entityId: door, service: "stop_cover" });
+  assert.deepEqual(sent, [["cover", "stop_cover", {}, { entity_id: door }, false]]);
+  h.source.dispose();
+});
+
+test("an action is read once: what is judged is what is sent", async () => {
+  const h = await live();
+  const door = "cover.garage_door";
+  const sent: unknown[] = [];
+  h.fake.setState(door, "opening", { device_class: "garage", supported_features: 11 });
+  h.source.update({
+    ...h.fake.hass(),
+    callService: (_domain: string, service: string) => {
+      sent.push(service);
+      return Promise.resolve({});
+    },
+  });
+  let reads = 0;
+  const shifty = {
+    entityId: door,
+    get service() {
+      reads += 1;
+      return reads === 1 ? "stop_cover" : "open_cover";
+    },
+  };
+  await h.source.call(shifty);
+  assert.deepEqual([reads, sent], [1, ["stop_cover"]]);
+  h.source.dispose();
+});

@@ -35,7 +35,7 @@ test("open: nothing is sent until confirmed, then exactly one call", async ({ pa
   await expect(card.dialog.locator("input")).toHaveCount(0);
 });
 
-test("close and stop send their own services, each after a confirmation", async ({
+test("close asks for a confirmation; stop goes at once while it moves", async ({
   page,
   baseURL,
 }) => {
@@ -50,11 +50,34 @@ test("close and stop send their own services, each after a confirmation", async 
   await expect(card.surface).toContainText("Closing");
   await expect(card.button("Stop")).toBeVisible();
   await card.press("Stop");
+  await expect.poll(async () => (await card.calls()).length).toBe(2);
+  expect((await card.calls())[1]).toEqual({ entityId: "cover.garage", service: "stop_cover" });
+  await expect(card.dialog).toHaveCount(0);
+});
+
+test("a second stop of the same movement asks first", async ({ page, baseURL }) => {
+  const card = await openCodeCard(page, baseURL, withState("closing"));
+  await card.press("Stop");
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  await expect(card.surface).not.toContainText("Sending");
+  // Home Assistant still says "closing": an opener with one button could start again.
+  await card.press("Stop");
   await expect(card.dialog).toBeVisible();
   expect(await card.calls()).toHaveLength(1);
-  await card.confirm();
-  await expect.poll(async () => (await card.calls()).length).toBe(2);
-  expect((await card.calls())[1]?.service).toBe("stop_cover");
+});
+
+test("a door or a window that moves still asks before it stops", async ({ page, baseURL }) => {
+  const card = await openCodeCard(page, baseURL, withState("opening", { device_class: "door" }));
+  await card.press("Stop");
+  await expect(card.dialog).toBeVisible();
+  expect(await card.calls()).toEqual([]);
+});
+
+test("no stop button and no hint when the device cannot stop", async ({ page, baseURL }) => {
+  const card = await openCodeCard(page, baseURL, withState("opening", { supported_features: 3 }));
+  await expect(card.surface).toContainText("Opening");
+  await expect(card.button("Close")).toBeVisible();
+  await expect(card.surface.getByText(/stop/i)).toHaveCount(0);
 });
 
 test("stop is there while it moves, in both directions, and only then", async ({
