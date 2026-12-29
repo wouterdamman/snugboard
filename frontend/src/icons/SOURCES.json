@@ -68,6 +68,206 @@
       "name": "silent",
       "upstream": "symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg",
       "sha256": "e5af836b317aa5863de14b19ae0ec2191189391fdef7d62166ce7c2d2c33aced"
+    },
+    {
+      "name": "history",
+      "upstream": "symbols/web/history/materialsymbolsoutlined/history_24px.svg",
+      "sha256": "1ea3b6c72026627b53d89680dcfd1df797b4a03398fec94668bcb8301d071baf"
+    },
+    {
+      "name": "toggle-on",
+      "upstream": "symbols/web/toggle_on/materialsymbolsoutlined/toggle_on_24px.svg",
+      "sha256": "74cbd3bc2c2bcdbc9df1a56b9f6a2089ab72b007b0086cfc699bfd70edf5cb5d"
+    },
+    {
+      "name": "toggle-off",
+      "upstream": "symbols/web/toggle_off/materialsymbolsoutlined/toggle_off_24px.svg",
+      "sha256": "f5226a1a5a95f17be74cce07cd2eea64538a97de26edd8d092a8dd95fbc8f581"
+    },
+    {
+      "name": "blinds",
+      "upstream": "symbols/web/blinds/materialsymbolsoutlined/blinds_24px.svg",
+      "sha256": "6f88c0e6522ae4eab5b7dea2549925b066610ad3192401d4cc0b5e4ab8ed9b88"
+    },
+    {
+      "name": "blinds-closed",
+      "upstream": "symbols/web/blinds_closed/materialsymbolsoutlined/blinds_closed_24px.svg",
+      "sha256": "e2a01d867e7d33e4afec2498a83ff19862715975ddd99b141e91c674df66bd63"
+    },
+    {
+      "name": "garage",
+      "upstream": "symbols/web/garage_door/materialsymbolsoutlined/garage_door_24px.svg",
+      "sha256": "69250964e2fd0b1c16c86aee9ceb4a3b361034288039f24f91d5ce08a3cd6169"
+    },
+    {
+      "name": "gate",
+      "upstream": "symbols/web/gate/materialsymbolsoutlined/gate_24px.svg",
+      "sha256": "9b7ac1eb99d85a00be85fa88e202c54f05cf96f25612ab970f2290f4a604f84e"
+    },
+    {
+      "name": "door-closed",
+      "upstream": "symbols/web/door_front/materialsymbolsoutlined/door_front_24px.svg",
+      "sha256": "9442dc0d333c8acd2c65592d6d073ea45912201ec879d4c52f0027ae643ba207"
+    },
+    {
+      "name": "window",
+      "upstream": "symbols/web/window/materialsymbolsoutlined/window_24px.svg",
+      "sha256": "a8ab5ba1470e253e6921d52715e627a6ed7e2f4719b3ac2bf856e6d1fe8936dc"
+    },
+    {
+      "name": "add",
+      "upstream": "symbols/web/add/materialsymbolsoutlined/add_24px.svg",
+      "sha256": "0a20ca0a4d89622e1ce75682795d28694647081ecbf0c751a35c54db394cabea"
+    },
+    {
+      "name": "remove",
+      "upstream": "symbols/web/remove/materialsymbolsoutlined/remove_24px.svg",
+      "sha256": "c290259da512a3b7c7c2ace0e60c7c1f63c35a800bd163e2a0786305221f0f0a"
+    },
+    {
+      "name": "music",
+      "upstream": "symbols/web/music_note/materialsymbolsoutlined/music_note_24px.svg",
+      "sha256": "574a31c6c06479cf3f7061e460f19f52e0ee603c877ba699d94074c39cdd3082"
+    },
+    {
+      "name": "play",
+      "upstream": "symbols/web/play_arrow/materialsymbolsoutlined/play_arrow_24px.svg",
+      "sha256": "643803bc04a0e611c2c00c1de2cde1c723c1a4ee04d2ab750d2dbf3feaa5261e"
+    },
+    {
+      "name": "pause",
+      "upstream": "symbols/web/pause/materialsymbolsoutlined/pause_24px.svg",
+      "sha256": "6acc52272eb54a0c43af28ce35c006b4664bf5981c0c6441a496068b806126b5"
+    },
+    {
+      "name": "stop",
+      "upstream": "symbols/web/stop/materialsymbolsoutlined/stop_24px.svg",
+      "sha256": "e00669d0856ffe3111745e81c6133dcca7cbca702431345c5eec8ae704c2a70e"
+    },
+    {
+      "name": "next",
+      "upstream": "symbols/web/skip_next/materialsymbolsoutlined/skip_next_24px.svg",
+      "sha256": "9f4fb9f9777930ee091a08d7f23743d7b54552853f1e78c96f070b2d4d1c80d1"
+    },
+    {
+      "name": "previous",
+      "upstream": "symbols/web/skip_previous/materialsymbolsoutlined/skip_previous_24px.svg",
+      "sha256": "9f4bcd3b475772e3bf706ed419e4202d7f29dfda831be8855fff8b76f3222eb9"
+    },
+    {
+      "name": "volume",
+      "upstream": "symbols/web/volume_up/materialsymbolsoutlined/volume_up_24px.svg",
+      "sha256": "0b569871c9feb468d21236770b29038b7e11300841c38b64379f0b490f939a9e"
+    },
+    {
+      "name": "volume-off",
+      "upstream": "symbols/web/volume_off/materialsymbolsoutlined/volume_off_24px.svg",
+      "sha256": "30c08a85cfff709bd037f18bc556485e554c19becbf62a778256fb701836f67c"
+    },
+    {
+      "name": "power",
+      "upstream": "symbols/web/power_settings_new/materialsymbolsoutlined/power_settings_new_24px.svg",
+      "sha256": "c248a22a141c4444988c68f9c210f46fd5601378a82f6e94fbcec6ca2a243045"
+    },
+    {
+      "name": "camera",
+      "upstream": "symbols/web/videocam/materialsymbolsoutlined/videocam_24px.svg",
+      "sha256": "f76caf5c4595ea5a3752bdc8f51a0252273ae1438f8f8ee03b237faac21e0d9e"
+    },
+    {
+      "name": "camera-off",
+      "upstream": "symbols/web/videocam_off/materialsymbolsoutlined/videocam_off_24px.svg",
+      "sha256": "4a57e41dbc64b74d76ddc491770149ea1e2b25463d79901f4ad2453fbfa4cdb1"
+    },
+    {
+      "name": "lock",
+      "upstream": "symbols/web/lock/materialsymbolsoutlined/lock_24px.svg",
+      "sha256": "749345a4d0c97e644c166f7e9aa830b4113707e75f9cc5d30ff54499ab3f1297"
+    },
+    {
+      "name": "lock-open",
+      "upstream": "symbols/web/lock_open/materialsymbolsoutlined/lock_open_24px.svg",
+      "sha256": "ff1d3de5b60404994b96d043c3d05730c2f5c7914b78e5e711cab19c6929bb47"
+    },
+    {
+      "name": "lock-moving",
+      "upstream": "symbols/web/lock_clock/materialsymbolsoutlined/lock_clock_24px.svg",
+      "sha256": "4340895154c980842d24cd13da8bf4c139b9b4f450cbe7428108e14fe7df1d20"
+    },
+    {
+      "name": "shield",
+      "upstream": "symbols/web/shield/materialsymbolsoutlined/shield_24px.svg",
+      "sha256": "314b0ee6a17e094f9913b301320e81fc87afb0c0aae32e2877f2cbd2b411b8f3"
+    },
+    {
+      "name": "shield-armed",
+      "upstream": "symbols/web/shield_lock/materialsymbolsoutlined/shield_lock_24px.svg",
+      "sha256": "1729772b1f01d0ed6e28e83112a8ee6f4af520416308cf3724ad05c3f4ecdf71"
+    },
+    {
+      "name": "fan",
+      "upstream": "symbols/web/mode_fan/materialsymbolsoutlined/mode_fan_24px.svg",
+      "sha256": "dd73f73a3f18a64befe532bca0114eab9d50c154777034183642b2112a0ae6ed"
+    },
+    {
+      "name": "vacuum",
+      "upstream": "symbols/web/vacuum/materialsymbolsoutlined/vacuum_24px.svg",
+      "sha256": "4d5018d78beedba29215dce6398a4f3b9fdb2c0ed995376e9b63f977dca7b844"
+    },
+    {
+      "name": "battery",
+      "upstream": "symbols/web/battery_full/materialsymbolsoutlined/battery_full_24px.svg",
+      "sha256": "f524cc36ee601ad8c631dfc3f0633517c1d6de4f44260c358d875075e4dbb3a0"
+    },
+    {
+      "name": "battery-low",
+      "upstream": "symbols/web/battery_alert/materialsymbolsoutlined/battery_alert_24px.svg",
+      "sha256": "55952e74e8b96e8d016693f4d7d5cd5580d1d86cfee134a7e29f34eb7afd65b3"
+    },
+    {
+      "name": "smoke",
+      "upstream": "symbols/web/detector_smoke/materialsymbolsoutlined/detector_smoke_24px.svg",
+      "sha256": "8dbb8d172c97d8499fe9144409aebd0f94df571687c16bc8f2a43f7247051698"
+    },
+    {
+      "name": "co",
+      "upstream": "symbols/web/detector_co/materialsymbolsoutlined/detector_co_24px.svg",
+      "sha256": "c697ff7f4282241fc33e82370278306ca887733c6b75a291fa9e5390f637f0be"
+    },
+    {
+      "name": "gas",
+      "upstream": "symbols/web/gas_meter/materialsymbolsoutlined/gas_meter_24px.svg",
+      "sha256": "262bcb2cf4e2118430b2c4321de4432a0165c2cc1a105e77474271c3ebd3f35b"
+    },
+    {
+      "name": "heat",
+      "upstream": "symbols/web/local_fire_department/materialsymbolsoutlined/local_fire_department_24px.svg",
+      "sha256": "ff256173fd9acefa28da82b0c1fef31744cda14490d55f0bc98ace784c8d156c"
+    },
+    {
+      "name": "leak",
+      "upstream": "symbols/web/water_damage/materialsymbolsoutlined/water_damage_24px.svg",
+      "sha256": "6975e11f4fd0403b716825403963d2030341bd4257d1474e4c6cd448877cb88e"
+    },
+    {
+      "name": "valve",
+      "upstream": "symbols/web/valve/materialsymbolsoutlined/valve_24px.svg",
+      "sha256": "32e2115053c6601ad2c67729477c9f94c2e83aac6e1f75c39095853dd5ad5b02"
+    },
+    {
+      "name": "siren",
+      "upstream": "symbols/web/notifications_active/materialsymbolsoutlined/notifications_active_24px.svg",
+      "sha256": "64857b335dc7805b247bc19d4f96e06b007e0eb8228aa24371ef0639ec97f094"
+    },
+    {
+      "name": "other",
+      "upstream": "symbols/web/devices_other/materialsymbolsoutlined/devices_other_24px.svg",
+      "sha256": "8763101187e356ea71970f472c428678912816a9f2ead3734466781543e5db19"
+    },
+    {
+      "name": "close",
+      "upstream": "symbols/web/close/materialsymbolsoutlined/close_24px.svg",
+      "sha256": "b477995f4584f6005756e022f76a184eeb24df0c9e280269ff373de986dd7a6a"
     }
   ]
 }
