@@ -122,11 +122,21 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const nameless = items.some(
     (i) => i.entity.domain === "binary_sensor" && i.entity.state === null,
   );
+  // An unavailable binary sensor that arrives without a class could be the smoke detector too:
+  // Home Assistant keeps the class of an unavailable entity when its registry knows one, so a
+  // missing class means it knows none. `unknown` and a live state without a class are different:
+  // Home Assistant really has no class for those, and the sensor says what it is.
+  const classless = items.some((i) => {
+    const state = i.entity.state;
+    if (i.entity.domain !== "binary_sensor" || state === null) return false;
+    const kind: unknown = state.attributes.get("device_class");
+    return state.availability === "unavailable" && (typeof kind !== "string" || kind === "");
+  });
   const alarming = sensors.some((i) => ALARM_KINDS.includes(i.kind) && meaning(i) === "detected");
   if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
   else if (alarming) state = "alarm";
   else if (live.length === 0 && watched.every((i) => !speaks(i))) state = "unavailable";
-  else if (nameless || watched.some((i) => !speaks(i))) {
+  else if (nameless || classless || watched.some((i) => !speaks(i))) {
     // A watched sensor that says nothing we know is never "fine": the room must not say Off or on.
     state = "attention";
     attention = "sensor";

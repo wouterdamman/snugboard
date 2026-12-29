@@ -211,6 +211,13 @@ export interface HomeSource {
    */
   call(action: ActionRequest): Promise<void>;
   connection(): ConnectionState;
+  /**
+   * The freshness at this moment, judged now and not at the last snapshot: a device that slept can
+   * hold a snapshot that says "live" for hours of old data until a late timer runs. A source that
+   * finds the data too old publishes the stale snapshot as well. The deliberate dialog asks it
+   * before it opens and again when the person confirms.
+   */
+  freshness(): Freshness;
   /** Rejects with a `HomeSourceError` (also when aborted, code "aborted"). */
   history(request: HistoryRequest): Promise<HistoryResult>;
 }

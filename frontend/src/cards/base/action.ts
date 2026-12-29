@@ -77,24 +77,21 @@ export async function startAction(
 ): Promise<DeliberateResult> {
   const { source, home, dialog } = context;
   if (!source || !home) return "failed";
-  const entity = home.entities.get(request.entityId);
+  // Each field is read once, before anything is decided: a getter must not be able to show the
+  // rule one thing and hand the dialog or the source another. A card does not make
+  // confirmations: whatever it passes as `deliberate` is never read.
+  let action: ActionRequest;
+  try {
+    const { entityId, service: name, data } = request;
+    action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
+  } catch {
+    return "failed";
+  }
+  const entity = home.entities.get(action.entityId);
   if (entity === undefined) return "failed";
-  // A card does not make confirmations: whatever it passes as `deliberate` is dropped.
-  const action: ActionRequest = {
-    entityId: request.entityId,
-    service: request.service,
-    ...(request.data === undefined ? {} : { data: request.data }),
-  };
   if (requiresDeliberateAction(entity, (id) => home.entities.get(id))) {
     if (!dialog) return "failed";
-    return dialog.open(
-      {
-        entityId: action.entityId,
-        service: action.service,
-        ...(action.data === undefined ? {} : { data: action.data }),
-      },
-      origin,
-    );
+    return dialog.open(action, origin);
   }
   return runAction(source, action);
 }

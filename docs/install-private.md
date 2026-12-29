@@ -17,7 +17,7 @@ It never edits `configuration.yaml`, never touches `.storage` (your dashboards, 
 
 Exit codes: 0 means done (or nothing to do), 1 means it refused and **changed nothing**, 2 means something is half done and the message says exactly what to do (usually: run the same command again). The terminal does not show the exit code by itself. To see it, run this right after a command, before anything else:
 
-Ctrl-C or another stop signal does not break this. The script stops at the next safe place and puts everything back (1), or, when the work was already final, finishes it and says that it was already done (0).
+Ctrl-C or another stop signal does not break this. The script stops at the next safe place and puts everything back (1), or, when the work was already final, finishes it and says that it was already done (0). One limit: a stop signal in the last few milliseconds, after the work is whole and saved, may end the script without its closing message. The command `status` shows the real state.
 
 <!-- test: state=none -->
 ```sh

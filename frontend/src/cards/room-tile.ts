@@ -64,6 +64,10 @@ export class RoomTile extends LitElement {
   private lampRun = 0;
   /** Ends the message about the last tap. */
   private resultTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The width of the tile when the message was placed. */
+  private placedWidth = 0;
+  /** Stops watching the width. Set only while there is a message. */
+  private stopWidth: (() => void) | undefined;
 
   constructor() {
     super();
@@ -84,20 +88,55 @@ export class RoomTile extends LitElement {
   /**
    * A message about the lamp stands next to the room name, and moves under it when the name would
    * get less than NAME_MIN_EM. Only a measurement can tell: it depends on the width of the tile,
-   * the language and the font.
+   * the language and the font. It is done at every update, and again when the width changes, but
+   * only while there is a message to place.
    */
   protected override updated(): void {
+    this.place();
+    if (this.renderRoot.querySelector(".lamp-message") === null) this.stopWatching();
+    else this.watchWidth();
+  }
+
+  private place(): void {
     const main = this.renderRoot.querySelector<HTMLElement>(".main");
     const name = this.renderRoot.querySelector<HTMLElement>(".name");
     if (main === null) return;
     main.classList.remove("below");
+    this.placedWidth = this.getBoundingClientRect().width;
     if (name === null || this.renderRoot.querySelector(".lamp-message") === null) return;
     const room = name.getBoundingClientRect().width;
     const size = Number.parseFloat(getComputedStyle(name).fontSize);
     main.classList.toggle("below", room < size * NAME_MIN_EM);
   }
 
+  /**
+   * Places the message again when the width of the tile changes (a rotated tablet, the sidebar of
+   * Home Assistant, another column count). Width only: moving the message changes the height and
+   * never the width, so this cannot loop. Without ResizeObserver the resize event of the window is
+   * the best there is (as in ScreenController).
+   */
+  private watchWidth(): void {
+    if (this.stopWidth !== undefined || !this.isConnected) return;
+    const onWidth = () => {
+      if (this.getBoundingClientRect().width !== this.placedWidth) this.place();
+    };
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(onWidth);
+      observer.observe(this);
+      this.stopWidth = () => observer.disconnect();
+    } else {
+      window.addEventListener("resize", onWidth);
+      this.stopWidth = () => window.removeEventListener("resize", onWidth);
+    }
+  }
+
+  private stopWatching(): void {
+    this.stopWidth?.();
+    this.stopWidth = undefined;
+  }
+
   override disconnectedCallback(): void {
+    this.stopWatching();
     this.showResult(null);
     super.disconnectedCallback();
   }

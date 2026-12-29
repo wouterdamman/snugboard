@@ -9,6 +9,13 @@ import { type DeliberateActionKey, deliberateActionKey } from "./deliberate-acti
 /** The confirm control accepts a press only this long after the dialog showed. */
 export const CONFIRM_DELAY_MS = 800;
 
+/**
+ * A press that started too early spoils its own click. The spoil ends when the press is over: this
+ * long after the release (the click of the same press follows at once), a click without a press
+ * counts again, so a switch or a screen reader is not ignored for ever.
+ */
+export const SPOIL_FORGET_MS = 300;
+
 /** When the first tap was within this distance of the confirm control, the buttons swap places. */
 export const NEAR_TAP_PX = 24;
 
@@ -16,6 +23,23 @@ export interface DeliberateOpen {
   readonly entityId: string;
   readonly service: string;
   readonly data?: ActionData;
+}
+
+/**
+ * The request as the dialog keeps it: each field read exactly once, then frozen, and the data
+ * copied one level (the rules of the data only let plain values through). Everything after this,
+ * the plan, the words, the confirmation and the call, goes from the copy and never from the
+ * caller's object again, so a getter cannot show one action and send another. Data that is not a
+ * plain object, or has a key or value the rules refuse, is kept as it is: the plan refuses it.
+ */
+export function copyOpen(request: DeliberateOpen): DeliberateOpen {
+  const { entityId, service, data } = request;
+  if (data === undefined) return Object.freeze({ entityId, service });
+  const plain =
+    typeof entityId === "string" &&
+    typeof service === "string" &&
+    dataProblem(data, entityId, service) === null;
+  return Object.freeze({ entityId, service, data: plain ? Object.freeze({ ...data }) : data });
 }
 
 export type Refusal =
@@ -130,14 +154,21 @@ export function isNear(
  * that click counts too after the delay. Every event says whether the browser made it for a
  * person (`isTrusted`, also for the click of an assistive tool). What a script made is ignored:
  * it confirms nothing, and it neither starts nor takes back a press. A press that started too early, or a key
- * held from before the dialog, spoils its own click. The first click that counts uses the gate
- * up, so a double tap does nothing.
+ * held from before the dialog, spoils its own click, and stays spoiled until it is over: the gate
+ * learns of the release (a trusted `pointerup` or `pointercancel` anywhere, or a `keyup`) and
+ * forgets the spoil SPOIL_FORGET_MS after it. The first click that counts uses the gate up, so a
+ * double tap does nothing.
  */
 export interface ConfirmGate {
   armed(now: number): boolean;
   /** `trusted` is `isTrusted` of the event, here and below. */
   pointerDown(now: number, trusted: boolean): void;
   keyDown(now: number, key: string, repeat: boolean, trusted: boolean): void;
+  /**
+   * A press or a key is over, anywhere on the page: a `pointerup`, a `pointercancel` or a `keyup`.
+   * It ends the spoil of a press that started too early, a moment later.
+   */
+  release(now: number, trusted: boolean): void;
   /** Cancels the press that was started, for example by a `pointercancel`. */
   cancel(trusted: boolean): void;
   /** True once, for the click that counts. */
@@ -148,6 +179,8 @@ export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY
   let used = false;
   // The press that the next click belongs to: none seen, one that counts, or one that does not.
   let press: "none" | "good" | "bad" = "none";
+  // When the spoiled press ended, if it did.
+  let overAt: number | null = null;
   const judge = (now: number) => (!used && armed(now) ? "good" : "bad");
   const armed = (now: number) => Number.isFinite(now) && now - shownAt >= delay;
   return {
@@ -155,23 +188,38 @@ export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY
     pointerDown(now, trusted) {
       if (!trusted) return;
       press = judge(now);
+      overAt = null;
     },
     keyDown(now, key, repeat, trusted) {
       if (!trusted) return;
       // A key held since before the dialog showed arrives here as a repeat, and never counts.
       if (repeat) {
         press = "bad";
+        overAt = null;
         return;
       }
-      if (key === "Enter" || key === " " || key === "Spacebar") press = judge(now);
+      if (key === "Enter" || key === " " || key === "Spacebar") {
+        press = judge(now);
+        overAt = null;
+      }
+    },
+    release(now, trusted) {
+      // The first release ends the press: later ones (another pointer on the page) change nothing.
+      if (!trusted || press !== "bad" || overAt !== null || !Number.isFinite(now)) return;
+      overAt = now;
     },
     cancel(trusted) {
-      if (trusted) press = "none";
+      if (!trusted) return;
+      press = "none";
+      overAt = null;
     },
     click(now, trusted) {
       if (!trusted) return false;
-      const counts = press !== "bad" && !used && armed(now);
+      // A spoiled press that has been over for a while is no press: this click has none.
+      const spoiled = press === "bad" && !(overAt !== null && now - overAt >= SPOIL_FORGET_MS);
+      const counts = !spoiled && !used && armed(now);
       press = "none";
+      overAt = null;
       if (counts) used = true;
       return counts;
     },

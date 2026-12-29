@@ -430,6 +430,7 @@ function slowHarness(): HomeSourceHarness {
   const source: HomeSource = {
     subscribe: (listener) => inner.subscribe(listener),
     connection: () => inner.connection(),
+    freshness: () => inner.freshness(),
     call: (action) => drive(inner.call(action)),
     history: (request) => drive(inner.history(request)),
   };

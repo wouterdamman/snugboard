@@ -25,6 +25,7 @@ function sourceThat(call: (action: ActionRequest) => Promise<void>): HomeSource 
     },
     subscribe: () => () => undefined,
     connection: () => "connected",
+    freshness: () => "live",
     history: () => Promise.reject(new Error("no")),
   };
 }
@@ -261,5 +262,75 @@ test("a group that holds a lock needs the dialog too", async () => {
     "refused",
   );
   assert.equal(asked, 1);
+  assert.equal(source.calls.length, 0);
+});
+
+/** A request whose fields count their reads and can answer another value from the second read on. */
+function watchedRequest(then: { entityId?: string; service?: string }) {
+  const reads = { entityId: 0, service: 0, data: 0 };
+  const request = {
+    get entityId() {
+      reads.entityId += 1;
+      return reads.entityId === 1 ? "lock.front" : (then.entityId ?? "lock.front");
+    },
+    get service() {
+      reads.service += 1;
+      return reads.service === 1 ? "unlock" : (then.service ?? "unlock");
+    },
+    get data() {
+      reads.data += 1;
+      return undefined;
+    },
+  };
+  return { request, reads };
+}
+
+test("startAction reads each field of the request once, and what it decides on is what it hands on", async () => {
+  const { request, reads } = watchedRequest({ entityId: "light.lamp", service: "turn_on" });
+  const asked: unknown[] = [];
+  const dialog = {
+    open: (opened: unknown) => {
+      asked.push(opened);
+      return Promise.resolve("cancelled" as const);
+    },
+  };
+  const source = sourceThat(ok);
+  assert.equal(await startAction(context(source, dialog), request as never, TAP), "cancelled");
+  assert.deepEqual(reads, { entityId: 1, service: 1, data: 1 });
+  assert.deepEqual(asked, [{ entityId: "lock.front", service: "unlock" }]);
+  assert.equal(source.calls.length, 0);
+});
+
+test("startAction for an ordinary entity also reads each field once and sends what it judged", async () => {
+  const reads = { entityId: 0, service: 0, data: 0 };
+  const request = {
+    get entityId() {
+      reads.entityId += 1;
+      return reads.entityId === 1 ? "light.lamp" : "lock.front";
+    },
+    get service() {
+      reads.service += 1;
+      return reads.service === 1 ? "turn_on" : "unlock";
+    },
+    get data() {
+      reads.data += 1;
+      return undefined;
+    },
+  };
+  const source = sourceThat(ok);
+  assert.equal(await startAction(context(source, null), request as never, TAP), "done");
+  assert.deepEqual(reads, { entityId: 1, service: 1, data: 1 });
+  assert.deepEqual(source.calls, [{ entityId: "light.lamp", service: "turn_on" }]);
+});
+
+test("a request that throws when it is read is failed, and nothing is sent", async () => {
+  const request = {
+    get entityId(): string {
+      throw new Error("boom");
+    },
+    service: "unlock",
+  };
+  const source = sourceThat(ok);
+  assert.equal(await startAction(context(source, null), request as never, TAP), "failed");
   assert.equal(source.calls.length, 0);
 });

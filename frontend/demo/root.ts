@@ -101,6 +101,8 @@ export class DemoRoot extends LitElement {
     },
     // floor-ok: connection is our own HomeSource method, not the browser one
     connection: () => this.source?.connection() ?? "offline",
+    // floor-ok: freshness is our own HomeSource method, not the browser one
+    freshness: () => this.source?.freshness() ?? "loading",
     history: (request) =>
       this.source ? this.source.history(request) : Promise.reject(new Error("no source")),
   };

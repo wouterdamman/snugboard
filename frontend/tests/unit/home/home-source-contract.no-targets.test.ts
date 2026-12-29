@@ -32,6 +32,7 @@ const EXPECTED_SKIPPED = [
 ];
 
 const EXPECTED_RUNNING = [
+  "freshness() says at this moment what the snapshots say",
   "a house declared without targets really has no entities and no targets",
   "a lost connection is shown as stale, and live again after it returns",
   "delivers a snapshot after subscribe, never during it",

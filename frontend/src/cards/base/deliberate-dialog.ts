@@ -16,6 +16,7 @@ import type { DeliberateActionKey } from "./deliberate-actions.ts";
 import {
   CONFIRM_DELAY_MS,
   type ConfirmGate,
+  copyOpen,
   createConfirmGate,
   type DeliberateOpen,
   isNear,
@@ -85,6 +86,8 @@ export class DeliberateDialog extends LitElement {
   declare private swapped: boolean;
   declare private session: Session | null;
   private armTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Takes the listeners of the release off the window. Set while a dialog is open. */
+  private stopReleases: (() => void) | undefined;
 
   constructor() {
     super();
@@ -197,15 +200,18 @@ export class DeliberateDialog extends LitElement {
     if (this.session !== null || !this.source || !this.isConnected) {
       return Promise.resolve("refused");
     }
-    const plan = planDeliberate(this.home, request);
+    // The snapshot can say "live" for hours of old data after a sleep: ask the source itself.
+    if (!this.sourceIsLive()) return Promise.resolve("refused");
+    // What is judged, shown, confirmed and sent is this copy, made first and read once: the
+    // caller can change its own object, or give a getter that answers differently each time.
+    let copy: DeliberateOpen;
+    try {
+      copy = copyOpen(request);
+    } catch {
+      return Promise.resolve("refused");
+    }
+    const plan = planDeliberate(this.home, copy);
     if (!plan.ok) return Promise.resolve("refused");
-    // What is shown, confirmed and sent is this copy: the caller can change its own object. One
-    // level is enough, because the rules of the data only let plain values through.
-    const copy: DeliberateOpen = Object.freeze({
-      entityId: request.entityId,
-      service: request.service,
-      ...(request.data === undefined ? {} : { data: Object.freeze({ ...request.data }) }),
-    });
     return new Promise<DeliberateResult>((resolve) => {
       this.session = {
         request: copy,
@@ -223,6 +229,15 @@ export class DeliberateDialog extends LitElement {
       this.swapped = false;
       void this.show();
     });
+  }
+
+  /** Whether the source judges its data live right now. A source that throws is not live. */
+  private sourceIsLive(): boolean {
+    try {
+      return this.source?.freshness() === "live";
+    } catch {
+      return false;
+    }
   }
 
   private dialogElement(): HTMLDialogElement | null {
@@ -253,10 +268,31 @@ export class DeliberateDialog extends LitElement {
     }
     this.renderRoot.querySelector<HTMLElement>(".cancel")?.focus();
     session.gate = createConfirmGate(monotonic());
+    this.listenForReleases(session.gate);
     clearTimeout(this.armTimer);
     this.armTimer = setTimeout(() => {
       this.armed = true;
     }, CONFIRM_DELAY_MS);
+  }
+
+  /**
+   * The gate must know when a press or a key is over wherever it ends: a press that started too
+   * early and slid off the control gets no click, and must not spoil the next one for ever. Trusted
+   * events only (the gate checks), and the listeners go when the dialog goes.
+   */
+  private listenForReleases(gate: ConfirmGate): void {
+    this.stopListening();
+    const onRelease = (event: Event) => gate.release(monotonic(), event.isTrusted);
+    const types = ["pointerup", "pointercancel", "keyup"];
+    for (const type of types) window.addEventListener(type, onRelease, true);
+    this.stopReleases = () => {
+      for (const type of types) window.removeEventListener(type, onRelease, true);
+    };
+  }
+
+  private stopListening(): void {
+    this.stopReleases?.();
+    this.stopReleases = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -277,6 +313,7 @@ export class DeliberateDialog extends LitElement {
   override disconnectedCallback(): void {
     if (this.session !== null && !this.session.confirmed) this.end("cancelled");
     clearTimeout(this.armTimer);
+    this.stopListening();
     super.disconnectedCallback();
   }
 
@@ -286,6 +323,7 @@ export class DeliberateDialog extends LitElement {
     if (session === null) return;
     this.session = null;
     clearTimeout(this.armTimer);
+    this.stopListening();
     this.armed = false;
     const dialog = this.dialogElement();
     this.closeNative(dialog);
@@ -386,14 +424,20 @@ export class DeliberateDialog extends LitElement {
     const session = this.session;
     if (session === null || session.confirmed) return;
     if (!session.gate?.click(monotonic(), event.isTrusted)) return;
+    // The data may have grown old while the dialog was open (a sleep): nothing is sent on it.
+    if (!this.sourceIsLive()) {
+      this.end("changed");
+      return;
+    }
     this.confirm(session);
   }
 
   private confirm(session: Session): void {
     const source = this.source;
     session.confirmed = true;
-    const { entityId, service, data } = session.request;
-    const action = { entityId, service, ...(data === undefined ? {} : { data }) };
+    this.stopListening();
+    const { entityId, service: name, data } = session.request;
+    const action = { entityId, service: name, ...(data === undefined ? {} : { data }) };
     // The only confirmation in the product, made at the moment of the press, on the clock of the source.
     const deliberate = createDeliberateIntent(action, this.now());
     this.closeNative(this.dialogElement());

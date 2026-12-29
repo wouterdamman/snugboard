@@ -571,6 +571,136 @@ test("it closes by itself when the data turns old, or the connection goes", asyn
   }
 });
 
+test("a source that finds its data old after a sleep: the dialog does not open", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  // The snapshot still says live: only `freshness()` of the source knows that the device slept.
+  await page.evaluate(() => {
+    window.__cards.late(true);
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await expect.poll(() => results(page)).toEqual(["refused"]);
+  expect(await isOpen(page)).toBe(false);
+  expect(await calls(page)).toBe(0);
+});
+
+test("data that grows old while the dialog is open: the confirm press sends nothing", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() => {
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await armed(page);
+  await page.evaluate(() => window.__cards.late(true));
+  await page.locator(`${DIALOG} .confirm`).click();
+  await expect.poll(() => results(page)).toEqual(["changed"]);
+  expect(await isOpen(page)).toBe(false);
+  expect(await calls(page)).toBe(0);
+});
+
+test("a request with getters shows what is sent: the service and the entity are read once", async ({
+  page,
+  baseURL,
+}) => {
+  // The second lock is an invented one: both are things that need the deliberate step.
+  for (let flipAt = 1; flipAt <= 6; flipAt += 1) {
+    await openCards(page, baseURL);
+    await page.evaluate((at) => {
+      let serviceReads = 0;
+      let entityReads = 0;
+      window.__cards.open({
+        get entityId() {
+          entityReads += 1;
+          return entityReads <= at ? "lock.front_door" : "cover.garage_door";
+        },
+        get service() {
+          serviceReads += 1;
+          return serviceReads <= at ? "unlock" : "open_cover";
+        },
+      });
+    }, flipAt);
+    await expect(page.locator(`${DIALOG} .confirm`)).toHaveText("Unlock");
+    await expect(page.locator(`${DIALOG} .kind`)).toHaveText("Lock");
+    await armed(page);
+    await page.locator(`${DIALOG} .confirm`).click();
+    await expect.poll(() => calls(page)).toBe(1);
+    const sent = await page.evaluate(() => window.__cards.calls);
+    expect(sent[0]).toMatchObject({ entityId: "lock.front_door", service: "unlock" });
+  }
+});
+
+/** A label inside the dialog: a real click on it is forwarded by the browser to the confirm control. */
+async function addLabel(page: Page): Promise<{ x: number; y: number }> {
+  return page.evaluate(() => {
+    const root = document
+      .querySelector("snugboard-cards-preview")
+      ?.shadowRoot?.querySelector("snugboard-deliberate-dialog")?.shadowRoot;
+    const confirm = root?.querySelector<HTMLElement>(".confirm");
+    const dialog = root?.querySelector("dialog");
+    if (!confirm || !dialog) throw new Error("no dialog");
+    confirm.id = "confirm-for-label";
+    const label = document.createElement("label");
+    label.htmlFor = "confirm-for-label";
+    label.textContent = "label for confirm";
+    label.style.cssText = "display:block;padding:8px";
+    dialog.insertBefore(label, dialog.firstChild);
+    const box = label.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+}
+
+test("an early press that slid away spoils nothing for ever: the first click of a switch counts", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  await expect(page.locator(`${DIALOG} .confirm`)).toBeVisible();
+  const label = await addLabel(page);
+  const box = await page.locator(`${DIALOG} .confirm`).boundingBox();
+  const title = await page.locator(`${DIALOG} h2`).boundingBox();
+  if (!box || !title) throw new Error("no boxes");
+  // Pressed before the delay, slid off the control and let go on the title: no click follows.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(title.x + 5, title.y + 5, { steps: 3 });
+  await page.mouse.up();
+  await armed(page);
+  expect(await calls(page)).toBe(0);
+  // A click without a press on the control, as a switch or a screen reader makes it.
+  await page.waitForTimeout(400);
+  await page.mouse.click(label.x, label.y);
+  await expect.poll(() => results(page)).toEqual(["done"]);
+  expect(await calls(page)).toBe(1);
+});
+
+test("an early press that is held until after the delay and then let go does not confirm", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() =>
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" }),
+  );
+  const confirm = page.locator(`${DIALOG} .confirm`);
+  await expect(confirm).toBeVisible();
+  const box = await confirm.boundingBox();
+  if (!box) throw new Error("no box");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await armed(page);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  expect(await calls(page)).toBe(0);
+  expect(await isOpen(page)).toBe(true);
+});
+
 test("it closes when the entity disappears", async ({ page, baseURL }) => {
   await openCards(page, baseURL);
   await page.evaluate(() => {

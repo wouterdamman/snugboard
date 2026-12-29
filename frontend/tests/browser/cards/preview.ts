@@ -33,6 +33,8 @@ export interface CardsApi {
   freeze(): void;
   /** Gives the page another snapshot, made from the one it has. */
   change(make: (home: HomeSnapshot) => HomeSnapshot): void;
+  /** Makes `freshness()` of the source say "stale" while the snapshots still say "live". */
+  late(on: boolean): void;
   /** Sets the pictures to try. */
   pictures(urls: unknown[]): void;
   /** Sets the names to show. */
@@ -46,6 +48,8 @@ declare global {
 }
 
 const calls: ActionRequest[] = [];
+/** A device that slept: the source finds its data old before any snapshot says so. */
+let late = false;
 const demo = createDemoSource(createDefaultHouse(), "normal", systemClock);
 const source: HomeSource = {
   subscribe: (fn) => demo.subscribe(fn),
@@ -54,6 +58,7 @@ const source: HomeSource = {
     return demo.call(action);
   },
   connection: () => demo.connection(),
+  freshness: () => (late ? "stale" : demo.freshness()),
   history: (request) => demo.history(request),
 };
 
@@ -182,6 +187,9 @@ window.__cards = {
   change: (make) => {
     const root = preview();
     if (root.home) root.home = make(root.home);
+  },
+  late: (on) => {
+    late = on;
   },
   pictures: (urls) => {
     preview().pictureList = urls;

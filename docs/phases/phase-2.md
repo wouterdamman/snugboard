@@ -35,6 +35,10 @@ Each one gets a test that fails before the repair.
 - **L4:** the validate command has no limit on the size of what it checks.
 - **L5:** the subscription of a normal user fires when another user saves a personal layer. It shows that something was saved, not what.
 
+## Points from reviews of phase 1
+
+- **Safety sensors that are gone:** an entity without a registry entry (for example YAML without `unique_id`) disappears from Home Assistant completely when its integration is gone, so the data has no trace of it and a room can look fine without its smoke detector. Let the settings remember which safety sensors a house has, so that a missing one shows as not reporting (contract 1.2, section 5, "The room tile and text that is not a state").
+
 ## Security acceptance points
 
 From the [threat model](../security/threat-model.md). Short extra points for the gate:

@@ -234,3 +234,73 @@ test("the file of the hold knows no source and no action, so it cannot call a se
   assert.doesNotMatch(code, /\bsource\b/i);
   assert.ok(readdirSync(dir).includes("tap-hold.ts"));
 });
+
+// ---------------------------------------------------------------------------
+// Only the pointer that pressed counts: a second finger must not end a hold
+
+const withId = (pointerId: number, x = 10, y = 10) => ({ ...down(x, y), pointerId });
+/** An event of the page, with the id of its pointer. */
+const pageEvent = (type: string, pointerId: number) =>
+  Object.assign(new Event(type), { pointerId });
+
+test("a second finger that goes up during a hold does not end it: the click of the first still is swallowed", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = new EventTarget();
+  const visible = control();
+  const hold = createTapHold({ control: () => visible, page });
+  hold.onPointerDown(withId(1));
+  t.mock.timers.tick(HOLD_MS);
+  assert.equal(visible.clicks, 1);
+  page.dispatchEvent(pageEvent("pointerup", 2));
+  t.mock.timers.tick(5_000);
+  hold.onPointerUp({ pointerId: 1 });
+  assert.equal(hold.swallowClick(BY_POINTER), true, "the click that ends the hold of finger 1");
+});
+
+test("the up, the move and the cancel of another pointer on the card change nothing", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const visible = control();
+  const hold = createTapHold({ control: () => visible });
+  hold.onPointerDown(withId(1, 100, 100));
+  hold.onPointerMove({ clientX: 400, clientY: 400, pointerId: 2 });
+  hold.onPointerUp({ pointerId: 2 });
+  hold.onPointerCancel({ pointerId: 2 });
+  t.mock.timers.tick(HOLD_MS);
+  assert.equal(visible.clicks, 1, "the press of pointer 1 is still a hold");
+  hold.onPointerUp({ pointerId: 2 });
+  t.mock.timers.tick(5_000);
+  assert.equal(hold.swallowClick(BY_POINTER), true, "and it is not forgotten by pointer 2");
+  hold.onPointerUp({ pointerId: 1 });
+});
+
+test("the cancel of another pointer on the page does not forget the hold", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = new EventTarget();
+  const visible = control();
+  const hold = createTapHold({ control: () => visible, page });
+  hold.onPointerDown(withId(1));
+  t.mock.timers.tick(HOLD_MS);
+  page.dispatchEvent(pageEvent("pointercancel", 2));
+  hold.onPointerUp({ pointerId: 1 });
+  assert.equal(hold.swallowClick(BY_POINTER), true);
+});
+
+test("the pointer of the press still ends it, on the card and on the page, and a press without an id works as before", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = new EventTarget();
+  const visible = control();
+  const hold = createTapHold({ control: () => visible, page });
+  hold.onPointerDown(withId(7));
+  t.mock.timers.tick(HOLD_MS);
+  page.dispatchEvent(pageEvent("pointerup", 7));
+  t.mock.timers.tick(1_000);
+  assert.equal(hold.swallowClick(BY_POINTER), false, "the page saw its own pointer go up");
+  hold.onPointerDown(withId(7));
+  hold.onPointerCancel({ pointerId: 7 });
+  t.mock.timers.tick(HOLD_MS * 2);
+  assert.equal(visible.clicks, 1, "a cancel of its own pointer is no hold");
+  hold.onPointerDown(down());
+  t.mock.timers.tick(HOLD_MS);
+  hold.onPointerUp({ pointerId: 3 });
+  assert.equal(hold.swallowClick(BY_POINTER), true, "no id on the press: any pointer ends it");
+});

@@ -8,11 +8,13 @@ import {
 } from "../../../src/cards/base/deliberate-actions.ts";
 import {
   CONFIRM_DELAY_MS,
+  copyOpen,
   createConfirmGate,
   isNear,
   isStillValid,
   NEAR_TAP_PX,
   planDeliberate,
+  SPOIL_FORGET_MS,
 } from "../../../src/cards/base/deliberate-plan.ts";
 import type { HomeSnapshot } from "../../../src/home/types.ts";
 import { entity, snapshotOf } from "../data/support/snapshots.ts";
@@ -280,4 +282,140 @@ test("a press that a script made is ignored: it opens nothing and spoils nothing
   person.pointerDown(SHOWN + 10, false);
   person.keyDown(SHOWN + 10, "Enter", true, false);
   assert.equal(person.click(READY + 1, true), true);
+});
+
+// ---------------------------------------------------------------------------
+// A spoiled press ends when it is over (a switch or a screen reader clicks without a press)
+
+test("an early press that slid away spoils only until it is over: a later click without a press counts", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.pointerDown(SHOWN + 10, true); // too early, then the finger slides off the control
+  gate.release(SHOWN + 200, true); // pointerup somewhere else: no click on the control
+  assert.equal(gate.click(READY + 1_000, true), true, "the first click of a switch counts");
+  assert.equal(gate.click(READY + 1_001, true), false, "and only once");
+});
+
+test("a key held from before the dialog spoils only until the key is released", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.keyDown(SHOWN + 5, "Tab", true, true);
+  gate.release(READY + 100, true); // keyup
+  assert.equal(gate.click(READY + 100 + SPOIL_FORGET_MS, true), true);
+});
+
+test("the click that belongs to the early press never counts, also when it is held until after the delay", () => {
+  for (const wait of [0, 1, SPOIL_FORGET_MS - 1]) {
+    const gate = createConfirmGate(SHOWN);
+    gate.pointerDown(SHOWN + 10, true);
+    gate.release(READY + 400, true);
+    assert.equal(gate.click(READY + 400 + wait, true), false, `${wait} ms after the release`);
+  }
+  const key = createConfirmGate(SHOWN);
+  key.keyDown(SHOWN + 10, " ", false, true);
+  key.release(READY + 300, true); // a key is clicked when it is released
+  assert.equal(key.click(READY + 301, true), false);
+});
+
+test("the spoil is forgotten after SPOIL_FORGET_MS from the release, not from the press", () => {
+  const justBefore = createConfirmGate(SHOWN);
+  justBefore.pointerDown(SHOWN + 10, true);
+  justBefore.release(READY + 5_000, true);
+  assert.equal(justBefore.click(READY + 5_000 + SPOIL_FORGET_MS - 1, true), false);
+  const after = createConfirmGate(SHOWN);
+  after.pointerDown(SHOWN + 10, true);
+  after.release(READY + 5_000, true);
+  assert.equal(after.click(READY + 5_000 + SPOIL_FORGET_MS, true), true);
+});
+
+test("only the first release ends the spoil: another pointer that goes up later does not start it again", () => {
+  const gate = createConfirmGate(SHOWN);
+  gate.pointerDown(SHOWN + 10, true);
+  gate.release(SHOWN + 100, true);
+  gate.release(READY + 1_000, true); // the press that made the click of a switch's label, say
+  assert.equal(gate.click(READY + 1_001, true), true);
+});
+
+test("a release that a script made, or one without a spoiled press, changes nothing", () => {
+  const script = createConfirmGate(SHOWN);
+  script.pointerDown(SHOWN + 10, true);
+  script.release(READY, false);
+  assert.equal(script.click(READY + SPOIL_FORGET_MS * 3, true), false, "still spoiled");
+  const idle = createConfirmGate(SHOWN);
+  idle.release(READY, true);
+  idle.pointerDown(READY + 10, true);
+  assert.equal(idle.click(READY + 20, true), true, "a good press is not spoiled by a release");
+  // a new press after a release starts again
+  const again = createConfirmGate(SHOWN);
+  again.pointerDown(SHOWN + 10, true);
+  again.release(SHOWN + 50, true);
+  again.pointerDown(SHOWN + 60, true);
+  assert.equal(again.click(READY + 1, true), false, "the second press was early too");
+});
+
+// ---------------------------------------------------------------------------
+// A request is copied once, and only the copy is judged and shown
+
+test("copyOpen reads each field once and gives a frozen copy", () => {
+  const reads = { entityId: 0, service: 0, data: 0 };
+  const request = {
+    get entityId() {
+      reads.entityId += 1;
+      return "cover.garage";
+    },
+    get service() {
+      reads.service += 1;
+      return reads.service === 1 ? "set_cover_position" : "close_cover";
+    },
+    get data() {
+      reads.data += 1;
+      return { position: reads.data === 1 ? 50 : 100 };
+    },
+  };
+  const copy = copyOpen(request);
+  assert.deepEqual(reads, { entityId: 1, service: 1, data: 1 });
+  assert.deepEqual(copy, {
+    entityId: "cover.garage",
+    service: "set_cover_position",
+    data: { position: 50 },
+  });
+  assert.ok(Object.isFrozen(copy));
+  assert.ok(Object.isFrozen(copy.data));
+});
+
+test("copyOpen copies the data of a plain object, and does not copy a getter's value out of it", () => {
+  const data = { position: 20 };
+  const copy = copyOpen({ entityId: "cover.garage", service: "set_cover_position", data });
+  data.position = 90;
+  assert.deepEqual(copy.data, { position: 20 });
+  let reads = 0;
+  const tricky = Object.defineProperty({}, "position", {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads === 1 ? 10 : 90;
+    },
+  });
+  const tricked = copyOpen({
+    entityId: "cover.garage",
+    service: "set_cover_position",
+    data: tricky,
+  });
+  assert.equal(reads, 0, "a getter is never run");
+  const home = house({
+    ...snapshotOf({ entities: [entity("cover.garage", "closed", { device_class: "garage" })] }),
+  });
+  assert.equal(reason(home, tricked), "data");
+});
+
+test("copyOpen keeps data that is not a plain object as it is, so that the plan refuses it", () => {
+  const home = house({
+    ...snapshotOf({ entities: [entity("cover.garage", "closed", { device_class: "garage" })] }),
+  });
+  for (const data of [new Map([["position", 1]]), [1], "text", Object.create({ position: 1 })]) {
+    const copy = copyOpen({
+      entityId: "cover.garage",
+      service: "set_cover_position",
+      data: data as never,
+    });
+    assert.equal(reason(home, copy), "data", String(data));
+  }
 });
