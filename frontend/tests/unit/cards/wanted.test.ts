@@ -1,0 +1,76 @@
+// The wanted value: taps are added up, sent once after 600 ms, and dropped when they must be.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { WANTED_DELAY_MS, WantedValue } from "../../../src/cards/base/wanted.ts";
+
+function host() {
+  let updates = 0;
+  return {
+    controllers: [] as unknown[],
+    addController(c: unknown) {
+      this.controllers.push(c);
+    },
+    requestUpdate() {
+      updates += 1;
+    },
+    get updates() {
+      return updates;
+    },
+    // biome-ignore lint/suspicious/noExplicitAny: a minimal stand-in for a Lit host
+  } as any;
+}
+
+const LIMITS = { min: 7, max: 30 };
+
+test("quick taps add up and are sent once, 600 ms after the last", async () => {
+  const sent: number[] = [];
+  const wanted = new WantedValue(host(), async (value) => void sent.push(value), 20);
+  wanted.add(21, 0.5, LIMITS, {});
+  wanted.add(21, 0.5, LIMITS, {});
+  wanted.add(21, 0.5, LIMITS, {});
+  assert.equal(wanted.value, 22.5);
+  assert.deepEqual(sent, []);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(sent, [22.5]);
+  assert.equal(wanted.value, null, "dropped after the send");
+  assert.equal(WANTED_DELAY_MS, 600);
+});
+
+test("the limits hold, and a number that is not one is ignored", () => {
+  const wanted = new WantedValue(host(), () => undefined, 1000);
+  wanted.add(29.5, 2, LIMITS, {});
+  assert.equal(wanted.value, 30);
+  wanted.discard();
+  wanted.add(Number.NaN, 1, LIMITS, {});
+  wanted.add(20, Number.POSITIVE_INFINITY, LIMITS, {});
+  assert.equal(wanted.value, null);
+  wanted.discard();
+});
+
+test("drop and leaving the page cancel the send", async () => {
+  const sent: number[] = [];
+  const wanted = new WantedValue(host(), (value) => void sent.push(value) as undefined, 10);
+  wanted.add(20, 1, LIMITS, {});
+  wanted.discard();
+  wanted.add(20, 1, LIMITS, {});
+  wanted.hostDisconnected();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual(sent, []);
+  assert.equal(wanted.value, null);
+});
+
+test("a tap while a send is running does nothing", async () => {
+  let release: () => void = () => undefined;
+  const wanted = new WantedValue(
+    host(),
+    () => new Promise<void>((resolve) => (release = resolve)),
+    5,
+  );
+  wanted.add(20, 1, LIMITS, {});
+  await new Promise((r) => setTimeout(r, 30));
+  wanted.add(20, 1, LIMITS, {});
+  assert.equal(wanted.value, 21);
+  release();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(wanted.value, null);
+});

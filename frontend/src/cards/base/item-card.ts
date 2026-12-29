@@ -1,0 +1,330 @@
+// The shared card (contract 1.4 to 1.7, section 2). A card of one item: a head (state pill, name,
+// detail, history button), the controls of the kind under it, and one line for messages. The base
+// decides what no card may decide for itself: loading, no connection, old data and silence win over
+// whatever the card would draw, a control works only on live data, and every action runs through
+// `startAction`, so through the deliberate step. A card that extends it writes `face()` and
+// `controls()` and nothing else (cards/README.md, "Making a card").
+import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { modelOf } from "../../data/cache.ts";
+import { SAFETY_KINDS } from "../../data/kinds.ts";
+import { meaning } from "../../data/meaning.ts";
+import type { Item } from "../../data/types.ts";
+import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
+import { messagesFor } from "../../i18n/index.ts";
+import { type IconName, icon } from "../../icons/icons.ts";
+import { HISTORY_KINDS, sendHistory } from "../history-event.ts";
+import { type ActionOutcome, startAction } from "./action.ts";
+import { renderAge } from "./age.ts";
+import { cardStyles } from "./card-styles.ts";
+import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
+import { NOTICE_ICONS, type Notice, noticeOf, renderNotice } from "./notice.ts";
+import { createTapHold } from "./tap-hold.ts";
+import { renderName } from "./text.ts";
+import { type WantedSend, WantedValue } from "./wanted.ts";
+
+/** How loud the state is. Never the only difference: the word and the icon differ too. */
+export type Tone = "idle" | "active" | "attention" | "alarm";
+
+export interface Face {
+  readonly icon: IconName;
+  /** Our own word for the state, from i18n. Never text of the house. */
+  readonly word: string;
+  readonly tone: Tone;
+  /** A second, quieter text: "21.5\u00b0", "60%". A number or a cleaned text. */
+  readonly detail?: string;
+}
+
+/** A message goes away after this time, or when the card gets another item. */
+export const MESSAGE_MS = 20_000;
+
+const SCREEN_ONLY = "sr-only";
+
+/** Where a tap was, for the confirmation: the control gets the focus back, and is not under the finger. */
+export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {
+  if (!("type" in from)) return from;
+  const target = from.currentTarget;
+  const trigger =
+    typeof HTMLElement !== "undefined" && target instanceof HTMLElement ? target : undefined;
+  const pointer = from as Partial<MouseEvent>;
+  const hasPoint =
+    typeof pointer.detail === "number" &&
+    pointer.detail > 0 &&
+    typeof pointer.clientX === "number" &&
+    typeof pointer.clientY === "number";
+  return {
+    ...(trigger === undefined ? {} : { trigger }),
+    ...(hasPoint ? { x: pointer.clientX as number, y: pointer.clientY as number } : {}),
+  };
+}
+
+export abstract class ItemCard extends LitElement {
+  static override properties = {
+    home: { attribute: false },
+    source: { attribute: false },
+    dialog: { attribute: false },
+    itemId: { attribute: "item-id" },
+    language: {},
+    now: { attribute: false },
+    busy: { state: true },
+    message: { state: true },
+  };
+
+  declare home: HomeSnapshot | undefined;
+  declare source: HomeSource | undefined;
+  /** The one dialog of the panel. */
+  declare dialog: Pick<DeliberateDialog, "open"> | null;
+  declare itemId: string;
+  declare language: string;
+  /** The clock of the source, for ages. */
+  declare now: () => number;
+  /** An action is running: the card says "Sending" and a second tap does nothing. */
+  declare busy: boolean;
+  /** What the last action says, for MESSAGE_MS. */
+  declare message: string;
+
+  static override styles = cardStyles;
+
+  /** Rises when the card gets another item: an answer for the old one is dropped. */
+  private run = 0;
+  private seen: Item | undefined;
+  private seenId = "";
+  private messageTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly wanteds: WantedValue[] = [];
+  private readonly hold = createTapHold({
+    control: () => this.renderRoot.querySelector<HTMLElement>(".history"),
+  });
+
+  constructor() {
+    super();
+    this.dialog = null;
+    this.itemId = "";
+    this.language = "en";
+    this.now = () => Date.now();
+    this.busy = false;
+    this.message = "";
+  }
+
+  /** What the item looks like when it reports. Called only for an item that is live and speaks. */
+  protected abstract face(item: Item): Face;
+
+  /** The controls of the kind. `usable` is false whenever nothing may be pressed. */
+  protected controls(_item: Item, _usable: boolean): TemplateResult | typeof nothing {
+    return nothing;
+  }
+
+  /** Whether the head shows the history button. The kinds are in HISTORY_KINDS. */
+  protected hasHistory(item: Item): boolean {
+    return HISTORY_KINDS.includes(item.kind);
+  }
+
+  /**
+   * True when the item says nothing we can use: Home Assistant does not report it, or its state is
+   * not one that Home Assistant defines for its kind. Then no state is drawn, only "Not reporting".
+   * The fallback card overrides this: it shows any state as the text it is.
+   */
+  protected isSilent(item: Item): boolean {
+    return item.report !== "live" || meaning(item) === "unreported";
+  }
+
+  /** Makes a wanted value (a plus and a minus). It is dropped by the base when it must be. */
+  protected wantedValue(send: WantedSend): WantedValue {
+    const wanted = new WantedValue(this, send);
+    this.wanteds.push(wanted);
+    return wanted;
+  }
+
+  /** The item of this card, or undefined while there is none (loading, or an id we do not know). */
+  currentItem(): Item | undefined {
+    return this.home === undefined ? undefined : modelOf(this.home).items.get(this.itemId);
+  }
+
+  /** The notice that wins over the item, or null when the card may show it as live. */
+  currentNotice(): Notice | null {
+    const item = this.currentItem();
+    return noticeOf({ home: this.home, item: item ?? null, empty: item === undefined });
+  }
+
+  /** What the head shows, after the notices have had their say. Public so that a test can read it. */
+  describe(item: Item | undefined): Face {
+    const t = messagesFor(this.language);
+    if (item === undefined) {
+      return { icon: NOTICE_ICONS.empty, word: t.notice.empty, tone: "idle" };
+    }
+    const notice = this.currentNotice();
+    if (notice === "loading") {
+      return { icon: NOTICE_ICONS.loading, word: t.notice.loading, tone: "idle" };
+    }
+    const quiet = notice === "stale" || notice === "offline";
+    if (this.isSilent(item)) {
+      const safety = SAFETY_KINDS.includes(item.kind);
+      return {
+        icon: NOTICE_ICONS.silent,
+        word: t.notice.silent,
+        tone: quiet || !safety ? "idle" : "attention",
+      };
+    }
+    const face = this.face(item);
+    return quiet ? { ...face, tone: "idle" } : face;
+  }
+
+  /** True when a control may work now: live data, an item that reports, and not silent. */
+  protected canAct(): boolean {
+    const item = this.currentItem();
+    return item !== undefined && this.currentNotice() === null && !this.isSilent(item);
+  }
+
+  /** Says something for MESSAGE_MS, or nothing. The word is ours. */
+  protected say(text: string | null): void {
+    clearTimeout(this.messageTimer);
+    this.messageTimer = undefined;
+    this.message = text ?? "";
+    if (text === null || text === "") return;
+    this.messageTimer = setTimeout(() => {
+      this.message = "";
+    }, MESSAGE_MS);
+  }
+
+  /**
+   * One action of the card, through `startAction`. Nothing happens when a call is running or the
+   * data is not live. The entity is the item of the card unless a card names another (a member of a
+   * group). Gives the outcome so that a card can add its own word ("Sent").
+   */
+  protected async act(
+    from: Event | DeliberateOrigin,
+    service: string,
+    data?: ActionData,
+    entityId: string = this.itemId,
+  ): Promise<DeliberateResult | undefined> {
+    if (this.busy || !this.canAct()) return undefined;
+    const run = this.run;
+    this.busy = true;
+    this.say(null);
+    const result = await startAction(
+      { source: this.source, home: this.home, dialog: this.dialog },
+      { entityId, service, ...(data === undefined ? {} : { data }) },
+      originOf(from),
+    );
+    if (run !== this.run) return result;
+    this.busy = false;
+    this.say(this.sentenceOf(result));
+    return result;
+  }
+
+  /** Nothing after `done` and `cancelled`; a sentence for every other outcome. */
+  protected sentenceOf(result: DeliberateResult | ActionOutcome): string | null {
+    const t = messagesFor(this.language).cards.common;
+    switch (result) {
+      case "failed":
+        return t.failed;
+      case "unknown":
+        return t.noAnswer;
+      case "changed":
+        return t.changed;
+      case "refused":
+        return t.refused;
+      default:
+        return null;
+    }
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    const item = this.currentItem();
+    const other = changed.has("itemId") && this.itemId !== this.seenId;
+    if (other) {
+      this.run += 1;
+      this.busy = false;
+    }
+    if (other || item !== this.seen) this.say(null);
+    if (other || item !== this.seen || !this.canAct()) {
+      for (const wanted of this.wanteds) wanted.discard(false);
+    }
+    this.seen = item;
+    this.seenId = this.itemId;
+  }
+
+  override disconnectedCallback(): void {
+    clearTimeout(this.messageTimer);
+    this.hold.dispose(); // floor-ok: our own tap-hold object, not a browser API
+    this.run += 1;
+    super.disconnectedCallback();
+  }
+
+  private historyAvailable(): boolean {
+    return this.home?.freshness === "live" && this.home.connection === "connected";
+  }
+
+  private onHistory(event: MouseEvent): void {
+    if (this.hold.swallowClick(event) || !this.historyAvailable()) return;
+    if (this.itemId !== "") sendHistory(this, { entityId: this.itemId });
+  }
+
+  private renderHead(item: Item, face: Face, notice: Notice | null): TemplateResult {
+    const t = messagesFor(this.language);
+    const history = this.hasHistory(item);
+    return html`<div
+      class="head"
+      @pointerdown=${(event: PointerEvent) => this.hold.onPointerDown(event)}
+      @pointermove=${(event: PointerEvent) => this.hold.onPointerMove(event)}
+      @pointerup=${() => this.hold.onPointerUp()}
+      @pointercancel=${() => this.hold.onPointerCancel()}
+      @contextmenu=${(event: Event) => this.hold.onContextMenu(event)}
+    >
+      <span class="pill">${icon(face.icon)}${face.word}</span>
+      ${
+        history
+          ? html`<button
+              class="history"
+              type="button"
+              aria-label=${t.cards.common.history(item.name)}
+              aria-disabled=${this.historyAvailable() ? "false" : "true"}
+              @click=${(event: MouseEvent) => this.onHistory(event)}
+            >${icon("history")}</button>`
+          : nothing
+      }
+      ${renderName(item.name, t.cards.common.unnamed, "name")}
+      ${face.detail === undefined || face.detail === "" ? nothing : html`<span class="detail">${face.detail}</span>`}
+    </div>
+    <div class="meta">
+      ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
+      ${renderAge(item, this.now(), this.language)}
+    </div>`;
+  }
+
+  protected override render(): TemplateResult {
+    const t = messagesFor(this.language);
+    const item = this.currentItem();
+    const notice = this.currentNotice();
+    if (notice === "loading") {
+      return html`<div class="card" data-notice="loading" data-tone="idle" aria-busy="true">
+        <div class="head">
+          <span class="bar bar-pill" aria-hidden="true"></span>
+          <span class="bar bar-name" aria-hidden="true"></span>
+        </div>
+        <span class="${SCREEN_ONLY}">${t.notice.loading}</span>
+      </div>`;
+    }
+    const face = this.describe(item);
+    if (item === undefined) {
+      return html`<div class="card" data-notice="empty" data-tone="idle">
+        <div class="head">
+          <span class="pill">${icon(face.icon)}${face.word}</span>
+          ${renderName(null, t.cards.common.unnamed, "name")}
+        </div>
+      </div>`;
+    }
+    const usable = this.canAct();
+    const silent = this.isSilent(item);
+    const controls = silent ? nothing : this.controls(item, usable);
+    const dataNotice = notice ?? (silent ? "silent" : "none");
+    return html`<div
+      class="card"
+      data-tone=${face.tone}
+      data-notice=${dataNotice}
+      aria-busy=${this.busy ? "true" : "false"}
+    >
+      ${this.renderHead(item, face, notice)}
+      ${controls === nothing ? nothing : html`<div class="controls">${controls}</div>`}
+      <p class="message" role="status">${this.busy ? t.cards.common.sending : this.message}</p>
+    </div>`;
+  }
+}
