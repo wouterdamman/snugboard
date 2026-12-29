@@ -41,6 +41,117 @@ test("a page that already uses the element name makes the panel fail loudly", as
   await expect(page.locator("snugboard-panel h1")).toHaveCount(0);
 });
 
+// T29: the name of the element is taken. The error is still thrown (the test above), and a person
+// who opens the panel sees our own words, but only while the address is ours.
+const TAKEN = "snugboard-panel";
+async function takeTheName(page: Page, path: string, lang?: string) {
+  await page.addInitScript(
+    ({ name, here, language }) => {
+      customElements.define(name, class extends HTMLElement {});
+      history.replaceState(null, "", here);
+      // The page sets its own lang while it is parsed; the scripts of the page run after that.
+      if (language) {
+        document.addEventListener("readystatechange", () => {
+          if (document.readyState === "interactive") document.documentElement.lang = language;
+        });
+      }
+    },
+    { name: TAKEN, here: path, language: lang },
+  );
+}
+const alertOf = (page: Page) => page.locator('[role="alert"][data-snugboard="name-taken"]');
+
+test("a taken element name is said in words on the address of the panel", async ({ page }) => {
+  const failed: string[] = [];
+  page.on("pageerror", (error) => failed.push(error.message));
+  await takeTheName(page, "/snugboard/room/kitchen");
+  await page.goto("/");
+  await expect(alertOf(page)).toBeVisible();
+  await expect(alertOf(page)).toContainText("Snugboard cannot start");
+  await expect(alertOf(page)).toContainText('"snugboard-panel"');
+  await expect(page.locator('[role="alert"]')).toHaveCount(1);
+  // The registration still threw.
+  expect(failed.join("\n")).toContain("is already defined");
+  // Fixed at the top, over the page.
+  const box = await alertOf(page).boundingBox();
+  expect(box?.y).toBe(0);
+  const position = await alertOf(page).evaluate((el) => getComputedStyle(el).position);
+  expect(position).toBe("fixed");
+});
+
+test("the words of a taken element name follow the language of the document", async ({ page }) => {
+  await takeTheName(page, "/snugboard", "nl");
+  await page.goto("/");
+  await expect(alertOf(page)).toContainText("Snugboard kan niet starten");
+  await expect(alertOf(page)).not.toContainText("cannot start");
+});
+
+for (const path of ["/", "/snugboardx", "/lovelace/snugboard"]) {
+  test(`a taken element name says nothing on ${path}, which is not our address`, async ({
+    page,
+  }) => {
+    await takeTheName(page, path);
+    await page.goto("/");
+    await expect(alertOf(page)).toBeHidden();
+  });
+}
+
+test("a taken element name follows the address when Home Assistant navigates", async ({ page }) => {
+  await takeTheName(page, "/lovelace/0");
+  await page.goto("/");
+  await expect(alertOf(page)).toBeHidden();
+  const go = (path: string) =>
+    page.evaluate((to) => {
+      history.pushState(null, "", to);
+      window.dispatchEvent(new CustomEvent("location-changed"));
+    }, path);
+  await go("/snugboard/lamps");
+  await expect(alertOf(page)).toBeVisible();
+  await go("/config");
+  await expect(alertOf(page)).toBeHidden();
+  await go("/snugboard");
+  await expect(alertOf(page)).toBeVisible();
+  // Back and forward give popstate.
+  await page.goBack();
+  await expect(alertOf(page)).toBeHidden();
+  await page.goForward();
+  await expect(alertOf(page)).toBeVisible();
+});
+
+test("a taken element name is readable in both colour schemes, without a theme", async ({
+  page,
+}) => {
+  await takeTheName(page, "/snugboard");
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    await expect(alertOf(page)).toBeVisible();
+    const colours = await alertOf(page).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { text: style.color, background: style.backgroundColor };
+    });
+    const luminance = (css: string) => {
+      const [r = 0, g = 0, b = 0] = (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lin = (v: number) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const [a, b] = [luminance(colours.text), luminance(colours.background)].sort().reverse();
+    const ratio = ((a ?? 0) + 0.05) / ((b ?? 0) + 0.05);
+    expect(ratio, `${scheme}: ${colours.text} on ${colours.background}`).toBeGreaterThanOrEqual(7);
+    // The background is solid: nothing of the page shows through the text.
+    expect(colours.background).not.toMatch(/rgba\(.*, 0\)$/);
+  }
+});
+
+test("without a taken name there is no alert", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("snugboard-panel h1")).toHaveText("Snugboard");
+  await expect(page.locator('[role="alert"][data-snugboard="name-taken"]')).toHaveCount(0);
+});
+
 // A `hass` like Home Assistant's, as far as the panel reads it: states, four registries, connected
 // and the two calls. The page makes it, so the test needs no Home Assistant. `window.hassStep(name)`
 // gives the panel the next `hass` of a story.

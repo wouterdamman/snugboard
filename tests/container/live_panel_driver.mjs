@@ -8,6 +8,8 @@
 //   answer   {"id": 1, "ok": true, "result": ...}  or  {"id": 1, "ok": false, "error": "..."}
 //
 // Commands: open, waitFreshness, waitState, snapshot, call, history, report, close.
+// `call` with `confirm: true` sends the call with a confirmation, like the card does after a person
+// confirmed (see confirmLikeTheCard below, the one function to replace once the pages exist).
 // `node live_panel_driver.mjs --check` launches and closes Chromium and says whether it works.
 //
 // Rules this file keeps:
@@ -176,8 +178,32 @@ function entityHasState({ id, value }) {
     .then((home) => home.entities.get(id)?.state?.value === value);
 }
 
-async function callSource({ action }) {
+async function callSource({ action, confirm }) {
+  // ===== THE ONE FUNCTION TO REPLACE =========================================================
+  // A lock, an alarm panel, a valve or a siren is only called with a confirmation: a
+  // DeliberateIntent (frontend/src/home/types.ts) that the confirmation step of a card makes with
+  // `createDeliberateIntent` (frontend/src/home/deliberate.ts) when a person confirms. The shape is
+  // the one that function makes: a new `id` for every confirmation, the entity, the service, a
+  // frozen copy of the data, and `confirmedAt` in milliseconds on the clock of the browser. The
+  // bundle is minified and exports no function, so this builds the same object by hand. It lives
+  // inside callSource because only this function is sent to the page.
+  //
+  // When the pages exist (sub-phase 1.9), the test should tap through the card and its
+  // confirmation dialog instead, and this function and the `confirm` argument can go.
+  const confirmLikeTheCard = (call) => {
+    window.__snugboardLiveConfirmations = (window.__snugboardLiveConfirmations ?? 0) + 1;
+    const now = Date.now();
+    return {
+      id: `live-${now}-${window.__snugboardLiveConfirmations}`,
+      entityId: call.entityId,
+      service: call.service,
+      ...(call.data === undefined ? {} : { data: Object.freeze({ ...call.data }) }),
+      confirmedAt: now,
+    };
+  };
+  // ============================================================================================
   try {
+    if (confirm) action = { ...action, deliberate: confirmLikeTheCard(action) };
     await window.__snugboardLiveTest.element.source.call(action);
     return { done: true };
   } catch (error) {
@@ -190,7 +216,7 @@ async function callSource({ action }) {
   }
 }
 
-async function historySource({ entityId, windowMs, shape }) {
+async function historySource({ entityId, windowMs, shape, buckets }) {
   const end = Date.now();
   try {
     const result = await window.__snugboardLiveTest.element.source.history({
@@ -198,6 +224,7 @@ async function historySource({ entityId, windowMs, shape }) {
       start: end - windowMs,
       end,
       shape,
+      ...(buckets === undefined ? {} : { buckets }),
     });
     return { done: true, result };
   } catch (error) {
@@ -443,7 +470,7 @@ async function call(args) {
     service: need(args.service, "service"),
     ...(args.data === undefined ? {} : { data: args.data }),
   };
-  return state.page.evaluate(callSource, { action });
+  return state.page.evaluate(callSource, { action, confirm: args.confirm === true });
 }
 
 async function history(args) {
@@ -452,6 +479,7 @@ async function history(args) {
     entityId: need(args.entityId, "entityId"),
     windowMs: args.windowMs ?? 3600000,
     shape: args.shape ?? "spans",
+    buckets: args.buckets,
   });
 }
 

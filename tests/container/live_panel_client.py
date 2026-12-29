@@ -204,21 +204,37 @@ class PanelDriver:
         return result
 
     def call(
-        self, entity_id: str, service: str, data: dict[str, Any] | None = None
+        self,
+        entity_id: str,
+        service: str,
+        data: dict[str, Any] | None = None,
+        *,
+        confirm: bool = False,
     ) -> dict[str, Any]:
-        """Call the panel's own source. The answer says `done`, or the error `code`."""
+        """Call the panel's own source. The answer says `done`, or the error `code`.
+
+        With `confirm` the call carries a confirmation like the one a card makes after a person
+        confirmed (see confirmLikeTheCard in live_panel_driver.mjs).
+        """
         args: dict[str, Any] = {"entityId": entity_id, "service": service}
         if data is not None:
             args["data"] = data
+        if confirm:
+            args["confirm"] = True
         result: dict[str, Any] = self.request("call", timeout=30, **args)
         return result
 
     def history(
-        self, entity_id: str, window_ms: int = 3_600_000, shape: str = "spans"
+        self,
+        entity_id: str,
+        window_ms: int = 3_600_000,
+        shape: str = "spans",
+        buckets: int | None = None,
     ) -> dict[str, Any]:
-        result: dict[str, Any] = self.request(
-            "history", timeout=30, entityId=entity_id, windowMs=window_ms, shape=shape
-        )
+        args: dict[str, Any] = {"entityId": entity_id, "windowMs": window_ms, "shape": shape}
+        if buckets is not None:
+            args["buckets"] = buckets
+        result: dict[str, Any] = self.request("history", timeout=30, **args)
         return result
 
     def report(self) -> dict[str, Any]:

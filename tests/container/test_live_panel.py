@@ -18,7 +18,9 @@ conftest.py gives them a new owner connection).
 
 from __future__ import annotations
 
+import json
 import os
+import time
 import warnings
 from collections.abc import Iterator
 from typing import Any
@@ -35,7 +37,30 @@ LOCK = "lock.live_lock"
 LOCK_BACKING = "input_boolean.live_lock_backing"
 GROUP = "group.live_group"
 GROUP_MEMBERS = ["input_boolean.live_group_a", "input_boolean.live_group_b"]
-SHOWN = [FLAG, CALLED, RESTART_FLAG, LOCK, LOCK_BACKING, GROUP, *GROUP_MEMBERS]
+# A lock with a code (see LIVE_PANEL_CONFIGURATION). All three codes are invented. WRONG_CODE has
+# the right shape, so it reaches the action of the lock; BAD_FORMAT_CODE does not, so Home
+# Assistant itself refuses it. Each one is a canary: it must not come back in any text of ours.
+CODE_LOCK = "lock.live_code_lock"
+CODE_LOCK_BACKING = "input_boolean.live_code_lock_backing"
+CODE_FORMAT = "^[a-z0-9-]{6,32}$"
+RIGHT_CODE = "gate-4417-ok"
+WRONG_CODE = "canary-9265-zq"
+BAD_FORMAT_CODE = "Canary 7710!"
+TEMPERATURE = "sensor.live_temperature"
+TEMPERATURE_SOURCE = "input_number.live_temperature_source"
+SHOWN = [
+    FLAG,
+    CALLED,
+    RESTART_FLAG,
+    LOCK,
+    LOCK_BACKING,
+    CODE_LOCK,
+    CODE_LOCK_BACKING,
+    TEMPERATURE,
+    TEMPERATURE_SOURCE,
+    GROUP,
+    *GROUP_MEMBERS,
+]
 
 
 @pytest.fixture(scope="session")
@@ -197,6 +222,90 @@ def test_a_lock_call_without_a_confirmation_is_refused_and_sends_nothing(
     assert after == before, f"the lock or what it follows changed: {before} -> {after}"
 
 
+def test_a_confirmed_lock_call_with_the_right_code_arrives_and_a_wrong_code_changes_nothing(
+    ha: Any, panel: lp.PanelDriver
+) -> None:
+    """Contract 1.9, section 9: the confirmed call with an invented code (L8).
+
+    What Home Assistant does with a code (read in the pinned sources 2026.11.0 and 2026.12.3, the
+    same in both): `lock/entity.py` `add_default_code` matches the code against `code_format` and
+    raises ServiceValidationError when it does not match, naming the entity and the pattern but not
+    the code. `template/lock.py` `async_unlock` then gives the code to the action as `code`; the
+    template lock never compares it itself. Here the action stops at a condition, so a code of the
+    right shape but the wrong value is accepted as a call and changes nothing.
+    """
+    panel.wait_freshness("live", timeout=30)
+    # Start locked, from outside, so that "stays locked" and "became unlocked" mean something.
+    set_from_outside(ha, CODE_LOCK_BACKING, on=True)
+    wait_ha_state(ha, CODE_LOCK, "locked")
+    panel.wait_state(CODE_LOCK, "locked", timeout=20)
+    attributes = panel.snapshot([CODE_LOCK])["entities"][CODE_LOCK]["attributes"]
+    assert attributes.get("code_format") == CODE_FORMAT, (
+        f"the template lock did not load with its code format: {attributes}"
+    )
+    answers: list[dict[str, Any]] = []
+    watcher = ha.inst.ws(ha.owner.access_token)
+    try:
+        watcher.call("subscribe_events", event_type="call_service")
+
+        # A wrong code of the right shape reaches the action, which does nothing.
+        wrong = panel.call(CODE_LOCK, "unlock", {"code": WRONG_CODE}, confirm=True)
+        answers.append(wrong)
+        assert wrong.get("code") != "deliberate_required", f"the confirmation was refused: {wrong}"
+
+        def wrong_call_seen() -> bool:
+            watcher.drain(0.5)
+            return any(
+                event["event"]["data"].get("domain") == "lock"
+                and event["event"]["data"].get("service") == "unlock"
+                for event in watcher.events
+            )
+
+        h.wait_for(wrong_call_seen, timeout=20, interval=0.1, what="the wrong-code call in HA")
+        # A call that changes nothing needs a wait: hold the state for a few seconds.
+        for _ in range(8):
+            time.sleep(0.5)
+            assert state_in_ha(ha, CODE_LOCK) == "locked", "a wrong code unlocked the lock"
+            assert state_in_ha(ha, CODE_LOCK_BACKING) == "on"
+        panel.wait_state(CODE_LOCK, "locked", timeout=10)
+
+        # A code of the wrong shape is refused by Home Assistant before the lock sees it.
+        malformed = panel.call(CODE_LOCK, "unlock", {"code": BAD_FORMAT_CODE}, confirm=True)
+        answers.append(malformed)
+        assert malformed["done"] is False, f"a code of the wrong shape was accepted: {malformed}"
+        assert state_in_ha(ha, CODE_LOCK) == "locked"
+    finally:
+        watcher.close()
+
+    # The right code arrives and the lock changes, and locks again with the same code.
+    right = panel.call(CODE_LOCK, "unlock", {"code": RIGHT_CODE}, confirm=True)
+    answers.append(right)
+    assert right == {"done": True}, f"the call with the right code failed: {right}"
+    wait_ha_state(ha, CODE_LOCK, "unlocked")
+    panel.wait_state(CODE_LOCK, "unlocked", timeout=20)
+    relock = panel.call(CODE_LOCK, "lock", {"code": RIGHT_CODE}, confirm=True)
+    answers.append(relock)
+    assert relock == {"done": True}, f"locking with the right code failed: {relock}"
+    wait_ha_state(ha, CODE_LOCK, "locked")
+
+    # No code, right or wrong, in any text of ours: the answers of the panel, its page errors and
+    # console lines, and what our own integration logged. The browser report is read whole.
+    ours = json.dumps([answers, panel.report()])
+    log_of_ours = "\n".join(line for line in ha.inst.logs().splitlines() if "snugboard" in line)
+    for code in (RIGHT_CODE, WRONG_CODE, BAD_FORMAT_CODE):
+        assert code not in ours, (
+            "a code of the lock came back in an answer or in the browser report"
+        )
+        assert code not in log_of_ours, "a code of the lock is in the log of the integration"
+    others = [code for code in (WRONG_CODE, BAD_FORMAT_CODE) if code in ha.inst.logs()]
+    if others:
+        warnings.warn(
+            f"{len(others)} invented code(s) are in the log of Home Assistant itself, outside "
+            "the integration (a template or service log of the container)",
+            stacklevel=1,
+        )
+
+
 # Point 5 ------------------------------------------------------------------------------------------
 
 
@@ -248,6 +357,59 @@ def test_history_gives_real_rows(ha: Any, panel: lp.PanelDriver) -> None:
     spans = seen[-1]["result"]["spans"]
     assert all(span["from"] < span["to"] for span in spans)
     assert [span["from"] for span in spans] == sorted(span["from"] for span in spans)
+
+
+def test_numeric_history_has_believable_buckets_from_the_real_recorder(
+    ha: Any, panel: lp.PanelDriver
+) -> None:
+    """Contract 1.9, section 9: the history of a number from the real recorder (L8)."""
+    panel.wait_freshness("live", timeout=30)
+    values = [18.5, 21.0, 19.5, 23.0]
+    for value in values:
+        ha.owner_ws.call(
+            "call_service",
+            domain="input_number",
+            service="set_value",
+            service_data={"value": value},
+            target={"entity_id": TEMPERATURE_SOURCE},
+        )
+
+        def reached(value: float = value) -> bool:
+            try:
+                return abs(float(state_in_ha(ha, TEMPERATURE)) - value) < 0.01
+            except ValueError:  # "unavailable" or "unknown" for a moment
+                return False
+
+        h.wait_for(reached, timeout=30, interval=0.5, what=f"{TEMPERATURE} = {value}")
+        time.sleep(1.5)  # more than the commit interval of the recorder, so each is its own row
+    seen: list[Any] = []
+
+    def has_the_extremes() -> bool:
+        answer = panel.history(TEMPERATURE, shape="numeric", buckets=12)
+        seen.append(answer)
+        if not answer["done"] or not answer["result"]["buckets"]:
+            return False
+        buckets = answer["result"]["buckets"]
+        return min(b["min"] for b in buckets) <= 18.5 and max(b["max"] for b in buckets) >= 23.0
+
+    try:
+        h.wait_for(has_the_extremes, timeout=60, interval=1, what="numeric history rows")
+    except h.HarnessError as err:
+        raise AssertionError(f"the numeric history never had 18.5 and 23.0: {seen[-1]}") from err
+    result = seen[-1]["result"]
+    assert result["shape"] == "numeric"
+    assert result["unit"] == "\u00b0C"
+    buckets = result["buckets"]
+    assert [b["from"] for b in buckets] == sorted(b["from"] for b in buckets)
+    for bucket in buckets:
+        assert bucket["from"] < bucket["to"]
+        assert bucket["count"] >= 1
+        assert bucket["min"] <= bucket["mean"] <= bucket["max"], bucket
+        # Only numbers that were really reported: the first value of the day was 20 or one of ours.
+        assert bucket["min"] >= 18.5 - 0.01, bucket
+        assert bucket["max"] <= 23.0 + 0.01, bucket
+    assert min(b["min"] for b in buckets) == pytest.approx(18.5)
+    assert max(b["max"] for b in buckets) == pytest.approx(23.0)
 
 
 # Point 3 ------------------------------------------------------------------------------------------
