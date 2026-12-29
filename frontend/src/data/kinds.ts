@@ -148,3 +148,38 @@ export function kindOf(entity: Entity): ItemKind {
       return "other";
   }
 }
+
+/**
+ * Domains that are not a thing of a room: they are services, places, people and the like. When they
+ * have no area they are left out of the page "No room" and its count (hardening 1.10); in a room,
+ * where a person put them, they stay. By domain only, never by name (threat model T02). The ones
+ * not listed (light, switch, sensor, binary_sensor, lock, cover, button, input_*, number, select,
+ * text, date, time, datetime, timer, counter, schedule, fan, climate, humidifier, water_heater,
+ * media_player, camera, vacuum, lawn_mower, valve, siren, remote, alarm_control_panel,
+ * air_quality) are things that a person operates or reads.
+ */
+export const NOT_A_ROOM_DOMAINS: ReadonlySet<string> = new Set([
+  "sun", // the sun of the whole house
+  "person", // a person is somewhere else than in a room
+  "device_tracker", // where a phone is
+  "zone", // a place on the map
+  "geo_location", // an event somewhere outside
+  "weather", // the weather of the place, not of a room
+  "tts", // a voice service
+  "stt", // a listening service
+  "conversation", // an assistant service
+  "assist_satellite", // part of the voice service
+  "wake_word", // part of the voice service
+  "ai_task", // a service
+  "image_processing", // an analysis service
+  "event", // a trigger that others listen to, not a state to read
+  "scene", // acts on several rooms
+  "script", // a routine, acts on the house
+  "automation", // a rule, acts on the house
+  "todo", // a list of the household
+  "calendar", // a calendar of the household
+  "update", // maintenance of a device, not of a room
+  "notify", // a way to send a message
+  "image", // a picture for another card, with no state to read
+  "tag", // a scanned tag
+]);

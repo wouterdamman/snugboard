@@ -5,7 +5,13 @@ import { requiresDeliberateAction } from "../home/deliberate.ts";
 import { cleanName } from "../home/text.ts";
 import type { Area, Entity, Floor, HomeSnapshot } from "../home/types.ts";
 import { membersOf } from "./groups.ts";
-import { kindOf, SAFETY_KINDS } from "./kinds.ts";
+import {
+  domainKey,
+  kindOf,
+  NOT_A_ROOM_DOMAINS,
+  SAFETY_KINDS,
+} from "./kinds.ts";
+import { securityGroupOf } from "./security.ts";
 import type { FloorGroup, HomeModel, Item, Report, Room } from "./types.ts";
 
 function reportOf(entity: Entity): Report {
@@ -84,7 +90,11 @@ interface Bucket {
   readonly safety: Item[];
 }
 
-function roomItem(items: ReadonlyMap<string, Item>, id: string | null, kind: Item["kind"]) {
+function roomItem(
+  items: ReadonlyMap<string, Item>,
+  id: string | null,
+  kind: Item["kind"],
+) {
   const item = id === null ? undefined : items.get(id);
   return item !== undefined && item.kind === kind ? item : null;
 }
@@ -97,7 +107,10 @@ function roomFor(
   before: Room | undefined,
 ): Room {
   const name = cleanName(area.name) ?? area.id;
-  const floorId = area.floorId !== null && snapshot.floors.has(area.floorId) ? area.floorId : null;
+  const floorId =
+    area.floorId !== null && snapshot.floors.has(area.floorId)
+      ? area.floorId
+      : null;
   const roomItems = bucket?.items ?? [];
   const safety = bucket?.safety ?? [];
   const temperature = roomItem(items, area.temperatureEntityId, "temperature");
@@ -113,17 +126,30 @@ function roomFor(
   ) {
     return before;
   }
-  return { id: area.id, name, floorId, items: roomItems, safety, temperature, humidity };
+  return {
+    id: area.id,
+    name,
+    floorId,
+    items: roomItems,
+    safety,
+    temperature,
+    humidity,
+  };
 }
 
 /** Floors by level, a floor without a level after those that have one, the registry order on a tie. */
-function floorGroups(snapshot: HomeSnapshot, rooms: ReadonlyMap<string, Room>): FloorGroup[] {
+function floorGroups(
+  snapshot: HomeSnapshot,
+  rooms: ReadonlyMap<string, Room>,
+): FloorGroup[] {
   const ordered: { floor: Floor; index: number }[] = [];
   snapshot.floors.forEach((floor) => {
     ordered.push({ floor, index: ordered.length });
   });
   const levelOf = (floor: Floor) =>
-    typeof floor.level === "number" && Number.isFinite(floor.level) ? floor.level : null;
+    typeof floor.level === "number" && Number.isFinite(floor.level)
+      ? floor.level
+      : null;
   // Array.prototype.sort is not stable before Chrome 70, so the index breaks every tie.
   ordered.sort((a, b) => {
     const x = levelOf(a.floor);
@@ -155,7 +181,10 @@ function floorGroups(snapshot: HomeSnapshot, rooms: ReadonlyMap<string, Room>): 
  * The model of a snapshot. Give the model of an earlier snapshot as `previous` and every item and
  * room that did not change comes back as the same object.
  */
-export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeModel {
+export function buildHome(
+  snapshot: HomeSnapshot,
+  previous?: HomeModel,
+): HomeModel {
   const lookup = (id: string) => snapshot.entities.get(id);
   const items = new Map<string, Item>();
   const buckets = new Map<string, Bucket>();
@@ -169,7 +198,13 @@ export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeMod
     const isSafety = SAFETY_KINDS.includes(item.kind);
     if (isSafety) safety.push(item);
     if (roomId === null) {
-      if (visible) unassigned.push(item);
+      // The page No room is for what a person looks for in a room, and never hides what security shows.
+      if (
+        visible &&
+        (!NOT_A_ROOM_DOMAINS.has(domainKey(entity)) ||
+          securityGroupOf(item) !== null)
+      )
+        unassigned.push(item);
       return;
     }
     let bucket = buckets.get(roomId);
@@ -182,7 +217,17 @@ export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeMod
   });
   const rooms = new Map<string, Room>();
   snapshot.areas.forEach((area, id) => {
-    rooms.set(id, roomFor(area, snapshot, items, buckets.get(id), previous?.rooms.get(id)));
+    rooms.set(
+      id,
+      roomFor(area, snapshot, items, buckets.get(id), previous?.rooms.get(id)),
+    );
   });
-  return { snapshot, floors: floorGroups(snapshot, rooms), rooms, items, unassigned, safety };
+  return {
+    snapshot,
+    floors: floorGroups(snapshot, rooms),
+    rooms,
+    items,
+    unassigned,
+    safety,
+  };
 }
