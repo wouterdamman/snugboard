@@ -1,4 +1,5 @@
 // The shared card seen through the switch card: what the base must hold whatever the kind does.
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
 import { openCard } from "./card-page.ts";
 
@@ -7,7 +8,7 @@ const ON = { id: "switch.plug", state: "on", name: "Kitchen plug" } as const;
 const DELIBERATE = { id: "lock.door", state: "locked", name: "Door", as: "test-lock" } as const;
 
 /** Moves the card inside the page: it is disconnected and connected again. */
-const moveCard = (page: import("@playwright/test").Page) =>
+const moveCard = (page: Page) =>
   page.evaluate(() => {
     const find = (root: ParentNode, selector: string): Element | null => {
       for (const element of Array.from(root.querySelectorAll("*"))) {
