@@ -176,7 +176,7 @@ test("the choices only change the address, and they work with the keyboard and i
   await liveTiles(page);
   // Words of the tile follow the language too.
   await expect(page.locator("snugboard-room-tile .state-pill").first()).toContainText(
-    /aan|Uit|Open|Alarm|Niet beschikbaar|Leeg/,
+    /aan|Uit|Open|Alarm|Geen data|Leeg/,
   );
   await page.getByLabel("Weergave").selectOption("list");
   await expect(page).toHaveURL(/view=list/);
@@ -371,10 +371,15 @@ test("accessible names say the room, the state and the temperature, and what the
   await liveTiles(page);
   await expect(page.getByRole("button", { name: /^Living room 2 on 21\.4°/ })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Turn off the lights in Living room/ }),
+    page.getByRole("button", { name: "2 on, Turn off the lights in Living room", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Turn on the lights in Kitchen/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Kitchen Off 22\.8°/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Living room .* Humidity \d+%$/ })).toBeVisible();
+  // A room without a thermometer says so; the dash on the tile is only for the eye.
+  const hall = page.getByRole("button", { name: /^Hall / });
+  await expect(hall).toHaveAccessibleName(/No temperature/);
+  await expect(hall).not.toHaveAccessibleName(/\u2013/);
   await openDemo(page, "?house=default&lang=nl");
   await liveTiles(page);
   await expect(page.getByRole("button", { name: /^Living room 2 aan 21,4°/ })).toBeVisible();

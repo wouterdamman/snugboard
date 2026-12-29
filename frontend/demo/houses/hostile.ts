@@ -44,6 +44,9 @@ export const BIG_GROUP_EXISTING = 10;
 const ZERO_WIDTH = "zero\u200Bwidth\u200Cjoin\u200Dfeed\uFEFFmark";
 const BIDI_RTL = "\u202Ertl override\u202C";
 const BIDI_LTR = "\u202Dltr override\u202C";
+/** Never closed on purpose: an override that leaks would turn round the text next to it. */
+const OPEN_OVERRIDE = "Kitchen \u202Edekcol srood llA";
+const OPEN_ISOLATE = "Attic \u2067\u202Eneila";
 const ISOLATES = "\u2066left\u2067right\u2068first\u2069end";
 const ARABIC_HEBREW = "مرحبا بالعالم - שלום עולם";
 /** A letter with 300 combining marks on top (Zalgo). */
@@ -53,6 +56,18 @@ const C0_CONTROLS = Array.from({ length: 32 }, (_, i) => String.fromCharCode(i))
 /** U+007F to U+009F. */
 const C1_CONTROLS = Array.from({ length: 33 }, (_, i) => String.fromCharCode(0x7f + i)).join("");
 const WHITESPACE_ONLY = " \t\u00a0\u2003\u3000\r\n";
+/** States that `Number()` accepts, or that are far too long or too large for a tile. */
+export const BROKEN_NUMBERS: readonly string[] = [
+  "",
+  " ",
+  "0x1F",
+  "1e308",
+  "1e21",
+  "Infinity",
+  "9".repeat(400),
+  "-500",
+  "21.5 <b>C</b>",
+];
 const JUNK_MEMBERS: readonly unknown[] = [
   1,
   null,
@@ -122,6 +137,7 @@ function floorList(): readonly Floor[] {
     { id: "__proto__", name: "Proto floor", level: null },
     { id: "constructor", name: "Constructor floor", level: -1 },
     { id: "zero-width-floor", name: ZERO_WIDTH, level: 2 },
+    { id: "bidi-floor", name: OPEN_OVERRIDE, level: 3 },
     { id: "control-floor", name: `C0 ${C0_CONTROLS}`, level: null },
   ];
 }
@@ -172,6 +188,36 @@ function areaList(): readonly Area[] {
       temperatureEntityId: null,
       humidityEntityId: null,
     },
+    // Rooms with a lamp and a temperature, so the tile shows every part next to the hostile name.
+    {
+      id: "bidi-override-area",
+      name: OPEN_OVERRIDE,
+      floorId: "bidi-floor",
+      temperatureEntityId: "sensor.helper_temperature",
+      humidityEntityId: null,
+    },
+    {
+      id: "bidi-isolate-area",
+      name: OPEN_ISOLATE,
+      floorId: "bidi-floor",
+      temperatureEntityId: "sensor.helper_temperature",
+      humidityEntityId: null,
+    },
+    {
+      id: "zero-width-area",
+      name: ZERO_WIDTH,
+      floorId: "bidi-floor",
+      temperatureEntityId: "sensor.helper_temperature",
+      humidityEntityId: null,
+    },
+    // Numbers that are no temperature and no humidity.
+    ...BROKEN_NUMBERS.map((_, i) => ({
+      id: `number-area-${i}`,
+      name: `Broken number ${i}`,
+      floorId: null,
+      temperatureEntityId: `sensor.broken_number_${i}`,
+      humidityEntityId: `sensor.broken_number_${i}`,
+    })),
   ];
 }
 
@@ -251,6 +297,20 @@ function specialStateSpecs(): Spec[] {
     { id: "sensor.state_unknown", name: "Unknown sensor", state: "unknown" },
     { id: "sensor.state_null", name: "No state sensor", state: null },
   ];
+}
+
+/** One room per broken number, and one lamp for every room with a direction or zero-width name. */
+function tileSpecs(): Spec[] {
+  const numbers: Spec[] = BROKEN_NUMBERS.map((state, i) => ({
+    id: `sensor.broken_number_${i}`,
+    name: `Broken number ${i}`,
+    state,
+    area: `number-area-${i}`,
+  }));
+  const lamps: Spec[] = ["bidi-override-area", "bidi-isolate-area", "zero-width-area"].map(
+    (area, i) => ({ id: `light.tile_lamp_${i}`, name: `Tile lamp ${i}`, state: "on", area }),
+  );
+  return [...numbers, ...lamps];
 }
 
 /** Ids that are the names of object properties. */
@@ -459,6 +519,7 @@ function entityList(): readonly Entity[] {
     ...markupSpecs(),
     ...longAndSpecialNameSpecs(),
     ...specialStateSpecs(),
+    ...tileSpecs(),
     ...objectKeySpecs(),
     ...spoofSpecs(),
     ...addressSpecs(),

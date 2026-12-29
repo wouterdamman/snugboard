@@ -44,7 +44,8 @@ function normalizedId(id: string): string {
  * alarm panel, a valve, a siren, a cover that is not visibly harmless (see
  * HARMLESS_COVER_CLASSES), and an entity whose `entity_id` attribute lists such
  * a member, at any depth. A group or scene whose member list is not visible
- * (no state, unavailable) counts too. A history or info tap never makes such a
+ * (no state, unavailable) counts too, and so does any entity whose `entity_id`
+ * attribute is not a list of texts. A history or info tap never makes such a
  * call.
  *
  * The check fails closed. A member that is not in the snapshot is judged by
@@ -73,17 +74,21 @@ export function requiresDeliberateAction(
     if (ALWAYS_DELIBERATE.includes(domain)) return true;
     const attributes = current.state?.attributes;
     if (domain === "cover") {
-      const deviceClass = String(attributes?.get("device_class")).trim().toLowerCase();
-      if (!HARMLESS_COVER_CLASSES.includes(deviceClass)) return true;
+      const deviceClass = attributes?.get("device_class");
+      if (typeof deviceClass !== "string") return true;
+      if (!HARMLESS_COVER_CLASSES.includes(deviceClass.trim().toLowerCase())) return true;
     }
     const members = attributes?.get("entity_id");
-    if (!Array.isArray(members)) {
+    if (members === undefined) {
       // A group or scene without a visible member list may hold anything.
       if (GROUP_DOMAINS.includes(domain)) return true;
       continue;
     }
+    // A member list of a shape we do not know (one text, a list in a list) may hold anything too.
+    if (!Array.isArray(members)) return true;
     for (const id of members) {
-      if (typeof id !== "string" || visited.has(normalizedId(id))) continue;
+      if (typeof id !== "string") return true;
+      if (visited.has(normalizedId(id))) continue;
       const member = lookup(id) ?? lookup(normalizedId(id));
       if (member !== undefined) stack.push(member);
       else if (UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id))) return true;
@@ -93,24 +98,32 @@ export function requiresDeliberateAction(
 }
 
 /**
- * Keys that name targets. Home Assistant adds the target of a call to the
- * service data (`service_data.update(target)`, core.py in 2026.12.3), so
- * `entity_id` is overwritten but `area_id`, `device_id`, `floor_id` and
- * `label_id` would add more targets: a blind with `area_id` in its data could
- * open a garage door in that area without the deliberate step.
+ * The only keys that service data may have. Everything else is refused, because
+ * Home Assistant adds the target of a call to the service data
+ * (`service_data.update(target)`, core.py in 2026.12.3): `area_id`, `device_id`,
+ * `floor_id` and `label_id` would add more targets, and a blind with `area_id`
+ * in its data could open a garage door in that area without the deliberate step.
+ *
+ * Only our own cards build service data. A card that needs another key adds it
+ * here, with a look at what Home Assistant does with it. Never add a key that
+ * names a target.
  */
-export const FORBIDDEN_DATA_KEYS = [
-  "entity_id",
-  "area_id",
-  "device_id",
-  "floor_id",
-  "label_id",
+export const ALLOWED_DATA_KEYS = [
+  "brightness",
+  "brightness_pct",
+  "code",
+  "color_temp_kelvin",
+  "position",
+  "temperature",
+  "tilt_position",
+  "transition",
 ] as const;
 
+/** The first key that is not allowed, or null. */
 export function forbiddenDataKey(data: ActionRequest["data"]): string | null {
   if (data === undefined) return null;
   for (const key of Object.keys(data)) {
-    if ((FORBIDDEN_DATA_KEYS as readonly string[]).includes(key)) return key;
+    if (!(ALLOWED_DATA_KEYS as readonly string[]).includes(key)) return key;
   }
   return null;
 }
@@ -131,7 +144,7 @@ export function isUnsupportedActionDomain(entityId: string): boolean {
 export function assertActionShape(action: ActionRequest): void {
   const key = forbiddenDataKey(action.data);
   if (key !== null) {
-    throw new HomeSourceError("invalid", `action data may not name a target: ${key}`);
+    throw new HomeSourceError("invalid", `action data has a key that is not allowed: ${key}`);
   }
   if (isUnsupportedActionDomain(action.entityId)) {
     throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");

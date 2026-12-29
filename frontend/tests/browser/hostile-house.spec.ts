@@ -11,7 +11,7 @@
 // proves the detector turns red. It stays in the file, so the detector cannot
 // quietly stop looking.
 import type { Page } from "@playwright/test";
-import { createHostileHouse, MARKUP_TEXTS } from "../../demo/houses/hostile.ts";
+import { BROKEN_NUMBERS, createHostileHouse, MARKUP_TEXTS } from "../../demo/houses/hostile.ts";
 import { openDemo, problems, watch } from "./demo-page.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -157,4 +157,90 @@ test("planted failure: a tile that renders a name as HTML inside its shadow root
   const found = await problems(page, seen, false);
   expect(found.join("\n")).toContain("window.__pwned was set");
   expect(found.join("\n")).toContain("element(s) built from data");
+});
+
+/** What every tile of the hostile house shows, and whether all of it stays inside the tile. */
+const tileFacts = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(
+      document
+        .querySelector("snugboard-demo-root")
+        ?.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? [],
+    ).map((tile) => {
+      const root = tile.shadowRoot as ShadowRoot;
+      const box = (root.querySelector(".tile") as Element).getBoundingClientRect();
+      const range = document.createRange();
+      const rectOf = (selector: string) => {
+        const element = root.querySelector(selector);
+        if (!element) return null;
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect();
+      };
+      /** True when the first character of the last text of the element is left of its last one. */
+      const leftToRight = (selector: string) => {
+        const walker = document.createTreeWalker(
+          root.querySelector(selector) as Node,
+          NodeFilter.SHOW_TEXT,
+        );
+        let text: Text | null = null;
+        while (walker.nextNode()) {
+          if ((walker.currentNode.textContent ?? "").trim().length > 1)
+            text = walker.currentNode as Text;
+        }
+        if (!text) return null;
+        const value = text.data;
+        const at = (index: number) => {
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          return range.getBoundingClientRect().left;
+        };
+        return at(value.search(/\S/)) < at(value.trimEnd().length - 1);
+      };
+      const temperature = rectOf(".temp");
+      const pill = (root.querySelector(".state-pill") as Element).getBoundingClientRect();
+      const inside = (r: DOMRect | null) => !r || (r.left >= box.left && r.right <= box.right);
+      return {
+        area: tile.getAttribute("area-id") ?? "",
+        temperature: root.querySelector(".temp")?.textContent ?? "",
+        meta: root.querySelector(".meta")?.textContent ?? "",
+        inside: inside(temperature) && inside(rectOf(".meta")) && inside(pill),
+        overlap: !!temperature && temperature.right > pill.left && temperature.bottom > pill.top,
+        pillLeftToRight: leftToRight(".state-pill"),
+        temperatureLeftToRight: leftToRight(".temp"),
+      };
+    }),
+  );
+
+test("a broken number shows no temperature and no humidity, and nothing leaves the tile", async ({
+  page,
+}) => {
+  const seen = await openDemo(page, "?house=hostile");
+  await expect(page.locator("snugboard-room-tile .temp").first()).toBeVisible();
+  const facts = await tileFacts(page);
+  const broken = facts.filter((fact) => fact.area.startsWith("number-area-"));
+  expect(broken.length).toBe(BROKEN_NUMBERS.length);
+  for (const fact of broken) {
+    expect(fact.temperature, fact.area).toBe("\u2013");
+    expect(fact.meta, fact.area).toBe("");
+  }
+  for (const fact of facts) {
+    expect(fact.inside, JSON.stringify(fact)).toBe(true);
+    expect(fact.overlap, JSON.stringify(fact)).toBe(false);
+  }
+  expect(await problems(page, seen, false)).toEqual([]);
+});
+
+test("a room name with direction or zero-width characters never turns round the state or the temperature", async ({
+  page,
+}) => {
+  await openDemo(page, "?house=hostile");
+  await expect(page.locator("snugboard-room-tile .temp").first()).toBeVisible();
+  const rooms = ["bidi-override-area", "bidi-isolate-area", "zero-width-area"];
+  const facts = (await tileFacts(page)).filter((fact) => rooms.includes(fact.area));
+  expect(facts.map((fact) => fact.area)).toEqual(rooms);
+  for (const fact of facts) {
+    expect(fact.temperature, fact.area).toBe("21.5°");
+    expect(fact.temperatureLeftToRight, fact.area).toBe(true);
+    expect(fact.pillLeftToRight, fact.area).toBe(true);
+  }
 });

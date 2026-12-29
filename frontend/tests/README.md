@@ -1,4 +1,4 @@
 # Frontend tests
 
-Unit, browser and accessibility tests for the Snugboard frontend.
-Empty for now; filled in by a later phase of docs/phases/.
+- `unit/`: tests that run in Node, without a browser (`pnpm test:unit`).
+- `browser/`: tests in Chromium at phone, tablet and desktop size, with the accessibility scan, the guard against outside requests, and the speed budget in a slowed-down browser (`pnpm build`, then `pnpm test:browser`).

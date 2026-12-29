@@ -585,3 +585,138 @@ test("a hostile room name stays text", async ({ page, baseURL }) => {
   expect(result.text).toContain("<img");
   expect(result.overflows).toBe(false);
 });
+
+// The lamp button while the lights are switched, and when some of them fail. The tile gets a source
+// that answers when the test says so.
+declare global {
+  interface Window {
+    __lamp: {
+      calls: string[];
+      answer: (ok: (id: string) => boolean) => void;
+    };
+  }
+}
+
+/** Gives the tile a source whose calls wait for `__lamp.answer`. */
+const holdCalls = (page: Page, scene: string) =>
+  page.evaluate((id) => {
+    const waiting: { id: string; resolve: () => void; reject: (e: Error) => void }[] = [];
+    const calls: string[] = [];
+    const tile = window.__tile(id) as HTMLElement & { source: unknown };
+    tile.source = {
+      call: (action: { entityId: string }) => {
+        calls.push(action.entityId);
+        return new Promise<void>((resolve, reject) => {
+          waiting.push({ id: action.entityId, resolve, reject });
+        });
+      },
+    };
+    window.__lamp = {
+      calls,
+      answer: (ok) => {
+        for (const one of waiting.splice(0)) {
+          if (ok(one.id)) one.resolve();
+          else one.reject(new Error("refused"));
+        }
+      },
+    };
+  }, scene);
+
+const lampFacts = (page: Page, scene: string) =>
+  page.evaluate((id) => {
+    const root = window.__tile(id)?.shadowRoot;
+    const lamp = root?.querySelector(".lamp");
+    return {
+      busy: lamp?.getAttribute("aria-busy"),
+      disabled: lamp?.getAttribute("aria-disabled"),
+      meta: root?.querySelector(".meta")?.textContent?.trim() ?? "",
+      status: root?.querySelector('[role="status"]')?.textContent?.trim() ?? "",
+      calls: window.__lamp.calls.length,
+    };
+  }, scene);
+
+for (const scene of ["on", "attention"]) {
+  test(`a tap on the lamp shows within 100 ms that it works, and a second tap is ignored (${scene})`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPreview(page, baseURL, "black");
+    await holdCalls(page, scene);
+    // From the tap to the first frame that shows the reaction.
+    const reaction = await page.evaluate(async (id) => {
+      const root = window.__tile(id)?.shadowRoot as ShadowRoot;
+      const start = performance.now();
+      (root.querySelector(".lamp") as HTMLElement).click();
+      while (root.querySelector(".meta")?.textContent?.trim() !== "Switching") {
+        if (performance.now() - start > 5000) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return performance.now() - start;
+    }, scene);
+    expect(reaction).toBeLessThan(100);
+    const first = await lampFacts(page, scene);
+    expect(first).toMatchObject({ busy: "true", disabled: "true", status: "Switching" });
+    expect(first.calls).toBeGreaterThan(0);
+    await page.locator(`snugboard-room-tile[data-scene="${scene}"] .lamp`).click({ force: true });
+    expect((await lampFacts(page, scene)).calls).toBe(first.calls);
+    await page.evaluate(() => window.__lamp.answer(() => true));
+    await expect.poll(async () => (await lampFacts(page, scene)).busy).toBe("false");
+    expect(await lampFacts(page, scene)).toMatchObject({ disabled: "false", status: "" });
+  });
+}
+
+test("one light that fails does not stop the others, and the tile says how many failed", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  await holdCalls(page, "on");
+  const lamp = page.locator('snugboard-room-tile[data-scene="on"] .lamp');
+  await lamp.click();
+  const total = (await lampFacts(page, "on")).calls;
+  expect(total).toBeGreaterThan(1);
+  await page.evaluate(() => {
+    const bad = window.__lamp.calls[0];
+    window.__lamp.answer((id) => id !== bad);
+  });
+  await expect
+    .poll(async () => (await lampFacts(page, "on")).status)
+    .toBe(`1 of ${total} lights did not switch`);
+  expect((await lampFacts(page, "on")).meta).toBe(`1 of ${total} failed`);
+  // All of them fail.
+  await lamp.click();
+  await page.evaluate(() => window.__lamp.answer(() => false));
+  await expect.poll(async () => (await lampFacts(page, "on")).status).toBe("Could not switch");
+});
+
+test("connected again but still old data: the lamp does nothing", async ({ page, baseURL }) => {
+  await openPreview(page, baseURL, "black");
+  // This scene is connected and stale.
+  await holdCalls(page, "stale");
+  await page.locator('snugboard-room-tile[data-scene="stale"] .lamp').click({ force: true });
+  expect(await lampFacts(page, "stale")).toMatchObject({ calls: 0, disabled: "true" });
+});
+
+test("the word for unavailable is never cut, in both languages", async ({ page, baseURL }) => {
+  await openPreview(page, baseURL, "black");
+  for (const [language, word] of [
+    ["en", "Unavailable"],
+    ["nl", "Geen data"],
+  ] as const) {
+    const pill = await page.evaluate(async (lang) => {
+      const root = document.querySelector("snugboard-preview-root") as HTMLElement & {
+        language: string;
+        updateComplete: Promise<unknown>;
+      };
+      root.language = lang;
+      await root.updateComplete;
+      const tile = window.__tile("unavailable") as HTMLElement & {
+        updateComplete: Promise<unknown>;
+      };
+      await tile.updateComplete;
+      const element = tile.shadowRoot?.querySelector(".state-pill") as HTMLElement;
+      return { text: element.title, cut: element.scrollWidth > element.clientWidth };
+    }, language);
+    expect(pill).toEqual({ text: word, cut: false });
+  }
+});

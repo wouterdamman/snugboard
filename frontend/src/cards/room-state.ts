@@ -28,11 +28,30 @@ function deviceClass(entity: Entity): string {
   return String(entity.state?.attributes.get("device_class") ?? "");
 }
 
-function numberOf(entity: Entity | undefined): number | null {
-  if (entity?.state === null || entity === undefined) return null;
+interface Limits {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** A room or a sauna, in degrees Celsius, Fahrenheit or kelvin. Anything else is a broken sensor. */
+export const TEMPERATURE_LIMITS: Limits = { min: -100, max: 400 };
+export const HUMIDITY_LIMITS: Limits = { min: 0, max: 100 };
+
+/** A plain decimal number, at most 20 characters: no hex, no exponent, no empty text. */
+const DECIMAL = /^[+-]?\d+(\.\d+)?$/;
+const MAX_NUMBER_LENGTH = 20;
+
+/**
+ * The value of a sensor, or null when it is not a number that can be true. A state is hostile
+ * input: `Number("")` is 0, `Number("0x1F")` is 31 and `Number("1e308")` is 309 digits long.
+ */
+function numberOf(entity: Entity | undefined, limits: Limits): number | null {
+  if (entity === undefined || entity.state === null) return null;
   if (entity.state.availability !== "available") return null;
-  const value = Number(entity.state.value);
-  return Number.isFinite(value) ? value : null;
+  const text = entity.state.value;
+  if (text.length > MAX_NUMBER_LENGTH || !DECIMAL.test(text)) return null;
+  const value = Number(text);
+  return value >= limits.min && value <= limits.max ? value : null;
 }
 
 /**
@@ -78,9 +97,11 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     name: area?.name ?? "",
     temperature: numberOf(
       area?.temperatureEntityId ? home.entities.get(area.temperatureEntityId) : undefined,
+      TEMPERATURE_LIMITS,
     ),
     humidity: numberOf(
       area?.humidityEntityId ? home.entities.get(area.humidityEntityId) : undefined,
+      HUMIDITY_LIMITS,
     ),
     lightsOn: lightsOn.length,
     lightIds: lights.map((e) => e.id),
