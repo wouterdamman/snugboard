@@ -250,7 +250,6 @@ export interface CardMessages {
     /** A state that is not one of the states that Home Assistant defines for the kind. */
     readonly other: string;
     readonly changeCount: (count: number) => string;
-    readonly spansNote: string;
     readonly daysLong: (count: number) => string;
     readonly hoursLong: (count: number) => string;
     readonly minutesLong: (count: number) => string;

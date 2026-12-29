@@ -337,6 +337,13 @@ test("spans: a hole between two reports is a gap too, and at most 100 changes ar
   await history.period("7 days");
   await expect(history.dialog.locator("tbody tr")).toHaveCount(100);
   await expect(history.dialog).toContainText("50 older changes not shown");
+  // a long list scrolls inside the sheet: the dialog never grows past the window
+  const box = await history.dialog.boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  expect(box?.height ?? 0).toBeLessThanOrEqual(height);
+  expect(
+    await history.dialog.locator(".sheet").evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
 });
 
 test("spans in Dutch: our words, and a state that has no word is 'Andere status', never its text", async ({

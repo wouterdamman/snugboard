@@ -197,8 +197,6 @@ export const enCards: CardMessages = {
     averagesNote: "The line shows averages. The table shows the real highest and lowest.",
     other: "Other state",
     changeCount: (count) => plural(count, "change", "changes"),
-    spansNote:
-      "Filled: the state is on, open, detected or unlocked. Empty: the other states. Dashed: no report.",
     daysLong: (count) => `${count} d`,
     hoursLong: (count) => `${count} h`,
     minutesLong: (count) => `${count} min`,

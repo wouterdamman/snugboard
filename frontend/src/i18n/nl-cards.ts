@@ -198,8 +198,6 @@ export const nlCards: CardMessages = {
     averagesNote: "De lijn toont gemiddelden. De tabel toont de echte hoogste en laagste waarde.",
     other: "Andere status",
     changeCount: (count) => plural(count, "wijziging", "wijzigingen"),
-    spansNote:
-      "Gevuld: de status is aan, open, gemeld of ontgrendeld. Leeg: de andere statussen. Gestippeld: geen melding.",
     daysLong: (count) => `${count} d`,
     hoursLong: (count) => `${count} u`,
     minutesLong: (count) => `${count} min`,

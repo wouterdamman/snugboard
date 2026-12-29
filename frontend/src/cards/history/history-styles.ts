@@ -13,9 +13,9 @@ export const historyStyles = [
   css`
     dialog {
       box-sizing: border-box;
-      width: 100%;
+      width: calc(100% - var(--sb-space-5));
       max-width: calc(var(--sb-height-row-large) * 9);
-      max-height: calc(100vh - var(--sb-space-6));
+      max-height: calc(100% - var(--sb-space-6));
       margin: auto;
       padding: 0;
       overflow: hidden;
@@ -26,11 +26,16 @@ export const historyStyles = [
       font-family: var(--sb-font-family);
       font-size: var(--sb-font-size-body);
     }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
     dialog::backdrop {
       background: var(--sb-scrim);
     }
     .sheet {
-      max-height: calc(100vh - var(--sb-space-6));
+      flex: 1 1 auto;
+      min-height: 0;
       padding: var(--sb-space-5);
       overflow-y: auto;
     }
@@ -125,7 +130,7 @@ export const historyStyles = [
     .stroke {
       fill: none;
       stroke: var(--sb-accent);
-      stroke-width: 2px;
+      stroke-width: var(--sb-line-strong);
       stroke-linejoin: round;
       stroke-linecap: round;
       vector-effect: non-scaling-stroke;
@@ -135,7 +140,7 @@ export const historyStyles = [
     }
     .guide {
       stroke: var(--sb-line);
-      stroke-width: 1px;
+      stroke-width: var(--sb-line-hairline);
       vector-effect: non-scaling-stroke;
     }
     .ends {
@@ -156,7 +161,7 @@ export const historyStyles = [
       margin-top: var(--sb-space-1);
     }
     .day-label {
-      flex: 0 0 5.5em;
+      flex: 0 0 calc(var(--sb-height-row-large) * 1.5);
       min-width: 0;
       margin-right: var(--sb-space-2);
       color: var(--sb-text-secondary);
@@ -183,7 +188,7 @@ export const historyStyles = [
     .piece[data-tone="gap"] {
       fill: var(--sb-surface-sheet);
       stroke: var(--sb-text-secondary);
-      stroke-width: 2px;
+      stroke-width: var(--sb-line-strong);
       stroke-dasharray: 4 3;
       vector-effect: non-scaling-stroke;
     }
