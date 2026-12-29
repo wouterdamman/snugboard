@@ -289,8 +289,6 @@ export interface LoadMessages {
   readonly failed: string;
   readonly retry: string;
   readonly reload: string;
-  /** Shown on the Snugboard address when something else on the page already uses the element name (T29). */
-  readonly nameTaken: string;
 }
 
 /** The words that the first screen needs. They are in the first load, so keep them few. */

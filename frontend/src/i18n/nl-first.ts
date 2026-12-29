@@ -45,7 +45,5 @@ export const nlFirst: FirstMessages = {
     failed: "Een deel van de pagina kon niet worden geladen.",
     retry: "Opnieuw proberen",
     reload: "Pagina opnieuw laden",
-    nameTaken:
-      'Snugboard kan niet starten. Een andere integratie of een script op deze pagina gebruikt de elementnaam "snugboard-panel" al. Verwijder die, of meld dit bij het Snugboard-project.',
   },
 };
