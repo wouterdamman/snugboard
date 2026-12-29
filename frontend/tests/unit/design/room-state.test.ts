@@ -92,6 +92,41 @@ test("a safety sensor that is unavailable or unknown asks to check the sensor", 
   assert.equal(garage.attention, "sensor");
 });
 
+// Fable's review of wave A, M2: text that is not a state of the sensor claims nothing either.
+test("a watched sensor with text that is not a state asks to check the sensor", () => {
+  for (const value of [
+    "",
+    " ",
+    "OFF",
+    "Off",
+    "off ",
+    "0",
+    "false",
+    "none",
+    "closed",
+    "__proto__",
+  ]) {
+    for (const id of ["binary_sensor.hall_smoke", "binary_sensor.front_door"]) {
+      const summary = summariseRoom(snapshotOf({ states: { [id]: value } }), "hall");
+      assert.equal(summary.state, "attention", `${id} ${JSON.stringify(value)}`);
+      assert.equal(summary.attention, "sensor", `${id} ${JSON.stringify(value)}`);
+    }
+  }
+});
+
+test("a watched sensor that has no state at all asks to check the sensor", () => {
+  const home = snapshotOf({ states: { "light.hall": "off" } });
+  for (const id of ["binary_sensor.hall_smoke", "binary_sensor.front_door"]) {
+    const sensor = home.entities.get(id);
+    assert.ok(sensor);
+    // Its class is an attribute of the state, so nothing says any more what it watches.
+    const entities = new Map(home.entities).set(id, { ...sensor, state: null });
+    const summary = summariseRoom({ ...home, entities }, "hall");
+    assert.equal(summary.state, "attention", id);
+    assert.equal(summary.attention, "sensor", id);
+  }
+});
+
 test("an open window says open, not check sensor", () => {
   const summary = summariseRoom(snapshotOf(), "bedroom-1");
   assert.equal(summary.state, "attention");
@@ -174,6 +209,11 @@ test("a room whose lights are all silent is not Off", () => {
     );
     assert.equal(summary.state, "unavailable", value);
   }
+});
+
+test("a room whose lights say text that is not a state is not Off", () => {
+  const states = { "light.kitchen_counter": "OFF" };
+  assert.equal(summariseRoom(snapshotOf({ states }), "kitchen").state, "unavailable");
 });
 
 test("the name of a room is cleaned and cut before a tile sees it", () => {

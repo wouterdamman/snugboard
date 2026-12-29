@@ -8,6 +8,8 @@ export interface ManualClock extends Clock {
    * span, in order of due time (then order of creation), synchronously.
    */
   advance(ms: number): void;
+  /** Moves the time forward and runs nothing, as a device that sleeps. The next `advance` does. */
+  sleep(ms: number): void;
 }
 
 export { systemClock } from "../src/home/ha/clock.ts";
@@ -52,11 +54,15 @@ export function createManualClock(start: number): ManualClock {
         }
         if (next === undefined || nextKey === undefined) break;
         pending.delete(nextKey);
-        time = next.due;
+        time = Math.max(time, next.due);
         // floor-ok: callback is a field of our own fake clock
         next.callback();
       }
       time = target;
+    },
+    sleep(ms) {
+      if (!(ms >= 0)) throw new RangeError("sleep needs a time of zero or more");
+      time += ms;
     },
   };
 }

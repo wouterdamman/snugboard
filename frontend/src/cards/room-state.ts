@@ -70,6 +70,8 @@ function modelOf(home: HomeSnapshot): HomeModel {
 }
 
 const reports = (item: Item) => item.report === "live";
+/** Reports a state that Home Assistant defines for its kind. Any other text claims nothing. */
+const speaks = (item: Item) => meaning(item) !== "unreported";
 
 export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): RoomSummary {
   const base = {
@@ -116,18 +118,22 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const watched = sensors.filter(
     (i) => ALARM_KINDS.includes(i.kind) || OPEN_KINDS.includes(i.kind),
   );
+  // A binary sensor without any state has no class either: it could be the smoke detector.
+  const nameless = items.some(
+    (i) => i.entity.domain === "binary_sensor" && i.entity.state === null,
+  );
   const alarming = sensors.some((i) => ALARM_KINDS.includes(i.kind) && meaning(i) === "detected");
   if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
   else if (alarming) state = "alarm";
-  else if (live.length === 0 && watched.every((i) => !reports(i))) state = "unavailable";
-  else if (watched.some((i) => !reports(i))) {
-    // A watched sensor that does not report is never "fine": the room must not say Off or on.
+  else if (live.length === 0 && watched.every((i) => !speaks(i))) state = "unavailable";
+  else if (nameless || watched.some((i) => !speaks(i))) {
+    // A watched sensor that says nothing we know is never "fine": the room must not say Off or on.
     state = "attention";
     attention = "sensor";
   } else if (sensors.some((i) => OPEN_KINDS.includes(i.kind) && meaning(i) === "open")) {
     state = "attention";
     attention = "open";
-  } else if (lights.length > 0 && lights.every((i) => !reports(i))) {
+  } else if (lights.length > 0 && lights.every((i) => !speaks(i))) {
     // No light of the room reports, so "Off" would be a guess.
     state = "unavailable";
   } else if (lightsOn.length > 0) state = "on";

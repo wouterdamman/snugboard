@@ -497,6 +497,82 @@ test("no ping goes out while the page is hidden, and one goes out at once when i
   h.source.dispose();
 });
 
+// Fable's review of wave A, L7: old data must not look live until the first check has failed.
+test("after a long time hidden the data is stale until the first answer", async () => {
+  const h = await live();
+  let answer = () => {};
+  h.fake.pingAnswer = () =>
+    new Promise((resolve) => {
+      answer = () => resolve(undefined);
+    });
+  h.page.hide();
+  h.clock.advance(8 * HOUR);
+  await flush();
+  h.page.show();
+  await flush();
+  assert.equal(h.last().freshness, "stale", "before any answer");
+  assert.equal(h.last().connection, "connected");
+  assert.equal(pings(h), 1);
+  answer();
+  await flush();
+  assert.equal(h.last().freshness, "live");
+  h.source.dispose();
+});
+
+test("new states after a long time hidden are no answer: they may have waited since before", async () => {
+  const h = await live();
+  h.fake.pingAnswer = () => new Promise(() => {});
+  h.page.hide();
+  h.clock.advance(HOUR);
+  h.page.show();
+  h.fake.setState(LAMP, "on");
+  await flush();
+  assert.equal(h.last().freshness, "stale");
+  h.source.dispose();
+});
+
+test("a check from before a long time hidden says nothing afterwards, and a new one goes out", async () => {
+  const h = await live();
+  const answers: (() => void)[] = [];
+  h.fake.pingAnswer = () => new Promise((resolve) => answers.push(() => resolve(undefined)));
+  h.clock.advance(PING_INTERVAL_MS);
+  assert.equal(answers.length, 1);
+  h.page.hide();
+  h.clock.sleep(HOUR);
+  h.page.show();
+  await flush();
+  assert.equal(answers.length, 2, "a new check");
+  answers[0]?.();
+  await flush();
+  assert.equal(h.last().freshness, "stale", "the old answer does not count");
+  answers[1]?.();
+  await flush();
+  assert.equal(h.last().freshness, "live");
+  h.source.dispose();
+});
+
+test("a tablet that slept with the page in view is stale too, until the first answer", async () => {
+  const h = await live();
+  h.fake.pingAnswer = () => new Promise(() => {});
+  h.clock.sleep(HOUR);
+  h.clock.advance(0);
+  await flush();
+  assert.equal(pings(h), 1);
+  assert.equal(h.last().freshness, "stale");
+  h.source.dispose();
+});
+
+test("a short look away keeps the data live", async () => {
+  const h = await live();
+  h.fake.pingAnswer = () => new Promise(() => {});
+  h.page.hide();
+  h.clock.advance(PING_INTERVAL_MS);
+  h.page.show();
+  await flush();
+  assert.equal(h.last().freshness, "live");
+  h.source.dispose();
+});
+
 test("a ping that is not answered within 5 seconds makes the data stale until a later check succeeds", async () => {
   const h = await live();
   h.fake.pingAnswer = () => new Promise(() => {});
@@ -608,6 +684,22 @@ test("dispose stops the checks", async () => {
   h.page.show();
   await flush();
   assert.equal(pings(h), 0);
+});
+
+// Fable's review of wave A, L8.
+test("a source that was disposed refuses a call and a history request, and sends nothing", async () => {
+  const h = await live();
+  h.source.dispose();
+  await assert.rejects(
+    h.source.call({ entityId: LAMP, service: "turn_on" }),
+    (error) => error instanceof HomeSourceError && error.code === "not_connected",
+  );
+  await assert.rejects(
+    h.source.history(spansRequest),
+    (error) => error instanceof HomeSourceError && error.code === "not_connected",
+  );
+  assert.equal(h.fake.calls.length, 0);
+  assert.equal(h.fake.messages.length, 0);
 });
 
 // ---------------------------------------------------------------------------

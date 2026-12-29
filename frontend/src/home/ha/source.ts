@@ -40,6 +40,7 @@ import {
   MAX_BUCKETS,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
+  PROOF_MAX_AGE_MS,
 } from "./settings.ts";
 import { sendWs } from "./socket.ts";
 
@@ -128,9 +129,12 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** After the connection was lost: stale until Home Assistant has replaced `states`. */
   let awaitingStates = false;
   let statesAtLoss: unknown;
-  /** The last active check got no answer. */
+  /** The last active check got no answer, or is too long ago to say anything. */
   let pingFailed = false;
-  let checking = false;
+  /** The last moment that proves the connection: the first data, new states after a loss, a pong. */
+  let provenAt = 0;
+  /** The check that waits for its answer. An answer to any other check is ignored. */
+  let checking: object | null = null;
   let ticker: unknown = null;
 
   const ledger = createIntentLedger();
@@ -209,6 +213,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       }
     } else if (awaitingStates && statesRef !== statesAtLoss) {
       awaitingStates = false;
+      provenAt = clock.now();
     }
     if (!loadedOnce) {
       freshness = "loading";
@@ -268,6 +273,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         readFrom.states = states;
         readFrom.entities = registry;
       }
+      if (!loadedOnce) provenAt = clock.now();
       loadedOnce = true;
     } else {
       complete = false;
@@ -279,7 +285,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   /** The two timers of the active check: the tick every PING_INTERVAL_MS, and each check's timeout. */
   function tick(): void {
     arm();
-    if (page.visible()) check();
+    if (page.visible()) look();
   }
 
   function arm(): void {
@@ -328,37 +334,59 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
 
   /** The active check: a ping. No answer within PING_TIMEOUT_MS makes the data stale. */
   function check(): void {
-    if (disposed || checking || !loadedOnce || linked !== true) return;
-    checking = true;
+    if (disposed || checking !== null || !loadedOnce || linked !== true) return;
+    const id = {};
+    checking = id;
     waitFor(
       send({ type: "ping" }),
       PING_TIMEOUT_MS,
       () => new HomeSourceError("no_answer", "no answer to the check"),
     ).then(
-      () => settleCheck(true),
-      () => settleCheck(false),
+      () => settleCheck(id, true),
+      () => settleCheck(id, false),
     );
   }
 
-  function settleCheck(answered: boolean): void {
-    checking = false;
+  function settleCheck(id: object, answered: boolean): void {
+    if (checking !== id) return;
+    checking = null;
     if (disposed || linked !== true) return;
     // A refused check ends in dispose or a lost connection: neither says anything about the data.
     const before = signature();
     pingFailed = !answered;
+    if (answered) provenAt = clock.now();
     judge();
     if (signature() !== before) changed();
+  }
+
+  /**
+   * Checks the connection. After a long time without an answer (the page was hidden, the device
+   * slept) the data is stale at once and not only when this check fails: until then a person would
+   * see, and could confirm an action on, the state of hours ago. A check from before that time says
+   * nothing either, and neither do new states: both may have waited since then.
+   */
+  function look(): void {
+    const age = clock.now() - provenAt;
+    if (loadedOnce && linked === true && (age < 0 || age > PROOF_MAX_AGE_MS)) {
+      const before = signature();
+      checking = null;
+      pingFailed = true;
+      judge();
+      if (signature() !== before) changed();
+    }
+    check();
   }
 
   const onVisible = () => {
     if (disposed || !page.visible()) return;
     arm();
-    check();
+    look();
   };
   const stopWatching = page.onChange(onVisible);
   arm();
 
   function requireConnection(): void {
+    if (disposed) throw new HomeSourceError("not_connected", "the source was stopped");
     if (linked !== true || freshness === "loading") {
       throw new HomeSourceError("not_connected", "the connection is down or the data is loading");
     }
