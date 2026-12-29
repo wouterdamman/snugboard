@@ -390,6 +390,11 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `OPEN_KINDS` and `NOT_CLOSED` in `cards/room-state.ts` | Take `garage_door` and `gate` out of `OPEN_KINDS`; the unit tests of the garage and gate then fail on purpose |
 | "Old data" on the room tile has the icon of the shared notice (a clock) before the words. This changes the approved room tile | the `stale` line of `meta()` in `cards/room-tile.ts` | Remove the `icon(NOTICE_ICONS.stale)` part |
 | "Offline" and "Old data" on the room tile move under the room name when the name would get less than 4.5 em, like the message about the lamp (class `moves`). This changes the approved room tile at narrow widths | `NAME_MIN_EM`, the class `moves` in `cards/room-tile.ts` | Remove the class `moves` from the two spans; they then stay next to the name |
+| "Open" and "Close" of a blind have no icon, because the two blind icons look almost the same | `controls` in `cards/items/cover-card.ts` | Add `icon: "blinds"` and `icon: "blinds-closed"` to the two buttons |
+| The lights of a group each have a round power button without a word; the name and the state stand next to it, and a screen reader hears "Turn off ..." | `renderMember` in `cards/items/lamp-card.ts` | Remove `iconOnly` |
+| The big button of a group turns everything off when at least one light is on | `groupControls` in `cards/items/lamp-card.ts` | Turn everything on when at least one is off |
+| "Motion" and "No motion" have the same icon and differ by word, colour and border | `face` in `cards/items/motion-card.ts` | Add a second icon |
+| A temperature or humidity shows at most one decimal | `MAX_DIGITS` in `cards/items/reading-card.ts` | Change the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
