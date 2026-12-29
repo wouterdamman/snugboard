@@ -113,3 +113,28 @@ test("with a confirmation first, the card says Sending only when the call is on 
   await card.release();
   await expect(card.surface.getByRole("status")).toHaveText("");
 });
+
+test("a silent item shows no 'Last changed': that time is when it went silent", async ({
+  page,
+  baseURL,
+}) => {
+  for (const state of ["unavailable", "unknown", null]) {
+    const card = await openCard(page, baseURL, { ...ON, state, changedAgo: 3 * 24 * 3600 * 1000 });
+    await expect(card.surface).toContainText("Not reporting");
+    await expect(card.surface).not.toContainText("Last changed");
+    await page.unroute(`${baseURL}/__card/preview.html`);
+  }
+  const live = await openCard(page, baseURL, { ...ON, changedAgo: 3 * 24 * 3600 * 1000 });
+  await expect(live.surface).toContainText("Last changed 3 days ago");
+});
+
+test("a door sensor shows its age at once, not only when it is old", async ({ page, baseURL }) => {
+  const card = await openCard(page, baseURL, {
+    id: "binary_sensor.door",
+    state: "off",
+    attributes: { device_class: "door" },
+    name: "Door",
+    changedAgo: 3600 * 1000,
+  });
+  await expect(card.surface).toContainText("Last changed 1 hour ago");
+});

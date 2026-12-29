@@ -80,11 +80,15 @@ export class SnugboardSlider extends LitElement {
         align-items: baseline;
       }
       label {
+        min-width: 0;
         margin-right: var(--sb-space-2);
         color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-meta);
         font-weight: var(--sb-font-weight-strong);
         overflow-wrap: break-word;
+        /* Breaks between words first; a word that is wider than the card is broken at the end of the line
+           instead of sticking out. word-break also lets the flex item shrink below its longest word. */
+        word-break: break-word;
       }
       .value {
         font-size: var(--sb-font-size-body);

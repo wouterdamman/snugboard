@@ -298,7 +298,7 @@ export abstract class ItemCard extends LitElement {
     </div>
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
-      ${renderAge(item, this.now(), this.language)}
+      ${this.isSilent(item) ? nothing : renderAge(item, this.now(), this.language)}
     </div>`;
   }
 

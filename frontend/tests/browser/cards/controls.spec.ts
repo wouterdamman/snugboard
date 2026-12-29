@@ -149,3 +149,46 @@ test("disabled buttons stay in the page and do nothing; every button is 44 px", 
     expect(box?.width).toBeGreaterThanOrEqual(43.5);
   }
 });
+
+for (const [language, label] of [
+  ["en", "Colour temperature"],
+  ["nl", "Kleurtemperatuur"],
+  ["en", "Brightness"],
+] as const) {
+  test(`the slider label stays inside 150 px at 200 % text, ${label} (${language})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const c = await openControls(page, baseURL, { language });
+    await c.set({ label });
+    await page.evaluate(() => {
+      const host = document.querySelector("snugboard-controls-preview") as HTMLElement;
+      host.shadowRoot?.querySelector<HTMLElement>(".slot")?.style.setProperty("max-width", "150px");
+      const style = getComputedStyle(host);
+      for (const name of ["label", "meta", "body"]) {
+        const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
+        if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
+      }
+    });
+    const result = await page.evaluate(() => {
+      const slot = document
+        .querySelector("snugboard-controls-preview")
+        ?.shadowRoot?.querySelector(".slot") as HTMLElement;
+      const slider = slot.querySelector("snugboard-slider") as HTMLElement;
+      const text = slider.shadowRoot?.querySelector("label") as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = slot.getBoundingClientRect();
+      const words = range.getBoundingClientRect();
+      const value = (
+        (slider.shadowRoot as ShadowRoot).querySelector(".value") as HTMLElement
+      ).getBoundingClientRect();
+      return {
+        inside: words.right <= box.right + 1 && words.left >= box.left - 1,
+        valueInside: value.right <= box.right + 1,
+        scroll: slider.scrollWidth <= slider.clientWidth + 1,
+      };
+    });
+    expect(result).toEqual({ inside: true, valueInside: true, scroll: true });
+  });
+}

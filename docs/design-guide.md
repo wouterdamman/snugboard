@@ -377,7 +377,8 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The choice of this device is kept until it is changed, with no expiry, and `auto` is stored as the word `auto` | `writeScreenChoice` in `layout/device-store.ts` | Remove the item for `auto` (the lint then also has to allow `removeItem`) |
 | The demo's choice "Screen" is the last in the bar, with the words Automatic, Phone, Tablet, Desktop (Automatisch, Telefoon, Tablet, Desktop) | `screens` in `demo/strings.ts`, `bar` in `demo/root.ts` | Change the words or the place |
 | A card says a result for 20 seconds, then clears it | `MESSAGE_MS` in `cards/base/item-card.ts` | Change the number |
-| "Last changed ... ago" shows for a safety kind always, and for other kinds after 24 hours | `OLD_AFTER_MS` in `cards/base/age.ts` | Change the number or the rule in `renderAge` |
+| "Last changed ... ago" shows always for every kind except the safety kinds that are not a door, window, garage door or gate sensor; those (a lock, an alarm panel, a detector, a cover) show it once it is older than 24 hours | `OLD_AFTER_MS` and `defaultWhen` in `cards/base/age.ts` | Change the number or the rule |
+| A silent item ("Not reporting") shows no "Last changed": that time is when it went silent, and would read as if it still reports. Applies to every kind | `renderHead` in `cards/base/item-card.ts` | Show `renderAge` also for a silent item |
 | Repeated taps on a plus or minus are added up and sent once, 600 ms after the last | `WANTED_DELAY_MS` in `cards/base/wanted.ts` | Change the number |
 | A slider sends on release only, not while dragging | `slider-commit` in `cards/base/slider.ts` | Send on `input` (this raises the number of calls) |
 | A silent device hides its controls and shows "Not reporting" with the attention tone for a safety kind | `isSilent` and `describe` in `cards/base/item-card.ts` | Show the controls disabled |

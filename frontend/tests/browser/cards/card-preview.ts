@@ -80,6 +80,7 @@ function entityOf(spec: EntitySpec): Entity {
   };
 }
 
+let currentHome: HomeSnapshot | undefined;
 const calls: ActionRequest[] = [];
 const waiting: (() => void)[] = [];
 const api: CardApi = {
@@ -102,7 +103,8 @@ const source: HomeSource = {
     return Promise.resolve();
   },
   connection: () => "connected",
-  freshness: () => "live",
+  // Follows the snapshot that the test shows, like the real source.
+  freshness: () => currentHome?.freshness ?? "live",
   history: () => Promise.reject(new Error("not used")),
 };
 
@@ -168,7 +170,7 @@ class CardPreview extends LitElement {
     this.language = options.language ?? "en";
     this.itemId = spec.id;
     this.testLock = spec.as === "test-lock";
-    this.home = {
+    this.home = currentHome = {
       revision: (this.home?.revision ?? 0) + 1,
       connection: options.connection ?? "connected",
       freshness: options.freshness ?? "live",

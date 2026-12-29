@@ -1183,7 +1183,8 @@ for (const language of ["en", "nl"]) {
         for (const width of [150, 177, 200, 236, 358]) {
           tile.style.width = `${width}px`;
           await tile.updateComplete;
-          await new Promise((resolve) => requestAnimationFrame(resolve));
+          // Only the width changed: the tile places the message again when its observer fires.
+          await new Promise((resolve) => setTimeout(resolve, 150));
           const meta = root.querySelector(".meta") as Element;
           const text = document.createRange();
           text.selectNodeContents(meta);
