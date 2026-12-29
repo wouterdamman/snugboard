@@ -1,11 +1,11 @@
 // The ages on the cards (contract 1.4 to 1.7, section 2) on the demo page: they count from the time
 // of the source and not from the clock of the tablet (threat T15), and they move on while the home
 // is quiet, without the cards losing their focus or being drawn again for nothing.
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
 
 const VIEW = "/demo.html?view=cards";
-const door = (page: import("@playwright/test").Page) =>
-  page.locator('section[data-kind="door"] .sb-age').first();
+const door = (page: Page) => page.locator('section[data-kind="door"] .sb-age').first();
 
 test("the same ages on a tablet that is far ahead and one that is far behind", async ({
   browser,
