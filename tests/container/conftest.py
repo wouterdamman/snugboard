@@ -36,7 +36,47 @@ automation:
           settings:
             theme: pastel
         continue_on_error: true
+  - id: review_flag_house
+    alias: Review flag house
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.review_flag
+    actions:
+      - action: snugboard.save_settings
+        data:
+          layer: house
+          settings:
+            theme: pastel
+        continue_on_error: true
+input_boolean:
+  review_flag:
+    name: Review flag
+script:
+  review_save_user:
+    sequence:
+      - action: snugboard.save_settings
+        data:
+          layer: user
+          settings:
+            theme: grey
+  review_save_house:
+    sequence:
+      - action: snugboard.save_settings
+        data:
+          layer: house
+          settings:
+            theme: white
 """
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Fable review: print the observations of tests/container/test_review_fable.py."""
+    import review_notes
+
+    if review_notes.NOTES:
+        terminalreporter.section("Fable review notes")
+        for line in review_notes.NOTES:
+            terminalreporter.write_line(line)
 
 
 @dataclass
