@@ -377,3 +377,70 @@ test("on old data a room with something to watch is not Off or on, and a warning
     assert.deepEqual(state(home("on", old)), ["attention", false]);
   }
 });
+
+// Hardening 1.10: a group of a lamp bridge is the same lamps again, so it is not an extra lamp.
+const inRoom = { areaId: "r" };
+const bridgeRoom = (group: Entity) =>
+  summariseRoom(
+    modelHome({
+      areas: [area("r")],
+      entities: [
+        entity("light.a", "on", {}, inRoom),
+        entity("light.b", "off", {}, inRoom),
+        entity("light.c", "off", {}, inRoom),
+        group,
+      ],
+    }),
+    "r",
+  );
+
+test("a bridge group, without a list of members, is not an extra lamp and is not called twice", () => {
+  for (const attributes of [{ is_hue_group: true }, { is_deconz_group: true, all_on: false }]) {
+    const summary = bridgeRoom(entity("light.group", "on", attributes, inRoom));
+    assert.equal(summary.lightsOn, 1, JSON.stringify(attributes));
+    assert.deepEqual(summary.lightIds, ["light.a", "light.b", "light.c"]);
+    assert.deepEqual(switchableLights(summary), ["light.a", "light.b", "light.c"]);
+  }
+});
+
+test("a light that says it is not a bridge group stays a lamp", () => {
+  for (const attributes of [
+    { is_deconz_group: false },
+    { is_hue_group: "true" },
+    { is_hue_group: 1 },
+    {},
+  ]) {
+    const summary = bridgeRoom(entity("light.group", "on", attributes, inRoom));
+    assert.equal(summary.lightsOn, 2, JSON.stringify(attributes));
+    assert.equal(summary.lightIds.length, 4);
+  }
+});
+
+test("a bridge group with a list of members is not an extra lamp either", () => {
+  const group = entity(
+    "light.group",
+    "on",
+    { is_hue_group: true, entity_id: ["light.a", "light.b"] },
+    inRoom,
+  );
+  const summary = bridgeRoom(group);
+  assert.equal(summary.lightsOn, 1);
+  assert.equal(summary.lightIds.length, 3);
+});
+
+test("a room whose only lights are bridge groups still counts and switches them", () => {
+  const summary = summariseRoom(
+    modelHome({
+      areas: [area("r")],
+      entities: [entity("light.group", "on", { is_hue_group: true }, inRoom)],
+    }),
+    "r",
+  );
+  assert.equal(summary.lightsOn, 1);
+  assert.deepEqual(summary.lightIds, ["light.group"]);
+});
+
+test("a light is never in the list of calls twice", () => {
+  const summary = bridgeRoom(entity("light.a", "on", {}, inRoom));
+  assert.equal(new Set(summary.lightIds).size, summary.lightIds.length);
+});

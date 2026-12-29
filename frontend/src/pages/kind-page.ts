@@ -3,6 +3,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { renderNotice } from "../cards/base/notice.ts";
 import { modelOf } from "../data/cache.ts";
+import { countedLights } from "../data/groups.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
 import { ofKinds } from "../data/order.ts";
@@ -27,12 +28,13 @@ export class KindPage extends PageBase {
 
   /** "2 of 5 on", counted as the room tile counts, and how many say nothing. */
   private count(items: readonly Item[], t: PageWords): string {
-    const on = items.filter((item) => meaning(item) === "on").length;
-    const silent = items.filter((item) => meaning(item) === "unreported").length;
-    if (silent === 0) return t.on(on, items.length);
+    const lamps = countedLights(items);
+    const on = lamps.filter((item) => meaning(item) === "on").length;
+    const silent = lamps.filter((item) => meaning(item) === "unreported").length;
+    if (silent === 0) return t.on(on, lamps.length);
     // floor-ok: silent is our own word, not a browser API
     const quiet = t.silent(silent);
-    return silent === items.length ? quiet : `${t.on(on, items.length)}, ${quiet}`;
+    return silent === lamps.length ? quiet : `${t.on(on, lamps.length)}, ${quiet}`;
   }
 
   private rooms(model: HomeModel, kinds: readonly ItemKind[], t: PageWords): TemplateResult[] {

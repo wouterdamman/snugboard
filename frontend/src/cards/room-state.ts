@@ -3,6 +3,7 @@
 // it never builds markup or styles from them.
 
 import { modelOf } from "../data/cache.ts";
+import { countedLights } from "../data/groups.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
 import type { Item } from "../data/types.ts";
@@ -85,7 +86,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   }
   const room = modelOf(home).rooms.get(areaId);
   const items = room?.items ?? [];
-  const lights = items.filter((i) => i.kind === "light" || i.kind === "light_group");
+  const lights = countedLights(items);
   const lightsOn = lights.filter((i) => meaning(i) === "on");
   const callable = lights.filter(
     (i) => i.entity.state !== null && i.entity.state.availability !== "unavailable",

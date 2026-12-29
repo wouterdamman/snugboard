@@ -56,3 +56,30 @@ export function expandGroup(model: HomeModel, id: string): readonly Item[] {
   }
   return found;
 }
+
+/**
+ * The attributes with which a lamp bridge marks a light that is a group of its lamps (read from
+ * home-assistant/core, hardening 1.10): Hue `is_hue_group: true` (components/hue, group light),
+ * deCONZ `is_deconz_group: true` (components/deconz/light.py; `false` on a single lamp). ZHA and
+ * the generic light platform set no attribute on a group, so a ZHA group cannot be told apart.
+ * Only a boolean `true` counts, and only attributes, never a name (threat model T02).
+ */
+export const BRIDGE_GROUP_ATTRIBUTES: readonly string[] = ["is_hue_group", "is_deconz_group"];
+
+/** Whether a light is a group of a lamp bridge: the same lamps again, not a lamp of its own. */
+export function isBridgeGroup(entity: Entity): boolean {
+  const attributes = entity.state?.attributes;
+  if (attributes === undefined) return false;
+  return BRIDGE_GROUP_ATTRIBUTES.some((key) => attributes.get(key) === true);
+}
+
+/**
+ * The lights of a list that count as lamps: every light and light group, but a bridge group only
+ * when there is no other light (then it stands in for the lamps that the person hid). Each light
+ * once. This is the one list for the counts ("2 of 5 on") and for the calls of a room.
+ */
+export function countedLights(items: readonly Item[]): readonly Item[] {
+  const lights = items.filter((item) => item.kind === "light" || item.kind === "light_group");
+  const lamps = lights.filter((item) => !isBridgeGroup(item.entity));
+  return Array.from(new Set(lamps.length > 0 ? lamps : lights));
+}
