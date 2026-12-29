@@ -43,5 +43,7 @@ export const enFirst: FirstMessages = {
     failed: "Part of the page could not be loaded.",
     retry: "Try again",
     reload: "Reload the page",
+    nameTaken:
+      'Snugboard cannot start. Another integration or script on this page already uses the element name "snugboard-panel". Remove it, or report this at the Snugboard project.',
   },
 };
