@@ -153,6 +153,8 @@ const SAME_IN_BOTH = new Set([
   "start",
   "auto",
   "volume",
+  "boost",
+  "comfort",
   "eco",
   "gas",
   "warmer",

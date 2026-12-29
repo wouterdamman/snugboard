@@ -21,8 +21,11 @@ export interface Hass {
   readonly areas?: unknown;
   readonly floors?: unknown;
   readonly connected?: unknown;
-  /** Only `time_zone` is read: the zone that the days of the history start in. */
-  readonly config?: { readonly time_zone?: unknown };
+  /** Only the zone that the days of the history start in and the unit of a thermostat are read. */
+  readonly config?: {
+    readonly time_zone?: unknown;
+    readonly unit_system?: { readonly temperature?: unknown };
+  };
   readonly callService?: (
     domain: string,
     service: string,

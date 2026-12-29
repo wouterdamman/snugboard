@@ -174,7 +174,9 @@ function entityOf(
     deviceId: registryIdOf(registry?.device_id),
     areaId: registryIdOf(registry?.area_id),
     hidden: registry?.hidden === true,
-    category: categoryOf(registry?.entity_category),
+    // The sensors of the backups are technical, but Home Assistant gives them no category.
+    category:
+      registry?.platform === "backup" ? "diagnostic" : categoryOf(registry?.entity_category),
     registered: registry !== null,
     iconName: iconOf(registry, state),
     state,

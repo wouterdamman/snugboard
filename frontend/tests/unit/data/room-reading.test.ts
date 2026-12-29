@@ -83,6 +83,27 @@ for (const [name, things, value, from, named] of CASES) {
   });
 }
 
+test("a thermostat is judged in the unit of Home Assistant", () => {
+  const read = (current: number, temperatureUnit?: unknown) =>
+    summariseRoom(
+      { ...snapshotOf({ areas: [area("r")], entities: [heater("h", current)] }), temperatureUnit },
+      "r",
+    ).temperature;
+  assert.equal(read(70, "\u00b0F"), 70);
+  assert.equal(read(39, "\u00b0F"), null);
+  assert.equal(read(20.5, "\u00b0C"), 20.5);
+  assert.equal(read(70, "\u00b0C"), null);
+  assert.equal(read(6), null);
+});
+
+test("only a value in kelvin says so", () => {
+  const kelvin = (unit: string) =>
+    summariseRoom(snapshotOf({ areas: [area("r")], entities: [sensor("a", "293", unit)] }), "r")
+      .kelvin;
+  assert.equal(kelvin("K"), true);
+  assert.equal(kelvin("\u00b0F"), false);
+});
+
 test("humidity comes from the only sensor, and never from two", () => {
   assert.equal(room([damp("a", "50"), heater("h", 20)]).humidity, 50);
   assert.equal(room([damp("a", "50"), damp("b", "51")]).humidity, null);

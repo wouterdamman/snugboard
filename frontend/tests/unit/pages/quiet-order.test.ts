@@ -18,6 +18,7 @@ function setUp() {
   let tick = () => {};
   const host = {
     addController() {},
+    style: {},
     get shadowRoot() {
       return { activeElement: state.focus ? {} : null };
     },
@@ -81,13 +82,15 @@ for (const why of ["blocked", "dialog"] as const)
     assert.equal(at(QUIET_MS * 3 + 60_000), 1);
   });
 
-test("the focus of a keyboard keeps the order, the focus that a tap left behind does not", () => {
+test("a focus inside the page keeps the order, however it came there", () => {
   const { state, at, use } = setUp();
   state.focus = true;
-  use("keydown");
+  // No key and no press: a screen reader, a switch or a voice moved it.
   assert.equal(at(QUIET_MS * 2), 0);
   use("pointerdown");
-  assert.equal(at(QUIET_MS * 4), 1);
+  assert.equal(at(QUIET_MS * 4), 0);
+  state.focus = false;
+  assert.equal(at(QUIET_MS * 4 + 60_000), 1);
 });
 
 test("a page that leaves listens to nothing any more", () => {

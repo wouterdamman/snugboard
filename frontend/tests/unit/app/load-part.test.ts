@@ -90,7 +90,7 @@ test("a wrong module, and a check that throws on a hostile module, are broken", 
   assert.equal(await loadPart(throwing, right, 1000, { timers: clock.timers }), "broken");
 });
 
-test("a part that never answers is failed after the limit, not before", async () => {
+test("a part that never answers offers only the reload after the limit, not before", async () => {
   const clock = fakeTimers();
   const result = loadPart(() => new Promise<{ part?: unknown }>(() => undefined), right, 1000, {
     timers: clock.timers,
@@ -103,7 +103,7 @@ test("a part that never answers is failed after the limit, not before", async ()
   await flush();
   assert.equal(settled, false);
   clock.advance(1);
-  assert.equal(await result, "failed");
+  assert.equal(await result, "broken");
 });
 
 test("the default limit is 15 seconds, and a silly limit falls back to it", async () => {
@@ -116,7 +116,7 @@ test("the default limit is 15 seconds, and a silly limit falls back to it", asyn
     clock.advance(14_999);
     await flush();
     clock.advance(1);
-    assert.equal(await result, "failed", String(silly));
+    assert.equal(await result, "broken", String(silly));
   }
 });
 
@@ -133,7 +133,7 @@ test("a part that arrives late after all is reported, once, and only when it is 
     onLate: () => (late += 1),
   });
   clock.advance(1000);
-  assert.equal(await result, "failed");
+  assert.equal(await result, "broken");
   arrive({ part: () => 1 });
   await flush();
   assert.equal(late, 1);
@@ -207,7 +207,7 @@ test("after a timeout the next call imports again", async () => {
   };
   const first = loadPart(importer, right, 1000, { timers: clock.timers });
   clock.advance(1000);
-  assert.equal(await first, "failed");
+  assert.equal(await first, "broken");
   assert.equal(await loadPart(importer, right, 1000, { timers: clock.timers }), "ready");
 });
 

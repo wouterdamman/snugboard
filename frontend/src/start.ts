@@ -42,7 +42,7 @@ export function missingFeatures(win: object): string[] {
   return missing;
 }
 
-function say(doc: Document, win: Window, what: "old" | "missing"): void {
+function say(doc: Document, win: Window, what: "old" | "missing"): HTMLElement {
   const dutch = /^nl\b/i.test(doc.documentElement.lang || "");
   const alert = doc.createElement("div");
   alert.setAttribute("role", "alert");
@@ -69,7 +69,12 @@ function say(doc: Document, win: Window, what: "old" | "missing"): void {
   win.addEventListener("location-changed", sync);
   win.addEventListener("popstate", sync);
   doc.body.appendChild(alert);
+  return alert;
 }
+
+const PANEL = "snugboard-panel";
+/** As long as a page may take (`PART_TIMEOUT_MS` in app/load-part.ts, which cannot be imported here). */
+const LIMIT_MS = 15000;
 
 /** The panel next to this file, with the same version. Empty for an address that is not ours. */
 export function panelAddress(src: string): string {
@@ -83,14 +88,32 @@ export function start(doc: Document, win: Window, src: string): void {
     say(doc, win, "old");
     return;
   }
+  if (!panelAddress(src) || src.indexOf(`${win.location.origin}/`) !== 0) {
+    say(doc, win, "missing");
+    return;
+  }
+  let alert: HTMLElement | undefined;
+  // A file can also be empty, cut off or not ours, and `onerror` is silent about that. The only
+  // proof that the panel is here is that the browser knows its element.
+  const check = () => {
+    if (!alert && !win.customElements.get(PANEL)) alert = say(doc, win, "missing");
+  };
+  const timer = win.setTimeout(check, LIMIT_MS);
+  // Later than that is still good: the message goes and the panel is there.
+  win.customElements.whenDefined(PANEL).then(() => {
+    win.clearTimeout(timer);
+    if (alert) doc.body.removeChild(alert);
+  });
   const script = doc.createElement("script");
   script.type = "module";
   script.src = panelAddress(src);
-  script.onerror = () => say(doc, win, "missing");
+  script.onload = check;
+  script.onerror = check;
   doc.head.appendChild(script);
 }
 
 if (typeof document !== "undefined") {
-  const own = document.currentScript as HTMLScriptElement | null;
-  if (own) start(document, window, own.src);
+  // An element with the name "currentScript" in the page takes the place of the real one.
+  const own: unknown = document.currentScript;
+  start(document, window, own instanceof HTMLScriptElement ? own.src : "");
 }

@@ -1221,6 +1221,7 @@ test("category, hidden and icon are read only when they have the right type", as
           icon: "mdi:x",
         },
         "sensor.c": { entity_id: "sensor.c", entity_category: "config", icon: 5 },
+        "sensor.d": { entity_id: "sensor.d", platform: "backup" },
       },
     }),
   );
@@ -1231,6 +1232,7 @@ test("category, hidden and icon are read only when they have the right type", as
   assert.equal(home.entities.get("sensor.b")?.category, "diagnostic");
   assert.equal(home.entities.get("sensor.b")?.iconName, "mdi:x");
   assert.equal(home.entities.get("sensor.c")?.category, "config");
+  assert.equal(home.entities.get("sensor.d")?.category, "diagnostic", "backups are technical");
   assert.equal(home.entities.get("sensor.c")?.iconName, null);
 });
 

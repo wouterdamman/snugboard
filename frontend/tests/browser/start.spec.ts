@@ -6,7 +6,10 @@ import { expect, test } from "./fixtures.ts";
 const PANEL = "**/snugboard-panel.js*";
 const alert = (page: Page) => page.locator("[role=alert][data-snugboard]");
 
-async function open(page: Page, options: { without?: string; lang?: string; path?: string } = {}) {
+async function open(
+  page: Page,
+  options: { without?: string; lang?: string; path?: string; before?: () => void } = {},
+) {
   await page.route("**/start-test.html", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -14,6 +17,8 @@ async function open(page: Page, options: { without?: string; lang?: string; path
     }),
   );
   await page.goto("/start-test.html");
+  const { before, ...plain } = options;
+  if (before) await page.evaluate(before);
   await page.evaluate(async ({ without, path }) => {
     history.replaceState(null, "", path ?? "/snugboard");
     if (without) Object.defineProperty(window, without, { value: undefined, configurable: true });
@@ -26,7 +31,7 @@ async function open(page: Page, options: { without?: string; lang?: string; path
     const panel = document.createElement("snugboard-panel");
     Object.assign(panel, { narrow: true, route: { prefix: "/snugboard", path: "/lamps" } });
     document.body.append(panel);
-  }, options);
+  }, plain);
 }
 
 test("loads the panel, which takes over what the element was given before", async ({ page }) => {
@@ -60,4 +65,54 @@ test("a panel that does not arrive is said, in Dutch too", async ({ page }) => {
   await page.route(PANEL, (route) => route.fulfill({ status: 404, body: "" }));
   await open(page, { lang: "nl" });
   await expect(alert(page)).toContainText("kon niet worden geladen");
+});
+
+for (const [what, body] of [
+  ["empty", ""],
+  ["another script", "export const x = 1;"],
+  ["cut off", "const x = {"],
+  ["a script that throws", "throw new Error('test');"],
+] as const)
+  test(`a panel that arrives but is ${what} is said`, async ({ page }) => {
+    await page.route(PANEL, (route) => route.fulfill({ contentType: "text/javascript", body }));
+    await open(page);
+    await expect(alert(page)).toContainText("could not be loaded");
+    await expect(alert(page)).toHaveCount(1);
+  });
+
+test("a panel that never answers is said, and a late one takes the message away", async ({
+  page,
+}) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(PANEL, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.clock.install();
+  await open(page);
+  await page.clock.runFor(14_000);
+  await expect(alert(page)).toHaveCount(0);
+  await page.clock.runFor(2_000);
+  await expect(alert(page)).toContainText("could not be loaded");
+  release();
+  await expect(page.locator("snugboard-panel h1")).toHaveText("Lamps");
+  await expect(alert(page)).toHaveCount(0);
+});
+
+test("an element that is called currentScript cannot choose the panel", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  await open(page, {
+    before: () => {
+      const image = document.createElement("img");
+      image.setAttribute("name", "currentScript");
+      image.src = "/x/snugboard-start.js";
+      document.body.append(image);
+    },
+  });
+  await expect(alert(page)).toContainText("could not be loaded");
+  expect(asked.filter((url) => url.includes("snugboard-panel"))).toEqual([]);
 });

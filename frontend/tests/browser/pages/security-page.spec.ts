@@ -259,6 +259,90 @@ test("a page that nobody touches for five minutes puts its things in order again
   await expect(attention).toHaveCount(0);
 });
 
+const DOORS: readonly ThingSpec[] = [1, 2].map((n) => ({
+  id: `binary_sensor.door${n}`,
+  state: "off",
+  attributes: { device_class: "door" },
+}));
+const SECOND = DOORS[1] as ThingSpec;
+
+test("on old data the order stays, however long nobody touches the page", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  const security = await openSecurity(page, baseURL, DOORS);
+  const old = { freshness: "stale" } as const;
+  await security.show([DOORS[0] as ThingSpec, { ...SECOND, state: "on" }], old);
+  await page.clock.runFor(12 * 60_000);
+  await expect(page.locator("snugboard-security-page section[data-section=attention]")).toHaveCount(
+    0,
+  );
+});
+
+test("a focus that came without a key keeps the order and is not lost", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  const security = await openSecurity(page, baseURL, DOORS);
+  await security.drawAll();
+  const button = page.locator('snugboard-card[item-id="binary_sensor.door2"] button').first();
+  // As a screen reader on a touch screen does it: no key, no press.
+  await button.evaluate((element: HTMLElement) => element.focus());
+  await security.change({ ...SECOND, state: "on" });
+  await page.clock.runFor(12 * 60_000);
+  await expect(button).toBeFocused();
+  await expect(page.locator("snugboard-security-page section[data-section=attention]")).toHaveCount(
+    0,
+  );
+});
+
+test("just after cards changed places a press does nothing, and the focus stays", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  const security = await openSecurity(page, baseURL, DOORS);
+  await security.drawAll();
+  // What a finger in the middle of the first card touches, through every shadow root.
+  const pressed = () =>
+    page
+      .locator("snugboard-security-page snugboard-lazy-cell")
+      .first()
+      .evaluate((cell) => {
+        const box = cell.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2] as const;
+        let at = document.elementFromPoint(x, y);
+        for (;;) {
+          if (at?.localName === "snugboard-lazy-cell") return true;
+          const next = at?.shadowRoot?.elementFromPoint(x, y);
+          if (!next || next === at) return false;
+          at = next;
+        }
+      });
+  await page.clock.runFor(1_000);
+  expect(await pressed()).toBe(true);
+  // A change that moves nothing stops no press.
+  await security.change({ ...SECOND, state: "on" });
+  await page.clock.runFor(50);
+  expect(await pressed()).toBe(true);
+  // The focus outside the page, as after a tap on the navigation.
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "outside";
+    document.body.append(button);
+    button.focus();
+  });
+  // A lock that comes and needs attention moves every card.
+  await security.show([...DOORS, { id: "lock.front", state: "unlocked", name: "Front lock" }]);
+  await page.clock.runFor(700);
+  expect(await pressed()).toBe(false);
+  await expect(page.locator("#outside")).toBeFocused();
+  await page.clock.runFor(200);
+  expect(await pressed()).toBe(true);
+});
+
 test("old data says that it is not known, and shows no calm words", async ({ page, baseURL }) => {
   const security = await openSecurity(page, baseURL, CALM_HOUSE, { freshness: "stale" });
   await expect(security.summary).toContainText("Old data");

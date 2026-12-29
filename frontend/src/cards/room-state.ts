@@ -20,6 +20,8 @@ export interface RoomSummary {
   /** Name of the area. Empty when the area is missing. */
   readonly name: string;
   readonly temperature: number | null;
+  /** The temperature is in kelvin, which has no degree sign. */
+  readonly kelvin: boolean;
   readonly humidity: number | null;
   readonly lightsOn: number;
   /** The lights that can take a call: Home Assistant has a state for them that is not "unavailable". */
@@ -64,21 +66,25 @@ function numberOf(entity: Entity | undefined, limits: Limits): number | null {
   return value !== null && value >= limits.min && value <= limits.max ? value : null;
 }
 
-function celsius(item: Item, value: number): number {
-  const unit = cleanName(item.entity.state?.attributes.get("unit_of_measurement"));
+const unitOf = (item: Item | null | undefined) =>
+  cleanName(item?.entity.state?.attributes.get("unit_of_measurement"));
+
+function celsius(unit: unknown, value: number): number {
   if (unit === "K") return value - 273.15;
   return unit === "\u00b0F" ? ((value - 32) * 5) / 9 : value;
 }
 
-function temperatureOf({ item, from }: RoomReading): number | null {
+/** A thermostat reports in the unit of Home Assistant (`houseUnit`), a sensor in its own. */
+function temperatureOf({ item, from }: RoomReading, houseUnit: unknown): number | null {
   if (item === null) return null;
-  if (from === "thermostat")
-    return item.report === "live"
+  const thermostat = from === "thermostat";
+  const value = !thermostat
+    ? numberOf(item.entity, TEMPERATURE_LIMITS)
+    : item.report === "live"
       ? numberAttr(item, "current_temperature", TEMPERATURE_LIMITS)
       : null;
-  const value = numberOf(item.entity, TEMPERATURE_LIMITS);
   if (value === null || from === "named") return value;
-  const degrees = celsius(item, value);
+  const degrees = celsius(thermostat ? houseUnit : unitOf(item), value);
   return degrees >= ROOM_CELSIUS.min && degrees <= ROOM_CELSIUS.max ? value : null;
 }
 
@@ -90,6 +96,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const base = {
     name: "",
     temperature: null,
+    kelvin: false,
     humidity: null,
     lightsOn: 0,
     lightIds: [] as readonly string[],
@@ -114,7 +121,8 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   );
   const common = {
     name: room?.name ?? "",
-    temperature: room === undefined ? null : temperatureOf(room.temperature),
+    temperature: room === undefined ? null : temperatureOf(room.temperature, home.temperatureUnit),
+    kelvin: unitOf(room?.temperature.item) === "K",
     humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
     lightIds: callable.map((i) => i.id),

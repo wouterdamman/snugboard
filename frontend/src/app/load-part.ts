@@ -5,8 +5,9 @@
 export const PART_TIMEOUT_MS = 15_000;
 
 /**
- * `failed`: the file did not arrive, asking again can help. `broken`: it arrived, but it is not whole
- * or not ours. A browser keeps such a file until the page is opened again, so only that can help.
+ * `failed`: the file did not arrive, asking again can help. `broken`: only opening the page again can
+ * help. The file is not whole or not ours, and a browser keeps such a file; or it never answered,
+ * and a browser that is asked again waits for the same answer.
  */
 export type PartResult = "ready" | "failed" | "broken";
 
@@ -19,7 +20,7 @@ export interface PartTimers {
 export interface PartOptions {
   readonly timers?: PartTimers;
   /**
-   * Called when a part arrives and is right after the call already said "failed" because of the
+   * Called when a part arrives and is right after the call already said "broken" because of the
    * time limit. The page draws it then.
    */
   readonly onLate?: () => void;
@@ -40,7 +41,7 @@ const inFlight = new WeakMap<object, Promise<PartResult>>();
  * - Missing (404, no connection): the import rejects with a TypeError, "failed".
  * - Cut off or damaged: the import rejects with another error (a SyntaxError), "broken".
  * - Empty or wrong: the import succeeds but `isRight(module)` says no, or throws: "broken".
- * - Never answers: "failed" after `timeoutMs`; if it arrives later and is right, `onLate` is called.
+ * - Never answers: "broken" after `timeoutMs`; if it arrives later and is right, `onLate` is called.
  * - Two calls at the same time share one import. After a failure the next call tries again (a
  *   browser may remember a failed file until the page is opened again, so the page also offers
  *   "Reload the page").
@@ -65,7 +66,7 @@ export function loadPart<M>(
       if (result !== undefined && inFlight.get(importer) === result) inFlight.delete(importer);
       resolve(value);
     };
-    const handle = timers.set(() => answer("failed"), limit);
+    const handle = timers.set(() => answer("broken"), limit);
     const verdict = (module: M): boolean => {
       try {
         return isRight(module);

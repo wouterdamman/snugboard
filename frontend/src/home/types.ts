@@ -98,6 +98,8 @@ export interface HomeSnapshot {
    * and without one the zone of the tablet. Missing when Home Assistant does not say.
    */
   readonly timeZone?: string | undefined;
+  /** The unit in which a thermostat reports, as Home Assistant says it: only compared, never shown. */
+  readonly temperatureUnit?: unknown;
   /** Starts at 1 and rises with every delivered snapshot. */
   readonly revision: number;
   readonly connection: ConnectionState;

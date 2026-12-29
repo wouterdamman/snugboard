@@ -272,7 +272,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **Sections** have a small `h2` label like the floors on the home: secondary text, capitals. A room with one section has no heading.
 - **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
 - **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
-- **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again.
+- **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again, but not while a control inside it has the focus. Just after cards changed places, a press does nothing for 0.8 seconds.
 - **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
 
 ## Motion
@@ -451,6 +451,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D16 | 2026-12-29 | A focus inside a page keeps its order, and a press does nothing for 0.8 seconds after cards changed places ([0024](decisions/0024-focus-and-presses-when-cards-move.md)) | A screen reader must not lose its place, and a finger must not operate the wrong thing | On a tablet that keeps the focus of a tap, the order waits until the page is opened again | Product owner, after the review of Fable |
 | D15 | 2026-12-29 | Floors share a row when they fit, glass break and vibration sensors are on the Security page, and every door and window counts as an outside one until phase 2 ([0023](decisions/0023-floors-and-more-sensors.md)) | A wide screen left much space empty; nothing that watches may be missing | A vibration sensor on a washing machine asks for attention without need | Wouter |
 | D14 | 2026-12-29 | A room page and the Security page put their things in order again after five minutes without a touch ([0021](decisions/0021-order-on-a-page-left-open.md)) | A tablet on a wall never closes its page, and a heading must be true | A person who only looks can see a card move | Vote 3-0 |
 | D13 | 2026-12-29 | A room tile shows the thermostat or the only sensor of the room when the area names none ([0020](decisions/0020-temperature-of-a-room.md)) | A good dashboard without settings | A single sensor can be the wrong one | Vote 2-1 |

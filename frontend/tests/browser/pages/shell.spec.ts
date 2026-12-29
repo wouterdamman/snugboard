@@ -111,6 +111,57 @@ test("the navigation never covers the control that has the focus", async ({ page
   }
 });
 
+for (const freshness of ["live", "stale"] as const)
+  test(`a room that nobody touches is put in order again only on live data: ${freshness}`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openDemo(page, "?house=default&room=living-room");
+    await expect(page.locator("snugboard-room-page snugboard-card").first()).toBeAttached();
+    // A page of its own with a home of its own: the demo house keeps changing.
+    const attention = await page.evaluateHandle(() => {
+      const door = (value: string) => ({
+        id: "binary_sensor.door",
+        domain: "binary_sensor",
+        name: "Door",
+        deviceId: null,
+        areaId: "r",
+        hidden: false,
+        category: null,
+        registered: true,
+        iconName: null,
+        state: {
+          value,
+          availability: "available",
+          attributes: new Map([["device_class", "door"]]),
+          lastChanged: 0,
+        },
+      });
+      const root = document.querySelector("snugboard-demo-root") as unknown as { home: object };
+      const home = (value: string, fresh: string) => ({
+        ...root.home,
+        freshness: fresh,
+        connection: "connected",
+        floors: new Map(),
+        areas: new Map([["r", { id: "r", name: "R", floorId: null }]]),
+        entities: new Map([["binary_sensor.door", door(value)]]),
+      });
+      const own = document.createElement("snugboard-room-page");
+      Object.assign(own, { areaId: "r", home: home("off", "live") });
+      document.body.append(own);
+      return {
+        open: (fresh: string) => Object.assign(own, { home: home("on", fresh) }),
+        count: () => own.shadowRoot?.querySelectorAll('[data-group="attention"]').length,
+      };
+    });
+    await page.clock.runFor(100);
+    await attention.evaluate((own, fresh) => own.open(fresh), freshness);
+    await page.clock.runFor(1_000);
+    expect(await attention.evaluate((own) => own.count())).toBe(0);
+    await page.clock.runFor(6 * 60_000);
+    expect(await attention.evaluate((own) => own.count())).toBe(freshness === "live" ? 1 : 0);
+  });
+
 for (const theme of THEMES) {
   test(`every page has no accessibility violations in ${theme}`, async ({ page }) => {
     test.setTimeout(60_000);
@@ -408,6 +459,8 @@ test.describe("a file of our own that does not arrive", () => {
     await expect(failure(page)).toHaveCount(0);
     await page.clock.runFor(2_000);
     await expect(failure(page)).toBeVisible();
+    // Asking again would wait for the same answer.
+    await expect(failure(page).getByRole("button")).toHaveText(["Reload the page"]);
     release();
     await expect(page.locator("snugboard-kind-page")).toBeVisible();
     await expect(failure(page)).toHaveCount(0);

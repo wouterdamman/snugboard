@@ -119,7 +119,9 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
 
 // The one script address that is not a plain string (T36): the first file for an old browser loads
-// the panel next to it. Only this file, only this line; `panelAddress` accepts one exact shape.
+// the panel next to it. Only this file, and only an assignment that is written exactly like this. The
+// check does not see what receives it, nor how often it stands there: a change of that file needs
+// a review of its own. `panelAddress` accepts one exact shape, and `start` only our own origin.
 export const START_SOURCE = "frontend/src/start.ts";
 const START_LINE = /^\.src = panelAddress\(src\);/;
 const STORAGE_CALL = /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.screen\1\s*[,)]/;

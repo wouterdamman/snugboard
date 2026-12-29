@@ -470,7 +470,7 @@ export class RoomTile extends LitElement {
 
   private temperature(summary: RoomSummary): string {
     if (summary.temperature === null) return "\u2013";
-    return `${formatNumber(this.language, summary.temperature, 1)}\u00b0`;
+    return `${formatNumber(this.language, summary.temperature, 1)}${summary.kelvin ? "\u00a0K" : "\u00b0"}`;
   }
 
   /** Humidity or a status word, plain text. The live announcement is the status element below. */

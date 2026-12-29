@@ -72,6 +72,16 @@ export const enCards: CardMessages = {
     setTo: (value) => `Set to ${value}`,
     mode: "Mode",
     preset: "Preset",
+    presets: {
+      none: "None",
+      eco: "Eco",
+      home: "Home",
+      away: "Away",
+      activity: "Activity",
+      boost: "Boost",
+      comfort: "Comfort",
+      sleep: "Sleep",
+    },
     modes: {
       off: "Off",
       heat: "Heat",
