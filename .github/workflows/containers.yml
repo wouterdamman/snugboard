@@ -1,7 +1,7 @@
 # 0.4.2 / decision 0011: the Python container tests against a disposable Home Assistant.
 # Containers run only here (never on a developer Mac). On a pull request and on main only the
 # current version runs, and only when a relevant file changed. The full version matrix runs
-# once a day and on request. The job always runs and reports, so a required check never stays
+# once a week and on request (decision 0014). The job always runs and reports, so a required check never stays
 # pending; with nothing relevant changed its steps are skipped and it ends green.
 name: Containers
 
@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ concurrency:
 
 env:
   # The one place that names the Home Assistant versions. `current` runs on every relevant pull
-  # request; `floor` is the oldest supported version (hacs.json) and runs in the daily matrix.
+  # request; `floor` is the oldest supported version (hacs.json) and runs in the weekly matrix.
   HA_CURRENT: '2026.12.3'
   HA_FLOOR: '2026.11.0'
   BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

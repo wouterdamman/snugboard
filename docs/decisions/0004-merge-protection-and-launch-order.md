@@ -1,7 +1,7 @@
 # 0004: Merge protection and launch order
 
 - **Date:** 2026-12-28
-- **Status:** accepted
+- **Status:** accepted. The moment of going public is replaced by [0015](0015-public-during-development.md)
 - **Decided by:** Wouter
 
 ## Question

@@ -131,7 +131,7 @@ Tests: `tests/unit/test_install_private.py` (run by `Checks / python`, no contai
 
 `scripts/build-rehearsal-packages.sh <folder>` builds two packages: `a.zip` from this checkout
 and `b.zip` from a temporary clone of the same commit with another version in its manifest
-(the repository itself is not changed). The job `Containers / rehearsal` (and the daily
+(the repository itself is not changed). The job `Containers / rehearsal` (and the weekly
 matrix, for the floor version too) runs `tests/container/test_install_rehearsal.py` with them
 in a throwaway Home Assistant: install A, restart, add the integration, save settings, upgrade
 to B, roll back to A, delete the entry, remove, restart. After every step the existing
