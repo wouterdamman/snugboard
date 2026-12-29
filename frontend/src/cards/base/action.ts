@@ -1,0 +1,97 @@
+// One way to run an action, for every card (contract 1.3, section 2). It goes through
+// `source.call`, so through the shared rules in `home/deliberate.ts`. The result is only how the
+// call went: it never carries a state. A card never draws the state it expects (threat T14); it
+// waits for Home Assistant to report it.
+import { requiresDeliberateAction } from "../../home/deliberate.ts";
+import type { ActionRequest, HomeSnapshot, HomeSource } from "../../home/types.ts";
+import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
+
+/** After this time without an answer a call counts as unknown. */
+export const ACTION_ANSWER_MS = 10_000;
+
+/**
+ * - `done`: the source resolved, Home Assistant accepted the call.
+ * - `failed`: the call was refused or never sent. The thing did not change because of this tap.
+ * - `unknown`: the call was sent and no answer came. It may have been carried out: a card says
+ *   that it does not know, never that it failed.
+ */
+export type ActionOutcome = "done" | "failed" | "unknown";
+
+/** Codes that a source uses for a call that was sent and whose result is not known. */
+const UNKNOWN_CODES: readonly unknown[] = ["no_answer", "aborted"];
+
+/** Runs one call and says how it went. Never rejects, never throws. */
+export function runCall(call: () => Promise<void>, limitMs: number): Promise<ActionOutcome> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve("unknown"), limitMs);
+    const end = (outcome: ActionOutcome) => {
+      clearTimeout(timer);
+      resolve(outcome);
+    };
+    const refused = (error: unknown) => {
+      const code = (error as { code?: unknown } | null | undefined)?.code;
+      end(UNKNOWN_CODES.includes(code) ? "unknown" : "failed");
+    };
+    try {
+      Promise.resolve(call()).then(() => end("done"), refused);
+    } catch (error) {
+      refused(error);
+    }
+  });
+}
+
+/** One action through `source.call`. Never rejects. No source: `failed`, nothing is sent. */
+export function runAction(
+  source: Pick<HomeSource, "call"> | null | undefined,
+  action: ActionRequest,
+  limitMs: number = ACTION_ANSWER_MS,
+): Promise<ActionOutcome> {
+  if (source === null || source === undefined) return Promise.resolve("failed");
+  return runCall(() => source.call(action), limitMs);
+}
+
+export interface ActionContext {
+  readonly source: HomeSource | null | undefined;
+  readonly home: HomeSnapshot | null | undefined;
+  /** The one dialog of the panel. Without it nothing that needs a deliberate step can start. */
+  readonly dialog: Pick<DeliberateDialog, "open"> | null | undefined;
+}
+
+/**
+ * The one way a card starts an action. An entity that needs the deliberate step (the rule of
+ * `requiresDeliberateAction`) never gets a call from here: the dialog asks the person first and
+ * is the only place that makes the confirmation. Every other entity gets `runAction`. A card
+ * that skips this function is still refused by the source (`deliberate_required`).
+ *
+ * `cancelled` means that nothing was sent: the person said no, the data changed, or the dialog
+ * would not open.
+ */
+export async function startAction(
+  context: ActionContext,
+  request: Omit<ActionRequest, "deliberate">,
+  origin?: DeliberateOrigin,
+): Promise<ActionOutcome | "cancelled"> {
+  const { source, home, dialog } = context;
+  if (!source || !home) return "failed";
+  const entity = home.entities.get(request.entityId);
+  if (entity === undefined) return "failed";
+  // A card does not make confirmations: whatever it passes as `deliberate` is dropped.
+  const action: ActionRequest = {
+    entityId: request.entityId,
+    service: request.service,
+    ...(request.data === undefined ? {} : { data: request.data }),
+  };
+  if (requiresDeliberateAction(entity, (id) => home.entities.get(id))) {
+    if (!dialog) return "failed";
+    const result: DeliberateResult = await dialog.open(
+      {
+        entityId: action.entityId,
+        service: action.service,
+        ...(action.data === undefined ? {} : { data: action.data }),
+      },
+      origin,
+    );
+    return result === "done" || result === "failed" || result === "unknown" ? result : "cancelled";
+  }
+  return runAction(source, action);
+}

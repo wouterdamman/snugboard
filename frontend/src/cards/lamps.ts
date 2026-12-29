@@ -2,6 +2,7 @@
 // the same time, and the result says how many did not switch and of how many we do not know. Every
 // light goes through `source.call` on its own, so the deliberate rule judges every light on its own.
 import type { ActionRequest } from "../home/types.ts";
+import { runCall } from "./base/action.ts";
 
 /** Calls that may run at the same time. More would flood a slow home, one by one takes too long. */
 export const LAMP_PARALLEL = 5;
@@ -26,30 +27,6 @@ export interface LampResult {
   readonly failed: number;
   /** The call was sent and no answer came. The light may have switched: never say it failed. */
   readonly unknown: number;
-}
-
-type Outcome = "done" | "failed" | "unknown";
-
-/** Codes that a source uses for a call that was sent and whose result is not known. */
-const UNKNOWN_CODES: readonly unknown[] = ["no_answer", "aborted"];
-
-function outcomeOf(call: () => Promise<void>, limitMs: number): Promise<Outcome> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve("unknown"), limitMs);
-    const end = (outcome: Outcome) => {
-      clearTimeout(timer);
-      resolve(outcome);
-    };
-    const refused = (error: unknown) => {
-      const code = (error as { code?: unknown } | null | undefined)?.code;
-      end(UNKNOWN_CODES.includes(code) ? "unknown" : "failed");
-    };
-    try {
-      Promise.resolve(call()).then(() => end("done"), refused);
-    } catch (error) {
-      refused(error);
-    }
-  });
 }
 
 /**
@@ -77,7 +54,7 @@ export async function switchLights(
         failed += 1;
         continue;
       }
-      const outcome = await outcomeOf(
+      const outcome = await runCall(
         () => call({ entityId, service }),
         Math.min(limits.answerMs, left),
       );
