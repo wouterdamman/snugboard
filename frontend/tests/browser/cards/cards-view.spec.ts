@@ -64,10 +64,13 @@ test("a silent safety device is shown as not reporting, never as fine", async ({
 test("a switch works end to end: the card follows the demo source", async ({ page }) => {
   await page.goto(VIEW);
   const plug = page.locator('snugboard-card[item-id="switch.kitchen_plug"]');
-  await expect(plug).toContainText("On");
-  await plug.getByRole("button", { name: "Turn off" }).click();
-  await expect(plug).toContainText("Off");
-  await expect(plug.getByRole("button", { name: "Turn on" })).toBeVisible();
+  const toggle = plug.getByRole("switch");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toContainText("On");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).toContainText("Off");
+  await expect(toggle).toHaveAccessibleName(/^Off, switch .* on or off$/);
 });
 
 for (const lang of ["en", "nl"]) {

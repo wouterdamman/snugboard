@@ -142,10 +142,17 @@ test("the fallback card says the same on old data: calm is not known, a warning 
   }
 });
 
-test("things that are no safety state keep their last word, quiet", async ({ page, baseURL }) => {
+test("things that are no safety state keep their last word, quiet, and their switch does nothing", async ({
+  page,
+  baseURL,
+}) => {
   const plug = { id: "switch.plug", state: "on", name: "Plug", attributes: {} };
   const card = await openCodeCard(page, baseURL, plug, { freshness: "stale" });
-  await expect(card.surface.locator(".pill")).toHaveText("On");
+  const toggle = card.surface.getByRole("switch");
+  await expect(toggle).toHaveText("On");
+  await expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await toggle.click({ force: true });
+  expect(await card.calls()).toEqual([]);
   await expect(card.surface).toHaveAttribute("data-tone", "idle");
 });
 

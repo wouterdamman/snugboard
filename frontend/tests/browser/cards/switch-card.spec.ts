@@ -7,13 +7,27 @@ import { openCard, THEMES } from "./card-page.ts";
 const ON = { id: "switch.plug", state: "on", name: "Kitchen plug" } as const;
 const OFF = { id: "switch.plug", state: "off", name: "Kitchen plug" } as const;
 
-test("the button says what it does and sends exactly that", async ({ page, baseURL }) => {
+// The value in the head is the switch: its name is the value and what it does (decision 0025).
+const ON_SWITCH = "On, switch Kitchen plug on or off";
+const OFF_SWITCH = "Off, switch Kitchen plug on or off";
+
+test("the value is the switch: it says its state and what it does, and sends exactly that", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, ON);
-  await expect(card.surface).toContainText("On");
-  await card.press("Turn off");
+  const toggle = card.surface.getByRole("switch", { name: ON_SWITCH });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toHaveAttribute("aria-disabled", "false");
+  await expect(toggle).toContainText("On");
+  // No separate button to turn it on or off.
+  await expect(card.surface.getByRole("button", { name: /Turn o/ })).toHaveCount(0);
+  await toggle.click();
   await expect.poll(() => card.calls()).toEqual([{ entityId: "switch.plug", service: "turn_off" }]);
   await card.show(OFF);
-  await card.press("Turn on");
+  const off = card.surface.getByRole("switch", { name: OFF_SWITCH });
+  await expect(off).toHaveAttribute("aria-checked", "false");
+  await off.click();
   await expect.poll(async () => (await card.calls()).length).toBe(2);
   expect((await card.calls())[1]).toEqual({ entityId: "switch.plug", service: "turn_on" });
 });
@@ -23,8 +37,9 @@ test("the card never draws the state that it expects: it waits for Home Assistan
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
-  await card.press("Turn off");
+  await card.surface.getByRole("switch", { name: ON_SWITCH }).click();
   await expect.poll(async () => (await card.calls()).length).toBe(1);
+  await expect(card.surface.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(card.surface).toContainText("On");
   await expect(card.surface).not.toContainText("Off");
   await card.show(OFF);
@@ -40,18 +55,19 @@ test("old data, no connection and loading: nothing can be pressed and nothing is
     connection: "reconnecting",
   });
   await expect(card.surface).toContainText("Old data");
-  const button = card.button("Turn off");
-  await expect(button).toHaveAttribute("aria-disabled", "true");
-  await button.click({ force: true });
+  const toggle = card.surface.getByRole("switch");
+  await expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await toggle.click({ force: true });
   await card.show(ON, { freshness: "stale", connection: "offline" });
   await expect(card.surface).toContainText("Offline");
-  await card.button("Turn off").click({ force: true });
+  await expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await toggle.click({ force: true });
   await card.show(ON, { freshness: "loading" });
   await expect(card.surface).toHaveAttribute("aria-busy", "true");
   expect(await card.calls()).toEqual([]);
 });
 
-test("a silent switch says 'Not reporting', shows no button and no old state", async ({
+test("a silent switch says 'Not reporting', shows no switch and no old state", async ({
   page,
   baseURL,
 }) => {
@@ -59,6 +75,7 @@ test("a silent switch says 'Not reporting', shows no button and no old state", a
     const card = await openCard(page, baseURL, { ...ON, state });
     await expect(card.surface).toContainText("Not reporting");
     await expect(card.surface).not.toContainText(/\bOn\b|\bOff\b/);
+    await expect(card.surface.getByRole("switch")).toHaveCount(0);
     await expect(card.surface.getByRole("button", { name: /Turn/ })).toHaveCount(0);
     await page.unroute(`${baseURL}/__card/preview.html`);
   }
@@ -70,10 +87,10 @@ test("busy: 'Sending', a second tap does nothing, and the answer is said once", 
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("hang");
-  await card.press("Turn off");
+  await card.surface.getByRole("switch").click();
   await expect(card.surface).toHaveAttribute("aria-busy", "true");
   await expect(card.surface.getByRole("status")).toHaveText("Sending");
-  await card.button("Turn off").click({ force: true });
+  await card.surface.getByRole("switch").click({ force: true });
   expect(await card.calls()).toHaveLength(1);
   await card.release();
   await expect(card.surface).toHaveAttribute("aria-busy", "false");
@@ -86,27 +103,28 @@ test("a refused call and a call without an answer have their own words", async (
 }) => {
   const card = await openCard(page, baseURL, ON);
   await card.answer("rejected");
-  await card.press("Turn off");
+  await card.surface.getByRole("switch").click();
   await expect(card.surface.getByRole("status")).toHaveText("Did not work");
   await card.answer("no_answer");
-  await card.press("Turn off");
+  await card.surface.getByRole("switch").click();
   await expect(card.surface.getByRole("status")).toHaveText("No answer");
   // Another item: the old message goes away.
   await card.show({ ...OFF, id: "switch.other" });
   await expect(card.surface.getByRole("status")).toHaveText("");
 });
 
-test("the keyboard: Enter and Space press the button, and focus is visible", async ({
+test("the keyboard: Enter and Space press the switch, and focus is visible", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
-  await card.button("Turn off").focus();
+  const toggle = card.surface.getByRole("switch");
+  await toggle.focus();
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await card.calls()).length).toBe(1);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await card.calls()).length).toBe(2);
-  const outline = await card.button("Turn off").evaluate((el) => getComputedStyle(el).outlineStyle);
+  const outline = await toggle.evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).not.toBe("none");
 });
 
@@ -167,17 +185,25 @@ for (const language of ["en", "nl"]) {
     await card.fitsNarrow();
     await card.doubleText();
     await expect(card.surface).toContainText(language === "nl" ? "Aan" : "On");
+    await expect(card.surface.getByRole("switch")).toHaveAccessibleName(
+      language === "nl"
+        ? "Aan, Kitchen plug of the long wall aan- of uitzetten"
+        : "On, switch Kitchen plug of the long wall on or off",
+    );
   });
 }
 
-test("the tree of a screen reader names the card, its state and its buttons", async ({
+test("the tree of a screen reader names the card, and the switch with its state", async ({
   page,
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, ON);
   const tree = await card.surface.ariaSnapshot();
   expect(tree).toContain('button "History of Kitchen plug"');
-  expect(tree).toContain('button "Turn off"');
+  expect(tree).toContain(`switch "${ON_SWITCH}"`);
+  expect(tree).toContain("checked");
+  expect(tree).not.toContain('button "Turn off"');
   expect(tree).toContain("Kitchen plug");
-  expect(tree).toContain("On");
+  await card.show(OFF);
+  expect(await card.surface.ariaSnapshot()).toContain(`switch "${OFF_SWITCH}"`);
 });
