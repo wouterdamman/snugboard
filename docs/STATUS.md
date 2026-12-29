@@ -105,6 +105,7 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **The memory of a stop** belongs to the open panel ([0022](decisions/0022-memory-of-a-stop.md), F5).
 - **An old browser** (T36) gets a message instead of an empty page. Tested only in a new browser with a feature taken away.
 - The manifest has an `issue_tracker`.
+- **Wouter answered four questions** ([0023](decisions/0023-floors-and-more-sensors.md)): small floors share a row when they fit, glass break and vibration sensors are on the Security page, the columns on a phone stay as they are, and every door and window counts as an outside one until phase 2.
 
 ## Blocked
 
@@ -121,7 +122,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
 - **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 81.5 kB, or 117.5 kB with every card.
-- **New choices of 1.9**, in the same list: every door and window counts as an outside one until the settings of phase 2, the theme follows the device, and the words of the pages.
+- **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
@@ -130,7 +131,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-Fable reviews 1.10, and then comes Wouter's gate of phase 1. Three points wait for Wouter's taste: the number of columns of room tiles on a phone, floors next to each other on a wide screen, and which doors and sensors count on the Security page.
+Fable reviews 1.10, and then comes Wouter's gate of phase 1.
 
 ## Not proven yet
 

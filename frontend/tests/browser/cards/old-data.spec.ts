@@ -120,6 +120,8 @@ test("the fallback card says the same on old data: calm is not known, a warning 
     ["cover.thing", { device_class: "portcullis" }, "closed", "Closed", "open"],
     ["binary_sensor.thing", { device_class: "lock" }, "off", "Locked", "on"],
     ["binary_sensor.thing", { device_class: "tamper" }, "off", "Clear", "on"],
+    ["binary_sensor.thing", { device_class: "glass_break" }, "off", "Clear", "on"],
+    ["binary_sensor.thing", { device_class: "vibration" }, "off", "Clear", "on"],
     ["binary_sensor.thing", { device_class: "safety" }, "off", "No hazard", "on"],
     ["siren.thing", {}, "off", "Off", "on"],
     ["valve.thing", {}, "closed", "Closed", null],

@@ -10,7 +10,7 @@ export const enSecurityLine: SecurityLineMessages = {
   openNames: "Needs a look",
   none: "No doors, locks or detectors to watch.",
   alarm: (count) => `Alarm: ${things(count, "thing needs", "things need")} you now.`,
-  open: (count) => `${things(count, "thing is", "things are")} open, unlocked or busy.`,
+  open: (count) => `${things(count, "thing is", "things are")} open, unlocked or active.`,
   silent: (count) => `${things(count, "thing is", "things are")} not reporting.`,
   unsure: (count) =>
     `Old data: the state of ${things(count, "thing", "things")} is not known right now.`,

@@ -13,7 +13,7 @@ import { nlPages } from "./nl-pages.ts";
  * something is safe or secure: calm is said only when every item is calm.
  */
 export interface SecurityLineMessages {
-  /** On the home, before the names of what gives an alarm, and of what is open, unlocked or busy. */
+  /** On the home, before the names of what gives an alarm, and of what is open, unlocked or active. */
   readonly alarmNames: string;
   readonly openNames: string;
   readonly loading: string;

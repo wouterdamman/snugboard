@@ -7,6 +7,8 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { baseStyles } from "../design/styles.ts";
 
+const spanOf = (tile: Element) => Number(tile.getAttribute("data-span"));
+
 export class SnugboardGrid extends LitElement {
   static override styles = [
     baseStyles,
@@ -25,16 +27,21 @@ export class SnugboardGrid extends LitElement {
         min-width: 0;
       }
       /*
-       * A tile that asks for two columns (data-span="2" on the child, contract 1.4 to 1.7) gets them
-       * only when the grid has two columns, which the grid measures itself: a one-column grid
-       * never gets a second one. No dense packing: a hole is better than a screen order that is
+       * A child that asks for more columns (data-span on the child: 2 for a wide card, the number of
+       * its rooms for a floor) gets as many as the grid has, which the grid measures itself: a
+       * one-column grid never gets a second one. No dense packing: a hole is better than a screen order that is
        * not the focus order.
        */
-      :host([data-columns]) ::slotted([data-span="2"]) {
-        grid-column: span 2;
+      :host([data-columns]) ::slotted([data-span]) {
+        grid-column: span var(--sb-span, 1);
       }
     `,
   ];
+
+  static override properties = { spans: {} };
+
+  /** The spans of the children as a text, for an owner that changes them. Only a change of it counts. */
+  declare spans: string | undefined;
 
   private stop: (() => void) | undefined;
 
@@ -60,7 +67,7 @@ export class SnugboardGrid extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected override firstUpdated(): void {
+  protected override updated(): void {
     // The grid may have been connected before its parent drew the slot it sits in.
     this.count();
   }
@@ -73,10 +80,13 @@ export class SnugboardGrid extends LitElement {
    * a page of a huge house has a grid for each of its rooms.
    */
   private count(): void {
-    if (!Array.from(this.children).some((tile) => tile.getAttribute("data-span") === "2")) return;
+    const wide = Array.from(this.children).filter((tile) => spanOf(tile) > 1) as HTMLElement[];
+    if (wide.length === 0) return;
     delete this.dataset.columns;
     const tracks = getComputedStyle(this).gridTemplateColumns.split(" ");
     if (tracks.length >= 2 && tracks.every((track) => Number.parseFloat(track) > 0)) {
+      for (const tile of wide)
+        tile.style.setProperty("--sb-span", String(Math.min(spanOf(tile), tracks.length)));
       this.dataset.columns = String(tracks.length);
     }
   }
