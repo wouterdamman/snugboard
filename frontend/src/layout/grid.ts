@@ -18,11 +18,19 @@ export class SnugboardGrid extends LitElement {
           minmax(calc(var(--sb-height-tile-tablet) * 1.5), 1fr)
         );
         grid-gap: var(--sb-space-3);
+        /* A wide tile can fill a hole that a later, narrow tile leaves (reading order stays in the DOM). */
+        grid-auto-flow: row dense;
       }
       ::slotted(*) {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         min-width: 0;
+      }
+      /* A tile with many controls takes two columns where there is room for two: from 420 px of window on. */
+      @media (min-width: 420px) {
+        ::slotted([data-span="2"]) {
+          grid-column: span 2;
+        }
       }
     `,
   ];

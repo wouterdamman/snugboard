@@ -18,8 +18,8 @@ import type { Item } from "../../data/types.ts";
 import { cleanName } from "../../home/text.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { cardStyles } from "../base/card-styles.ts";
-import { renderButton, renderChoice } from "../base/controls.ts";
+import { cardStyles, wideStyles } from "../base/card-styles.ts";
+import { renderButton, renderChoice, watchWide } from "../base/controls.ts";
 import type { DeliberateOrigin } from "../base/deliberate-dialog.ts";
 import { type Face, ItemCard, originOf } from "../base/item-card.ts";
 import type { WantedValue } from "../base/wanted.ts";
@@ -45,6 +45,8 @@ const ACTIONS = [
 ] as const;
 type HvacAction = (typeof ACTIONS)[number];
 const LABEL_MAX = 64;
+/** From this width on (two grid columns) the card puts head and controls side by side. */
+const WIDE_MIN = 340;
 
 export interface Limits {
   readonly min: number;
@@ -121,16 +123,20 @@ export function currentPreset(item: Item): string | null {
 export class ClimateCard extends ItemCard {
   static override styles = [
     ...cardStyles,
+    wideStyles,
     css`
+      /* Minus, the value and plus on one row; the value takes what the two targets leave. */
       .stepper {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-gap: var(--sb-space-2);
+        grid-template-columns: var(--sb-height-tap-min) minmax(0, 1fr) var(--sb-height-tap-min);
+        grid-gap: var(--sb-space-1);
         align-items: center;
       }
-      /* A line of its own: between the buttons a card of 200 px has no room for "21.5". */
+      .stepper .btn {
+        padding-left: 0;
+        padding-right: 0;
+      }
       .stepper-value {
-        grid-column: 1 / -1;
         text-align: center;
         min-width: 0;
       }
@@ -166,6 +172,18 @@ export class ClimateCard extends ItemCard {
       }
     `,
   ];
+
+  private stopWatching: (() => void) | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.stopWatching = watchWide(this, WIDE_MIN);
+  }
+
+  override disconnectedCallback(): void {
+    this.stopWatching?.();
+    super.disconnectedCallback();
+  }
 
   private readonly single = this.wantedValue((value, origin) =>
     this.act(origin, "set_temperature", { temperature: value }),
@@ -221,10 +239,6 @@ export class ClimateCard extends ItemCard {
       waiting.add(reported, delta, limits, originOf(event));
     return html`<div role="group" aria-label=${label}>
       <div class="stepper">
-        <div class="stepper-value">
-          <span class="stepper-label">${label}</span>
-          <span class="stepper-number">${this.temperature(reported)}</span>
-        </div>
         ${renderButton({
           label: t.lower,
           icon: "remove",
@@ -232,6 +246,10 @@ export class ClimateCard extends ItemCard {
           disabled: !usable || shown <= limits.min,
           onPress: move(-step),
         })}
+        <div class="stepper-value">
+          <span class="stepper-label">${label}</span>
+          <span class="stepper-number">${this.temperature(reported)}</span>
+        </div>
         ${renderButton({
           label: t.raise,
           icon: "add",

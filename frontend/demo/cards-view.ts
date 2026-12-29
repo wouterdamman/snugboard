@@ -5,7 +5,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import "../src/cards/base/deliberate-dialog.ts";
 import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
 import { noticeStyles, renderNotice } from "../src/cards/base/notice.ts";
-import { renderCard } from "../src/cards/card-for.ts";
+import { renderCard, spanOf } from "../src/cards/card-for.ts";
 import { modelOf } from "../src/data/cache.ts";
 import { ITEM_KINDS, type ItemKind, SAFETY_KINDS } from "../src/data/kinds.ts";
 import type { Item } from "../src/data/types.ts";
@@ -79,7 +79,7 @@ export class DemoCards extends LitElement {
     return html`<section data-kind=${kind}>
       <h2>${word}</h2>
       <snugboard-grid role="list">
-        ${items.slice(0, MAX_PER_KIND).map((item) => html`<div role="listitem">${renderCard(item, context)}</div>`)}
+        ${items.slice(0, MAX_PER_KIND).map((item) => html`<div role="listitem" data-span=${spanOf(item)}>${renderCard(item, context)}</div>`)}
       </snugboard-grid>
       ${more > 0 ? html`<p>${t.moreCards(more)}</p>` : ""}
     </section>`;

@@ -245,6 +245,20 @@ export const cardStyles = [
       border-style: dashed;
       border-color: var(--sb-text-primary);
     }
+    /* Icon buttons: one row, each at least a target wide, never wrapping. */
+    .buttons-compact {
+      display: flex;
+      grid-gap: 0;
+    }
+    .buttons-compact > .btn {
+      flex: 1 1 0;
+      min-width: var(--sb-height-tap-min);
+      padding-left: var(--sb-space-1);
+      padding-right: var(--sb-space-1);
+    }
+    .buttons-compact > .btn + .btn {
+      margin-left: var(--sb-space-2);
+    }
     .choice-label {
       margin: 0 0 var(--sb-space-2);
       color: var(--sb-text-secondary);
@@ -279,3 +293,50 @@ export const cardStyles = [
     }
   `,
 ];
+
+/**
+ * A card that is at least two columns wide (`data-wide` on the host, see `watchWide`): the head at
+ * the left, the controls at the right, a choice as segments that wrap. A card adds its own
+ * placement of what it puts inside `.controls`.
+ */
+export const wideStyles = css`
+  :host([data-wide]) .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    grid-template-areas:
+      "head side"
+      "meta side"
+      "msg side";
+    grid-template-rows: auto auto 1fr;
+    grid-column-gap: var(--sb-space-4);
+    align-content: start;
+  }
+  :host([data-wide]) .head {
+    grid-area: head;
+  }
+  :host([data-wide]) .meta {
+    grid-area: meta;
+  }
+  :host([data-wide]) .controls {
+    grid-area: side;
+    margin-top: 0;
+  }
+  :host([data-wide]) .message {
+    grid-area: msg;
+  }
+  /* Segments as wide as their word, filling the row, wrapping when the row is full. No flex gap: margins. */
+  :host([data-wide]) .choice-options {
+    display: flex;
+    flex-wrap: wrap;
+    grid-gap: 0;
+    margin: 0 calc(var(--sb-space-2) * -1) calc(var(--sb-space-2) * -1) 0;
+  }
+  :host([data-wide]) .choice-options .btn {
+    flex: 1 1 auto;
+    margin: 0 var(--sb-space-2) var(--sb-space-2) 0;
+    padding-left: var(--sb-space-2);
+    padding-right: var(--sb-space-2);
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+`;

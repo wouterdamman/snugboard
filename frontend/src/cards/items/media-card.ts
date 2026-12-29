@@ -9,8 +9,8 @@ import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { cardStyles } from "../base/card-styles.ts";
-import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
+import { cardStyles, wideStyles } from "../base/card-styles.ts";
+import { type ButtonSpec, renderButtonRow, watchWide } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { localUrl } from "../base/url.ts";
@@ -27,13 +27,20 @@ export function volumeOf(item: Item): number | null {
   return level === null ? null : Math.round(level * 100);
 }
 
+/** From this width on (two grid columns) the card puts head and controls side by side. */
+const WIDE_MIN = 340;
+
 export class MediaCard extends ItemCard {
   static override properties = { ...ItemCard.properties, pictureFailed: { state: true } };
   declare pictureFailed: string;
 
   static override styles = [
     ...cardStyles,
+    wideStyles,
     css`
+      .side > * + * {
+        margin-top: var(--sb-space-3);
+      }
       .now {
         display: flex;
         align-items: flex-start;
@@ -62,6 +69,18 @@ export class MediaCard extends ItemCard {
       }
     `,
   ];
+
+  private stopWatching: (() => void) | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.stopWatching = watchWide(this, WIDE_MIN);
+  }
+
+  override disconnectedCallback(): void {
+    this.stopWatching?.();
+    super.disconnectedCallback();
+  }
 
   constructor() {
     super();
@@ -134,7 +153,7 @@ export class MediaCard extends ItemCard {
       if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
         add({ label: t.turnOn, icon: "power" }, "turn_on");
       }
-      return html`${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}`;
+      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs, true)}</div>`;
     }
     if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
@@ -154,6 +173,7 @@ export class MediaCard extends ItemCard {
       extra.push({
         label: muted ? t.unmute : t.mute,
         icon: muted ? "volume-off" : "volume",
+        iconOnly: true,
         disabled: !usable,
         onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
       });
@@ -162,13 +182,15 @@ export class MediaCard extends ItemCard {
       extra.push({
         label: t.turnOff,
         icon: "power",
+        iconOnly: true,
         disabled: !usable,
         onPress: (event) => this.act(event, "turn_off"),
       });
     }
     return html`
+      <div class="side">
       ${this.renderNow(item)}
-      ${specs.length === 0 ? nothing : renderButtonRow(specs)}
+      ${specs.length === 0 ? nothing : renderButtonRow(specs, true)}
       ${
         hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
           ? html`<snugboard-slider
@@ -186,7 +208,8 @@ export class MediaCard extends ItemCard {
             ></snugboard-slider>`
           : nothing
       }
-      ${extra.length === 0 ? nothing : renderButtonRow(extra)}
+      ${extra.length === 0 ? nothing : renderButtonRow(extra, true)}
+      </div>
     `;
   }
 }

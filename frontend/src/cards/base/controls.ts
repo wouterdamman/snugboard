@@ -40,9 +40,12 @@ export function renderButton(spec: ButtonSpec): TemplateResult {
   </button>`;
 }
 
-/** Buttons side by side, wrapping under each other on a narrow card. */
-export function renderButtonRow(specs: readonly ButtonSpec[]): TemplateResult {
-  return html`<div class="buttons">${specs.map(renderButton)}</div>`;
+/**
+ * Buttons side by side, wrapping under each other on a narrow card. `compact` is for icon buttons:
+ * they share one row and never wrap, because each needs only the 44 px of a target.
+ */
+export function renderButtonRow(specs: readonly ButtonSpec[], compact = false): TemplateResult {
+  return html`<div class=${compact ? "buttons buttons-compact" : "buttons"}>${specs.map(renderButton)}</div>`;
 }
 
 export interface ChoiceOption {
@@ -87,4 +90,18 @@ export function renderChoice(spec: ChoiceSpec): TemplateResult {
       })}
     </div>
   </div>`;
+}
+
+/**
+ * Marks the host `data-wide` while it is at least `min` px wide, so a card can lay out head and
+ * controls side by side. Without container queries (browser floor) the card measures itself.
+ * Returns the function that stops watching.
+ */
+export function watchWide(host: HTMLElement, min: number): () => void {
+  const observer = new ResizeObserver((entries) => {
+    const width = entries[0]?.contentRect.width ?? 0;
+    host.toggleAttribute("data-wide", width >= min);
+  });
+  observer.observe(host);
+  return () => observer.disconnect();
 }
