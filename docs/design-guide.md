@@ -228,6 +228,18 @@ Every state differs from every other by more than colour: an icon, a word, the s
 
 <!-- /generated:scales -->
 
+## Layouts
+
+The screen type, the page frame and the grid (contract 1.8, `frontend/src/layout/`). The sizes come from the breakpoint tokens.
+
+- The screen type is `phone` below 600 px, `tablet` below 1024 px and `desktop` from there, measured on the width of the panel element, not of the window. A width that jumps around a border (a scroll bar that comes and goes) cannot flip the layout: the type changes only when the width is 32 px beyond the border.
+- A person can override the type for one device: `auto`, `phone`, `tablet` or `desktop`. The choice is the only thing Snugboard keeps in the browser, in `localStorage` under the key `snugboard.screen`, written by `layout/device-store.ts` only. The lint refuses browser storage anywhere else, another key, and a key that is built at run time.
+- The type sets the arrangement (where the navigation sits, the compact tile). The real width sets the number of columns. A type that does not suit the width never causes sideways scrolling.
+- `<snugboard-frame>`: regions `header`, `nav` and the page. One `main` landmark. A region without content takes no room and gives no landmark. The order of the elements is the order on the screen, so the order of focus is too.
+- The navigation at the bottom of a phone floats over the page while it scrolls. A control that gets the focus under it is scrolled into view (WCAG 2.4.11).
+- `<snugboard-grid>`: equal columns of at least 177 px (1.5 times the tablet tile height, over the 150 px of the contract), so one column at 320 px. Tiles in one row are equally high.
+- Safe areas of a phone with a notch: `env(safe-area-inset-*)`, each with a plain line before it for browsers without it.
+
 ## Motion
 
 <!-- generated:motion -->
@@ -287,12 +299,22 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | A light that is unavailable is named in the label of the lamp button always, and on the tile only after a tap ("1 unavailable", "1 zonder data") | `outcome` in `cards/room-tile.ts` | Show it always in that place; the humidity then gives way to it |
 | When no light of a room reports, the pill says "Unavailable" and not "Off", also when a thermometer still works | `summariseRoom` in `cards/room-state.ts` | Remove the branch; the room then says "Off" without knowing it |
 | A lamp that gave no answer in time says "No answer" ("Geen antwoord") and not "failed". Every message about a tap goes away after 20 seconds | `noAnswer` in `cards/strings.ts`, `LAMP_RESULT_MS` in `cards/lamps.ts` | Change the words or the number |
+| The navigation sits at the bottom on a phone and at the side on a tablet and a desktop | `.nav` and the `:host([screen=...])` rules in `layout/frame.ts` | Put the navigation in the other place in those rules, and change the order in `render` to match, so that focus follows the screen |
+| The side navigation is 208 px wide (4 times the control height) and rests in the flow of the page | `.nav` in `layout/frame.ts` | Change the `flex` of `.nav`; add `position: sticky; top: 0` to let it float |
+| The bottom navigation floats at the bottom of the window while the page scrolls, and a focused control under it is scrolled up | `position: sticky` on `.nav` and `keepFocusClear` in `layout/frame.ts` | Remove both: the navigation then sits at the end of the page and covers nothing |
+| On a narrow screen a side navigation wraps above the page, when the page would get narrower than a tile | `flex-wrap` and the `flex` of `.page` in `layout/frame.ts` | Hide the navigation there, or put it at the bottom |
+| Phone: the columns follow the width, as before (one column up to 365 px, two from 398 px), and the contract line "one column on a phone" holds for the demo at 390 px | `grid-template-columns` in `layout/grid.ts` | Allow one column only when the screen type is `phone`: add a `screen` property to the grid and a rule for it |
+| The smallest tile is 177 px wide | `minmax(...)` in `layout/grid.ts` | Change the calculation; never below 150 |
+| A band of 32 px (the space token 7) around a border where the screen type does not change | `SETTLE_MARGIN` in `layout/screen.ts` | Change the token, or 0 for the strict border; a scroll bar can then make the layout flip |
+| The choice of this device is kept until it is changed, with no expiry, and `auto` is stored as the word `auto` | `writeScreenChoice` in `layout/device-store.ts` | Remove the item for `auto` (the lint then also has to allow `removeItem`) |
+| The demo's choice "Screen" is the last in the bar, with the words Automatic, Phone, Tablet, Desktop (Automatisch, Telefoon, Tablet, Desktop) | `screens` in `demo/strings.ts`, `bar` in `demo/root.ts` | Change the words or the place |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
 
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D9 | 2026-12-29 | The screen type follows the width of the panel element, with a band of 32 px around a border, and a person can override it for one device in `localStorage` key `snugboard.screen`, the one use of browser storage. The demo takes it from the address and stores nothing | Home Assistant's sidebar takes room; a scroll bar must not make the layout flip; an old wall tablet may need `tablet` on a screen that reports otherwise | Browser storage is a new place for hostile input and a new rule in the lint | Placeholder, Wouter decides (contract 1.8) |
 | D8 | 2026-12-28 | Roller shutters (`shutter`) move without a confirmation. Garage doors, gates, doors, windows, locks and a cover without a class or state keep theirs | Wouter chose it after the demo | A shutter can cover a window or a door | Wouter, 2026-12-28 |
 | D7 | 2026-12-28 | A tap on a room tile opens the room page. The tile is a container with two sibling controls: the main control, and a lamp button (at least 44 by 44 px) that switches only lights. Locks, covers and alarm panels stay display only. Replaces D6 | Wouter chose it after seeing the demo: looking is always allowed, switching is a separate act | A second control per tile is one more thing to tab through | Wouter, 2026-12-28 |
 | D6 | 2026-12-28 | A tile switches only lights with one tap; locks, covers and alarm panels are shown, never operated. Replaced by D7 | Those need a deliberate step (home source rule) | A person may expect to tap a cover | Placeholder, Wouter decides |

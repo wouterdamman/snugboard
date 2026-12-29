@@ -112,8 +112,18 @@ export function litTemplates(text) {
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-/** @returns {{line: number, message: string}[]} */
-export function scan(rawText) {
+// The one use of browser storage (T10, contract 1.8): the screen choice of this device. Only this
+// file, only localStorage, only these two calls, only this key written out as a plain string.
+// Everything else that names browser storage is refused, as before.
+export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
+const STORAGE_CALL = /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.screen\1\s*[,)]/;
+
+/**
+ * @param {string} rawText the source
+ * @param {string} [file] the path from the root of the repository, with forward slashes
+ * @returns {{line: number, message: string}[]}
+ */
+export function scan(rawText, file = "") {
   const text = stripComments(rawText);
   const problems = [];
   const add = (index, message) => problems.push({ line: lineOf(text, index), message });
@@ -217,7 +227,7 @@ export function scan(rawText) {
 
   // 7. Reading the login of Home Assistant (T10, decision 0005 net). The panel gets what it needs
   // through the hass object's data and services; the token and the browser storage are not
-  // ours to read. No exceptions today: our own storage keys come later with an exact list.
+  // ours to read. The only exception is the screen choice of the device (STORAGE_FILE).
   for (const m of text.matchAll(/\.\s*auth\b/g)) add(m.index ?? 0, "reading .auth (the login)");
   for (const m of text.matchAll(/\[\s*["'`]auth["'`]\s*\]/g))
     add(m.index ?? 0, 'reading ["auth"] (the login)');
@@ -225,8 +235,21 @@ export function scan(rawText) {
     add(m.index ?? 0, "auth in braces: destructuring the login, or a key called auth");
   for (const m of text.matchAll(/\b(accessToken|access_token|refresh_token|hassTokens)\b/g))
     add(m.index ?? 0, `${m[1]}: the login tokens are not ours to read`);
-  for (const m of text.matchAll(/\b(localStorage|sessionStorage|indexedDB)\b/g))
-    add(m.index ?? 0, `${m[1]}: browser storage is not used yet`);
+  const storageFile = file === STORAGE_FILE;
+  for (const m of text.matchAll(/\b(localStorage|sessionStorage|indexedDB)\b/g)) {
+    const after = text.slice((m.index ?? 0) + m[0].length);
+    if (storageFile && m[1] === "localStorage" && STORAGE_CALL.test(after)) continue;
+    add(
+      m.index ?? 0,
+      storageFile
+        ? `${m[1]}: this file may only call getItem or setItem on localStorage with "snugboard.screen"`
+        : `${m[1]}: browser storage is only used in ${STORAGE_FILE}`,
+    );
+  }
+  // In the one storage file the name of the storage may not be built or reached by a key.
+  if (storageFile)
+    for (const m of text.matchAll(/\b(?:window|globalThis|self)\s*\[/g))
+      add(m.index ?? 0, "computed access on the global object in the storage file");
   for (const m of text.matchAll(/\bdocument\s*\.\s*cookie\b|\[\s*["'`]cookie["'`]\s*\]/g))
     add(m.index ?? 0, "document.cookie is not used");
 

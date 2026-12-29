@@ -3,6 +3,7 @@ import type {
   DemoLanguage,
   DemoNetwork,
   DemoParams,
+  DemoScreen,
   DemoTheme,
   DemoView,
 } from "./types.ts";
@@ -12,12 +13,14 @@ const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping
 const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
 const VIEWS: readonly DemoView[] = ["tiles", "list"];
+const SCREENS: readonly DemoScreen[] = ["auto", "phone", "tablet", "desktop"];
 
 export const DEMO_HOUSES = HOUSES;
 export const DEMO_NETWORKS = NETWORKS;
 export const DEMO_THEMES = THEMES;
 export const DEMO_LANGUAGES = LANGUAGES;
 export const DEMO_VIEWS = VIEWS;
+export const DEMO_SCREENS = SCREENS;
 
 function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   // `includes` on a fixed list: an address such as `?house=__proto__` falls back.
@@ -37,6 +40,7 @@ export function parseDemoParams(search: string): DemoParams {
     theme: pick(query.get("theme"), THEMES, "black"),
     lang: pick(query.get("lang"), LANGUAGES, "en"),
     view: pick(query.get("view"), VIEWS, "tiles"),
+    screen: pick(query.get("screen"), SCREENS, "auto"),
   };
 }
 
