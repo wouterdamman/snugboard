@@ -13,21 +13,41 @@ import { expect } from "../fixtures.ts";
 import type { Answer, EntitySpec, ShowOptions } from "./card-preview.ts";
 
 const PAGE = "/__card/preview.html";
-const ENTRY = fileURLToPath(new URL("./card-preview.ts", import.meta.url));
 const TARGETS = ["chrome67", "edge79", "firefox98", "safari15.4"];
 
-let bundle: Promise<string> | undefined;
-function bundled(): Promise<string> {
-  bundle ??= build({
-    entryPoints: [ENTRY],
-    bundle: true,
-    write: false,
-    format: "esm",
-    target: TARGETS,
-    minify: false,
-    logLevel: "silent",
-  }).then((result) => result.outputFiles[0]?.text ?? "");
+const bundles = new Map<string, Promise<string>>();
+function bundled(entry: string): Promise<string> {
+  let bundle = bundles.get(entry);
+  if (bundle === undefined) {
+    bundle = build({
+      entryPoints: [entry],
+      bundle: true,
+      write: false,
+      format: "esm",
+      target: TARGETS,
+      minify: false,
+      logLevel: "silent",
+    }).then((result) => result.outputFiles[0]?.text ?? "");
+    bundles.set(entry, bundle);
+  }
   return bundle;
+}
+
+/**
+ * Serves a test page that holds one element, bundled for the floor of the product (decision 0008),
+ * from memory at `path`, and opens it. Shared by the card page and the controls page.
+ */
+export async function openPreview(
+  page: Page,
+  baseURL: string | undefined,
+  options: { entry: string; path: string; element: string; theme: string; language: string },
+): Promise<void> {
+  const script = await bundled(options.entry);
+  const body = `<!doctype html><html lang="${options.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Card</title></head><body style="margin:0"><main><h1 style="position:absolute;left:-9999px">Card</h1><${options.element} data-theme="${options.theme}"></${options.element}></main><script type="module">${script.replace(/<\/script/g, "<\\/script")}</script></body></html>`;
+  await page.route(`${baseURL}${options.path}`, (route) =>
+    route.fulfill({ contentType: "text/html", body }),
+  );
+  await page.goto(options.path);
 }
 
 export const THEMES = ["black", "grey", "white", "pastel"] as const;
@@ -62,16 +82,15 @@ export async function openCard(
   spec: EntitySpec,
   options: ShowOptions & { theme?: string } = {},
 ): Promise<CardHandle> {
-  const script = await bundled();
   const theme = options.theme ?? "black";
   const language = options.language ?? "en";
-  await page.route(`${baseURL}${PAGE}`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Card</title></head><body style="margin:0"><main><h1 style="position:absolute;left:-9999px">Card</h1><snugboard-card-preview data-theme="${theme}"></snugboard-card-preview></main><script type="module">${script.replace(/<\/script/g, "<\\/script")}</script></body></html>`,
-    }),
-  );
-  await page.goto(PAGE);
+  await openPreview(page, baseURL, {
+    entry: fileURLToPath(new URL("./card-preview.ts", import.meta.url)),
+    path: PAGE,
+    element: "snugboard-card-preview",
+    theme,
+    language,
+  });
   await page.waitForFunction(() => window.__card !== undefined);
   await page.evaluate(([s, o]) => window.__card.show(s as EntitySpec, o as ShowOptions), [
     spec,

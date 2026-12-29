@@ -190,11 +190,25 @@ export class SnugboardSlider extends LitElement {
   private onChange(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
     if (!Number.isFinite(value) || this.disabled) return;
+    // The card is waiting for an answer and refuses a second action: nothing is sent, so the thumb
+    // must not keep a value that was never asked for.
+    if (this.busy) {
+      this.draft = null;
+      return;
+    }
     this.draft = value;
     this.committed = true;
     this.dispatchEvent(
       new CustomEvent<SliderCommit>(SLIDER_COMMIT, { detail: { value }, bubbles: true }),
     );
+    // A card that accepts the commit is busy by the end of this task. If it is not, nothing is on
+    // its way (the card refused, or does not wait), and no answer will come to give the thumb back.
+    setTimeout(() => {
+      if (this.committed && !this.busy) {
+        this.draft = null;
+        this.committed = false;
+      }
+    }, 0);
   }
 
   protected override render(): TemplateResult {

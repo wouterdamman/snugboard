@@ -29,7 +29,7 @@ What you write:
 
 - `face(item)`: the state as icon, word and tone (`active`, `idle`, `attention`). Read attributes
   only through `data/features.ts` (`numberAttr`, `textAttr`, `flagAttr`, `listAttr`, `hasFeature`).
-- `controls(item, usable)`: `usable` is false with old data or while busy. Build with
+- `controls(item, usable)`: `usable` is false with old data, no connection or a silent item; it stays true while busy, and `act()` then refuses a second press by itself. Build with
   `renderButton`, `renderButtonRow` and `renderChoice` from `base/controls.ts` and
   `<snugboard-slider>` from `base/slider.ts`. Pass `disabled: !usable`.
 - Every action: `this.act(event, service, data?, entityId?)`. It goes through `startAction`, so a
