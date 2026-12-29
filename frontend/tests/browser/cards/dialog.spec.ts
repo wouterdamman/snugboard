@@ -168,6 +168,63 @@ test("a script cannot press it: a click with no press before it does nothing", a
   expect(await isOpen(page)).toBe(true);
 });
 
+test("a person's click with no press before it confirms, as assistive tools click", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  await page.evaluate(() => {
+    // A real click whose pointerdown the dialog never sees.
+    window.addEventListener("pointerdown", (event) => event.stopImmediatePropagation(), true);
+    window.__cards.open({ entityId: "lock.front_door", service: "unlock" });
+  });
+  await armed(page);
+  await page.locator("snugboard-deliberate-dialog .confirm").click();
+  await expect.poll(() => results(page)).toEqual(["done"]);
+  expect(await calls(page)).toBe(1);
+});
+
+test("a garage door that moves can be stopped: its position may change while the dialog is open", async ({
+  page,
+  baseURL,
+}) => {
+  await openCards(page, baseURL);
+  const garage = await page.evaluate(() => {
+    window.__cards.freeze();
+    let id = "";
+    window.__cards.change((home) => {
+      home.entities.forEach((entity) => {
+        if (entity.state?.attributes.get("device_class") === "garage") id = entity.id;
+      });
+      return home;
+    });
+    window.__cards.open({ entityId: id, service: "stop_cover" });
+    return id;
+  });
+  expect(garage).toMatch(/^cover\./);
+  await armed(page);
+  for (const position of [70, 55, 40]) {
+    await page.evaluate(
+      ([id, value]) =>
+        window.__cards.change((home) => {
+          const door = home.entities.get(id as string);
+          if (!door?.state) return home;
+          const attributes = new Map(door.state.attributes).set("current_position", value);
+          const entities = new Map(home.entities).set(door.id, {
+            ...door,
+            state: { ...door.state, attributes },
+          });
+          return { ...home, revision: home.revision + 1, entities };
+        }),
+      [garage, position] as const,
+    );
+    await page.waitForTimeout(60);
+  }
+  expect(await isOpen(page)).toBe(true);
+  await page.locator("snugboard-deliberate-dialog .confirm").click();
+  await expect.poll(() => calls(page)).toBe(1);
+});
+
 test("a key that is held down from before the dialog presses nothing", async ({
   page,
   baseURL,
@@ -562,7 +619,7 @@ test("startAction: a lamp goes straight through, a lock goes through the dialog,
     group,
   );
   await expect.poll(() => results(page).then((r) => r.length)).toBe(3);
-  expect((await results(page))[2]).toBe("cancelled");
+  expect((await results(page))[2]).toBe("refused");
   expect(await calls(page)).toBe(1);
 });
 

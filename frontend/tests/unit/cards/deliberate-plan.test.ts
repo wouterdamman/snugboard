@@ -133,6 +133,28 @@ test("it closes when the state or the freshness changes, and not when nothing ab
     state: lock.state === null ? null : { ...lock.state, value: "unlocked" },
   });
   assert.equal(isStillValid(opened, { ...home, entities: changed }), false);
+  // another attribute, such as the position of a door that moves, does not close it
+  const withState = (over: object) =>
+    new Map(home.entities).set("lock.front", {
+      ...lock,
+      state: lock.state === null ? null : { ...lock.state, ...over },
+    });
+  const attributes = (over: Record<string, unknown>) =>
+    withState({ attributes: new Map(Object.entries(over)) });
+  assert.equal(
+    isStillValid(opened, { ...home, entities: attributes({ current_position: 40 }) }),
+    true,
+  );
+  // the class, since when, the name and the availability do
+  for (const entities of [
+    attributes({ device_class: "garage" }),
+    withState({ lastChanged: 1 }),
+    withState({ availability: "unknown" }),
+    new Map(home.entities).set("lock.front", { ...lock, name: "Back door" }),
+    new Map(home.entities).set("lock.front", { ...lock, state: null }),
+  ]) {
+    assert.equal(isStillValid(opened, { ...home, entities }), false);
+  }
   // the entity is gone
   assert.equal(isStillValid(opened, { ...home, entities: new Map() }), false);
   // not live any more
@@ -161,73 +183,75 @@ const READY = SHOWN + CONFIRM_DELAY_MS;
 test("a press after the delay counts, once", () => {
   const gate = createConfirmGate(SHOWN);
   gate.pointerDown(READY);
-  assert.equal(gate.click(READY + 80), true);
+  assert.equal(gate.click(READY + 80, true), true);
   // a double tap: the second press does nothing
   gate.pointerDown(READY + 120);
-  assert.equal(gate.click(READY + 150), false);
-  assert.equal(gate.click(READY + 5_000), false);
+  assert.equal(gate.click(READY + 150, true), false);
+  assert.equal(gate.click(READY + 5_000, true), false);
 });
 
 test("a press before the delay does nothing, also when the click comes after it", () => {
   const gate = createConfirmGate(SHOWN);
   gate.pointerDown(SHOWN + 10);
-  assert.equal(gate.click(SHOWN + 20), false);
+  assert.equal(gate.click(SHOWN + 20, true), false);
   gate.pointerDown(READY - 1);
-  assert.equal(gate.click(READY + 10), false, "pressed before it was armed");
+  assert.equal(gate.click(READY + 10, true), false, "pressed before it was armed");
   gate.pointerDown(READY);
-  assert.equal(gate.click(READY + 10), true, "the next press counts");
+  assert.equal(gate.click(READY + 10, true), true, "the next press counts");
 });
 
-test("a click with no press before it does nothing (a script, a held key)", () => {
-  const gate = createConfirmGate(SHOWN);
-  assert.equal(gate.click(READY + 1), false);
-  assert.equal(gate.click(READY + 2), false);
-  gate.pointerDown(READY);
-  assert.equal(gate.click(READY + 1), true);
+test("a click with no press before it: a person's assistive tool may, a script may not", () => {
+  const script = createConfirmGate(SHOWN);
+  assert.equal(script.click(READY + 1, false), false);
+  assert.equal(script.click(READY + 2, false), false);
+  const reader = createConfirmGate(SHOWN);
+  assert.equal(reader.click(READY - 1, true), false, "before the delay");
+  assert.equal(reader.click(READY + 1, true), true);
+  assert.equal(reader.click(READY + 2, true), false, "once");
 });
 
 test("the key: Enter or Space counts once, a repeat never", () => {
   for (const key of ["Enter", " "]) {
     const gate = createConfirmGate(SHOWN);
     gate.keyDown(READY, key, false);
-    assert.equal(gate.click(READY + 1), true, key);
-    assert.equal(gate.click(READY + 2), false, "second click of the same press");
+    assert.equal(gate.click(READY + 1, true), true, key);
+    assert.equal(gate.click(READY + 2, true), false, "second click of the same press");
   }
   const held = createConfirmGate(SHOWN);
   held.keyDown(READY, "Enter", true);
-  assert.equal(held.click(READY + 1), false, "a key held from before");
+  assert.equal(held.click(READY + 1, true), false, "a key held from before");
   held.keyDown(READY + 30, "Enter", true);
-  assert.equal(held.click(READY + 31), false);
+  assert.equal(held.click(READY + 31, true), false);
   // a repeat after a real press takes it back
   const late = createConfirmGate(SHOWN);
   late.keyDown(READY, "Enter", false);
   late.keyDown(READY + 500, "Enter", true);
-  assert.equal(late.click(READY + 501), false);
+  assert.equal(late.click(READY + 501, true), false);
   // other keys press nothing
   const other = createConfirmGate(SHOWN);
   other.keyDown(READY, "a", false);
-  assert.equal(other.click(READY + 1), false);
+  assert.equal(other.click(READY + 1, false), false);
   other.keyDown(READY, "Tab", false);
-  assert.equal(other.click(READY + 1), false);
+  assert.equal(other.click(READY + 1, false), false);
 });
 
 test("a key pressed before the delay does not count", () => {
   const gate = createConfirmGate(SHOWN);
   gate.keyDown(SHOWN + 100, "Enter", false);
-  assert.equal(gate.click(READY + 100), false);
+  assert.equal(gate.click(READY + 100, true), false);
 });
 
 test("a cancelled press does not count", () => {
   const gate = createConfirmGate(SHOWN);
   gate.pointerDown(READY);
   gate.cancel();
-  assert.equal(gate.click(READY + 1), false);
+  assert.equal(gate.click(READY + 1, false), false);
 });
 
 test("a time that is not a number never arms the gate", () => {
   const gate = createConfirmGate(SHOWN);
   gate.pointerDown(Number.NaN);
-  assert.equal(gate.click(Number.NaN), false);
+  assert.equal(gate.click(Number.NaN, true), false);
   assert.equal(gate.armed(Number.POSITIVE_INFINITY), false);
   assert.equal(gate.armed(READY), true);
   assert.equal(gate.armed(READY - 1), false);

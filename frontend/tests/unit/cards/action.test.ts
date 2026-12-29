@@ -175,8 +175,8 @@ test("startAction passes on what the dialog says, and nothing is cancelled that 
     ["failed", "failed"],
     ["unknown", "unknown"],
     ["cancelled", "cancelled"],
-    ["changed", "cancelled"],
-    ["refused", "cancelled"],
+    ["changed", "changed"],
+    ["refused", "refused"],
   ] as const;
   for (const [said, expected] of results) {
     const dialog = { open: () => Promise.resolve(said) };
@@ -232,7 +232,7 @@ test("a group that holds a lock needs the dialog too", async () => {
   };
   assert.equal(
     await startAction({ source, home, dialog }, { entityId: "light.all", service: "turn_off" }),
-    "cancelled",
+    "refused",
   );
   assert.equal(asked, 1);
   assert.equal(source.calls.length, 0);

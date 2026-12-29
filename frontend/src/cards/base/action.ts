@@ -63,14 +63,15 @@ export interface ActionContext {
  * is the only place that makes the confirmation. Every other entity gets `runAction`. A card
  * that skips this function is still refused by the source (`deliberate_required`).
  *
- * `cancelled` means that nothing was sent: the person said no, the data changed, or the dialog
- * would not open.
+ * The answer of the dialog comes back as it is. `cancelled` (the person said no), `changed` (the
+ * data changed while it was open) and `refused` (it did not open) all mean that nothing was sent.
+ * They stay apart because a card says nothing after a "no", but must say why after the others.
  */
 export async function startAction(
   context: ActionContext,
   request: Omit<ActionRequest, "deliberate">,
   origin?: DeliberateOrigin,
-): Promise<ActionOutcome | "cancelled"> {
+): Promise<DeliberateResult> {
   const { source, home, dialog } = context;
   if (!source || !home) return "failed";
   const entity = home.entities.get(request.entityId);
@@ -83,7 +84,7 @@ export async function startAction(
   };
   if (requiresDeliberateAction(entity, (id) => home.entities.get(id))) {
     if (!dialog) return "failed";
-    const result: DeliberateResult = await dialog.open(
+    return dialog.open(
       {
         entityId: action.entityId,
         service: action.service,
@@ -91,7 +92,6 @@ export async function startAction(
       },
       origin,
     );
-    return result === "done" || result === "failed" || result === "unknown" ? result : "cancelled";
   }
   return runAction(source, action);
 }

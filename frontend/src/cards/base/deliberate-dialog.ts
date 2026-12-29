@@ -352,9 +352,10 @@ export class DeliberateDialog extends LitElement {
     this.session?.gate?.keyDown(monotonic(), event.key, event.repeat);
   }
 
-  private onConfirmClick(): void {
+  private onConfirmClick(event: MouseEvent): void {
     const session = this.session;
-    if (session === null || session.confirmed || !session.gate?.click(monotonic())) return;
+    if (session === null || session.confirmed) return;
+    if (!session.gate?.click(monotonic(), event.isTrusted)) return;
     this.confirm(session);
   }
 

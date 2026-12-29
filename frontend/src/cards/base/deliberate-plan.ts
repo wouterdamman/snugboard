@@ -67,9 +67,10 @@ export function planDeliberate(
 
 /**
  * Whether an open dialog may stay open on a new snapshot. It closes when the data is not live,
- * the connection is not up, the entity is gone, or the entity is another object than the one
- * the person was shown. The data layer keeps the object of an entity whose content did not
- * change, so a change of state or of attributes is a different object.
+ * the connection is not up, the entity is gone, or anything changed that the person was shown or
+ * that the rule looks at: the state, since when, the name, or what kind of thing it is. Another
+ * attribute may change: a garage door that moves reports its position all the time, and the
+ * person must still be able to stop it.
  */
 export function isStillValid(
   opened: { readonly entityId: string; readonly entity: Entity },
@@ -77,7 +78,20 @@ export function isStillValid(
 ): boolean {
   if (!home) return false;
   if (home.freshness !== "live" || home.connection !== "connected") return false;
-  return home.entities.get(opened.entityId) === opened.entity;
+  const now = home.entities.get(opened.entityId);
+  const before = opened.entity;
+  if (now === before) return true;
+  return (
+    now !== undefined &&
+    now.state !== null &&
+    before.state !== null &&
+    now.state.value === before.state.value &&
+    now.state.availability === before.state.availability &&
+    now.state.lastChanged === before.state.lastChanged &&
+    now.name === before.name &&
+    now.state.attributes.get("device_class") === before.state.attributes.get("device_class") &&
+    kindOf(now) === kindOf(before)
+  );
 }
 
 /** Whether a point lies in a rectangle that is `margin` larger on every side. */
@@ -112,8 +126,11 @@ export function isNear(
  * Decides which press of the confirm control counts. Time is a monotonic clock in milliseconds
  * that only this gate reads. A press counts when it is a real one on this control after the
  * delay: a `pointerdown`, or the first `keydown` of Enter or Space (not a repeat), followed by
- * the click. A click with no such press before it (a script, a key held from before the dialog)
- * does nothing, and the first press that counts uses the gate up, so a double tap does nothing.
+ * the click. A screen reader, a switch or voice control can click without any press before it:
+ * that click counts too after the delay, but only when the browser says a person made it
+ * (`isTrusted`), so a script's `click()` does nothing. A press that started too early, or a key
+ * held from before the dialog, spoils its own click. The first click that counts uses the gate
+ * up, so a double tap does nothing.
  */
 export interface ConfirmGate {
   armed(now: number): boolean;
@@ -121,33 +138,36 @@ export interface ConfirmGate {
   keyDown(now: number, key: string, repeat: boolean): void;
   /** Cancels the press that was started, for example by a `pointercancel`. */
   cancel(): void;
-  /** True once, for the click that counts. */
-  click(now: number): boolean;
+  /** True once, for the click that counts. `trusted` is `isTrusted` of the click event. */
+  click(now: number, trusted: boolean): boolean;
 }
 
 export function createConfirmGate(shownAt: number, delay: number = CONFIRM_DELAY_MS): ConfirmGate {
   let used = false;
-  let pressed = false;
+  // The press that the next click belongs to: none seen, one that counts, or one that does not.
+  let press: "none" | "good" | "bad" = "none";
+  const judge = (now: number) => (!used && armed(now) ? "good" : "bad");
   const armed = (now: number) => Number.isFinite(now) && now - shownAt >= delay;
   return {
     armed,
     pointerDown(now) {
-      pressed = !used && armed(now);
+      press = judge(now);
     },
     keyDown(now, key, repeat) {
       // A key held since before the dialog showed arrives here as a repeat, and never counts.
       if (repeat) {
-        pressed = false;
+        press = "bad";
         return;
       }
-      if (key === "Enter" || key === " " || key === "Spacebar") pressed = !used && armed(now);
+      if (key === "Enter" || key === " " || key === "Spacebar") press = judge(now);
     },
     cancel() {
-      pressed = false;
+      press = "none";
     },
-    click(now) {
-      const counts = pressed && !used && armed(now);
-      pressed = false;
+    click(now, trusted) {
+      const real = press === "good" || (press === "none" && trusted);
+      const counts = real && !used && armed(now);
+      press = "none";
       if (counts) used = true;
       return counts;
     },
