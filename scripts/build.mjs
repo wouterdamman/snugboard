@@ -2,6 +2,7 @@
 // Same command locally and in CI: pnpm build. No timestamps, so the same commit
 // gives the same bytes.
 
+import { createHash } from "node:crypto";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -108,9 +109,19 @@ if (page.split(HEAD_END).length !== 2)
 const preloads = [...already]
   .filter((path) => path !== entryOutput)
   .map((path) => `<link rel="modulepreload" href="/${path.split("/").pop()}" />\n`);
+// A page that opens on the Cards view (`?view=cards`) would ask for the card files only after the
+// entry has arrived. This small first script reads the address and asks for them right away, next
+// to the entry. Importing only fetches and reads a file; the page imports it again when it draws.
+// It gets a name like the other files, with a hash of its content, so the demo server knows it.
+const firstText =
+  `if (new URLSearchParams(location.search).get("view") === "cards")\n` +
+  `  for (const name of ${JSON.stringify(cardFiles)}) import("./" + name).catch(() => undefined);\n`;
+const firstHash = createHash("sha256").update(firstText).digest("hex").slice(0, 8).toUpperCase();
+await writeFile(`${demoOut}/chunk-${firstHash}.js`, firstText);
+const first = `<script type="module" src="/chunk-${firstHash}.js"></script>\n`;
 await writeFile(
   `${demoOut}/demo.html`,
-  page.replace(HEAD_END, () => preloads.join("") + HEAD_END),
+  page.replace(HEAD_END, () => preloads.join("") + first + HEAD_END),
 );
 
 // What is in which file, for the size check (check-bundle.mjs). Next to the demo, never served.

@@ -46,7 +46,16 @@ test.describe("lazy cells in the Cards view", () => {
     // The same page with a browser that has idle moments: every card comes.
     const idle = await page.context().newPage();
     await idle.goto(VIEW);
-    await expect.poll(async () => (await counts(idle)).busy, { timeout: 30_000 }).toBe(0);
+    // Before the cards have arrived there is no cell at all, and so no busy one either.
+    await expect
+      .poll(
+        async () => {
+          const now = await counts(idle);
+          return now.total > 0 && now.busy === 0;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
     const done = await counts(idle);
     expect(done.drawn).toBe(done.total);
     await expect(idle.locator("snugboard-card")).toHaveCount(done.total);
