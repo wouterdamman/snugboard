@@ -314,3 +314,21 @@ def test_a_dead_driver_is_reported_not_waited_for(fake: tuple[FakeState, str], d
     driver.kill()
     with pytest.raises(lp.DriverError, match="not running"):
         driver.report()
+
+
+def test_only_a_lost_file_of_home_assistants_own_frontend_is_excused() -> None:
+    base = "http://127.0.0.1:8123"
+    lost = "Failed to fetch dynamically imported module: "
+
+    def excused(message: str, name: str = "TypeError", ours: bool = False) -> bool:
+        error = {"name": name, "message": message, "ours": ours}
+        result: bool = lp.is_frontend_chunk_lost_in_restart(error, base)
+        return result
+
+    assert excused(f"{lost}{base}/frontend_latest/58234.0628d550753cd777.js")
+    assert not excused(f"{lost}{base}/frontend_latest/58234.js", ours=True)
+    assert not excused(f"{lost}{base}/snugboard_static/panel.js")
+    assert not excused(f"{lost}http://203.0.113.9/frontend_latest/1.js")
+    assert not excused(f"{lost}{base}/frontend_latest/../snugboard_static/panel.js")
+    assert not excused("x is undefined")
+    assert not excused("the page crashed", name="crash")

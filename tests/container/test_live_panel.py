@@ -246,6 +246,8 @@ def test_the_panel_turns_stale_when_home_assistant_restarts_and_recovers_by_itse
     before = panel.report()
     assert before["markerFound"] is True
     assert before["loads"] == 1
+    # Strict until here. Only the restart may cost Home Assistant's frontend a file (last test).
+    assert before["pageErrors"] == [], f"page errors before the restart: {before['pageErrors']}"
 
     ha.restart()
     wait_ha_state(ha, RESTART_FLAG, "off", timeout=180)
@@ -275,9 +277,22 @@ def test_the_panel_turns_stale_when_home_assistant_restarts_and_recovers_by_itse
 # Last ---------------------------------------------------------------------------------------
 
 
-def test_the_browser_stayed_clean_during_the_whole_run(panel: lp.PanelDriver) -> None:
+def test_the_browser_stayed_clean_during_the_whole_run(ha: Any, panel: lp.PanelDriver) -> None:
     report = panel.report()
-    assert report["pageErrors"] == [], f"page errors: {report['pageErrors']}"
+    # The restart test proved that there were none before the restart.
+    lost = [
+        error
+        for error in report["pageErrors"]
+        if lp.is_frontend_chunk_lost_in_restart(error, ha.inst.base_url)
+    ]
+    errors = [error for error in report["pageErrors"] if error not in lost]
+    assert errors == [], f"page errors: {errors}"
+    if lost:
+        warnings.warn(
+            f"Home Assistant's own frontend could not load {len(lost)} of its files while the "
+            f"server restarted: {lost[0]['message']}",
+            stacklevel=1,
+        )
     ours = [error for error in report["consoleErrors"] if error["ours"]]
     assert ours == [], f"console errors from our bundle: {ours}"
     assert report["outsideFromBundle"] == [], (

@@ -14,6 +14,7 @@ import collections
 import contextlib
 import json
 import queue
+import re
 import shutil
 import subprocess
 import threading
@@ -59,6 +60,26 @@ def browser_problem() -> str | None:
             f"`pnpm exec playwright install chromium`): {detail}"
         )
     return None
+
+
+def is_frontend_chunk_lost_in_restart(error: dict[str, Any], base_url: str) -> bool:
+    """Home Assistant's own frontend could not load one of its own files.
+
+    Its frontend loads parts on demand. When it asks for one while the server restarts, the browser
+    reports a page error that says nothing about the panel. Only that exact error, for a file under
+    /frontend_latest/ or /frontend_es5/ of this server, is recognised: a file of our bundle, an
+    outside address, a crash and every other error are not.
+    """
+    pattern = (
+        r"Failed to fetch dynamically imported module: "
+        + re.escape(base_url.rstrip("/"))
+        + r"/frontend_(latest|es5)/[\w.-]+\.js"
+    )
+    return (
+        error.get("ours") is False
+        and error.get("name") == "TypeError"
+        and re.fullmatch(pattern, str(error.get("message"))) is not None
+    )
 
 
 class PanelDriver:
