@@ -303,6 +303,12 @@ test("an unavailable binary sensor with a class that is not watched changes noth
   assert.equal(summary.state, "off");
 });
 
+// Decision 0026: the Security page counts it, so the tile does too.
+test("a hidden binary sensor that is unavailable and has no class counts as well", () => {
+  const summary = roomWith(lamp(), entity("binary_sensor.s", "unavailable", {}, { hidden: true }));
+  assert.equal(summary.attention, "sensor");
+});
+
 test("a binary sensor that is unknown, or live, without a class changes nothing", () => {
   for (const value of ["unknown", "on", "off"]) {
     const summary = roomWith(lamp(), entity("binary_sensor.s", value));
@@ -311,11 +317,9 @@ test("a binary sensor that is unknown, or live, without a class changes nothing"
   }
 });
 
-test("a sensor that is not a binary sensor, or is hidden, and has no class changes nothing", () => {
+test("a sensor that is not a binary sensor and has no class changes nothing", () => {
   assert.equal(roomWith(lamp(), entity("sensor.t", "unavailable")).state, "off");
   assert.equal(roomWith(lamp(), entity("switch.s", "unavailable")).state, "off");
-  const hidden = roomWith(lamp(), entity("binary_sensor.s", "unavailable", {}, { hidden: true }));
-  assert.equal(hidden.state, "off", "a hidden one is the person's own choice");
 });
 
 // Contract 1.4 to 1.7, section 3 "Room tile": a garage door or gate that is open or silent counts

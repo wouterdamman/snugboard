@@ -86,6 +86,10 @@ export const stateStyles = css`
     border-style: dashed;
     color: var(--sb-text-secondary);
   }
+  /* A calm word of old data is as quiet as "Not known": it does not say how it is now. */
+  .tile[data-state="off"][data-old] {
+    color: var(--sb-text-secondary);
+  }
   .tile[data-state="empty"] {
     border-style: dotted;
     color: var(--sb-text-secondary);

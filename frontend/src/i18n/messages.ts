@@ -18,6 +18,8 @@ export interface TileMessages {
   readonly on: (count: number) => string;
   readonly off: string;
   readonly attention: string;
+  /** Something that is not open needs a look: unlocked, a vibration, an alarm panel that waits. */
+  readonly look: string;
   readonly checkSensor: string;
   readonly alarm: string;
   readonly unavailable: string;

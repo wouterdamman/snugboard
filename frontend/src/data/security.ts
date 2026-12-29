@@ -103,18 +103,21 @@ export function securityGroupOf(item: Item): SecurityGroup | null {
 }
 
 /**
+ * Whether something watches over the house: everything the security page counts, and every safety
+ * kind, because a door that is decided to be inside leaves the page and not this rule. The room tile
+ * and the cards ask this function and `securityLevel`; none of them has a list of its own.
+ */
+export function isWatched(item: Item): boolean {
+  return SAFETY_KINDS.includes(item.kind) || securityGroupOf(item) !== null;
+}
+
+/**
  * Whether a person relies on the calm state of this item. On old data that state is not known: a lock
  * that was locked an hour ago is a lock we know nothing about (threat T15). It is everything the
  * security page accepts, plus motion and batteries, so the cards and the page cannot disagree.
  */
 export function isReliedOn(item: Item): boolean {
-  // SAFETY_KINDS too: a door that is decided to be inside leaves the page, not this rule.
-  return (
-    item.kind === "motion" ||
-    item.kind === "battery" ||
-    SAFETY_KINDS.includes(item.kind) ||
-    securityGroupOf(item) !== null
-  );
+  return item.kind === "motion" || item.kind === "battery" || isWatched(item);
 }
 
 /** Calm only when Home Assistant says so; any word we did not expect needs a look. */

@@ -19,7 +19,11 @@ function wordOf(summary: RoomSummary, t: TileStrings): string {
     case "off":
       return t.off;
     case "attention":
-      return summary.attention === "sensor" ? t.checkSensor : t.attention;
+      return summary.attention === "sensor"
+        ? t.checkSensor
+        : summary.attention === "look"
+          ? t.look
+          : t.attention;
     case "alarm":
       return t.alarm;
     case "unavailable":
@@ -464,7 +468,7 @@ export class RoomTile extends LitElement {
     const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
     // The name of the main control comes from its content, in this order: the room, the state word, the
     // temperature, then humidity or status. The lamp is its sibling, so focus goes tile, then lamp.
-    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse}>
+    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
       <button
         class="main"
         type="button"

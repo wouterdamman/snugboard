@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are merged. 1.9, the pages, is built: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). Fable reviewed 1.9: nothing critical or high. 1.10, hardening, is built and waits for Fable.
+Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is merged too: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7). The pages (1.9) and hardening (1.10) are merged: the panel in Home Assistant is a dashboard now. See [phase 1](phases/phase-1.md). Fable reviewed 1.10 and the whole phase, and then the repairs, the shared floors and the new look (#93 to #95): nothing critical or high. The findings of that last check are repaired ([0026](decisions/0026-one-rule-for-what-watches.md)).
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -108,6 +108,7 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **Wouter answered four questions** ([0023](decisions/0023-floors-and-more-sensors.md)): small floors share a row when they fit, glass break and vibration sensors are on the Security page, the columns on a phone stay as they are, and every door and window counts as an outside one until phase 2.
 - **The new look** ([0025](decisions/0025-the-new-look.md)), chosen by Wouter: the navigation at the bottom of every screen, compact lamp cards with a thick slider and the value as the switch, rows for what only tells something, two columns on the room and Security pages, and a ring around a room in use. It also settles three points of the review: old data is never drawn as lit (L3), the word for humidity no longer wraps under an icon (L8), and the humidity on a tile has a water drop.
 - **The review of phase 1 by Fable** had no critical or high findings. Repaired: an old browser gets a message whenever the panel does not start, also when its file is empty, cut off or never answers (M1), and only from our own address (L1). A focus inside a page keeps the order (M2), and just after cards changed places a press does nothing ([0024](decisions/0024-focus-and-presses-when-cards-move.md)). A file that never answers offers only the reload (L5). A thermostat gets the same range as a sensor, in the unit of Home Assistant, and kelvin says "K" (L4). The presets that Home Assistant defines are translated, and its backup sensors are no longer on the page of things without a room.
+- **Fable's check of the new look** (#93 to #95): two medium findings and three small ones, repaired. A sensor for glass break, tampering or safety in alarm looked calm in its row, and the tile of its room said "Off". There is one rule now for the Security page, the tile and the rows ([0026](decisions/0026-one-rule-for-what-watches.md)), and a test that walks everything the page counts. On old data every tile without a warning is quiet. Seven planted faults that no test noticed are caught now.
 
 ## Blocked
 
@@ -133,7 +134,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-1. Fable checks the repairs, the shared floors and the new look, and then comes Wouter's gate of phase 1.
+1. Fable checks the last repairs ([0026](decisions/0026-one-rule-for-what-watches.md)), and then comes Wouter's gate of phase 1.
 
 ## Not proven yet
 

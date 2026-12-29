@@ -9,6 +9,7 @@ export const nlFirst: FirstMessages = {
     on: (count) => `${count} aan`,
     off: "Uit",
     attention: "Open",
+    look: "Vraagt aandacht",
     // Short on purpose: "Controleer sensor" needs two lines in a tile (placeholder, see the design guide).
     checkSensor: "Check sensor",
     alarm: "Alarm",

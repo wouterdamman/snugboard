@@ -5,8 +5,8 @@
 import { modelOf } from "../data/cache.ts";
 import { numberAttr } from "../data/features.ts";
 import { countedLights } from "../data/groups.ts";
-import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
+import { type SecurityLevel, securityLevel } from "../data/security.ts";
 import type { Item, RoomReading } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";
 import { cleanName, parseDecimal } from "../home/text.ts";
@@ -34,23 +34,15 @@ export interface RoomSummary {
   readonly lightIds: readonly string[];
   /** Lights that are unavailable or have no state. They get no call, and the tile says so. */
   readonly lightsUnavailable: number;
-  /** Why the room needs attention: something is open, or a watched sensor does not report. */
-  readonly attention: "open" | "sensor" | null;
+  /** Why: something is open, something else needs a look, or what is watched does not report. */
+  readonly attention: "open" | "look" | "sensor" | null;
   /** The data is old and the room has something to watch, so its calm state is not known now. */
   readonly notKnown: boolean;
   readonly connection: HomeSnapshot["connection"];
   readonly freshness: HomeSnapshot["freshness"];
 }
 
-/** Binary sensors that raise the alarm when they are on. */
-const ALARM_KINDS: readonly ItemKind[] = ["smoke", "co", "gas", "heat", "water_leak"];
-/**
- * Things that ask for attention when they are open, as a binary sensor or as a cover. A garage door
- * and a gate count like a door: the room must not look fine while its garage is open.
- */
-const OPEN_KINDS: readonly ItemKind[] = ["door", "window", "garage_door", "gate"];
-
-/** A cover that is moving is not closed either. */
+/** What stands open, or moves: "Open" is true for it. A lock or a vibration only needs a look. */
 const NOT_CLOSED = ["open", "opening", "closing"];
 
 /** The states of a media player that sounds, as its card says it. */
@@ -152,51 +144,30 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   let state: RoomState;
   let attention: RoomSummary["attention"] = null;
   const live = items.filter(reports);
-  // Safety sensors are judged over every item of the room, hidden or not: a hidden smoke detector
-  // that goes off must still raise the alarm.
-  const sensors = (room?.safety ?? []).filter(
-    (i) => i.entity.domain === "binary_sensor" || OPEN_KINDS.includes(i.kind),
-  );
-  const watched = sensors.filter(
-    (i) => ALARM_KINDS.includes(i.kind) || OPEN_KINDS.includes(i.kind),
-  );
-  // A binary sensor without any state has no class either: it could be the smoke detector.
-  const nameless = items.some(
-    (i) => i.entity.domain === "binary_sensor" && i.entity.state === null,
-  );
-  // An unavailable binary sensor that arrives without a class could be the smoke detector too:
-  // Home Assistant keeps the class of an unavailable entity when its registry knows one, so a
-  // missing class means it knows none. `unknown` and a live state without a class are different:
-  // Home Assistant really has no class for those, and the sensor says what it is.
-  const classless = items.some((i) => {
-    const state = i.entity.state;
-    if (i.entity.domain !== "binary_sensor" || state === null) return false;
-    const kind: unknown = state.attributes.get("device_class");
-    return state.availability === "unavailable" && (typeof kind !== "string" || kind === "");
-  });
-  const alarming = sensors.some(
-    (i) =>
-      i.entity.domain === "binary_sensor" &&
-      ALARM_KINDS.includes(i.kind) &&
-      meaning(i) === "detected",
-  );
+  // What watches over the house is judged over every item of the room, hidden or not: a hidden smoke
+  // detector that goes off must still raise the alarm. How bad each one is comes from the rule of the
+  // security page, so the tile, the page and the cards cannot disagree.
+  const watched = (room?.safety ?? []).map((i) => ({ item: i, level: securityLevel(i, fresh) }));
+  const some = (level: SecurityLevel) => watched.some((w) => w.level === level);
   if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
-  else if (alarming) state = "alarm";
-  else if (live.length === 0 && watched.every((i) => !speaks(i))) state = "unavailable";
-  else if (nameless || classless || watched.some((i) => !speaks(i))) {
+  else if (some("alarm")) state = "alarm";
+  else if (live.length === 0 && watched.every((w) => w.level === "silent")) state = "unavailable";
+  else if (some("silent")) {
     // A watched sensor that says nothing we know is never "fine": the room must not say Off or on.
     state = "attention";
     attention = "sensor";
-  } else if (sensors.some((i) => OPEN_KINDS.includes(i.kind) && NOT_CLOSED.includes(meaning(i)))) {
+  } else if (some("open")) {
     state = "attention";
-    attention = "open";
+    attention = watched.some((w) => w.level === "open" && NOT_CLOSED.includes(meaning(w.item)))
+      ? "open"
+      : "look";
   } else if (lights.length > 0 && lights.every((i) => !speaks(i))) {
     // No light of the room reports, so "Off" would be a guess.
     state = "unavailable";
   } else if (lightsOn.length > 0) state = "on";
   else state = "off";
   // "Off" says that nothing needs attention. On old data nobody knows that about a door.
-  const notKnown = !fresh && watched.length > 0 && (state === "on" || state === "off");
+  const notKnown = some("unsure") && (state === "on" || state === "off");
   if (notKnown) state = "unavailable";
   return { ...common, state, attention, notKnown };
 }

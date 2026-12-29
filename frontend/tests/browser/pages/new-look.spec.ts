@@ -251,6 +251,65 @@ test.describe("sets its own widths, once is enough", () => {
       });
 });
 
+test("a row grows with its words, and its button says that it opens the history", async ({
+  page,
+}) => {
+  const name = "Movement in the long hall behind the stairs, next to the door of the garden";
+  await house(page, "&room=a", [{ id: "binary_sensor.use", state: "on", kind: "motion", name }]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await double(page);
+  const row = page.locator('snugboard-card[form="row"] .row');
+  await expect(row).toHaveCount(1);
+  const [height, ends] = await row.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const end = el.querySelector(".name")?.getBoundingClientRect().bottom ?? Number.NaN;
+    return [box.height, box.bottom - end];
+  });
+  expect(height).toBeGreaterThan(100);
+  expect(ends).toBeGreaterThanOrEqual(0);
+  await expect(row.getByRole("button")).toHaveAccessibleName(/^Movement.*history/i);
+});
+
+test("a room puts an alarm in a row before a lock on a card", async ({ page }) => {
+  await house(page, "&room=a", [
+    { id: "lock.front", state: "unlocked", name: "Front lock" },
+    { id: "binary_sensor.door", state: "on", kind: "door", name: "Door" },
+    { id: "binary_sensor.glass", state: "on", kind: "glass_break", name: "Glass" },
+  ]);
+  const ids = page.locator("section[data-group=attention] snugboard-card");
+  await expect(ids).toHaveCount(3);
+  await expect(ids.first()).toHaveAttribute("item-id", "binary_sensor.glass");
+  await expect(ids.first()).toHaveAttribute("form", "row");
+});
+
+// Decision 0026: what has no card of its own is as loud as the Security page finds it.
+for (const [kind, word, tone] of [
+  ["glass_break", "Glass breaking", "alarm"],
+  ["tamper", "Tampering", "alarm"],
+  ["safety", "Hazard", "alarm"],
+  ["vibration", "Detected", "attention"],
+] as const)
+  test(`a ${kind} sensor that is on is ${tone} in its row and on the tile of the room`, async ({
+    page,
+  }) => {
+    const thing: Thing = { id: "binary_sensor.x", state: "on", kind, name: "Sensor 3" };
+    await house(page, "&page=security", [thing]);
+    const row = page.locator('snugboard-security-page snugboard-card[form="row"] .row');
+    await expect(row).toHaveAttribute("data-tone", tone);
+    await expect(row.locator(".value")).toHaveText(word);
+    await expect(row.locator(".value .sb-icon")).toBeVisible();
+    const color = await row.locator(".value").evaluate((el) => getComputedStyle(el).color);
+    await house(page, "", [thing]);
+    await expect(tile(page)).toHaveAttribute("data-state", tone);
+    await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText(
+      tone === "alarm" ? "Alarm" : "Needs attention",
+    );
+    expect(color).toBe(await token(page, tone === "alarm" ? "--sb-alarm" : "--sb-accent-text"));
+    // Calm on old data: the tile does not know it either.
+    await house(page, "", [{ ...thing, state: "off" }], { freshness: "stale" });
+    await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText("Not known");
+  });
+
 test("the first screen of a page is drawn in one turn, and a hidden page draws nothing", async ({
   page,
 }) => {
@@ -343,6 +402,28 @@ test("old data has no ring, no lit pill and no dot, on a tile with a lamp on", a
     await expect(page.locator("snugboard-room-tile .lamp")).toHaveAttribute(
       "aria-disabled",
       "true",
+    );
+  }
+});
+
+test("on old data every tile without a warning is as quiet as one that is not known", async ({
+  page,
+}) => {
+  const door = (state: string): Thing => ({ id: "binary_sensor.d", state, kind: "door" });
+  const color = () => tile(page).evaluate((el) => getComputedStyle(el).color);
+  for (const [things, word, quiet] of [
+    [[lamp("one")], "1 on", true],
+    [[lamp("one", "a", "off")], "Off", true],
+    [[door("off")], "Not known", true],
+    [[door("on")], "Open", false],
+    [[{ ...door("on"), kind: "smoke" }], "Alarm", false],
+  ] as const) {
+    await house(page, "", things);
+    if (word !== "Not known") expect(await color()).toBe(await token(page, "--sb-text-primary"));
+    await house(page, "", things, { freshness: "stale" });
+    await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText(word);
+    expect(await color(), word).toBe(
+      await token(page, quiet ? "--sb-text-secondary" : "--sb-text-primary"),
     );
   }
 });
