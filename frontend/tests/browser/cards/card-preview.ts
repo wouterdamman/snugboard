@@ -5,6 +5,7 @@ import { css, html, LitElement } from "lit";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";
 import { type CardContext, renderCard } from "../../../src/cards/card-for.ts";
+import "./all-parts.ts";
 import "../../../src/cards/base/deliberate-dialog.ts";
 import { renderButtonRow } from "../../../src/cards/base/controls.ts";
 import { type Face, ItemCard } from "../../../src/cards/base/item-card.ts";

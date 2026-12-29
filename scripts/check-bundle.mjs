@@ -10,6 +10,7 @@ import {
   folderProblems,
   PANEL_FILE,
   PANEL_META,
+  PART_ENTRIES,
   REST_ENTRY,
   shippedNames,
 } from "./build-lib.mjs";
@@ -37,16 +38,35 @@ problems.push(
 );
 // What the panel loads before it can draw: the file and what it imports with a plain import.
 // With one file that is the size of the file, as before.
-const panelBytes = firstLoad(panelMeta, PANEL_FILE).total;
+const panelLoad = firstLoad(panelMeta, PANEL_FILE);
+const panelBytes = panelLoad.total;
 const meta = JSON.parse(readFileSync(join(root, "dist/demo-meta.json"), "utf8"));
 const load = firstLoad(meta, "demo.js");
 const fetched = onDemandBytes(meta, "demo.js");
 problems.push(...sizeProblems(panelBytes, load, fetched));
-const restBytes = filesForPart(panelMeta, PANEL_FILE, REST_ENTRY)
-  .map((name) => readFileSync(join(dir, name)).length)
-  .reduce((sum, size) => sum + size, 0);
+const bytesOf = (names) =>
+  names.reduce((sum, name) => sum + readFileSync(join(dir, name)).length, 0);
+const restFiles = filesForPart(panelMeta, PANEL_FILE, REST_ENTRY);
+const restBytes = bytesOf(restFiles);
 if (restBytes === 0 || restBytes > LIMITS.restFileBytes)
   problems.push(`the other pages are ${restBytes} bytes, the limit is ${LIMITS.restFileBytes}`);
+const allBytes = bytesOf([
+  ...new Set(
+    Object.values(PART_ENTRIES).flatMap((entry) => filesForPart(panelMeta, PANEL_FILE, entry)),
+  ),
+]);
+if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)
+  problems.push(
+    `the other pages with every card are ${allBytes} bytes, the limit is ${LIMITS.allFileBytes}`,
+  );
+// Many small files cost a slow line more than a few bigger ones (frontend/src/app/shared.ts).
+if (panelLoad.files > LIMITS.firstFiles)
+  problems.push(`the first load is ${panelLoad.files} files, the limit is ${LIMITS.firstFiles}`);
+if (restFiles.length > LIMITS.restFiles)
+  problems.push(
+    `the other pages are ${restFiles.length} files, the limit is ${LIMITS.restFiles}: ` +
+      "a file that they share is missing in frontend/src/app/shared.ts",
+  );
 for (const p of problems) console.error(`check-bundle: ${p}`);
 if (problems.length > 0) process.exit(1);
 console.log(`check-bundle: ok (${files.length} files: ${files.join(", ")})`);
@@ -56,7 +76,8 @@ console.log(
     `libraries ${load.libraries}, demo houses and services ${load.demo}`,
 );
 console.log(
-  `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes; ` +
+  `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,
 );

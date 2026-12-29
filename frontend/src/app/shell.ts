@@ -13,12 +13,23 @@ import {
 } from "lit";
 import type { DeliberateDialog, DeliberateResult } from "../cards/base/deliberate-dialog.ts";
 import { noticeOf, noticeStyles, renderNotice } from "../cards/base/notice.ts";
+import {
+  CARD_PARTS,
+  type CardPart,
+  fetchCardParts,
+  needCardParts,
+  neededCardParts,
+  onCardParts,
+  partOf,
+  preloadCardPartsWith,
+  retryCardParts,
+} from "../cards/card-parts.ts";
 import type { HistoryDialog } from "../cards/history/history-dialog.ts";
 import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
 import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
-import { securitySummary } from "../data/security.ts";
+import { securityItems, securitySummary } from "../data/security.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -29,13 +40,15 @@ import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import { homeStyles, renderHome } from "../pages/home-page.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
-import { loadPart, PART_TIMEOUT_MS } from "./load-part.ts";
-import { preloadRestFiles } from "./preload.ts";
+import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
+import { preloadFiles } from "./preload.ts";
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
-const importDialog = () => import("../cards/base/deliberate-dialog.ts");
-const importHistory = () => import("../cards/history/history-dialog.ts");
+const importDialog = () => import("./dialog.ts");
+const importHistory = () => import("./history.ts");
+
+preloadCardPartsWith(preloadFiles);
 
 const isDialog = (part: { DeliberateDialog?: unknown }) =>
   typeof part.DeliberateDialog === "function";
@@ -50,7 +63,10 @@ const NAV: readonly {
   { page: "security", icon: "shield" },
 ];
 
-type LoadState = "idle" | "loading" | "ready" | "failed";
+type LoadState = "idle" | "loading" | PartResult;
+
+/** How long the pages wait for the cards they show. After that they are drawn with waiting cards. */
+const CARDS_WAIT_MS = 1000;
 
 /** The element that has the focus now, also inside shadow roots. For giving the focus back. */
 function deepActiveElement(): HTMLElement | null {
@@ -96,16 +112,25 @@ export abstract class Shell extends LitElement {
   };
   private dialogHere = false;
   /** The file of the confirmation dialog did not arrive when a person needed it. */
-  declare failedDialog: boolean;
+  declare failedDialog: PartResult | null;
   /** The cards and every page but the home. */
   declare rest: LoadState;
   /** The history event whose dialog file did not arrive, kept for "Try again". */
-  declare failedHistory: { detail: HistoryDetail; from: HTMLElement | null } | null;
+  declare failedHistory: {
+    detail: HistoryDetail;
+    from: HTMLElement | null;
+    broken: boolean;
+  } | null;
   /** The file of the history dialog is on its way after a tap: the page says so at once. */
   declare waitingForHistory: boolean;
   private historyFileHere = false;
   /** The rest of the files was asked for without a tap. */
   private ahead = false;
+  /** The pages do not wait for their cards any more. */
+  private waited = false;
+  /** The page whose cards were asked for, so that it happens once per page. */
+  private askedFor: Address | null = null;
+  private stopParts: (() => void) | null = null;
   /** What gets the focus after the next draw: the title, or the tile of a room. */
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
 
@@ -127,7 +152,7 @@ export abstract class Shell extends LitElement {
     this.address = HOME;
     this.rest = "idle";
     this.failedHistory = null;
-    this.failedDialog = false;
+    this.failedDialog = null;
     this.waitingForHistory = false;
     this.addEventListener(HISTORY_EVENT, (event) => {
       const detail = historyDetail(event);
@@ -138,6 +163,20 @@ export abstract class Shell extends LitElement {
       if (detail === null) return;
       this.go(detail.page === "room" ? roomAddress(detail.areaId) : detail);
     });
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.stopParts = onCardParts(() => {
+      this.requestUpdate();
+      this.loadMore();
+    });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopParts?.();
+    this.stopParts = null;
   }
 
   /** Opens a page because a person asked for it on the page itself. */
@@ -164,14 +203,12 @@ export abstract class Shell extends LitElement {
   protected loadRest(): void {
     if (this.rest === "loading" || this.rest === "ready") return;
     this.rest = "loading";
-    preloadRestFiles();
-    const done = (state: "ready" | "failed") => {
+    preloadFiles("rest");
+    const done = (state: PartResult) => {
       this.rest = state;
-      // Ahead of the first tap. A failure is said only when somebody needs the dialog.
-      if (state === "ready")
-        void loadPart(importDialog, isDialog).then((dialog) => {
-          this.dialogHere = dialog === "ready";
-        });
+      if (state !== "ready") return;
+      this.waitForCards();
+      this.loadMore();
     };
     void loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, {
       // It came after we said that it did not: draw the page after all.
@@ -179,10 +216,56 @@ export abstract class Shell extends LitElement {
     }).then(done);
   }
 
+  protected waitForCards(): void {
+    setTimeout(() => {
+      this.waited = true;
+      this.requestUpdate();
+    }, CARDS_WAIT_MS);
+  }
+
+  /**
+   * What the open page does not need, after everything that it does need: the confirmation dialog, then
+   * the cards of other pages. A failure is said only when somebody needs the file.
+   */
+  private loadMore(): void {
+    if (this.more || this.rest !== "ready" || neededCardParts() === "loading") return;
+    this.more = true;
+    void loadPart(importDialog, isDialog).then((dialog) => {
+      this.dialogHere = dialog === "ready";
+      fetchCardParts(CARD_PARTS);
+    });
+  }
+  private more = false;
+
+  /** The parts with the cards of the open page. */
+  private askForCards(): void {
+    const address = this.address;
+    if (this.askedFor === address) return;
+    const parts = new Set<CardPart>();
+    if (address.page === "lamps" || address.page === "climate") parts.add(address.page);
+    else {
+      const home = this.home;
+      if (home === undefined || home.freshness === "loading") return;
+      const model = modelOf(home);
+      const items =
+        address.page === "security"
+          ? securityItems(model)
+          : address.page === "room"
+            ? model.rooms.get(address.areaId)?.items
+            : model.unassigned;
+      for (const item of items ?? []) {
+        const part = partOf(item);
+        if (part !== null) parts.add(part);
+      }
+    }
+    this.askedFor = address;
+    needCardParts(Array.from(parts));
+  }
+
   private async loadDialog(): Promise<boolean> {
     const state = await loadPart(importDialog, isDialog);
     this.dialogHere = state === "ready";
-    this.failedDialog = !this.dialogHere;
+    this.failedDialog = this.dialogHere ? null : state;
     return this.dialogHere;
   }
 
@@ -194,8 +277,8 @@ export abstract class Shell extends LitElement {
     this.failedHistory = null;
     const state = await loadPart(importHistory, (part) => typeof part.HistoryDialog === "function");
     this.waitingForHistory = false;
-    if (state === "failed") {
-      this.failedHistory = { detail, from };
+    if (state !== "ready") {
+      this.failedHistory = { detail, from, broken: state === "broken" };
       return;
     }
     this.historyFileHere = true;
@@ -208,6 +291,7 @@ export abstract class Shell extends LitElement {
     if (!this.needsRest()) return;
     // Opening a page is a new reason to try, also when an earlier try failed.
     if (this.rest === "idle" || (this.rest === "failed" && changed.has("address"))) this.loadRest();
+    this.askForCards();
   }
 
   /**
@@ -526,9 +610,25 @@ export abstract class Shell extends LitElement {
   /** Draws `page` when its files are here, and until then says what is going on. */
   protected withRest(page: () => TemplateResult): TemplateResult {
     const language = this.languageNow();
-    if (this.rest === "ready") return page();
     if (this.rest === "failed") return renderLoadFailure(language, () => this.loadRest());
+    if (this.rest === "broken") return renderLoadFailure(language, null);
+    if (this.rest === "ready") return this.withCards(page);
     return html`<p>${renderNotice("loading", language)}</p>`;
+  }
+
+  /** Draws `page` with its cards. When they take long it comes without them, and each card waits. */
+  protected withCards(page: () => TemplateResult): TemplateResult {
+    const language = this.languageNow();
+    const cards = neededCardParts();
+    if (cards === "loading" && !this.waited)
+      return html`<p>${renderNotice("loading", language)}</p>`;
+    // Once drawn the page stays: a card that needs another file later waits in its own place.
+    this.waited = true;
+    const failure =
+      cards === "failed" || cards === "broken"
+        ? renderLoadFailure(language, cards === "broken" ? null : retryCardParts)
+        : nothing;
+    return html`${failure}${page()}`;
   }
 
   protected override render(): TemplateResult {
@@ -546,9 +646,19 @@ export abstract class Shell extends LitElement {
         ${
           failed === null
             ? nothing
-            : renderLoadFailure(language, () => void this.openHistory(failed.detail, failed.from))
+            : renderLoadFailure(
+                language,
+                failed.broken ? null : () => void this.openHistory(failed.detail, failed.from),
+              )
         }
-        ${this.failedDialog ? renderLoadFailure(language, () => void this.loadDialog()) : nothing}
+        ${
+          this.failedDialog === null
+            ? nothing
+            : renderLoadFailure(
+                language,
+                this.failedDialog === "broken" ? null : () => void this.loadDialog(),
+              )
+        }
         ${
           this.waitingForHistory
             ? html`<div class="history-wait" role="status">${renderNotice("loading", language)}</div>`

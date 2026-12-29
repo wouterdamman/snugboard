@@ -7,6 +7,7 @@
 import { css, html, LitElement } from "lit";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";
 import { type CardContext, renderCard } from "../../../src/cards/card-for.ts";
+import "./all-parts.ts";
 import "../../../src/cards/base/deliberate-dialog.ts";
 import { modelOf } from "../../../src/data/cache.ts";
 import { baseStyles, focusStyles, themeStyles } from "../../../src/design/styles.ts";

@@ -2,7 +2,7 @@
 // the live demo source. The confirmation dialog and the history dialog live in the root; this view
 // only gives the cards what they need. A name is hostile input and goes in as text only.
 import { css, html, LitElement, type TemplateResult } from "lit";
-import "../src/cards/base/deliberate-dialog.ts";
+import "../src/app/shared.ts";
 import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
 import { noticeStyles, renderNotice } from "../src/cards/base/notice.ts";
 import { renderCard, spanOf } from "../src/cards/card-for.ts";

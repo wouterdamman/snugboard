@@ -13,10 +13,18 @@ export const PANEL_FILE = "snugboard-panel.js";
 export const PANEL_META = "dist/panel-meta.json";
 /** The folder that the panel is built into, relative to the root of the repository. */
 export const PANEL_DIR = "custom_components/snugboard/frontend";
-/** The code that the pages need besides the first load (contract 1.9, section 1). */
+/** The code that every page but the home needs besides the first load (contract 1.9, section 1). */
 export const REST_ENTRY = "frontend/src/app/rest.ts";
-/** Replaced after the build by the file names that the rest needs. See `fillPlaceholder`. */
-export const REST_PLACEHOLDER = "@@rest-files@@";
+/** The parts that a page asks for by name (`preloadFiles` in frontend/src/app/preload.ts). */
+export const PART_ENTRIES = {
+  rest: REST_ENTRY,
+  lamps: "frontend/src/cards/parts/lamps.ts",
+  entries: "frontend/src/cards/parts/entries.ts",
+  climate: "frontend/src/cards/parts/climate.ts",
+  media: "frontend/src/cards/parts/media.ts",
+};
+/** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
+export const PARTS_PLACEHOLDER = "@@part-files@@";
 
 /** A file made by the build, by its name: the panel, a chunk (eight capitals or digits), or a licence file of one. */
 export const SHIPPED_NAME = /^(?:snugboard-panel|chunk-[A-Z0-9]{8})\.js(?:\.LEGAL\.txt)?$/;
@@ -74,16 +82,32 @@ export function filesForPart(meta, entryName, entryPoint) {
 }
 
 /**
+ * The files of every part, as "rest:a.js,b.js;lamps:c.js". What the rest already asks for is left
+ * out of the other parts, because no part is used without the rest.
+ */
+export function partFiles(meta, entryName, entries = PART_ENTRIES) {
+  const rest = filesForPart(meta, entryName, entries.rest);
+  return Object.entries(entries)
+    .map(([name, entry]) => {
+      const files = filesForPart(meta, entryName, entry);
+      return [name, name === "rest" ? files : files.filter((file) => !rest.includes(file))];
+    })
+    .filter(([, files]) => files.length > 0)
+    .map(([name, files]) => `${name}:${files.join(",")}`)
+    .join(";");
+}
+
+/**
  * Puts the list of file names in the place of the placeholder in the text of the entry. A list
  * that cannot be placed is an error (somebody needs files that nobody asks for); an empty list
  * with no placeholder in the entry is fine: then no part of the page asks for them.
  */
-export function fillPlaceholder(text, placeholder, names) {
+export function fillPlaceholder(text, placeholder, list) {
   if (!text.includes(placeholder)) {
-    if (names.length > 0) throw new Error("the entry lost its list of files, see build-lib.mjs");
+    if (list !== "") throw new Error("the entry lost its list of files, see build-lib.mjs");
     return text;
   }
-  return text.split(placeholder).join(names.join(","));
+  return text.split(placeholder).join(list);
 }
 
 /**
@@ -147,8 +171,8 @@ export function panelOptions({ entry, outdir }, targets) {
     // Licence notices of bundled libraries go to separate files next to the file that holds them.
     legalComments: "external",
     metafile: true,
-    // A word that the build replaces by the files that the rest of the page needs.
-    define: { __SB_REST_FILES__: JSON.stringify(REST_PLACEHOLDER) },
+    // A word that the build replaces by the files of the parts of the page.
+    define: { __SB_PART_FILES__: JSON.stringify(PARTS_PLACEHOLDER) },
     plugins: [tightStyles],
     logLevel: "info",
   };

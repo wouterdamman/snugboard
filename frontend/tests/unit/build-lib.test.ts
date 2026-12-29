@@ -10,8 +10,9 @@ import {
   filesForPart,
   fillPlaceholder,
   folderProblems,
+  PARTS_PLACEHOLDER,
   panelOptions,
-  REST_PLACEHOLDER,
+  partFiles,
   shippedNames,
   tightenStyles,
 } from "../../../scripts/build-lib.mjs";
@@ -20,8 +21,8 @@ import {
 const SOURCES: Record<string, string> = {
   "entry.ts":
     'import { shared } from "./shared.ts";\n' +
-    "declare const __SB_REST_FILES__: string;\n" +
-    "export const list = __SB_REST_FILES__;\n" +
+    "declare const __SB_PART_FILES__: string;\n" +
+    "export const list = __SB_PART_FILES__;\n" +
     "export const first = shared('first');\n" +
     'export const load = () => import("./rest.ts");\n',
   "shared.ts": "export const shared = (s: string) => s.repeat(3) + Math.random;\n",
@@ -108,17 +109,40 @@ test("the files that a part needs are those it imports, minus what the first loa
   }
 });
 
+test("the files of the parts: what the rest asks for is not in another part, and no part is empty", () => {
+  const file = (entryPoint: string | undefined, ...imports: string[]) => ({
+    ...(entryPoint === undefined ? {} : { entryPoint }),
+    imports: imports.map((path) => ({ path, kind: "import-statement" })),
+  });
+  const meta = {
+    outputs: {
+      "o/snugboard-panel.js": file(undefined, "o/first.js"),
+      "o/first.js": file(undefined),
+      "o/rest.js": file("rest.ts", "o/first.js", "o/shared.js"),
+      "o/shared.js": file(undefined),
+      "o/lamps.js": file("lamps.ts", "o/shared.js", "o/slider.js", "o/first.js"),
+      "o/slider.js": file(undefined),
+    },
+  };
+  const entries = { rest: "rest.ts", lamps: "lamps.ts", none: "none.ts" };
+  assert.equal(
+    partFiles(meta, "snugboard-panel.js", entries),
+    "rest:rest.js,shared.js;lamps:lamps.js,slider.js",
+  );
+});
+
 test("the list goes into the entry in the place of the word, and nowhere else", async () => {
   const one = await buildFixture();
   try {
     const text = readFileSync(join(one.outdir, "snugboard-panel.js"), "utf8");
-    assert.ok(text.includes(REST_PLACEHOLDER));
-    const filled = fillPlaceholder(text, REST_PLACEHOLDER, [
-      "chunk-AAAAAAAA.js",
-      "chunk-BBBBBBBB.js",
-    ]);
+    assert.ok(text.includes(PARTS_PLACEHOLDER));
+    const filled = fillPlaceholder(
+      text,
+      PARTS_PLACEHOLDER,
+      "rest:chunk-AAAAAAAA.js,chunk-BBBBBBBB.js",
+    );
     assert.ok(filled.includes("chunk-AAAAAAAA.js,chunk-BBBBBBBB.js"));
-    assert.ok(!filled.includes(REST_PLACEHOLDER));
+    assert.ok(!filled.includes(PARTS_PLACEHOLDER));
   } finally {
     rmSync(one.dir, { recursive: true, force: true });
   }
@@ -126,13 +150,13 @@ test("the list goes into the entry in the place of the word, and nowhere else", 
 
 test("without a part on demand the panel is one file and nothing is lost", async () => {
   const one = await buildFixture({
-    "entry.ts": "declare const __SB_REST_FILES__: string;\nexport const a = 1;\n",
+    "entry.ts": "declare const __SB_PART_FILES__: string;\nexport const a = 1;\n",
   });
   try {
     assert.deepEqual(readdirSync(one.outdir).sort(), ["snugboard-panel.js"]);
     assert.deepEqual(shippedNames(one.meta), ["snugboard-panel.js"]);
     // No word in the entry and no files for it: fine.
-    assert.equal(fillPlaceholder("export{}", REST_PLACEHOLDER, []), "export{}");
+    assert.equal(fillPlaceholder("export{}", PARTS_PLACEHOLDER, ""), "export{}");
   } finally {
     rmSync(one.dir, { recursive: true, force: true });
   }
@@ -140,7 +164,7 @@ test("without a part on demand the panel is one file and nothing is lost", async
 
 test("a list that nobody asks for is a broken build", () => {
   assert.throws(
-    () => fillPlaceholder("export{}", REST_PLACEHOLDER, ["chunk-AAAAAAAA.js"]),
+    () => fillPlaceholder("export{}", PARTS_PLACEHOLDER, "rest:chunk-AAAAAAAA.js"),
     /lost its list/,
   );
 });

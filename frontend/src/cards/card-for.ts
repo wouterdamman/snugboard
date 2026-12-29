@@ -1,30 +1,25 @@
 // From an item to the right card, in one table (contract 1.4 to 1.7, section 1). The table says
 // which element shows which kind, with the domain where it matters: a garage door that is a cover
 // is operated by the entry card, one that is a binary sensor is only shown by the contact card.
-// Every element is imported here for its side effect, so a card that is replaced by its own
-// sub-phase never needs a change in this file or in the table's users.
-import { css, html, LitElement, type PropertyValues, type TemplateResult } from "lit";
-import type { ItemKind } from "../data/kinds.ts";
+// The cards that nearly every page shows are imported here. The others are in four parts
+// (card-parts.ts) that are fetched when a page shows such a thing: until then a card waits.
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { modelOf } from "../data/cache.ts";
+import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import { firstMessagesFor } from "../i18n/first.ts";
 import type { DeliberateDialog } from "./base/deliberate-dialog.ts";
-import "./items/alarm-card.ts";
+import { noticeStyles, renderNotice } from "./base/notice.ts";
+import { nameStyles, renderName } from "./base/text.ts";
+import { COVER_ENTRIES, needCardParts, onCardParts, partOf } from "./card-parts.ts";
 import "./items/battery-card.ts";
-import "./items/camera-card.ts";
-import "./items/climate-card.ts";
 import "./items/contact-card.ts";
-import "./items/cover-card.ts";
 import "./items/detector-card.ts";
-import "./items/entry-card.ts";
 import "./items/fallback-card.ts";
-import "./items/fan-card.ts";
-import "./items/lamp-card.ts";
-import "./items/lock-card.ts";
-import "./items/media-card.ts";
 import "./items/motion-card.ts";
 import "./items/reading-card.ts";
 import "./items/switch-card.ts";
-import "./items/vacuum-card.ts";
 
 export type CardTag =
   | "snugboard-alarm-card"
@@ -76,13 +71,10 @@ const BY_KIND: Readonly<Record<ItemKind, CardTag>> = {
   other: "snugboard-fallback-card",
 };
 
-/** Kinds that are operated when the entity is a cover, and only shown when it is a binary sensor. */
-const COVER_ENTRIES: readonly ItemKind[] = ["garage_door", "gate", "door", "window"];
-
 /** The element for an item. Pure: it only reads the kind and the domain of the entity. */
 export function cardTagFor(item: Pick<Item, "kind" | "entity">): CardTag {
   if (COVER_ENTRIES.includes(item.kind)) {
-    return item.entity.domain === "cover" ? "snugboard-entry-card" : "snugboard-contact-card";
+    return domainKey(item.entity) === "cover" ? "snugboard-entry-card" : "snugboard-contact-card";
   }
   return BY_KIND[item.kind] ?? "snugboard-fallback-card";
 }
@@ -120,11 +112,28 @@ export class SnugboardCard extends LitElement {
   declare language: string;
   declare now: () => number | null;
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
-  `;
+  static override styles = [
+    noticeStyles,
+    nameStyles,
+    css`
+      :host {
+        display: block;
+      }
+      .wait {
+        min-height: var(--sb-height-tile-tablet);
+        padding: var(--sb-space-4);
+        background: var(--sb-surface-card);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-card);
+        color: var(--sb-text-secondary);
+        font-size: var(--sb-font-size-body);
+      }
+    `,
+  ];
+
+  /** The card itself, once its file is here. */
+  private card: (HTMLElement & Record<string, unknown>) | null = null;
+  private stop: (() => void) | null = null;
 
   constructor() {
     super();
@@ -135,13 +144,47 @@ export class SnugboardCard extends LitElement {
     this.now = () => this.source?.serverNow() ?? null;
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stop?.();
+    this.stop = null;
+  }
+
+  private get here(): boolean {
+    return customElements.get(this.tag) !== undefined;
+  }
+
+  private item(): Item | undefined {
+    return this.home === undefined ? undefined : modelOf(this.home).items.get(this.itemId);
+  }
+
+  /** Asks for the file of the card, once: "Try again" of the page asks again. */
+  private askForFile(): void {
+    if (this.stop !== null || !this.isConnected) return;
+    this.stop = onCardParts(() => {
+      if (this.here) this.requestUpdate();
+    });
+    const item = this.item();
+    const part = item === undefined ? null : partOf(item);
+    if (part !== null) needCardParts([part]);
+  }
+
   protected override updated(_changed: PropertyValues): void {
-    const root = this.renderRoot;
-    let card = root.firstElementChild as (HTMLElement & Record<string, unknown>) | null;
-    if (card === null || card.localName !== this.tag) {
-      card?.remove();
+    let card = this.card;
+    if (card !== null && card.localName !== this.tag) {
+      card.remove();
+      card = this.card = null;
+    }
+    if (!this.here) {
+      this.askForFile();
+      return;
+    }
+    this.stop?.();
+    this.stop = null;
+    if (card === null) {
       card = document.createElement(this.tag) as HTMLElement & Record<string, unknown>;
-      root.appendChild(card);
+      this.card = card;
+      this.renderRoot.appendChild(card);
     }
     card.setAttribute("item-id", this.itemId);
     card.home = this.home;
@@ -151,8 +194,13 @@ export class SnugboardCard extends LitElement {
     card.now = this.now;
   }
 
-  protected override render(): TemplateResult {
-    return html``;
+  /** Nothing of ours next to the card. Without its file: the name, and that it is not here yet. */
+  protected override render(): TemplateResult | typeof nothing {
+    if (this.here) return nothing;
+    return html`<div class="wait" aria-busy="true">
+      ${renderName(this.item()?.name ?? "", firstMessagesFor(this.language).tile.unnamed, "name")}
+      ${renderNotice("loading", this.language)}
+    </div>`;
   }
 }
 
