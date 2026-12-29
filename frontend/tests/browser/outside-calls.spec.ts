@@ -103,7 +103,7 @@ test("same-origin resources and a data: image record nothing", async ({
 
 test("the real panel page records nothing", async ({ page, outsideRequests }) => {
   await page.goto("/");
-  await expect(page.locator("snugboard-panel h1")).toHaveText("Snugboard");
+  await expect(page.locator("snugboard-panel h1")).toHaveText("Home");
   expect(outsideRequests).toEqual([]);
 });
 

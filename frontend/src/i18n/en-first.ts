@@ -44,4 +44,25 @@ export const enFirst: FirstMessages = {
     retry: "Try again",
     reload: "Reload the page",
   },
+  shell: {
+    navigation: "Pages",
+    home: "Home",
+    lamps: "Lamps",
+    climate: "Climate",
+    security: "Security",
+    loose: "No room",
+    looseCount: (count) =>
+      count === 1 ? "1 thing is in no room" : `${count} things are in no room`,
+    menu: "Menu of Home Assistant",
+    back: "Back to the rooms",
+    attention: "Needs attention",
+    roomNotFound: "Room not found",
+    pageNotFound: "Page not found",
+    toHome: "Go to the rooms",
+    otherRooms: "Other rooms",
+    rooms: "Rooms",
+    noRooms: "There are no rooms yet.",
+    noRoomsHelp:
+      "Make them in Home Assistant, under Settings, Areas. They appear here by themselves.",
+  },
 };

@@ -18,7 +18,7 @@ import { SCREEN_TYPES, type ScreenType } from "./screen.ts";
 const RING = scales.line["ring-width"] + scales.line["ring-offset"];
 
 /** The nearest element that scrolls, going up through shadow roots; the page otherwise. */
-function scrollerOf(start: Element): Element {
+export function scrollerOf(start: Element): Element {
   let node: Node | null = start;
   while (node) {
     if (node instanceof Element) {

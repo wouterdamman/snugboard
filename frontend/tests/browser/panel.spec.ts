@@ -5,18 +5,27 @@ test("the panel registers and shows its title", async ({ page }) => {
   const failed: string[] = [];
   page.on("pageerror", (error) => failed.push(error.message));
   await page.goto("/");
-  await expect(page.locator("snugboard-panel h1")).toHaveText("Snugboard");
+  await expect(page.locator("snugboard-panel h1")).toHaveText("Home");
   expect(failed).toEqual([]);
 });
 
-test("the panel follows the narrow property", async ({ page }) => {
+test("on a narrow screen the panel has a button that opens the menu of Home Assistant", async ({
+  page,
+}) => {
   await page.goto("/");
-  const main = page.locator("snugboard-panel main");
-  await expect(main).toHaveAttribute("data-narrow", "false");
+  const menu = page.getByRole("button", { name: "Menu of Home Assistant" });
+  await expect(page.locator("snugboard-panel h1")).toBeVisible();
+  await expect(menu).toHaveCount(0);
   await page.evaluate(() => {
-    (document.querySelector("snugboard-panel") as HTMLElement & { narrow: boolean }).narrow = true;
+    const panel = document.querySelector("snugboard-panel") as HTMLElement & { narrow: boolean };
+    panel.narrow = true;
+    // Home Assistant listens above the panel.
+    document.body.addEventListener("hass-toggle-menu", () => {
+      document.body.dataset.menu = "asked";
+    });
   });
-  await expect(main).toHaveAttribute("data-narrow", "true");
+  await menu.click();
+  await expect(page.locator("body")).toHaveAttribute("data-menu", "asked");
 });
 
 test("a page that already uses the element name makes the panel fail loudly", async ({ page }) => {
@@ -78,7 +87,7 @@ async function step(page: Page, ...names: Step[]) {
 
 test("the panel says that it is loading until it has data", async ({ page }) => {
   await page.goto("/");
-  const main = page.locator("snugboard-panel main");
+  const main = page.locator("snugboard-panel snugboard-frame");
   await expect(main).toHaveAttribute("data-freshness", "loading");
   await page.addScriptTag({ content: FAKE_HASS });
   await step(page, "loading");
@@ -92,7 +101,7 @@ test("the panel reaches live, goes stale when the connection drops and stays sta
   page.on("pageerror", (error) => failed.push(error.message));
   await page.goto("/");
   await page.addScriptTag({ content: FAKE_HASS });
-  const main = page.locator("snugboard-panel main");
+  const main = page.locator("snugboard-panel snugboard-frame");
   await step(page, "live");
   await expect(main).toHaveAttribute("data-freshness", "live");
   await step(page, "dropped");
@@ -109,13 +118,13 @@ test("a drop that is undone in the same moment is still seen", async ({ page }) 
   await page.addScriptTag({ content: FAKE_HASS });
   // Three values in one task: Lit would show the panel only the last one.
   await step(page, "live", "dropped", "back");
-  await expect(page.locator("snugboard-panel main")).toHaveAttribute("data-freshness", "stale");
+  await expect(page.locator("snugboard-panel snugboard-frame")).toHaveAttribute("data-freshness", "stale");
 });
 
 test("a panel that leaves the page and comes back reads its hass again", async ({ page }) => {
   await page.goto("/");
   await page.addScriptTag({ content: FAKE_HASS });
-  const main = page.locator("snugboard-panel main");
+  const main = page.locator("snugboard-panel snugboard-frame");
   await step(page, "live");
   await expect(main).toHaveAttribute("data-freshness", "live");
   await page.evaluate(() => {

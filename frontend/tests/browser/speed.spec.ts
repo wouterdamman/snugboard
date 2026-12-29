@@ -105,7 +105,7 @@ const reactionTo = (page: Page, selector: string, done: "switching" | "room") =>
       if (!target) throw new Error(`no ${sel} on the tile`);
       const shown = () =>
         what === "room"
-          ? root.querySelector(".room-title") !== null
+          ? root.querySelector(".page-title")?.textContent?.trim() === "Living room"
           : tile.shadowRoot?.querySelector(".lamp")?.getAttribute("aria-busy") === "true" &&
             tile.shadowRoot?.querySelector(".meta")?.textContent?.trim() === "Switching";
       const start = performance.now();

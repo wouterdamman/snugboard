@@ -1,3 +1,4 @@
+import { type Address, HOME, parsePath, roomAddress } from "../src/app/address.ts";
 import type {
   DemoHouseId,
   DemoLanguage,
@@ -45,9 +46,19 @@ export function parseDemoParams(search: string): DemoParams {
 }
 
 /**
- * The room page of the demo: `?room=<area id>`. The id is data from the address, so it is never
- * trusted: the page looks it up in the snapshot and shows "not found" for an id it does not know.
+ * The open page of the demo: `?room=<area id>`, `?page=lamps` and so on, in the forms of the panel. The
+ * address is never trusted: an unknown page and an unknown room say "not found".
  */
-export function parseRoom(search: string): string | null {
-  return new URLSearchParams(search).get("room");
+export function parseAddress(search: string): Address {
+  const query = new URLSearchParams(search);
+  const room = query.get("room");
+  if (room !== null) return roomAddress(room);
+  const page = query.get("page");
+  return page === null ? HOME : parsePath(`/${page}`);
+}
+
+/** Writes the open page into a query. */
+export function addressQuery(query: URLSearchParams, address: Address): void {
+  if (address.page === "room") query.set("room", address.areaId);
+  else if (address.page !== "home" && address.page !== "unknown") query.set("page", address.page);
 }

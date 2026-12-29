@@ -4,12 +4,13 @@
 // served by the page's own origin and the house is invented data.
 import { render } from "lit";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
+import { form } from "../src/pages/form.ts";
 import { systemClock } from "./clock.ts";
 import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
 import { createHugeHouse } from "./houses/huge.ts";
 import { addPageStyle, renderHome } from "./page.ts";
-import { parseDemoParams, parseRoom } from "./params.ts";
+import { addressQuery, parseAddress, parseDemoParams } from "./params.ts";
 import { DemoRoot } from "./root.ts";
 import { createDemoSource } from "./source.ts";
 import { demoStrings } from "./strings.ts";
@@ -91,21 +92,23 @@ function draw(root: HTMLElement, search: string): void {
     source.subscribe((home) => renderHome(root, params, home));
     return;
   }
+  const wanted = new URLSearchParams(search).get("form");
+  if (wanted) Object.assign(form, { home: wanted[0], room: wanted[1] });
   const page = new DemoRoot();
   page.theme = params.theme;
   page.params = params;
   page.source = source;
-  page.room = parseRoom(search);
+  page.address = parseAddress(search);
   // A choice changes the address and draws the page again. The page is never reloaded.
   page.navigate = (next) => {
     history.pushState(null, "", next);
     draw(root, next);
   };
-  // Opening or leaving a room is a new history entry; the houses and the connection stay as they are.
-  page.pushRoom = (room) => {
+  // Opening another page is a new history entry; the houses and the connection stay as they are.
+  page.pushAddress = (open) => {
     const next = new URLSearchParams();
     for (const key of KEYS) next.set(key, params[key]);
-    if (room !== null) next.set("room", room);
+    addressQuery(next, open);
     const address = `?${next.toString()}`;
     history.pushState(null, "", address);
     if (current) current = { search: address, page };
@@ -121,7 +124,7 @@ function draw(root: HTMLElement, search: string): void {
 /**
  * Never throws for an address: an unknown house or network falls back to the default.
  * `?view=list` shows the plain list of every name, the default is the room tiles.
- * `?room=<id>` opens the placeholder page of a room. The back button works: the page is drawn
+ * `?room=<id>` opens a room and `?page=lamps` another page. The back button works: the page is drawn
  * again for the address it returns to, and only the room changes when nothing else did.
  */
 export function mountDemo(root: HTMLElement, search: string): void {
@@ -130,7 +133,7 @@ export function mountDemo(root: HTMLElement, search: string): void {
     const now = location.search;
     if (current && sameChoices(current.search, now)) {
       current = { search: now, page: current.page };
-      current.page.showRoom(parseRoom(now));
+      current.page.show(parseAddress(now));
       return;
     }
     draw(root, now);

@@ -245,31 +245,29 @@ test("a tap on a tile sends the event, opens the room page and calls no service"
   expect(await navigations(page)).toEqual([{ page: "room", areaId: "living-room" }]);
   expect(await page.evaluate(() => window.__demoCalls)).toEqual([]);
   await expect(page).toHaveURL(/room=living-room/);
-  const heading = page.locator("snugboard-demo-root .room-title");
+  const heading = page.locator("snugboard-demo-root .page-title");
   await expect(heading).toHaveText("Living room");
   // Focus moves to the heading on opening.
   await expect(heading).toBeFocused();
-  await expect(page.locator("snugboard-demo-root")).toContainText(
-    "The room page comes in phase 1.",
-  );
+  await expect(page.locator("snugboard-room-page snugboard-lamp-card").first()).toBeVisible();
   // The back button of the page returns to the tiles and puts the focus on the tile.
   await page.getByRole("button", { name: "Back to the rooms" }).click();
   await expect(page).not.toHaveURL(/room=/);
   await expect(mainOf(page, "living-room")).toBeFocused();
-  await expect(heading).toHaveCount(0);
+  await expect(heading).toHaveText("Home");
 });
 
 test("the back button of the browser closes and reopens the room page", async ({ page }) => {
   await openDemo(page, "?house=default");
   await liveTiles(page);
   await mainOf(page, "kitchen").click(CORNER);
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Kitchen");
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Kitchen");
   await page.goBack();
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveCount(0);
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Home");
   await expect(mainOf(page, "kitchen")).toBeFocused();
   await page.goForward();
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Kitchen");
-  await expect(page.locator("snugboard-demo-root .room-title")).toBeFocused();
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Kitchen");
+  await expect(page.locator("snugboard-demo-root .page-title")).toBeFocused();
 });
 
 test("an unknown or hostile ?room= shows not found", async ({ page }) => {
@@ -280,11 +278,11 @@ test("an unknown or hostile ?room= shows not found", async ({ page }) => {
     "%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E",
   ]) {
     const seen = await openDemo(page, `?house=default&room=${room}`);
-    await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Room not found");
+    await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Room not found");
     expect(await problems(page, seen, false)).toEqual([]);
   }
   await openDemo(page, "?house=default&room=nope&lang=nl");
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Kamer niet gevonden");
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Kamer niet gevonden");
 });
 
 test("a tap on the lamp switches only lights and does not open the page", async ({ page }) => {
@@ -354,12 +352,12 @@ test("Enter and Space work on the tile and on the lamp", async ({ page }) => {
   });
   await mainOf(page, "kitchen").focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Kitchen");
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Kitchen");
   await page.getByRole("button", { name: "Back to the rooms" }).focus();
   await page.keyboard.press("Space");
   await expect(mainOf(page, "kitchen")).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Kitchen");
+  await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Kitchen");
   expect(await page.evaluate(() => window.__demoCalls)).toEqual([]);
   expect((await navigations(page)).length).toBe(2);
 });
@@ -441,7 +439,7 @@ test("the controls are at least 44 by 44 px and the main control covers the tile
 for (const theme of THEMES) {
   test(`the room page has no accessibility violations in ${theme}`, async ({ page }, info) => {
     await openDemo(page, `?house=default&theme=${theme}&room=living-room`);
-    await expect(page.locator("snugboard-demo-root .room-title")).toHaveText("Living room");
+    await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Living room");
     await page.screenshot({
       path: info.outputPath(`demo-room-${theme}-${info.project.name}.png`),
       fullPage: true,
@@ -468,10 +466,10 @@ test("a room page for a hostile room name shows it as text", async ({ page }) =>
       .locator("snugboard-room-tile .main")
       .nth(i)
       .click({ ...CORNER, force: true });
-    await expect(page.locator("snugboard-demo-root .room-title")).toBeVisible();
+    await expect(page.locator("snugboard-room-page")).toBeVisible();
     expect(await problems(page, seen, false)).toEqual([]);
     await page.getByRole("button", { name: "Back to the rooms" }).click();
-    await expect(page.locator("snugboard-demo-root .room-title")).toHaveCount(0);
+    await expect(page.locator("snugboard-demo-root .page-title")).toHaveText("Home");
   }
   expect(count).toBeGreaterThan(0);
 });
