@@ -56,4 +56,6 @@ More cards fit on the first screen now: 23 lamps on a tablet instead of 14. That
 - The first cells of a page are drawn at once, not after a first look at empty cells.
 - The climate page asks for the card of a fan at once when it has one or two thermostats; it was 200 ms later without that.
 
+The speed test got stricter with it: a cell on the screen that has not drawn its card yet counts as not ready.
+
 The build also takes more white space out of the styles, about 1 kB in each large file. The speed budget of 2,000 ms and the profile of the test did not change.

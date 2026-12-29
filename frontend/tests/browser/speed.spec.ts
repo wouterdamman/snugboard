@@ -45,9 +45,13 @@ const cardsUsableAfter = (page: Page) =>
   page.evaluate(async () => {
     const CONTROL = '.btn[aria-disabled="false"], .history[aria-disabled="false"]';
     const found: HTMLElement[] = [];
+    // A cell on the screen that has not drawn its card yet: then the page is not ready.
+    const empty: HTMLElement[] = [];
     const walk = (root: ParentNode) => {
       for (const el of Array.from(root.querySelectorAll("*"))) {
         if (el.localName === "snugboard-card") found.push(el as HTMLElement);
+        if (el.localName === "snugboard-lazy-cell" && !el.hasAttribute("drawn"))
+          empty.push(el as HTMLElement);
         if (el.shadowRoot) walk(el.shadowRoot);
       }
     };
@@ -55,15 +59,18 @@ const cardsUsableAfter = (page: Page) =>
       card.shadowRoot?.firstElementChild?.shadowRoot?.querySelector<HTMLElement>(".card, .row") ??
       null;
     let onScreen: HTMLElement[] = [];
+    const isOnScreen = (el: HTMLElement) => {
+      const box = el.getBoundingClientRect();
+      return box.height > 0 && box.top < window.innerHeight && box.bottom > 0;
+    };
     const ready = () => {
       found.length = 0;
+      empty.length = 0;
       walk(document);
-      onScreen = found.filter((card) => {
-        const box = card.getBoundingClientRect();
-        return box.height > 0 && box.top < window.innerHeight && box.bottom > 0;
-      });
+      onScreen = found.filter(isOnScreen);
       return (
         onScreen.length > 0 &&
+        !empty.some(isOnScreen) &&
         onScreen.every((card) => {
           const face = inner(card);
           return face !== null && face.getAttribute("data-notice") !== "loading";
