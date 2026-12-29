@@ -9,11 +9,12 @@ import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { cardStyles } from "../base/card-styles.ts";
+import { cardStyles, wideStyles } from "../base/card-styles.ts";
 import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { localUrl } from "../base/url.ts";
+import { WideController } from "../base/wide.ts";
 import "../base/slider.ts";
 
 /** The picture address of the item, checked, or null. */
@@ -33,7 +34,11 @@ export class MediaCard extends ItemCard {
 
   static override styles = [
     ...cardStyles,
+    wideStyles,
     css`
+      .side > * + * {
+        margin-top: var(--sb-space-3);
+      }
       .now {
         display: flex;
         align-items: flex-start;
@@ -62,6 +67,8 @@ export class MediaCard extends ItemCard {
       }
     `,
   ];
+
+  readonly wide = new WideController(this);
 
   constructor() {
     super();
@@ -134,7 +141,7 @@ export class MediaCard extends ItemCard {
       if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
         add({ label: t.turnOn, icon: "power" }, "turn_on");
       }
-      return html`${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}`;
+      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}</div>`;
     }
     if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
@@ -152,8 +159,10 @@ export class MediaCard extends ItemCard {
     const extra: ButtonSpec[] = [];
     if (hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
       extra.push({
-        label: muted ? t.unmute : t.mute,
+        // One name for the button; `pressed` says that it is muted, and so does the icon.
+        label: t.mute,
         icon: muted ? "volume-off" : "volume",
+        pressed: muted,
         disabled: !usable,
         onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
       });
@@ -167,8 +176,9 @@ export class MediaCard extends ItemCard {
       });
     }
     return html`
-      ${this.renderNow(item)}
-      ${specs.length === 0 ? nothing : renderButtonRow(specs)}
+      <div class="side">
+        ${this.renderNow(item)}
+        ${specs.length === 0 ? nothing : renderButtonRow(specs, "icons")}
       ${
         hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
           ? html`<snugboard-slider
@@ -186,7 +196,8 @@ export class MediaCard extends ItemCard {
             ></snugboard-slider>`
           : nothing
       }
-      ${extra.length === 0 ? nothing : renderButtonRow(extra)}
+      ${extra.length === 0 ? nothing : renderButtonRow(extra, "apart")}
+      </div>
     `;
   }
 }

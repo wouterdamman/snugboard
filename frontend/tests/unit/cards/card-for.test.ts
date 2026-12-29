@@ -1,7 +1,7 @@
 // One table from an item to its card (cards/card-for.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type CardTag, cardTagFor } from "../../../src/cards/card-for.ts";
+import { type CardTag, cardTagFor, spanOf } from "../../../src/cards/card-for.ts";
 import { ITEM_KINDS, kindOf } from "../../../src/data/kinds.ts";
 import { entity } from "../data/support/snapshots.ts";
 
@@ -42,4 +42,9 @@ test("the rest by kind; unknown things go to the fallback", () => {
   assert.equal(tag("valve.a"), "snugboard-fallback-card");
   assert.equal(tag("select.a"), "snugboard-fallback-card");
   assert.equal(tag("something.a"), "snugboard-fallback-card");
+});
+
+test("only the thermostat and the media player ask for two grid columns", () => {
+  const wide = ITEM_KINDS.filter((kind) => spanOf({ kind }) === 2);
+  assert.deepEqual([...wide].sort(), ["climate", "media"]);
 });

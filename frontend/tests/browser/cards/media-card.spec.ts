@@ -55,7 +55,10 @@ test("each control sends exactly its service", async ({ page, baseURL }) => {
   await sent("Turn off", { service: "turn_off" });
 });
 
-test("paused offers Play, and unmute follows what is reported", async ({ page, baseURL }) => {
+test("paused offers Play, and a muted player shows Mute as pressed and unmutes", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, {
     ...PLAYING,
     state: "paused",
@@ -65,7 +68,10 @@ test("paused offers Play, and unmute follows what is reported", async ({ page, b
   await expect
     .poll(() => card.calls())
     .toEqual([{ entityId: "media_player.den", service: "media_play" }]);
-  await card.press("Unmute");
+  // One name for the button; what is reported shows as the pressed state (changed on purpose,
+  // decision 0017: a name that flips between Mute and Unmute is wrong for a toggle).
+  await expect(card.button("Mute")).toHaveAttribute("aria-pressed", "true");
+  await card.press("Mute");
   await expect
     .poll(async () => (await card.calls())[1])
     .toEqual({
