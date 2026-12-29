@@ -8,7 +8,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 /** From this width, in em of the body text, a card has room for head and controls side by side. */
-export const WIDE_MIN_EM = 26;
+export const WIDE_MIN_EM = 28;
 
 export class WideController implements ReactiveController {
   private stop: (() => void) | undefined;

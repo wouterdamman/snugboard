@@ -34,7 +34,7 @@
 - **What needs attention keeps its order.** Cards and rows follow each other there, so an alarm is always first.
 - **The home uses its full width.** The columns that no floor uses are left out, so the tiles get wider. The other rules of [0023](0023-floors-and-more-sensors.md) stay.
 - **A name next to the humidity** never breaks in the middle of a word: the humidity goes under it. A water drop shows that the number is no brightness.
-- **The wide form** of the thermostat and the media player starts at 26 em instead of 22. At 22 em a phone got it too, and its head was squeezed against the top.
+- **The wide form** of the thermostat and the media player starts at 28 em (420 px) instead of 22. At 22 em a phone got it too, and its head was squeezed against the top.
 - **The page takes no press after a move** ([0024](0024-focus-and-presses-when-cards-move.md)): a row is a cell like a card, so this holds for rows as well.
 
 ## Size limits
