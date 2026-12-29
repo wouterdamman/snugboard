@@ -166,8 +166,11 @@ function entityList(): readonly Entity[] {
       device: "dev-living-lights",
       attributes: {
         brightness: 180,
-        supported_color_modes: ["brightness"],
-        color_mode: "brightness",
+        supported_color_modes: ["color_temp"],
+        color_mode: "color_temp",
+        color_temp_kelvin: 3000,
+        min_color_temp_kelvin: 2000,
+        max_color_temp_kelvin: 6500,
       },
       icon: "mdi:ceiling-light",
     },

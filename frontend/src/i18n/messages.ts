@@ -104,6 +104,10 @@ export interface CardMessages {
     readonly members: string;
     readonly memberOn: (name: string) => string;
     readonly memberOff: (name: string) => string;
+    /** Members that say nothing: never counted as off. */
+    readonly silentCount: (count: number) => string;
+    /** The state of one member in its row. */
+    readonly memberSilent: string;
   };
   readonly cover: {
     readonly open: string;
@@ -115,6 +119,7 @@ export interface CardMessages {
     readonly openTilt: string;
     readonly closeTilt: string;
   };
+  readonly reading: { readonly temperature: string; readonly humidity: string };
   readonly motion: { readonly detected: string; readonly clear: string };
   readonly climate: {
     readonly current: string;

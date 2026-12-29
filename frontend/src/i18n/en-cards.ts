@@ -42,6 +42,8 @@ export const enCards: CardMessages = {
     members: "Lights in this group",
     memberOn: (name) => `Turn on ${name}`,
     memberOff: (name) => `Turn off ${name}`,
+    silentCount: (count) => `${count} not reporting`,
+    memberSilent: "Not reporting",
   },
   cover: {
     open: "Open",
@@ -53,6 +55,7 @@ export const enCards: CardMessages = {
     openTilt: "Open slats",
     closeTilt: "Close slats",
   },
+  reading: { temperature: "Temperature", humidity: "Humidity" },
   motion: { detected: "Motion", clear: "No motion" },
   climate: {
     current: "Now",

@@ -43,6 +43,8 @@ export const nlCards: CardMessages = {
     members: "Lampen in deze groep",
     memberOn: (name) => `Zet ${name} aan`,
     memberOff: (name) => `Zet ${name} uit`,
+    silentCount: (count) => (count === 1 ? "1 meldt niet" : `${count} melden niet`),
+    memberSilent: "Meldt niet",
   },
   cover: {
     open: "Open",
@@ -54,6 +56,7 @@ export const nlCards: CardMessages = {
     openTilt: "Lamellen open",
     closeTilt: "Lamellen dicht",
   },
+  reading: { temperature: "Temperatuur", humidity: "Luchtvochtigheid" },
   motion: { detected: "Beweging", clear: "Geen beweging" },
   climate: {
     current: "Nu",
