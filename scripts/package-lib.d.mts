@@ -17,3 +17,4 @@ export function selectFiles(input: {
   exclude: string[];
   ignoredDirs: string[];
 }): { include: string[]; problems: string[] };
+export function chunkProblems(built: { path: string; data: Buffer }[]): string[];

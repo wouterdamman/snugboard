@@ -8,6 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
+import { CHUNK_NAME, PANEL_FILE, SHIPPED_NAME } from "./build-lib.mjs";
 import { bundleProblems } from "./bundle-check-lib.mjs";
 
 export const INFO_NAME = "package-info.json";
@@ -203,7 +204,12 @@ export function selectFiles({ tracked, onDisk, build, exclude, ignoredDirs }) {
   for (const path of onDisk) {
     if (known.has(path)) continue;
     if (ignoredDirs.some((dir) => path.split("/").includes(dir))) continue;
-    problems.push(`not tracked by git and not build output: ${path}`);
+    const name = path.startsWith("frontend/") ? path.slice("frontend/".length) : "";
+    problems.push(
+      CHUNK_NAME.test(name) || /^chunk-[A-Z0-9]{8}\.js\.LEGAL\.txt$/.test(name)
+        ? `left over from an older build, not in the list of this build: ${path}`
+        : `not tracked by git and not build output: ${path}`,
+    );
   }
   for (const path of tracked) {
     if (!onDisk.includes(path)) problems.push(`tracked but missing on disk: ${path}`);
@@ -268,18 +274,47 @@ export function verifyPackage(buf, options = {}) {
     }
     if (manifest.domain !== "snugboard") problems.push(`unexpected domain ${manifest.domain}`);
   }
+  const built = files.filter(
+    (f) => f.path.startsWith("frontend/") && SHIPPED_NAME.test(f.path.slice("frontend/".length)),
+  );
   for (const f of files) {
-    if (
-      f.path === "frontend/snugboard-panel.js" ||
-      f.path === "frontend/snugboard-panel.js.LEGAL.txt"
-    ) {
-      problems.push(...bundleProblems(f.path, f.data.toString("utf8")));
+    if (f.path.startsWith("frontend/") && !f.path.endsWith("/.gitkeep")) {
+      if (!SHIPPED_NAME.test(f.path.slice("frontend/".length)))
+        problems.push(`not a file of the build in frontend/: ${f.path}`);
     }
   }
-  const panel = files.find((f) => f.path === "frontend/snugboard-panel.js");
+  for (const f of built) problems.push(...bundleProblems(f.path, f.data.toString("utf8")));
+  problems.push(...chunkProblems(built));
+  const panel = files.find((f) => f.path === `frontend/${PANEL_FILE}`);
   if (panel && panel.data.length < 1000) problems.push("the panel bundle is suspiciously small");
   if (panel?.data.toString("utf8").includes("sourceMappingURL")) {
     problems.push("the panel bundle points at a source map that is not shipped");
+  }
+  return problems;
+}
+
+const CHUNK_REFERENCE = /["'`]\.\/(chunk-[A-Z0-9]{8}\.js)["'`]/g;
+
+/**
+ * The chunks and the files that name them agree: every chunk that a file imports is in the
+ * package, and every chunk is imported by some file. A list that names a file that is not there
+ * (or a file that nobody asks for) is a broken build.
+ * @param {{path: string, data: Buffer}[]} built the files of the build, with their paths in frontend/
+ */
+export function chunkProblems(built) {
+  const problems = [];
+  const names = new Set(built.map((f) => f.path.slice("frontend/".length)));
+  const asked = new Set();
+  for (const f of built) {
+    if (!f.path.endsWith(".js")) continue;
+    for (const m of f.data.toString("utf8").matchAll(CHUNK_REFERENCE)) {
+      asked.add(m[1]);
+      if (!names.has(m[1])) problems.push(`${f.path} imports ${m[1]}, which is not in the package`);
+    }
+  }
+  for (const name of names) {
+    if (CHUNK_NAME.test(name) && !asked.has(name))
+      problems.push(`frontend/${name} is in the package but no file imports it`);
   }
   return problems;
 }

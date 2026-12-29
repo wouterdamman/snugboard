@@ -36,3 +36,29 @@ test("only a chunk file of the exact shape is served from the working tree", asy
     assert.equal(CHUNK.test(bad), false, bad);
   }
 });
+
+test("only the chunks that the last build of the panel lists are served for the test page", async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { panelChunks } = await import("../../../scripts/serve.mjs");
+  const base = mkdtempSync(join(tmpdir(), "sb-serve-"));
+  try {
+    // No list yet: no chunks.
+    assert.deepEqual([...(await panelChunks(`${base}/`))], []);
+    mkdirSync(join(base, "dist"));
+    const outputs = Object.fromEntries(
+      ["snugboard-panel.js", "chunk-AAAAAAAA.js", "chunk-AAAAAAAA.js.LEGAL.txt"].map((n) => [
+        `x/${n}`,
+        {},
+      ]),
+    );
+    writeFileSync(join(base, "dist/panel-meta.json"), JSON.stringify({ outputs }));
+    assert.deepEqual([...(await panelChunks(`${base}/`))], ["chunk-AAAAAAAA.js"]);
+    // A list that is not ours is treated as no list.
+    writeFileSync(join(base, "dist/panel-meta.json"), "{not json");
+    assert.deepEqual([...(await panelChunks(`${base}/`))], []);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
