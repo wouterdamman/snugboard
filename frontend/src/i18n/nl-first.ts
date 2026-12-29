@@ -12,6 +12,7 @@ export const nlFirst: FirstMessages = {
     alarm: "Alarm",
     // Short on purpose: "Niet beschikbaar" is cut off in a tile (placeholder, see the design guide).
     unavailable: "Geen data",
+    notKnown: "Niet bekend",
     loading: "Laden",
     empty: "Leeg",
     stale: "Oude gegevens",

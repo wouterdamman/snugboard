@@ -6,7 +6,7 @@
 // `controls()` and nothing else (cards/README.md, "Making a card").
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
-import { SAFETY_KINDS } from "../../data/kinds.ts";
+import { RELIED_ON_KINDS, SAFETY_KINDS } from "../../data/kinds.ts";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
@@ -32,6 +32,10 @@ export interface Face {
   readonly tone: Tone;
   /** A second, quieter text: "21.5\u00b0", "60%". A number or a cleaned text. */
   readonly detail?: string;
+  /** A state that reassures although it is not quiet ("Armed, away"). A quiet one always does. */
+  readonly calm?: boolean;
+  /** Set by the base only: the last known state, when the state itself is not known now. */
+  readonly last?: string;
 }
 
 /** A message goes away after this time, or when the card gets another item. */
@@ -168,7 +172,19 @@ export abstract class ItemCard extends LitElement {
       };
     }
     const face = this.face(item);
-    return quiet ? { ...face, tone: "idle" } : face;
+    if (!quiet) return face;
+    if (!RELIED_ON_KINDS.includes(item.kind)) return { ...face, tone: "idle" };
+    // A state that warns goes on warning; the notice next to it says that it is old.
+    if (face.tone !== "idle" && face.calm !== true) return face;
+    // A calm one is not known now. What it was is said smaller, never as the state.
+    const percent = item.kind === "battery" ? face.detail : undefined;
+    return {
+      icon: NOTICE_ICONS.stale,
+      word: t.cards.common.notKnown,
+      tone: "idle",
+      ...(percent === undefined && face.detail !== undefined ? { detail: face.detail } : {}),
+      last: percent === undefined ? face.word : `${face.word}, ${percent}`,
+    };
   }
 
   /** True when a control may work now: live data, an item that reports, and not silent. */
@@ -298,7 +314,8 @@ export abstract class ItemCard extends LitElement {
     </div>
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
-      ${this.isSilent(item) ? nothing : renderAge(item, this.now(), this.language)}
+      ${face.last === undefined ? nothing : html`<span class="last">${t.cards.common.lastKnown(face.last)}</span>`}
+      ${this.isSilent(item) ? nothing : renderAge(item, this.now(), this.language, face.last === undefined ? undefined : "always")}
     </div>`;
   }
 

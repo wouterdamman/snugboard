@@ -54,6 +54,12 @@ export const SAFETY_KINDS: readonly ItemKind[] = [
   "water_leak",
 ];
 
+/**
+ * The kinds whose calm state a person relies on. On old data that state is never the main word of a
+ * card: a lock that was locked an hour ago is a lock we know nothing about (threat T15).
+ */
+export const RELIED_ON_KINDS: readonly ItemKind[] = [...SAFETY_KINDS, "motion", "battery"];
+
 const TEMPERATURE_UNITS = ["\u00b0C", "\u00b0F", "K"];
 
 /** The domains that have one kind each, whatever their attributes say. */

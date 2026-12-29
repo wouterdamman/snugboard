@@ -19,11 +19,11 @@ const binary = (state: string) =>
 
 test("the limit is 20 %, and 20 is low", () => {
   assert.equal(LOW_PERCENT, 20);
-  for (const value of ["0", "1", "19", "20", "20.0"]) {
+  for (const value of ["0", "1", "19", "20", "20.0", "20.4"]) {
     const face = faceOf(BatteryCard, level(value));
     assert.deepEqual([face.word, face.tone], ["Low", "attention"], value);
   }
-  for (const value of ["20.1", "21", "55", "100"]) {
+  for (const value of ["20.5", "21", "55", "100"]) {
     const face = faceOf(BatteryCard, level(value));
     assert.deepEqual([face.word, face.tone], ["Not low", "idle"], value);
   }
@@ -94,7 +94,15 @@ test("a binary battery sensor with another state is not drawn", () => {
   }
 });
 
-test("old data keeps the reading and drops the accent", () => {
+test("a low battery stays low and loud on old data", () => {
   const face = faceOf(BatteryCard, level("10"), { freshness: "stale" });
-  assert.deepEqual([face.word, face.tone], ["Low", "idle"]);
+  assert.deepEqual([face.word, face.tone], ["Low", "attention"]);
+});
+
+test("the word and the number never disagree: what is shown is what is judged", () => {
+  for (let tenth = 190; tenth <= 220; tenth += 1) {
+    const face = faceOf(BatteryCard, level(String(tenth / 10)));
+    const shown = Number(face.detail?.replace("%", ""));
+    assert.equal(face.word, shown <= LOW_PERCENT ? "Low" : "Not low", `${tenth / 10}`);
+  }
 });

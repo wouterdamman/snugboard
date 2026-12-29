@@ -272,3 +272,34 @@ test("the tree of a screen reader", async ({ page, baseURL }) => {
     expect(tree).toContain(part);
   }
 });
+
+test("a new action ends 'Sent', so it never stands next to 'Did not work'", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCodeCard(page, baseURL, PANEL);
+  await card.press("Arm, away");
+  await card.confirm();
+  await expect(card.surface).toContainText("Sent");
+  await card.answer("rejected");
+  await card.press("Arm, home");
+  await expect(card.surface).not.toContainText("Sent");
+  await card.confirm();
+  await expect(card.surface).toContainText("Did not work");
+  await expect(card.surface).not.toContainText("Sent");
+});
+
+test("'Sent' ends on old data, and does not come back after the reconnect", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCodeCard(page, baseURL, PANEL);
+  await card.press("Arm, away");
+  await card.confirm();
+  await expect(card.surface).toContainText("Sent");
+  await card.show(PANEL, { freshness: "stale", connection: "offline" });
+  await expect(card.surface).not.toContainText("Sent");
+  await card.show(PANEL);
+  await expect(card.surface).toContainText("Disarmed");
+  await expect(card.surface).not.toContainText("Sent");
+});

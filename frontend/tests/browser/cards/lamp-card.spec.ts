@@ -452,3 +452,25 @@ test("the tree of a screen reader names the card, its state and its controls", a
   expect(group).toContain('button "Turn off Lamp A"');
   expect(group).toContain("2 of 3 on");
 });
+
+test("a member that needs the confirmation is listed without a button, and never called", async ({
+  page,
+  baseURL,
+}) => {
+  // A lamp group in the group, with a lock among its members: calling it would operate the lock.
+  const card = await openCard(page, baseURL, {
+    ...GROUP,
+    others: [
+      { id: "light.a", state: "on", name: "Lamp A" },
+      { id: "light.b", state: "on", name: "Lamp B", attributes: { entity_id: ["lock.front"] } },
+      { id: "light.c", state: "off", name: "Lamp C" },
+      { id: "lock.front", state: "locked", name: "Lock" },
+    ],
+  });
+  await expect(card.surface).toContainText("Lamp B");
+  await expect(card.surface.getByRole("button", { name: /Lamp A/ })).toHaveCount(1);
+  await expect(card.surface.getByRole("button", { name: /Lamp B/ })).toHaveCount(0);
+  await card.press(/^Turn all off/);
+  await expect.poll(async () => (await card.calls()).length).toBe(2);
+  expect((await card.calls()).map((call) => call.entityId).sort()).toEqual(["light.a", "light.c"]);
+});

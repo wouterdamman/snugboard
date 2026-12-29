@@ -13,10 +13,10 @@ import { type Face, ItemCard } from "../base/item-card.ts";
 /** At this percentage or less a battery is low (placeholder: Wouter decides). */
 export const LOW_PERCENT = 20;
 
-/** The percentage of a battery sensor, or null when the state is not a number from 0 to 100. */
+/** The whole percentage of a battery sensor, as shown and as judged, or null when it is not 0 to 100. */
 export function percentOf(item: Item): number | null {
   const value = parseDecimal(item.entity.state?.value);
-  return value !== null && value >= 0 && value <= 100 ? value : null;
+  return value !== null && value >= 0 && value <= 100 ? Math.round(value) : null;
 }
 
 export class BatteryCard extends ItemCard {

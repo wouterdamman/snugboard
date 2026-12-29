@@ -16,6 +16,8 @@ export interface TileMessages {
   readonly checkSensor: string;
   readonly alarm: string;
   readonly unavailable: string;
+  /** The calm state of a room on old data. */
+  readonly notKnown: string;
   readonly loading: string;
   readonly empty: string;
   readonly stale: string;
@@ -74,6 +76,9 @@ export interface CardMessages {
     /** The call was accepted: Home Assistant may still say no. */
     readonly sent: string;
     readonly lastChanged: (when: string) => string;
+    /** The state of a lock, a door or a detector while the data is old. */
+    readonly notKnown: string;
+    readonly lastKnown: (state: string) => string;
     /** The label of the history button, with the name of the item. */
     readonly history: (name: string) => string;
     readonly unnamed: string;

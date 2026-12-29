@@ -138,3 +138,33 @@ test("a door sensor shows its age at once, not only when it is old", async ({ pa
   });
   await expect(card.surface).toContainText("Last changed 1 hour ago");
 });
+
+test("the history does not open on old data: not with a tap, a key or a hold", async ({
+  page,
+  baseURL,
+}) => {
+  const plug = { id: "switch.plug", state: "on", name: "Plug" };
+  const card = await openCard(page, baseURL, plug);
+  const button = card.surface.locator(".history");
+  for (const options of [
+    { freshness: "stale" },
+    { freshness: "stale", connection: "offline" },
+    { connection: "reconnecting" },
+  ] as const) {
+    await card.show(plug, options);
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await button.click({ force: true });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const box = await card.surface.locator(".name").boundingBox();
+    if (box === null) throw new Error("no name");
+    await page.mouse.move(box.x + 5, box.y + 5);
+    await page.mouse.down();
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+    expect(await card.history()).toEqual([]);
+  }
+  await card.show(plug);
+  await button.click();
+  await expect.poll(() => card.history()).toEqual(["switch.plug"]);
+});

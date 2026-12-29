@@ -15,6 +15,8 @@ export const nlCards: CardMessages = {
     refused: "Nu niet mogelijk",
     sent: "Gestuurd",
     lastChanged: (when) => `Laatst veranderd ${when}`,
+    notKnown: "Nu niet bekend",
+    lastKnown: (state) => `Laatst bekend: ${state}`,
     history: (name) => `Geschiedenis van ${name}`,
     unnamed: "Onbekend apparaat",
     on: "Aan",

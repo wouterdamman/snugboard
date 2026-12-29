@@ -10,6 +10,7 @@ export const enFirst: FirstMessages = {
     checkSensor: "Check sensor",
     alarm: "Alarm",
     unavailable: "Unavailable",
+    notKnown: "Not known",
     loading: "Loading",
     empty: "Empty",
     stale: "Old data",
