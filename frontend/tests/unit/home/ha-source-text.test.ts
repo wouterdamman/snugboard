@@ -47,6 +47,28 @@ test("only the wrapper calls callWS, and only the source calls callService", () 
   }
 });
 
+/**
+ * The one use of browser storage (contract 1.8, section 1): the screen choice of this device, in one
+ * file, with one key written out. Exactly these calls are taken out before the scan, so any other
+ * use in that file, or the same call in another file, is still found.
+ */
+const SCREEN_CHOICE = /\blocalStorage\.(?:getItem|setItem)\("snugboard\.screen"(?=[,)])/g;
+const withoutScreenChoice = (name: string, text: string) =>
+  name === "layout/device-store.ts" ? text.replace(SCREEN_CHOICE, "") : text;
+
+test("the exception for the screen choice is one file, one key and two calls", () => {
+  const store = "layout/device-store.ts";
+  const left = (name: string, text: string) =>
+    /\blocalStorage\b/.test(withoutScreenChoice(name, text));
+  assert.equal(left(store, 'localStorage.getItem("snugboard.screen")'), false);
+  assert.equal(left(store, 'localStorage.setItem("snugboard.screen", choice)'), false);
+  assert.equal(left("panel.ts", 'localStorage.getItem("snugboard.screen")'), true);
+  assert.equal(left(store, 'localStorage.getItem("hassTokens")'), true);
+  assert.equal(left(store, 'localStorage.getItem("snugboard.screen" + x)'), true);
+  assert.equal(left(store, "localStorage.getItem(key)"), true);
+  assert.equal(left(store, "const s = localStorage;"), true);
+});
+
 test("no file reads the login or the token storage, or names a token command", () => {
   const patterns: [RegExp, string][] = [
     [/\.auth\b/, ".auth"],
@@ -58,7 +80,7 @@ test("no file reads the login or the token storage, or names a token command", (
     [/\bfetchWithAuth\b|\bcallApi(Raw)?\b/, "an API call of hass"],
   ];
   for (const file of files) {
-    const text = code(file.text);
+    const text = withoutScreenChoice(file.name, code(file.text));
     for (const [pattern, what] of patterns) {
       assert.ok(!pattern.test(text), `${file.name} mentions ${what}`);
     }
