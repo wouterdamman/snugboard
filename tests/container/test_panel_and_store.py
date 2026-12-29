@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
+import urllib.request
 from typing import Any
 
 DOMAIN = "snugboard"
@@ -22,6 +24,17 @@ def test_entry_is_loaded_and_panel_is_registered_for_every_user(ha: Any) -> None
         assert "snugboard" in guest_ws.send({"type": "get_panels"})["result"]
     finally:
         guest_ws.close()
+
+
+def test_the_panel_address_carries_the_hash_of_the_file_that_is_served(ha: Any) -> None:
+    """Contract 1.9, section 7: ?v=<first 12 hex of the SHA-256 of snugboard-panel.js>."""
+    panels = ha.owner_ws.send({"type": "get_panels"})["result"]
+    url = panels["snugboard"]["config"]["_panel_custom"]["module_url"]
+    path, _, query = url.partition("?v=")
+    assert path == "/snugboard_static/snugboard-panel.js"
+    with urllib.request.urlopen(ha.inst.base_url + path, timeout=30) as response:
+        served = response.read()
+    assert query == hashlib.sha256(served).hexdigest()[:12]
 
 
 def test_running_version_is_the_requested_one(ha: Any) -> None:

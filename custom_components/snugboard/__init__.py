@@ -6,17 +6,18 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 
 from .const import (
     DOMAIN,
     FRONTEND_DIR,
-    MODULE_URL,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
     PANEL_WEBCOMPONENT,
     STATIC_URL_PATH,
 )
+from .panel_files import PanelFileError, panel_module_url
 from .services import async_register_services, async_remove_services
 from .store import SettingsStore
 from .websocket_api import STORE_KEY, async_register_commands
@@ -32,6 +33,13 @@ _SERVICES_REGISTERED = f"{DOMAIN}_services_registered"
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the frontend files, register the Snugboard panel and the settings API."""
+    # The address of the panel carries a hash of the file. Reading a file blocks, so it runs in the
+    # executor; a missing file is a clear setup error, not a stack of internals.
+    try:
+        module_url = await hass.async_add_executor_job(panel_module_url, FRONTEND_DIR)
+    except PanelFileError as err:
+        raise ConfigEntryError(str(err)) from None
+
     data = hass.data.setdefault(DOMAIN, {})
     if not data.get(_STATIC_REGISTERED):
         await hass.http.async_register_static_paths(
@@ -60,7 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_WEBCOMPONENT,
-        module_url=MODULE_URL,
+        module_url=module_url,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         require_admin=False,
