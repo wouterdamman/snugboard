@@ -99,7 +99,7 @@ test("the picture: only an address that localUrl accepts", () => {
     {},
     [],
     true,
-    "/api/camera_proxy/" + "a".repeat(3000),
+    `/api/camera_proxy/${"a".repeat(3000)}`,
   ];
   for (const value of refused) {
     assert.equal(

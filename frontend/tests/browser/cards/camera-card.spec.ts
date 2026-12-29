@@ -1,6 +1,7 @@
 // The camera card in a real browser: a still picture through localUrl, only with live data, the
 // token of the address that changes without a reload, a tap that uses the newest address, no
 // address in any text, and a failed picture that leaves an icon and a word.
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
 import { openCard } from "./card-page.ts";
 import { reopen, sharedChecks } from "./new-cards.ts";
@@ -19,7 +20,7 @@ const CAM = (token = "tokenone") =>
   }) as const;
 
 /** Every request to the picture address, with its query. */
-function watch(page: import("@playwright/test").Page): string[] {
+function watch(page: Page): string[] {
   const seen: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -120,12 +121,12 @@ test("the address is nowhere in the text, the tree, a message, an event or the c
   const card = await openCard(page, baseURL, CAM("SECRETTOKEN"));
   await expect(card.surface.locator("img")).toHaveCount(1);
   await card.press("New picture");
-  const text = await card.surface.evaluate((el) => (el as HTMLElement).innerText);
+  const text = await card.surface.evaluate((el) => el.textContent ?? "");
   expect(text).not.toMatch(/SECRETTOKEN|camera_proxy/);
   expect(await card.surface.ariaSnapshot()).not.toMatch(/SECRETTOKEN|camera_proxy/);
   expect(JSON.stringify(await card.calls())).not.toMatch(/SECRETTOKEN/);
   expect(await card.history()).toEqual([]);
-  expect(await card.surface.getByRole("status").innerText()).toBe("");
+  expect(await card.surface.getByRole("status").textContent()).toBe("");
   expect(logged.join("\n")).not.toMatch(/SECRETTOKEN|camera_proxy/);
 });
 
