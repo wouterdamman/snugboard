@@ -1329,6 +1329,179 @@ def test_a_signal_during_the_swap_puts_everything_back(
     assert snap(two_versions) == before
 
 
+# Every call of the os module that the script can make. A signal after each of them, one run per
+# call, found what a signal at the checkpoints did not (Fable's review of phase 1, wave A).
+OS_CALLS = [
+    "mkdir",
+    "rename",
+    "unlink",
+    "rmdir",
+    "open",
+    "write",
+    "fsync",
+    "close",
+    "chmod",
+    "listdir",
+    "scandir",
+    "lstat",
+    "stat",
+]
+
+
+def count_os_calls(patch: pytest.MonkeyPatch, after: Callable[[int, str, Any], None]) -> list[str]:
+    """Calls `after(n, name, args)` once the n-th call is done. Returns the names, in order."""
+    seen: list[str] = []
+
+    def wrap(name: str) -> Callable[..., Any]:
+        real = getattr(os, name)
+
+        def inner(*args: Any, **kwargs: Any) -> Any:
+            result = real(*args, **kwargs)
+            seen.append(name)
+            after(len(seen), name, args)
+            return result
+
+        return inner
+
+    for name in OS_CALLS:
+        patch.setattr(os, name, wrap(name))
+    return seen
+
+
+def no_custom_components(cfg: Path, _pkgs: dict[str, Pkg]) -> None:
+    shutil.rmtree(cfg / "custom_components")
+
+
+def one_version(cfg: Path, pkgs: dict[str, Pkg]) -> None:
+    assert install(cfg, pkgs["1.0.0"]).code == 0
+
+
+def two_installs(cfg: Path, pkgs: dict[str, Pkg]) -> None:
+    assert install(cfg, pkgs["0.9.0"]).code == 0
+    assert install(cfg, pkgs["1.0.0"]).code == 0
+
+
+SIGNAL_RUNS: dict[str, tuple[Callable[[Path, dict[str, Pkg]], None], str]] = {
+    "first-install": (no_custom_components, "install"),
+    "upgrade": (one_version, "install"),
+    "rollback": (two_installs, "rollback"),
+    "remove": (two_installs, "remove"),
+}
+
+
+@pytest.mark.parametrize("name", SIGNAL_RUNS)
+def test_a_signal_after_any_file_operation_ends_whole_and_says_what_is_true(
+    name: str, tmp_path: Path, pkgs: dict[str, Pkg]
+) -> None:
+    start, command = SIGNAL_RUNS[name]
+    ready = make_config(tmp_path / "ready")
+    start(ready, pkgs)
+    before = snap(ready)
+
+    def once(at: int, folder: Path) -> tuple[Result, Snapshot, list[str]]:
+        shutil.copytree(ready, folder, symlinks=True)
+        argv = [command, "--config", str(folder)]
+        if command == "install":
+            argv += [str(pkgs["1.1.0"].path), "--sha256", pkgs["1.1.0"].sha]
+
+        def after(n: int, _name: str, _args: Any) -> None:
+            if n == at:
+                os.kill(os.getpid(), signal.SIGTERM)
+
+        with pytest.MonkeyPatch.context() as patch:
+            seen = count_os_calls(patch, after)
+            result = run(*argv)
+        end = snap(folder)
+        return result, end, seen
+
+    result, done, seen = once(0, tmp_path / "whole")
+    assert result.code == 0, result.text
+    assert len(seen) > 50
+    codes = set()
+    for at in range(1, len(seen) + 1):
+        folder = tmp_path / str(at)
+        result, end, _seen = once(at, folder)
+        shutil.rmtree(folder)
+        where = f"{name}, after call {at} ({seen[at - 1]}): {result.text}"
+        codes.add(result.code)
+        if result.code == 1:
+            assert "nothing was changed" in result.err, where
+            assert end == before, where  # byte for byte, no journal.json.tmp, no empty folder
+        else:
+            assert result.code == 0, where
+            assert normalize(end) == normalize(done), where
+            assert "already done" in result.err, where
+    assert codes == {0, 1}
+
+
+@pytest.mark.parametrize("command", ["install", "rollback", "remove"])
+def test_a_disk_error_right_after_the_commit_does_not_say_that_nothing_changed(
+    command: str, two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The committed journal has its name, and then syncing the folder fails."""
+    fsync_path = mod.fsync_path
+    journal = two_versions / "snugboard-install" / "journal.json"
+    failed: list[str] = []
+
+    def fail_once(path: str) -> None:
+        if not failed and journal.exists() and json.loads(journal.read_text())["committed"]:
+            failed.append(path)
+            raise OSError(5, "injected failure")
+        fsync_path(path)
+
+    monkeypatch.setattr(mod, "fsync_path", fail_once)
+    if command == "install":
+        result = install(two_versions, pkgs["1.1.0"])
+    else:
+        result = run(command, "--config", str(two_versions))
+    assert failed
+    assert result.code == 0, result.text
+    assert "nothing was changed" not in result.text
+    if command == "remove":
+        assert not (two_versions / "snugboard-install").exists()
+        assert not (two_versions / "custom_components" / "snugboard").exists()
+    else:
+        assert installed_version(two_versions) == ("1.1.0" if command == "install" else "0.9.0")
+        assert not journal.exists()
+
+
+@pytest.mark.parametrize("folder", ["custom_components", "snugboard-install"])
+def test_a_folder_that_is_made_and_then_fails_is_taken_away(
+    tmp_path: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    config = make_config(tmp_path)
+    shutil.rmtree(config / "custom_components")
+    before = snap(config)
+    make_dir = mod.make_dir
+
+    def fail(path: str) -> None:
+        make_dir(path)
+        if path == str(config / folder):
+            raise OSError(5, "injected failure")
+
+    monkeypatch.setattr(mod, "make_dir", fail)
+    assert install(config, pkgs["1.0.0"]).code == 1
+    assert snap(config) == before
+
+
+def test_a_journal_that_cannot_be_written_leaves_no_half_file(
+    two_versions: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = snap(two_versions)
+    write = mod.write_file_fsync
+
+    def full(path: str, data: bytes) -> None:
+        if path.endswith("journal.json.tmp"):
+            write(path, data[:5])
+            raise OSError(28, "No space left on device")
+        write(path, data)
+
+    monkeypatch.setattr(mod, "write_file_fsync", full)
+    result = install(two_versions, pkgs["1.1.0"])
+    assert result.code == 1, result.text
+    assert snap(two_versions) == before
+
+
 @pytest.mark.parametrize("folder", ["custom_components", "snugboard-install"])
 def test_a_signal_right_after_making_a_folder_leaves_no_empty_folder(
     tmp_path: Path, pkgs: dict[str, Pkg], monkeypatch: pytest.MonkeyPatch, folder: str
@@ -1368,9 +1541,12 @@ def test_ctrl_c_while_it_only_looks_gives_a_message_and_changes_nothing(
 ) -> None:
     before = snap(two_versions)
 
-    def ctrl_c(_root: str) -> None:
+    look = mod.inspect_install
+
+    def ctrl_c(root: str) -> Any:
         os.kill(os.getpid(), signal.SIGINT)
-        time.sleep(1)
+        time.sleep(0.1)
+        return look(root)
 
     monkeypatch.setattr(mod, "inspect_install", ctrl_c)
     args = [*argv, "--config", str(two_versions)]
