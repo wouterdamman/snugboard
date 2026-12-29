@@ -3,6 +3,7 @@
 // rendered as text, never as markup (threat T18), and none is built from data of the house.
 import type { DeliberateActionKey } from "../cards/base/deliberate-actions.ts";
 import type { ItemKind } from "../data/kinds.ts";
+import type { StateWord } from "../data/state-words.ts";
 
 export type Language = "en" | "nl";
 
@@ -60,6 +61,10 @@ export interface RelativeMessages {
   readonly minutes: (count: number, future: boolean) => string;
   readonly hours: (count: number, future: boolean) => string;
   readonly days: (count: number, future: boolean) => string;
+  /** A stretch of time on its own, for "at least ...": "45 minutes", "3 hours", "2 days". */
+  readonly spanMinutes: (count: number) => string;
+  readonly spanHours: (count: number) => string;
+  readonly spanDays: (count: number) => string;
 }
 
 /** The words of every card of 1.4 to 1.7, grouped per card. Plain, short, nothing that claims "safe". */
@@ -79,6 +84,8 @@ export interface CardMessages {
     /** The state of a lock, a door or a detector while the data is old. */
     readonly notKnown: string;
     readonly lastKnown: (state: string) => string;
+    /** A device that does not report: a lower bound, never "last changed" (the span is a stretch of time). */
+    readonly noReport: (span: string) => string;
     /** The label of the history button, with the name of the item. */
     readonly history: (name: string) => string;
     readonly unnamed: string;
@@ -224,7 +231,14 @@ export interface CardMessages {
   };
   readonly battery: { readonly low: string; readonly notLow: string };
   readonly detector: { readonly detected: string; readonly clear: string };
-  readonly fallback: { readonly state: string };
+  readonly fallback: {
+    readonly state: string;
+    /** A button, a scene: the state is when it was last used. */
+    readonly lastUsed: (when: string) => string;
+    readonly lastEvent: (when: string) => string;
+  };
+  /** The states that Home Assistant defines for the entities of the fallback card, in our words. */
+  readonly states: Readonly<Record<StateWord, string>>;
   /** The history pop-up (1.7). */
   readonly history: {
     readonly title: (name: string) => string;

@@ -99,6 +99,12 @@ export const historyStyles = [
     .state button {
       margin-top: var(--sb-space-3);
     }
+    .age {
+      margin: var(--sb-space-1) 0 0;
+      color: var(--sb-text-secondary);
+      font-size: var(--sb-font-size-meta);
+      overflow-wrap: break-word;
+    }
     .note {
       margin-top: var(--sb-space-3);
       color: var(--sb-text-secondary);

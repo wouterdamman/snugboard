@@ -75,6 +75,9 @@ export const en: Messages = {
       future ? `in ${plural(count, "hour", "hours")}` : `${plural(count, "hour", "hours")} ago`,
     days: (count, future) =>
       future ? `in ${plural(count, "day", "days")}` : `${plural(count, "day", "days")} ago`,
+    spanMinutes: (count) => plural(count, "minute", "minutes"),
+    spanHours: (count) => plural(count, "hour", "hours"),
+    spanDays: (count) => plural(count, "day", "days"),
   },
   cards: enCards,
 };

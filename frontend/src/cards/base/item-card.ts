@@ -321,7 +321,7 @@ export abstract class ItemCard extends LitElement {
     <div class="meta">
       ${notice === "stale" || notice === "offline" ? renderNotice(notice, this.language) : nothing}
       ${face.last === undefined ? nothing : html`<span class="last">${t.cards.common.lastKnown(face.last)}</span>`}
-      ${this.isSilent(item) ? nothing : renderAge(item, this.now(), this.language, face.last === undefined ? undefined : "always")}
+      ${this.isSilent(item) && item.report === "live" ? nothing : renderAge(item, this.now(), this.language, face.last === undefined ? undefined : "always")}
     </div>`;
   }
 

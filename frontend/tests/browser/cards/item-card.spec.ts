@@ -114,18 +114,31 @@ test("with a confirmation first, the card says Sending only when the call is on 
   await expect(card.surface.getByRole("status")).toHaveText("");
 });
 
-test("a silent item shows no 'Last changed': that time is when it went silent", async ({
+// Changed: a silent item used to show no age at all. It now says how long it has not reported, as a
+// lower bound, and never "Last changed" (Home Assistant sets that time when the state went silent).
+test("a silent item says how long it has not reported, never 'Last changed'", async ({
   page,
   baseURL,
 }) => {
-  for (const state of ["unavailable", "unknown", null]) {
+  for (const state of ["unavailable", "unknown"]) {
     const card = await openCard(page, baseURL, { ...ON, state, changedAgo: 3 * 24 * 3600 * 1000 });
     await expect(card.surface).toContainText("Not reporting");
+    await expect(card.surface).toContainText("No report for at least 3 days");
     await expect(card.surface).not.toContainText("Last changed");
     await page.unroute(`${baseURL}/__card/preview.html`);
   }
+  // No state at all means no time: nothing is said, and nothing is invented.
+  const none = await openCard(page, baseURL, {
+    ...ON,
+    state: null,
+    changedAgo: 3 * 24 * 3600 * 1000,
+  });
+  await expect(none.surface).toContainText("Not reporting");
+  await expect(none.surface).not.toContainText(/No report for|Last changed/);
+  await page.unroute(`${baseURL}/__card/preview.html`);
+  // A switch is a kind that never shows its age on the card while it reports.
   const live = await openCard(page, baseURL, { ...ON, changedAgo: 3 * 24 * 3600 * 1000 });
-  await expect(live.surface).toContainText("Last changed 3 days ago");
+  await expect(live.surface).not.toContainText("Last changed");
 });
 
 test("a door sensor shows its age at once, not only when it is old", async ({ page, baseURL }) => {
