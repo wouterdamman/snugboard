@@ -17,13 +17,16 @@ export interface PressPoint {
   readonly clientY: number;
   readonly button?: number;
   readonly isPrimary?: boolean;
+  /** Which pointer this is. A second finger has another one. */
+  readonly pointerId?: number;
 }
 
 export interface TapHold {
   onPointerDown(event: PressPoint): void;
   onPointerMove(event: PressPoint): void;
-  onPointerUp(): void;
-  onPointerCancel(): void;
+  /** Only the pointer that pressed ends the press: another finger going up changes nothing. */
+  onPointerUp(event?: { readonly pointerId?: number }): void;
+  onPointerCancel(event?: { readonly pointerId?: number }): void;
   /**
    * For the click handler of the card: true when this click is the end of a hold and must be
    * ignored. The click that the hold itself makes on the visible control is not swallowed, and
@@ -58,6 +61,14 @@ export function createTapHold(options: {
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let start: { x: number; y: number } | null = null;
   let swallow = false;
+  /** The pointer of the press. Undefined when the press did not say: any pointer then counts. */
+  let pressId: number | undefined;
+
+  /** Whether an event of a pointer belongs to the press that is going on. */
+  const mine = (event: unknown): boolean => {
+    const id = typeof event === "object" && event !== null ? Reflect.get(event, "pointerId") : null;
+    return pressId === undefined || typeof id !== "number" || id === pressId;
+  };
 
   const stop = () => {
     clearTimeout(timer);
@@ -68,11 +79,17 @@ export function createTapHold(options: {
     clearTimeout(expiry);
     expiry = undefined;
     swallow = false;
+    pressId = undefined;
     page?.removeEventListener("pointerup", release, true);
-    page?.removeEventListener("pointercancel", forget, true);
+    page?.removeEventListener("pointercancel", cancelled, true);
+  };
+  /** The pointer of the press was cancelled, on the page. */
+  const cancelled = (event: unknown) => {
+    if (mine(event)) forget();
   };
   /** The pointer went up, on the card or anywhere else. */
-  const release = () => {
+  const release = (event?: unknown) => {
+    if (!mine(event)) return;
     stop();
     if (!swallow) return;
     // The click of this press follows at once. If none comes, a later tap must still work.
@@ -87,6 +104,7 @@ export function createTapHold(options: {
       // Only the primary pointer, and only the main button (a mouse): not a second finger.
       if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
       start = { x: event.clientX, y: event.clientY };
+      pressId = typeof event.pointerId === "number" ? event.pointerId : undefined;
       timer = setTimeout(() => {
         timer = undefined;
         const control = options.control();
@@ -96,15 +114,16 @@ export function createTapHold(options: {
         swallow = true;
         // The card does not see a pointer that goes up outside it, and then no click comes at all.
         page?.addEventListener("pointerup", release, true);
-        page?.addEventListener("pointercancel", forget, true);
+        page?.addEventListener("pointercancel", cancelled, true);
       }, holdMs);
     },
     onPointerMove(event) {
-      if (start === null) return;
+      if (start === null || !mine(event)) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > HOLD_MOVE_PX) stop();
     },
     onPointerUp: release,
-    onPointerCancel() {
+    onPointerCancel(event) {
+      if (!mine(event)) return;
       stop();
       forget();
     },
