@@ -7,7 +7,9 @@ import {
   switchableLights,
   TEMPERATURE_LIMITS,
 } from "../../../src/cards/room-state.ts";
+import type { Entity } from "../../../src/home/types.ts";
 import { scenes, snapshotOf } from "../../browser/design/preview-data.ts";
+import { area, entity, snapshotOf as modelHome } from "../data/support/snapshots.ts";
 
 const expected: Record<string, string> = {
   on: "on",
@@ -265,4 +267,53 @@ test("the tile of the small house shows its temperature and humidity", () => {
   );
   assert.equal(summary.temperature, 21.5);
   assert.equal(summary.humidity, 48);
+});
+
+// ---------------------------------------------------------------------------
+// A binary sensor that is unavailable and has no class could be the smoke detector. Home
+// Assistant keeps the device class of an unavailable entity when its registry knows one; when it
+// knows none, the sensor arrives without one (contract 1.2, section 5).
+
+function roomWith(...entities: Entity[]) {
+  return summariseRoom(
+    modelHome({ areas: [area("r")], entities: entities.map((e) => ({ ...e, areaId: "r" })) }),
+    "r",
+  );
+}
+const lamp = (value = "off") => entity("light.lamp", value);
+
+test("a visible binary sensor that is unavailable and has no class counts as not reporting", () => {
+  for (const attributes of [
+    {},
+    { device_class: null },
+    { device_class: "" },
+    { device_class: 5 },
+  ]) {
+    const summary = roomWith(lamp(), entity("binary_sensor.s", "unavailable", attributes));
+    assert.equal(summary.state, "attention", JSON.stringify(attributes));
+    assert.equal(summary.attention, "sensor", JSON.stringify(attributes));
+  }
+});
+
+test("an unavailable binary sensor with a class that is not watched changes nothing", () => {
+  const summary = roomWith(
+    lamp(),
+    entity("binary_sensor.m", "unavailable", { device_class: "motion" }),
+  );
+  assert.equal(summary.state, "off");
+});
+
+test("a binary sensor that is unknown, or live, without a class changes nothing", () => {
+  for (const value of ["unknown", "on", "off"]) {
+    const summary = roomWith(lamp(), entity("binary_sensor.s", value));
+    assert.equal(summary.state, "off", value);
+    assert.equal(summary.attention, null, value);
+  }
+});
+
+test("a sensor that is not a binary sensor, or is hidden, and has no class changes nothing", () => {
+  assert.equal(roomWith(lamp(), entity("sensor.t", "unavailable")).state, "off");
+  assert.equal(roomWith(lamp(), entity("switch.s", "unavailable")).state, "off");
+  const hidden = roomWith(lamp(), entity("binary_sensor.s", "unavailable", {}, { hidden: true }));
+  assert.equal(hidden.state, "off", "a hidden one is the person's own choice");
 });
