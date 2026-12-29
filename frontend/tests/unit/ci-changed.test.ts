@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -57,13 +65,85 @@ function skipped(changed: string[]): boolean {
 test("only harmless files: the checks are skipped", () => {
   assert.equal(skipped(["docs/notes.md"]), true);
   assert.equal(skipped(["docs/decisions/0012-x.md", "README.md", "CONTRIBUTING.md"]), true);
-  assert.equal(skipped(["frontend/src/README.md", "LICENSE"]), true);
+  assert.equal(skipped(["frontend/src/README.md"]), true);
   assert.equal(skipped([".github/ISSUE_TEMPLATE/bug.yml"]), true);
 });
 
 test("the design guide is checked against the tokens, so it runs the checks", () => {
   assert.equal(skipped(["docs/design-guide.md"]), false);
   assert.equal(skipped(["docs/notes.md", "docs/design-guide.md"]), false);
+});
+
+test("the install guide is run by a test, so it runs the checks", () => {
+  assert.equal(skipped(["docs/install-private.md"]), false);
+  assert.equal(skipped(["docs/notes.md", "docs/install-private.md"]), false);
+});
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const tracked = (): string[] => {
+  const r = spawnSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim().split("\n");
+};
+
+/** Every document that a line of code names, between quotes or at the end of a quoted path. */
+function documentsNamedIn(line: string, documents: readonly string[]): string[] {
+  if (/^\s*(\/\/|#|\*|\/\*)/.test(line)) return [];
+  const names = Array.from(line.matchAll(/["'`/]([\w.-]+)["'`]/g), (match) => match[1]);
+  return documents.filter((path) => names.includes(basename(path)));
+}
+
+test("every document that code reads runs the checks: the list in ci-changed.sh is complete", () => {
+  const files = tracked();
+  const documents = files.filter((path) => /\.(md|txt|yml|yaml)$|^LICENSE$/.test(path));
+  const readers = files.filter(
+    (path) =>
+      /\.(py|ts|mjs|js|sh)$/.test(path) && path !== "frontend/tests/unit/ci-changed.test.ts",
+  );
+  const read = new Set<string>();
+  for (const reader of readers) {
+    readFileSync(join(ROOT, reader), "utf8")
+      .split("\n")
+      .forEach((line, index) => {
+        const named = documentsNamedIn(line, documents);
+        for (const path of named) read.add(path);
+        // Reading the whole folder cannot be checked here, so it is not allowed quietly.
+        // docs/private/ is never in git, so it can never be a changed file.
+        if (/^\s*(\/\/|#|\*|\/\*)/.test(line)) return;
+        const rest = line.replace(/docs(\/|", ")private/g, "");
+        if (!/["'`]docs(\/[^"'`]*)?["'`]/.test(rest)) return;
+        assert.ok(
+          named.some((path) => path.startsWith("docs/")),
+          `${reader}:${index + 1} uses docs/ without naming one document: add it to ci-changed.sh and here`,
+        );
+      });
+  }
+  // The search itself works: these two are known.
+  assert.ok(read.has("docs/design-guide.md"));
+  assert.ok(read.has("docs/install-private.md"));
+  for (const path of read) assert.equal(skipped([path]), false, path);
+});
+
+test("a document that is moved or deleted runs the checks", () => {
+  for (const change of ["move", "delete"]) {
+    const dir = mkdtempSync(join(tmpdir(), "ci-gone-"));
+    try {
+      git(dir, "init", "-q");
+      put(dir, "docs/install-private.md");
+      put(dir, "docs/linked.md");
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", "base");
+      const base = git(dir, "rev-parse", "HEAD");
+      if (change === "move") {
+        renameSync(join(dir, "docs/install-private.md"), join(dir, "docs/renamed.md"));
+      } else rmSync(join(dir, "docs/linked.md"));
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", change);
+      assert.equal(run(dir, base), "run=true", change);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 });
 
 test("any other file, a new folder included, runs the checks", () => {
@@ -74,6 +154,7 @@ test("any other file, a new folder included, runs the checks", () => {
     ".gitleaks.toml",
     "scans/fixtures/x.json",
     "hacs.json",
+    "LICENSE",
     "schema/x.json",
     ".github/workflows/checks.yml",
     "package.json",

@@ -9,6 +9,7 @@ once from the files in .storage.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 # Files in .storage that belong to the dashboards. Read in full.
@@ -67,3 +68,19 @@ def log_problems(text: str, *, strict: bool) -> list[str]:
         if strict or (KNOWN_NOTICE not in line and " WARNING " not in line):
             found.append(line)
     return found
+
+
+def dashboards_ready(send: Callable[[dict[str, Any]], dict[str, Any]]) -> bool:
+    """True when Home Assistant has loaded its dashboards after a start.
+
+    `lovelace/resources` and `lovelace/config` answer before the dashboards are loaded
+    (components/lovelace/__init__.py, async_setup): the commands are registered first, then the
+    list of dashboards is read from disk. In between, `lovelace/config` asks the old default
+    dashboard, whose file is gone after Home Assistant moved it, and says `config_not_found`.
+    `lovelace/dashboards/list` is registered at the very end of that setup, after the move, so
+    it is the sign that all of it is done. Until then it is an unknown command.
+    """
+    return all(
+        send({"type": command}).get("success") is True
+        for command in ("lovelace/dashboards/list", "lovelace/resources")
+    )

@@ -79,3 +79,19 @@ def test_the_log_check_ignores_information_and_flags_the_rest() -> None:
     strict = lib.log_problems(log, strict=True)
     assert len(strict) == 3  # the notice counts too
     assert lib.log_problems("nothing here", strict=True) == []
+
+
+def test_the_dashboards_are_ready_only_when_home_assistant_has_loaded_them() -> None:
+    """The order of Home Assistant 2026.12.3: the list command appears last."""
+    stages = [
+        {},
+        {"lovelace/resources": True},  # the config command answers here, with config_not_found
+        {"lovelace/resources": True, "lovelace/config": False},
+        {"lovelace/resources": False, "lovelace/dashboards/list": True},
+        {"lovelace/resources": True, "lovelace/config": True, "lovelace/dashboards/list": True},
+    ]
+    ready = [
+        lib.dashboards_ready(lambda message, now=now: {"success": now.get(message["type"], False)})
+        for now in stages
+    ]
+    assert ready == [False, False, False, False, True]

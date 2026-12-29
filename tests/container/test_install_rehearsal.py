@@ -132,7 +132,7 @@ class Rehearsal:
     # -- connection --
 
     def connect(self) -> h.WsClient:
-        """Log in as the owner again and wait until the dashboards answer (after a restart)."""
+        """Log in as the owner again and wait until the dashboards are loaded (after a restart)."""
         if self.ws is not None:
             with contextlib.suppress(OSError):
                 self.ws.close()
@@ -141,8 +141,7 @@ class Rehearsal:
         def ready() -> h.WsClient | None:
             session = h.login(self.inst, h.OWNER_USERNAME, h.OWNER_PASSWORD)
             ws = self.inst.ws(session.access_token)
-            answer = ws.send({"type": "lovelace/resources"})
-            if answer.get("success"):
+            if lib.dashboards_ready(ws.send):
                 self.token = session.access_token
                 return ws
             ws.close()
