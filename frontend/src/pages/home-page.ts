@@ -14,6 +14,7 @@ import { securityLineWords } from "../i18n/security-line.ts";
 import { firstIcon } from "../icons/first.ts";
 import "../layout/grid.ts";
 import type { ScreenType } from "../layout/screen.ts";
+import { floorHeading } from "./heading.ts";
 
 export interface HomePageInput {
   readonly home: HomeSnapshot | undefined;
@@ -92,7 +93,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
     }
       ${floors.map(
         (floor) => html`<section>
-          <h2 dir="auto">${floor.name || (floors.length === 1 ? t.rooms : t.otherRooms)}</h2>
+          <h2 dir="auto">${floorHeading(floor, model, t)}</h2>
           <snugboard-grid role="list">${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
         </section>`,
       )}

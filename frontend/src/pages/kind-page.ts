@@ -9,6 +9,7 @@ import { ofKinds } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { type PageWords, pageWords } from "../i18n/pages.ts";
+import { floorHeading } from "./heading.ts";
 import { PageBase } from "./page-base.ts";
 
 const LAMPS: readonly ItemKind[] = ["light_group", "light"];
@@ -51,7 +52,7 @@ export class KindPage extends PageBase {
         .filter((room) => room.items.length > 0);
       if (rooms.length === 0) continue;
       out.push(html`<section>
-        <h2 dir="auto">${floor.name || shell.otherRooms}</h2>
+        <h2 dir="auto">${floorHeading(floor, model, shell)}</h2>
         ${rooms.map((room) => block(room.name, room.items))}
       </section>`);
     }
