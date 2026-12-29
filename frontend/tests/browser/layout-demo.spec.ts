@@ -70,11 +70,11 @@ for (const choice of CHOICES) {
 test("the room tiles keep the size and the place they had before the layouts", async ({ page }) => {
   // Measured on the demo before 1.8: 358 x 88 at 390, 188 x 118 in three columns at 820, and
   // 190.84 wide in three columns at 1440 (the demo house, black, English). Since 1.9 the navigation
-  // stands at the side of a tablet and a desktop, so the columns there are a little narrower.
+  // stands at the side of a tablet and a desktop: it is as wide as leaves the tablet tile the same.
   const expected = [
     { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
-    { width: 820, columns: 3, tileWidth: 185.33, height: 118, compact: false, left: 224 },
-    { width: 1440, columns: 3, tileWidth: 190, height: 118, compact: false, left: 224 },
+    { width: 820, columns: 3, tileWidth: 188, height: 118, compact: false, left: 216 },
+    { width: 1440, columns: 3, tileWidth: 191.33, height: 118, compact: false, left: 216 },
   ];
   for (const want of expected) {
     await page.setViewportSize({ width: want.width, height: 900 });

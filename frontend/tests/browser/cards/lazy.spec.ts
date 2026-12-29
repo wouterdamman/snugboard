@@ -1,6 +1,14 @@
 // The first screen needs no card, so the card code is a separate file that is fetched on demand
 // (speed first, 1.4). A file that fails to load shows a clear state with a way to try again.
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
+
+/** The files of the first screen, as the page names them. The rest follows in an idle moment. */
+async function firstChunks(page: Page): Promise<string[]> {
+  const response = await page.request.get("/demo.html");
+  const names = (await response.text()).match(/rel="modulepreload" href="\/chunk-[A-Z0-9]{8}\.js/g);
+  return (names ?? []).map((tag) => new URL(tag.split('href="')[1] ?? "", response.url()).href);
+}
 
 const chunks = (urls: string[]) => urls.filter((url) => /\/chunk-[A-Za-z0-9_-]+\.js$/.test(url));
 
@@ -10,7 +18,7 @@ test("the tiles view fetches no card code, the Cards view does", async ({ page }
   await page.goto("/demo.html");
   await expect(page.locator("snugboard-demo-root snugboard-room-tile").first()).toBeVisible();
   // The first screen may use a small shared file; the card code is not part of it.
-  const first = chunks(urls);
+  const first = await firstChunks(page);
   await page.goto("/demo.html?view=cards");
   await expect(page.locator("snugboard-card").first()).toBeVisible();
   const later = chunks(urls).filter((url) => !first.includes(url));
@@ -37,11 +45,7 @@ test("while the card code loads the shared loading state shows", async ({ page }
 
 test("a chunk that fails to load shows a clear state, and Try again works", async ({ page }) => {
   // The files of the first screen load; the ones that only the cards need do not.
-  const seen: string[] = [];
-  page.on("request", (request) => seen.push(request.url()));
-  await page.goto("/demo.html");
-  await expect(page.locator("snugboard-demo-root snugboard-room-tile").first()).toBeVisible();
-  const first = chunks(seen);
+  const first = await firstChunks(page);
   let fail = true;
   await page.route(/\/chunk-.*\.js$/, (route) =>
     fail && !first.includes(route.request().url()) ? route.abort("failed") : route.fallback(),
@@ -70,11 +74,7 @@ test("the history dialog is fetched at the first history event, not before", asy
 test("after an upgrade the old file is gone: Try again stays clear, and Reload helps", async ({
   page,
 }) => {
-  const seen: string[] = [];
-  page.on("request", (request) => seen.push(request.url()));
-  await page.goto("/demo.html");
-  await expect(page.locator("snugboard-demo-root snugboard-room-tile").first()).toBeVisible();
-  const first = chunks(seen);
+  const first = await firstChunks(page);
   let gone = true;
   await page.route(/\/chunk-.*\.js$/, (route) =>
     gone && !first.includes(route.request().url())

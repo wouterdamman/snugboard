@@ -200,6 +200,49 @@ test.describe("a file of our own that does not arrive", () => {
     await expect(page.locator("snugboard-kind-page snugboard-card").first()).toBeVisible();
   });
 
+  test("only the confirmation dialog missing: the lock says so, sends nothing, and works after a retry", async ({
+    page,
+  }) => {
+    let gone = true;
+    await page.route(REST, async (route) => {
+      const answer = await route.fetch();
+      const text = await answer.text();
+      return gone && text.includes('define("snugboard-deliberate-dialog"')
+        ? route.fulfill({ status: 404, body: "not found" })
+        : route.fulfill({ response: answer, body: text });
+    });
+    await openDemo(page, "?house=default&page=security");
+    let calls = 0;
+    await page.exposeFunction("countCall", () => {
+      calls += 1;
+    });
+    await page.evaluate(() =>
+      document.addEventListener("demo-call", () =>
+        (window as never as { countCall(): void }).countCall(),
+      ),
+    );
+    const unlock = page
+      .locator("snugboard-lock-card")
+      .getByRole("button", { name: "Unlock", exact: true })
+      .first();
+    await expect(unlock).toBeVisible();
+    await expect(failure(page)).toHaveCount(0);
+    await unlock.click();
+    await expect(failure(page)).toBeVisible();
+    expect(calls).toBe(0);
+    gone = false;
+    await page
+      .getByRole("button", { name: "Try again" })
+      .or(page.getByRole("button", { name: "Reload the page" }))
+      .first()
+      .click();
+    await expect(failure(page)).toHaveCount(0);
+    await expect(unlock).toBeVisible();
+    await unlock.click();
+    await expect(page.locator("snugboard-deliberate-dialog dialog")).toBeVisible();
+    expect(calls).toBe(0);
+  });
+
   test("empty: a file without our code counts as missing", async ({ page }) => {
     const first = await firstFiles(page);
     await page.route(REST, (route) =>

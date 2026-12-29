@@ -332,6 +332,13 @@ async function open(args) {
 
   const page = await state.context.newPage();
   state.page = page;
+  // Home Assistant asks an administrator to confirm a network setting that is new since the start
+  // (frontend src/dialogs/http-pending-config, 20261125.7), over every page. A person answers it
+  // once; here that is done when it stands in the way of a tap.
+  await page.addLocatorHandler(
+    page.locator('dialog-http-pending-config ha-button[slot="primaryAction"]'),
+    (button) => button.click(),
+  );
   page.on("pageerror", (error) => {
     const stack = String(error.stack ?? "");
     state.pageErrors.push({

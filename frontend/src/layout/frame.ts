@@ -103,7 +103,7 @@ export class SnugboardFrame extends LitElement {
       :host([screen="tablet"]) .nav,
       :host([screen="desktop"]) .nav {
         position: static;
-        flex: 0 0 calc(var(--sb-height-control) * 4);
+        flex: 0 0 calc(var(--sb-height-control) * 4 - var(--sb-space-2));
         max-width: 100%;
         padding-bottom: 0;
         border-top: 0;

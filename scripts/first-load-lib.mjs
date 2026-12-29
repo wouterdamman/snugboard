@@ -7,8 +7,8 @@
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (103.7 kB with contract 1.9). It was 38.5 kB while the panel had no pages: now it holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 109_000,
-  /** What the panel fetches after its first load for every other page: the cards, their words and icons, and the pages (122 kB with contract 1.9). */
-  restFileBytes: 128_500,
+  /** What the panel fetches after its first load for every other page: the cards, their words and icons, and the pages (111.9 kB with contract 1.9; the confirmation dialog comes after them). */
+  restFileBytes: 117_500,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (69.6 kB with contract 1.9: the shell was code of the demo before, and the home page has its line on top). */
   productBytes: 73_200,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 116.6 kB that day; the base is not counted in the first load). */

@@ -11,7 +11,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
+import type { DeliberateDialog, DeliberateResult } from "../cards/base/deliberate-dialog.ts";
 import { noticeOf, noticeStyles, renderNotice } from "../cards/base/notice.ts";
 import type { HistoryDialog } from "../cards/history/history-dialog.ts";
 import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
@@ -34,7 +34,11 @@ import { preloadRestFiles } from "./preload.ts";
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
+const importDialog = () => import("../cards/base/deliberate-dialog.ts");
 const importHistory = () => import("../cards/history/history-dialog.ts");
+
+const isDialog = (part: { DeliberateDialog?: unknown }) =>
+  typeof part.DeliberateDialog === "function";
 
 const NAV: readonly {
   readonly page: FixedPage & keyof ShellMessages;
@@ -60,9 +64,9 @@ export abstract class Shell extends LitElement {
     theme: { attribute: "data-theme", reflect: true },
     home: { attribute: false },
     address: { attribute: false },
-    dialog: { state: true },
     rest: { state: true },
     failedHistory: { state: true },
+    failedDialog: { state: true },
     waitingForHistory: { state: true },
   };
 
@@ -70,8 +74,29 @@ export abstract class Shell extends LitElement {
   declare home: HomeSnapshot | undefined;
   /** The page that is open. It came from the address: data, never trusted. */
   declare address: Address;
-  /** The one confirmation dialog of the page, given to the cards. */
-  declare dialog: DeliberateDialog | null;
+  /**
+   * The one confirmation dialog of the page, given to the cards. Its file comes right after the
+   * cards, so that they are there sooner. A tap before that waits for it; without it nothing is
+   * sent, and the page says that a part is missing.
+   */
+  protected readonly dialog: Pick<DeliberateDialog, "open"> = {
+    open: (request, origin, onSending) => {
+      const element = () =>
+        this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog");
+      const here = this.dialogHere ? element() : null;
+      if (here) return here.open(request, origin, onSending);
+      return this.loadDialog().then(async (ready): Promise<DeliberateResult> => {
+        const late = element();
+        if (!ready || !late) return "refused";
+        // It takes over what the page gave it (the home, the source) at its first draw.
+        await late.updateComplete;
+        return origin.signal?.aborted ? "cancelled" : late.open(request, origin, onSending);
+      });
+    },
+  };
+  private dialogHere = false;
+  /** The file of the confirmation dialog did not arrive when a person needed it. */
+  declare failedDialog: boolean;
   /** The cards and every page but the home. */
   declare rest: LoadState;
   /** The history event whose dialog file did not arrive, kept for "Try again". */
@@ -100,9 +125,9 @@ export abstract class Shell extends LitElement {
     super();
     this.theme = "black";
     this.address = HOME;
-    this.dialog = null;
     this.rest = "idle";
     this.failedHistory = null;
+    this.failedDialog = false;
     this.waitingForHistory = false;
     this.addEventListener(HISTORY_EVENT, (event) => {
       const detail = historyDetail(event);
@@ -142,11 +167,23 @@ export abstract class Shell extends LitElement {
     preloadRestFiles();
     const done = (state: "ready" | "failed") => {
       this.rest = state;
+      // Ahead of the first tap. A failure is said only when somebody needs the dialog.
+      if (state === "ready")
+        void loadPart(importDialog, isDialog).then((dialog) => {
+          this.dialogHere = dialog === "ready";
+        });
     };
     void loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, {
       // It came after we said that it did not: draw the page after all.
       onLate: () => done("ready"),
     }).then(done);
+  }
+
+  private async loadDialog(): Promise<boolean> {
+    const state = await loadPart(importDialog, isDialog);
+    this.dialogHere = state === "ready";
+    this.failedDialog = !this.dialogHere;
+    return this.dialogHere;
   }
 
   /** The history dialog is a file of its own, fetched at the first history event. */
@@ -194,12 +231,6 @@ export abstract class Shell extends LitElement {
   /** The page that is open is made of files that are fetched on demand. */
   protected needsRest(): boolean {
     return this.address.page !== "home" && this.address.page !== "unknown";
-  }
-
-  protected override firstUpdated(): void {
-    // The cards need the dialog that the root draws, so they draw again once it is there.
-    this.dialog =
-      this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog") ?? null;
   }
 
   protected override updated(_changed: PropertyValues): void {
@@ -517,6 +548,7 @@ export abstract class Shell extends LitElement {
             ? nothing
             : renderLoadFailure(language, () => void this.openHistory(failed.detail, failed.from))
         }
+        ${this.failedDialog ? renderLoadFailure(language, () => void this.loadDialog()) : nothing}
         ${
           this.waitingForHistory
             ? html`<div class="history-wait" role="status">${renderNotice("loading", language)}</div>`
