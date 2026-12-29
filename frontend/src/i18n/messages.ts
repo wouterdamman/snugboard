@@ -273,6 +273,11 @@ export interface CardMessages {
     /** A state that is not one of the states that Home Assistant defines for the kind. */
     readonly other: string;
     readonly changeCount: (count: number) => string;
+    /** A stretch of the period in which a number has no data, at most three are listed. */
+    readonly noDataFromTo: (from: string, to: string) => string;
+    readonly moreGaps: (count: number) => string;
+    /** The zone that days start in, said only when it is not the zone of this device. */
+    readonly zoneNote: (zone: string) => string;
     readonly daysLong: (count: number) => string;
     readonly hoursLong: (count: number) => string;
     readonly minutesLong: (count: number) => string;

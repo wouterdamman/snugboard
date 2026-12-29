@@ -279,6 +279,10 @@ export const nlCards: CardMessages = {
     averagesNote: "De lijn toont gemiddelden. De tabel toont de echte hoogste en laagste waarde.",
     other: "Andere status",
     changeCount: (count) => plural(count, "wijziging", "wijzigingen"),
+    noDataFromTo: (from, to) => `Geen gegevens van ${from} tot ${to}`,
+    moreGaps: (count) => `${plural(count, "periode", "periodes")} zonder gegevens erbij`,
+    zoneNote: (zone) =>
+      `Dagen beginnen om middernacht in de tijdzone van Home Assistant (${zone}).`,
     daysLong: (count) => `${count} d`,
     hoursLong: (count) => `${count} u`,
     minutesLong: (count) => `${count} min`,

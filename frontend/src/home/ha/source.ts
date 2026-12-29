@@ -84,6 +84,9 @@ function saidBy(error: unknown): string {
   return `Home Assistant said ${cleanName(code) ?? "unknown"}${message === null ? "" : `: ${message}`}`;
 }
 
+/** The wait for an answer ran out of time. */
+const noAnswer = () => new HomeSourceError("no_answer", "no answer within the time limit");
+
 function clampBuckets(requested: number | undefined): number {
   const wanted =
     typeof requested !== "number" || Number.isNaN(requested) ? DEFAULT_BUCKETS : requested;
@@ -121,6 +124,8 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   };
   /** `hass.states` as of the last update: the loss of the connection is measured against it. */
   let statesRef: unknown;
+  /** `hass.config.time_zone` as it is: hostile input, checked by the one who uses it. */
+  let timeZone: string | undefined;
   /** Whether the last update had states and all four registries. */
   let complete = false;
 
@@ -150,8 +155,9 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   let askingTime = false;
   /** The monotonic clock does not follow a change of the time of the device. Without one: the clock. */
   const mono = (): number => clock.monotonic?.() ?? clock.now();
-  /** True when the clock of the tablet moved against the monotonic one since `from` (a `skew`). */
-  const jumped = (from: number): boolean => Math.abs(clock.now() - mono() - from) > TIME_JUMP_MS;
+  /** How far the clock of the tablet is from the monotonic one: it changes when the clock jumps. */
+  const skew = (): number => clock.now() - mono();
+  const jumped = (from: number): boolean => Math.abs(skew() - from) > TIME_JUMP_MS;
 
   const ledger = createIntentLedger();
   const listeners = new Set<Listener>();
@@ -173,6 +179,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       connection: connectionOf(),
       freshness,
       staleSince,
+      timeZone,
       floors: new Map(loaded ? floors : []),
       areas: new Map(loaded ? areas : []),
       devices: new Map(loaded ? devices : []),
@@ -254,6 +261,12 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     const floorsRaw: unknown = raw.floors;
     statesRef = states;
     let data = false;
+    const zone = raw.config?.time_zone;
+    if (zone !== timeZone) {
+      // Not checked here: the history pop-up takes only a name that is text and that `Intl` accepts.
+      timeZone = zone as string | undefined;
+      data = true;
+    }
     if (
       isRaw(states) &&
       isRaw(registry) &&
@@ -356,11 +369,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     if (disposed || checking !== null || !loadedOnce || linked !== true) return;
     const id = {};
     checking = id;
-    waitFor(
-      send({ type: "ping" }),
-      PING_TIMEOUT_MS,
-      () => new HomeSourceError("no_answer", "no answer to the check"),
-    ).then(
+    waitFor(send({ type: "ping" }), PING_TIMEOUT_MS, noAnswer).then(
       () => settleCheck(id, true),
       () => settleCheck(id, false),
     );
@@ -403,7 +412,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
    * says the second. Asked when it is not known or was measured an hour ago (or at once with
    * `force`), one request at a time, never cached, with a time limit. The offset is the time of the
    * header minus the middle of the request, both on the tablet's clock. An answer that is not a
-   * valid time, came while the tablet's clock jumped is not used.
+   * valid time, or that came while the tablet's clock jumped, is not used.
    */
   async function askTime(force = false): Promise<void> {
     const from = hass;
@@ -413,14 +422,14 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     askingTime = true;
     const controller = new AbortController();
     const sentAt = clock.now();
-    const sentSkew = clock.now() - mono();
+    const sentSkew = skew();
     try {
       const response = await waitFor(
         from.fetchWithAuth("/api/", { cache: "no-store", signal: controller.signal }),
         TIME_TIMEOUT_MS,
         () => {
           controller.abort();
-          return new HomeSourceError("no_answer", "no time");
+          return noAnswer();
         },
       );
       const receivedAt = clock.now();
@@ -429,7 +438,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       if (header !== null && receivedAt >= sentAt && !jumped(sentSkew)) {
         offset = header - (sentAt + receivedAt) / 2;
         measured = mono();
-        measuredSkew = clock.now() - measured;
+        measuredSkew = skew();
         // Cards draw their ages again: the time may just have become known.
         changed();
       }
@@ -534,11 +543,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         throw new HomeSourceError("failed", saidBy(error));
       }
       try {
-        await waitFor(
-          answer,
-          CALL_TIMEOUT_MS,
-          () => new HomeSourceError("no_answer", "no answer within the time limit"),
-        );
+        await waitFor(answer, CALL_TIMEOUT_MS, noAnswer);
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         // The connection went down after the call was sent: it may have been carried out.
@@ -559,7 +564,6 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       if (offset !== null && jumped(measuredSkew)) {
         // The time of the tablet changed: the offset is no longer true. Ask again.
         offset = null;
-        changed();
         void askTime();
       }
       return offset === null ? null : clock.now() + offset;
@@ -587,12 +591,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       } as const;
       let answer: unknown;
       try {
-        answer = await waitFor(
-          send(message),
-          HISTORY_TIMEOUT_MS,
-          () => new HomeSourceError("no_answer", "no answer within the time limit"),
-          signal,
-        );
+        answer = await waitFor(send(message), HISTORY_TIMEOUT_MS, noAnswer, signal);
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         throw isConnectionLost(error)

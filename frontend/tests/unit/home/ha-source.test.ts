@@ -83,6 +83,7 @@ test("the source reads the states, the four registries and connected, and nothin
     "areas",
     "floors",
     "connected",
+    "config",
     "callService",
     "callWS",
     "fetchWithAuth", // only for the time of Home Assistant, see ha-source-text.test.ts
@@ -756,18 +757,23 @@ test("numeric buckets keep the real minimum and maximum of the raw rows", async 
   const [first, ...rest] = result.buckets;
   assert.deepEqual(
     { min: first?.min, max: first?.max, mean: first?.mean, count: first?.count },
-    { min: 10, max: 30, mean: 20, count: 4 },
-    "the extremes are rows, not averages",
+    // Changed: the mean was the average of the four rows (20). It is weighted by how long each value
+    // lasted in the hour: 20 for 30 minutes, 30 for 18, 10 for 6 and 20 for 6 make 22.
+    { min: 10, max: 30, mean: 22, count: 4 },
+    "the extremes are rows, not averages, and the mean is weighted by time",
   );
   assert.deepEqual(
     rest.map((bucket) => [bucket.min, bucket.max, bucket.count]),
+    // Changed: the value that held at the start of an hour counts in its extremes (25 until 26 came),
+    // and the hour in which it went silent is there for the 30 minutes that 20 still held.
     [
+      [20, 20, 1],
       [25, 25, 1],
       [25, 25, 1],
       [25, 25, 1],
-      [26, 26, 1],
+      [25, 26, 1],
     ],
-    "nothing while it was not a number, and 25 held until the next row",
+    "nothing while it was not a number, 20 held until it went silent, 25 until the next row",
   );
   assert.equal(result.unit, "\u00b0C");
   for (const bucket of result.buckets)

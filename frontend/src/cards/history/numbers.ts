@@ -14,6 +14,8 @@ export interface Bucket {
   readonly min: number;
   readonly max: number;
   readonly count: number;
+  /** How long a value was known inside the block, 1 to its length. The weight of its average. */
+  readonly known: number;
 }
 
 export interface Extreme {
@@ -32,7 +34,7 @@ export interface Point {
 export interface NumberSummary {
   readonly highest: Extreme;
   readonly lowest: Extreme;
-  /** The average of the period, each bucket counted by the rows it holds. */
+  /** The average of the period, each bucket weighed by how long a value was known in it. */
   readonly average: number;
   /** When the first bucket starts: Home Assistant may keep less than the period. */
   readonly dataFrom: number;
@@ -52,7 +54,9 @@ export function usableBuckets(buckets: readonly HistoryBucket[] | undefined): Bu
   const kept: { bucket: Bucket; index: number }[] = [];
   buckets.forEach((raw, index) => {
     if (typeof raw !== "object" || raw === null) return;
-    const { from, to, mean, min, max, count } = raw as Partial<Record<keyof Bucket, unknown>>;
+    const { from, to, mean, min, max, count, known } = raw as Partial<
+      Record<keyof Bucket, unknown>
+    >;
     if (!finite(from) || !finite(to) || !finite(mean) || !finite(min) || !finite(max)) return;
     if (!(from < to) || min > max) return;
     kept.push({
@@ -64,6 +68,8 @@ export function usableBuckets(buckets: readonly HistoryBucket[] | undefined): Bu
         min,
         max,
         count: finite(count) && count >= 1 ? count : 1,
+        // A time that is not a time, or longer than the block, is the whole block.
+        known: finite(known) && known >= 1 && known <= to - from ? known : to - from,
       },
       index,
     });
@@ -113,6 +119,35 @@ export function lineOf(buckets: readonly Bucket[], start: number, end: number): 
   return parts;
 }
 
+/** A stretch of the period in which no bucket has data. */
+export interface Hole {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The stretches without data after the data starts: between two buckets that do not touch, and at
+ * the end when the last bucket stops more than its own length before `end`. The line breaks at the
+ * same places, so the picture and the words say the same. The start is not a hole: Home Assistant
+ * may keep less than the period, and "Data from" says so.
+ */
+export function holesOf(buckets: readonly Bucket[], end: number): Hole[] {
+  const holes: Hole[] = [];
+  let reached: number | null = null;
+  let width = 0;
+  for (const bucket of buckets) {
+    if (reached !== null && bucket.from - reached > TOUCH_MS) {
+      holes.push({ from: reached, to: bucket.from });
+    }
+    if (reached === null || bucket.to > reached) reached = bucket.to;
+    width = bucket.to - bucket.from;
+  }
+  if (reached !== null && end - reached > Math.max(TOUCH_MS, width)) {
+    holes.push({ from: reached, to: end });
+  }
+  return holes;
+}
+
 /** The real highest and lowest, the average and the start of the data. Null when there is nothing. */
 export function summarize(
   buckets: readonly Bucket[],
@@ -124,14 +159,15 @@ export function summarize(
   let highest: Extreme = { value: first.max, at: first.from };
   let lowest: Extreme = { value: first.min, at: first.from };
   let average = first.mean;
-  let rows = 0;
+  let time = 0;
   for (const bucket of buckets) {
     // Highest from `max` and lowest from `min`: never from `mean`, which hides a peak.
     if (bucket.max >= highest.value) highest = { value: bucket.max, at: bucket.from };
     if (bucket.min <= lowest.value) lowest = { value: bucket.min, at: bucket.from };
-    // A running average: it cannot overflow where a sum of huge numbers could.
-    rows += bucket.count;
-    const weight = bucket.count / rows;
+    // A running average weighed by time: it cannot overflow where a sum of huge numbers could, and a
+    // bucket with a hundred reports in a minute counts for that minute and no more.
+    time += bucket.known;
+    const weight = bucket.known / time;
     average = average * (1 - weight) + bucket.mean * weight;
   }
   return {

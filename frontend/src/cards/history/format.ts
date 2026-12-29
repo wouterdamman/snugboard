@@ -73,17 +73,45 @@ export function formatDuration(language: string, ms: number): string {
 }
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** "Mon 28 Dec": the day of a moment in the calendar of the browser. */
-export function formatDay(language: string, ms: number): string {
-  if (typeof ms !== "number" || !Number.isFinite(ms) || Number.isNaN(new Date(ms).getTime())) {
-    return DASH;
-  }
+/** A formatter for these fields in the language and the zone; a zone that is not accepted is ignored. */
+function formatFor(
+  cache: Map<string, Intl.DateTimeFormat>,
+  language: string,
+  zone: string | undefined,
+  fields: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
   const lang = languageOf(language);
-  let format = dayFormats.get(lang);
+  const key = `${lang}:${zone ?? ""}`;
+  let format = cache.get(key);
   if (format === undefined) {
-    format = new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short" });
-    dayFormats.set(lang, format);
+    try {
+      format = new Intl.DateTimeFormat(
+        lang,
+        zone === undefined ? fields : { ...fields, timeZone: zone },
+      );
+    } catch {
+      format = new Intl.DateTimeFormat(lang, fields);
+    }
+    cache.set(key, format);
   }
-  return format.format(new Date(ms));
+  return format;
+}
+
+const isTime = (ms: unknown): ms is number =>
+  typeof ms === "number" && Number.isFinite(ms) && !Number.isNaN(new Date(ms).getTime());
+
+/** "Mon 28 Dec": the day of a moment in the zone (the calendar of the browser without one). */
+export function formatDay(language: string, ms: number, zone?: string): string {
+  if (!isTime(ms)) return DASH;
+  const fields = { weekday: "short", day: "numeric", month: "short" } as const;
+  return formatFor(dayFormats, language, zone, fields).format(new Date(ms));
+}
+
+/** "09:12": the time of day of a moment in the zone. */
+export function formatTime(language: string, ms: number, zone?: string): string {
+  if (!isTime(ms)) return DASH;
+  const fields = { hour: "2-digit", minute: "2-digit" } as const;
+  return formatFor(clockFormats, language, zone, fields).format(new Date(ms));
 }
