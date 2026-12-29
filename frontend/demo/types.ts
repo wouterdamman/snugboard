@@ -26,8 +26,11 @@ export type DemoNetwork = "normal" | "slow" | "offline" | "dropping";
 
 export type DemoTheme = "black" | "grey" | "white" | "pastel";
 export type DemoLanguage = "en" | "nl";
-/** The first view is the room tiles; `?view=list` is the plain list of every name. */
-export type DemoView = "tiles" | "list";
+/**
+ * The first view is the room tiles; `?view=list` is the plain list of every name; `?view=cards` shows
+ * every card of the house, grouped by kind.
+ */
+export type DemoView = "tiles" | "list" | "cards";
 
 /** The screen choice of the page: `auto` follows the width. It is never stored by the demo. */
 export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";

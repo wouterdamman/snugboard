@@ -19,6 +19,7 @@ import type {
   HomeSource,
 } from "../src/home/types.ts";
 import { type NetworkProfile, networkProfile } from "./network.ts";
+import { planService, type Step } from "./services.ts";
 import type { Clock, DemoHouse, DemoNetwork } from "./types.ts";
 
 /** The fake source, plus the hooks that tests and the demo page use. */
@@ -33,9 +34,6 @@ export interface DemoSource extends HomeSource {
 
 const MAX_BUCKETS = 500;
 const DEFAULT_BUCKETS = 24;
-/** Domains whose state is "on" or "off". They take turn_on, turn_off and toggle. */
-const ON_OFF_DOMAINS: readonly string[] = ["light", "switch", "fan", "input_boolean"];
-
 interface Listener {
   readonly fn: (home: HomeSnapshot) => void;
   delivered: number;
@@ -52,33 +50,6 @@ function indexById<T extends { readonly id: string }>(items: readonly T[]): Map<
 
 function copyOf<T>(index: ReadonlyMap<string, T>, loaded: boolean): Map<string, T> {
   return loaded ? new Map(index) : new Map<string, T>();
-}
-
-/** The state an action leaves the entity in. Anything else is "rejected". */
-function nextValue(entity: Entity, current: string, service: string): string {
-  if (ON_OFF_DOMAINS.includes(entity.domain) && (current === "on" || current === "off")) {
-    if (service === "turn_on") return "on";
-    if (service === "turn_off") return "off";
-    if (service === "toggle") return current === "on" ? "off" : "on";
-  }
-  if (entity.domain === "lock" && (current === "locked" || current === "unlocked")) {
-    if (service === "lock") return "locked";
-    if (service === "unlock") return "unlocked";
-    if (service === "toggle") return current === "locked" ? "unlocked" : "locked";
-  }
-  if (entity.domain === "cover" && (current === "open" || current === "closed")) {
-    if (service === "open_cover") return "open";
-    if (service === "close_cover") return "closed";
-    if (service === "toggle") return current === "open" ? "closed" : "open";
-  }
-  if (entity.domain === "alarm_control_panel") {
-    if (service === "alarm_disarm") return "disarmed";
-    if (service === "alarm_arm_home") return "armed_home";
-    if (service === "alarm_arm_away") return "armed_away";
-  }
-  // A scene keeps the time it was last switched on. The demo only marks it.
-  if (entity.domain === "scene" && service === "turn_on") return "scening";
-  throw new HomeSourceError("rejected", `service ${service} does not apply to ${entity.id}`);
 }
 
 /** Buckets for a numeric history: 1 to 500, and 24 when none is given. */
@@ -266,7 +237,63 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
       freshness,
       ledger,
     });
-    nextValue(target, state.value, action.service);
+    planService(target, state, action);
+  }
+
+  /** Later steps of services that are on their way, per entity. A new action replaces them. */
+  const onTheWay = new Map<string, unknown>();
+
+  function cancelSteps(id: string): void {
+    const handle = onTheWay.get(id);
+    if (handle === undefined) return;
+    clock.clearTimeout(handle);
+    onTheWay.delete(id);
+  }
+
+  /** One step lands: the new state and the new attributes, with a new time of change. */
+  function land(id: string, step: Step): void {
+    const target = entities.get(id);
+    const state = target?.state;
+    if (target === undefined || state === null || state === undefined) return;
+    if (state.availability !== "available") return;
+    const value = step.value ?? state.value;
+    if (value === state.value && step.attributes === undefined) return;
+    const attributes = new Map(state.attributes);
+    for (const [key, given] of Object.entries(step.attributes ?? {})) {
+      if (given === null) attributes.delete(key);
+      else attributes.set(key, given);
+    }
+    const changed: Entity = {
+      ...target,
+      state: {
+        ...state,
+        value,
+        attributes,
+        lastChanged: value === state.value ? state.lastChanged : clock.now(),
+      },
+    };
+    const next = new Map(entities);
+    next.set(id, changed);
+    entities = next;
+    publish();
+  }
+
+  function runSteps(id: string, steps: readonly Step[], index: number): void {
+    const step = steps[index];
+    if (step === undefined) {
+      onTheWay.delete(id);
+      return;
+    }
+    land(id, step);
+    const following = steps[index + 1];
+    if (following === undefined) {
+      onTheWay.delete(id);
+      return;
+    }
+    onTheWay.set(
+      id,
+      clock.setTimeout(() => runSteps(id, steps, index + 1), following.afterMs),
+    );
   }
 
   /** Lands an action: checks the connection and the entity again, then changes it. */
@@ -278,13 +305,9 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
     if (state === null || state.availability !== "available") {
       throw new HomeSourceError("unavailable", "the entity is unavailable");
     }
-    const value = nextValue(target, state.value, action.service);
-    if (value === state.value) return;
-    const changed: Entity = { ...target, state: { ...state, value, lastChanged: clock.now() } };
-    const next = new Map(entities);
-    next.set(target.id, changed);
-    entities = next;
-    publish();
+    const steps = planService(target, state, action);
+    cancelSteps(target.id);
+    runSteps(target.id, steps, 0);
   }
 
   if (profile.loadMs !== null) scheduleRefresh(profile.loadMs);
@@ -343,6 +366,7 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
     dispose() {
       cancelRefresh();
       cancelCycle();
+      for (const id of Array.from(onTheWay.keys())) cancelSteps(id);
       for (const stop of Array.from(waits)) {
         stop(new HomeSourceError("aborted", "the source was stopped"));
       }

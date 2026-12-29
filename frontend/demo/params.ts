@@ -12,7 +12,7 @@ const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "ho
 const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping"];
 const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
-const VIEWS: readonly DemoView[] = ["tiles", "list"];
+const VIEWS: readonly DemoView[] = ["tiles", "list", "cards"];
 const SCREENS: readonly DemoScreen[] = ["auto", "phone", "tablet", "desktop"];
 
 export const DEMO_HOUSES = HOUSES;

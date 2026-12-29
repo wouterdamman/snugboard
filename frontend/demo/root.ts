@@ -3,6 +3,11 @@
 // the tiles inside inherit the theme. Every name comes from the house and is hostile input: it goes
 // in through Lit text bindings only, never as markup.
 import { css, html, LitElement, type TemplateResult } from "lit";
+import "../src/cards/base/deliberate-dialog.ts";
+import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
+import { HISTORY_EVENT, historyDetail } from "../src/cards/history-event.ts";
+import "../src/cards/history/history-dialog.ts";
+import type { HistoryDialog } from "../src/cards/history/history-dialog.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../src/cards/navigate.ts";
 import "../src/cards/room-tile.ts";
 import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
@@ -18,6 +23,7 @@ import {
   DEMO_THEMES,
   DEMO_VIEWS,
 } from "./params.ts";
+import "./cards-view.ts";
 import { type DemoStrings, demoStrings } from "./strings.ts";
 import type { DemoParams } from "./types.ts";
 
@@ -63,6 +69,13 @@ export function groupByFloor(home: HomeSnapshot, otherName: string): FloorGroup[
   return groups;
 }
 
+/** The element that has the focus now, also inside shadow roots. For giving the focus back. */
+function deepActiveElement(): HTMLElement | null {
+  let active: Element | null = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active instanceof HTMLElement ? active : null;
+}
+
 export class DemoRoot extends LitElement {
   static override properties = {
     theme: { attribute: "data-theme", reflect: true },
@@ -70,6 +83,7 @@ export class DemoRoot extends LitElement {
     source: { attribute: false },
     home: { attribute: false },
     room: { state: true },
+    dialog: { state: true },
   };
 
   declare theme: string;
@@ -78,6 +92,8 @@ export class DemoRoot extends LitElement {
   declare home: HomeSnapshot | undefined;
   /** The room page that is open: an area id from the address. It is data, never trusted. */
   declare room: string | null;
+  /** The one confirmation dialog of the page, given to the cards. */
+  declare dialog: DeliberateDialog | null;
 
   /** Where the page goes when a choice changes. `mountDemo` sets it. */
   navigate: (search: string) => void = () => undefined;
@@ -111,6 +127,13 @@ export class DemoRoot extends LitElement {
     super();
     this.theme = "black";
     this.room = null;
+    this.dialog = null;
+    this.addEventListener(HISTORY_EVENT, (event) => {
+      const detail = historyDetail(event);
+      if (detail === null) return;
+      const history = this.shadowRoot?.querySelector<HistoryDialog>("snugboard-history-dialog");
+      history?.open(detail.entityId, deepActiveElement());
+    });
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
       if (detail !== null) this.openRoom(detail.areaId);
@@ -224,6 +247,12 @@ export class DemoRoot extends LitElement {
     }
   }
 
+  protected override firstUpdated(): void {
+    // The cards need the dialog that the root draws, so they draw again once it is there.
+    this.dialog =
+      this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog") ?? null;
+  }
+
   protected override updated(): void {
     const next = this.focusNext;
     if (next === null) return;
@@ -330,15 +359,41 @@ export class DemoRoot extends LitElement {
     </section>`;
   }
 
+  private cards(): TemplateResult {
+    return html`<snugboard-demo-cards
+      .home=${this.home}
+      .source=${this.watched}
+      .dialog=${this.dialog}
+      language=${this.params?.lang ?? "en"}
+    ></snugboard-demo-cards>`;
+  }
+
   protected override render(): TemplateResult {
     const t = demoStrings(this.params?.lang ?? "en");
+    const language = this.params?.lang ?? "en";
+    const page =
+      this.room !== null
+        ? this.roomPage(t)
+        : this.params?.view === "cards"
+          ? this.cards()
+          : this.tiles(t);
     return html`<snugboard-frame screen=${this.screen.screen}>
-      <div slot="header">
-        <h1>${t.title}</h1>
-        ${this.bar(t)}
-      </div>
-      ${this.room === null ? this.tiles(t) : this.roomPage(t)}
-    </snugboard-frame>`;
+        <div slot="header">
+          <h1>${t.title}</h1>
+          ${this.bar(t)}
+        </div>
+        ${page}
+      </snugboard-frame>
+      <snugboard-deliberate-dialog
+        .home=${this.home}
+        .source=${this.watched}
+        language=${language}
+      ></snugboard-deliberate-dialog>
+      <snugboard-history-dialog
+        .home=${this.home}
+        .source=${this.watched}
+        language=${language}
+      ></snugboard-history-dialog>`;
   }
 }
 

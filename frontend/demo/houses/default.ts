@@ -164,7 +164,11 @@ function entityList(): readonly Entity[] {
       name: "Living room ceiling",
       state: "on",
       device: "dev-living-lights",
-      attributes: { brightness: 180 },
+      attributes: {
+        brightness: 180,
+        supported_color_modes: ["brightness"],
+        color_mode: "brightness",
+      },
       icon: "mdi:ceiling-light",
     },
     {
@@ -174,6 +178,8 @@ function entityList(): readonly Entity[] {
       area: "living-room",
       attributes: {
         entity_id: ["light.living_room_ceiling", "light.kitchen_counter", "light.hall"],
+        supported_color_modes: ["brightness"],
+        brightness: 150,
       },
       icon: "mdi:lightbulb-group",
     },
@@ -182,6 +188,7 @@ function entityList(): readonly Entity[] {
       name: "Kitchen counter",
       state: "off",
       area: "kitchen",
+      attributes: { supported_color_modes: ["onoff"] },
       icon: "mdi:lightbulb",
     },
     { id: "light.hall", name: "Hall light", state: "off", area: "hall", icon: "mdi:lightbulb" },
@@ -247,7 +254,8 @@ function entityList(): readonly Entity[] {
       name: "Living room blinds",
       state: "open",
       device: "dev-living-blinds",
-      attributes: { device_class: "blind", current_position: 60 },
+      // 15 = open, close, set position, stop
+      attributes: { device_class: "blind", current_position: 60, supported_features: 15 },
       icon: "mdi:blinds",
     },
     {
@@ -255,7 +263,8 @@ function entityList(): readonly Entity[] {
       name: "Garage door",
       state: "closed",
       device: "dev-garage-door",
-      attributes: { device_class: "garage", current_position: 0 },
+      // 11 = open, close, stop
+      attributes: { device_class: "garage", current_position: 0, supported_features: 11 },
       icon: "mdi:garage",
     },
     // Door, window and motion sensors
@@ -413,10 +422,18 @@ function entityList(): readonly Entity[] {
       name: "Living room thermostat",
       state: "heat",
       device: "dev-living-thermostat",
+      // 17 = target temperature, preset mode
       attributes: {
         hvac_modes: ["off", "heat", "auto"],
         temperature: 21,
         current_temperature: 21.4,
+        supported_features: 17,
+        min_temp: 7,
+        max_temp: 30,
+        target_temp_step: 0.5,
+        hvac_action: "heating",
+        preset_modes: ["eco", "comfort", "away"],
+        preset_mode: "comfort",
       },
       icon: "mdi:thermostat",
     },
@@ -425,7 +442,13 @@ function entityList(): readonly Entity[] {
       name: "Living room TV",
       state: "paused",
       device: "dev-living-tv",
-      attributes: { volume_level: 0.3, source: "Input 1" },
+      // 20925 = pause, volume, mute, previous, next, turn on, turn off, stop, play
+      attributes: {
+        volume_level: 0.3,
+        source: "Input 1",
+        supported_features: 20925,
+        is_volume_muted: false,
+      },
       icon: "mdi:television",
     },
     {
@@ -433,7 +456,10 @@ function entityList(): readonly Entity[] {
       name: "Garden camera",
       state: "idle",
       device: "dev-garden-camera",
-      attributes: { motion_detection: true },
+      attributes: {
+        motion_detection: true,
+        entity_picture: "/api/camera_proxy/camera.garden?token=demo",
+      },
       icon: "mdi:cctv",
     },
     // Lock, alarm, fan, vacuum
@@ -450,7 +476,8 @@ function entityList(): readonly Entity[] {
       name: "Home alarm",
       state: "disarmed",
       device: "dev-hall-alarm",
-      attributes: { code_arm_required: false },
+      // 7 = arm home, away, night
+      attributes: { code_arm_required: false, supported_features: 7 },
       icon: "mdi:shield-home",
     },
     // A scene that switches on a lamp and sets the front door lock
@@ -466,7 +493,13 @@ function entityList(): readonly Entity[] {
       name: "Bathroom fan",
       state: "off",
       device: "dev-bathroom-fan",
-      attributes: { percentage: 0, preset_modes: ["low", "high"] },
+      // 51 = set speed, oscillate, turn off, turn on
+      attributes: {
+        percentage: 0,
+        preset_modes: ["low", "high"],
+        supported_features: 51,
+        oscillating: false,
+      },
       icon: "mdi:fan",
     },
     {
@@ -474,9 +507,154 @@ function entityList(): readonly Entity[] {
       name: "Robot vacuum",
       state: "docked",
       device: "dev-hall-vacuum",
-      attributes: { battery_level: 96 },
+      // 8732 = start, pause, stop, return home, locate
+      attributes: { battery_level: 96, supported_features: 8732 },
       icon: "mdi:robot-vacuum",
     },
+    // Things for the cards (1.4 to 1.7). None of them has an area or a device, so no room tile
+    // changes: they show in the view "Cards" and in the list under "Other".
+    {
+      id: "light.workshop_lamp",
+      name: "Workshop lamp",
+      state: "on",
+      attributes: {
+        brightness: 128,
+        supported_color_modes: ["color_temp", "xy"],
+        color_mode: "color_temp",
+        color_temp_kelvin: 3000,
+        min_color_temp_kelvin: 2000,
+        max_color_temp_kelvin: 6500,
+      },
+    },
+    {
+      id: "cover.workshop_blind",
+      name: "Workshop blind",
+      state: "open",
+      // 255 = open, close, position, stop, and the same four for the slats
+      attributes: {
+        device_class: "blind",
+        current_position: 40,
+        current_tilt_position: 50,
+        supported_features: 255,
+      },
+    },
+    {
+      id: "cover.side_gate",
+      name: "Side gate",
+      state: "closed",
+      attributes: { device_class: "gate", supported_features: 11 },
+    },
+    { id: "siren.workshop_siren", name: "Workshop siren", state: "off" },
+    {
+      id: "valve.garden_tap",
+      name: "Garden tap",
+      state: "closed",
+      attributes: { device_class: "water", supported_features: 3 },
+    },
+    {
+      id: "climate.workshop_thermostat",
+      name: "Workshop thermostat",
+      state: "heat_cool",
+      // 18 = target range, preset mode
+      attributes: {
+        hvac_modes: ["off", "heat", "cool", "heat_cool"],
+        target_temp_low: 19,
+        target_temp_high: 24,
+        current_temperature: 22.1,
+        supported_features: 18,
+        min_temp: 7,
+        max_temp: 30,
+        target_temp_step: 0.5,
+        hvac_action: "idle",
+        preset_modes: ["eco", "comfort", "away"],
+        preset_mode: "eco",
+      },
+    },
+    {
+      id: "media_player.workshop_speaker",
+      name: "Workshop speaker",
+      state: "playing",
+      attributes: {
+        media_title: "Morning mix",
+        media_artist: "Demo band",
+        app_name: "Demo player",
+        entity_picture: "/local/demo/cover.svg",
+        volume_level: 0.4,
+        is_volume_muted: false,
+        supported_features: 20925,
+      },
+    },
+    {
+      id: "lock.side_door",
+      name: "Side door lock",
+      state: "locked",
+      // 1 = can open the latch
+      attributes: { supported_features: 1 },
+    },
+    {
+      id: "lock.shed",
+      name: "Shed lock",
+      state: "locked",
+      // A text from the house: we only look whether it is there, and never run it.
+      attributes: { code_format: "^\\d{4}$" },
+    },
+    {
+      id: "alarm_control_panel.workshop",
+      name: "Workshop alarm",
+      state: "armed_away",
+      // 39 = arm home, away, night, vacation
+      attributes: { code_format: "number", code_arm_required: true, supported_features: 39 },
+    },
+    {
+      id: "vacuum.workshop_robot",
+      name: "Workshop robot",
+      state: "error",
+      attributes: { battery_level: 12, supported_features: 8732 },
+    },
+    {
+      id: "binary_sensor.remote_battery",
+      name: "Remote battery",
+      state: "on",
+      attributes: { device_class: "battery" },
+    },
+    {
+      id: "binary_sensor.workshop_gas",
+      name: "Workshop gas",
+      state: "off",
+      attributes: { device_class: "gas" },
+    },
+    {
+      id: "binary_sensor.workshop_heat",
+      name: "Workshop heat",
+      state: "off",
+      attributes: { device_class: "heat" },
+    },
+    {
+      id: "select.washer_program",
+      name: "Washer program",
+      state: "eco",
+      attributes: { options: ["eco", "quick", "cotton"] },
+    },
+    // Safety devices that say nothing: the cards must never show them as fine.
+    {
+      id: "binary_sensor.cellar_smoke",
+      name: "Cellar smoke",
+      state: "unavailable",
+      attributes: { device_class: "smoke" },
+    },
+    {
+      id: "binary_sensor.cellar_leak",
+      name: "Cellar water leak",
+      state: "unknown",
+      attributes: { device_class: "moisture" },
+    },
+    {
+      id: "binary_sensor.cellar_door",
+      name: "Cellar door",
+      state: "unavailable",
+      attributes: { device_class: "door" },
+    },
+    { id: "lock.cellar_door", name: "Cellar door lock", state: "unavailable" },
     // Persons, without a device or an area
     { id: "person.parent_1", name: "Parent 1", state: "home" },
     { id: "person.child_1", name: "Child 1", state: "not_home" },
