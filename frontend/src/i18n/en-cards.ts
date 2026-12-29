@@ -185,7 +185,7 @@ export const enCards: CardMessages = {
     average: "Average",
     highest: "Highest",
     lowest: "Lowest",
-    atTime: (when) => `at ${when}`,
+    atTime: (when) => `around ${when}`,
     changes: "Changes",
     time: "Time",
     state: "State",

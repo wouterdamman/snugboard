@@ -186,7 +186,7 @@ export const nlCards: CardMessages = {
     average: "Gemiddeld",
     highest: "Hoogste",
     lowest: "Laagste",
-    atTime: (when) => `om ${when}`,
+    atTime: (when) => `rond ${when}`,
     changes: "Wijzigingen",
     time: "Tijd",
     state: "Status",

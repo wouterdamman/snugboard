@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Current phase
 
-Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4) and cards B (1.5) are built, and the fallback card (1.6) and the history pop-up (1.7) follow. See [phase 1](phases/phase-1.md). 1.9 and 1.10 do not start before the product owner says so.
+Phase 1. Wave A is merged: card research (1.1), data layer (1.2), layouts (1.8) and the card base (1.3). Wave B is under way: the test of the panel in a real Home Assistant, cards A (1.4), cards B (1.5), the fallback card (1.6) and the history pop-up (1.7) are built. The panel in Home Assistant does not show the cards yet: that is 1.9. See [phase 1](phases/phase-1.md). 1.9 and 1.10 do not start before the product owner says so.
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -69,7 +69,7 @@ Fable reviewed wave A: no blocker. The findings are repaired, each with a test t
 | Live panel test (moved forward from 1.10) | Merged (#79) |
 | 1.4 Cards A | Built: lamp, lamp group, switch, cover, door, window, motion, temperature, humidity, and the open points of the room tile. [Contract](contracts/1.4-1.7-cards.md) |
 | 1.5 Cards B | Built: thermostat, media, camera, lock, garage door, gate, alarm panel, fan, vacuum, battery, detectors, and the code field of the confirmation |
-| 1.6 Fallback card, 1.7 History | In progress. Until then every other kind has a plain stand-in |
+| 1.6 Fallback card, 1.7 History | Built: a card for every kind without its own card, and the history of lamps, doors, locks, motion, temperature, humidity and batteries |
 
 - **Live panel test:** in Chromium against a disposable Home Assistant with invented entities, inside `Containers / current`. The panel reaches `live`, follows a change from outside, turns stale when Home Assistant restarts and recovers without a reload. A harmless call arrives, and a lock call without a confirmation is refused and not sent. Group members and history rows are read as well.
 - Home Assistant sometimes replaces the panel element after a restart, for any custom panel. What a card keeps only in the element can then be lost.
@@ -102,7 +102,7 @@ Open questions that do not block phase 0 are in [PROJECT.md](PROJECT.md), sectio
 
 ## Next
 
-1.6 and 1.7, then a report to the product owner. After that 1.9 and 1.10.
+The report of phase 1 up to 1.7 goes to the product owner. After that 1.9 and 1.10.
 
 ## Not proven yet
 

@@ -225,7 +225,7 @@ test("numbers: the table gives the real highest and lowest with their time, not 
   await history.open(TEMP);
   const highest = history.dialog.getByRole("row", { name: /Highest/ });
   await expect(highest).toContainText("31.5 \u00b0C");
-  await expect(highest).toContainText(/at /);
+  await expect(highest).toContainText(/around /);
   const lowest = history.dialog.getByRole("row", { name: /Lowest/ });
   await expect(lowest).toContainText("9.5 \u00b0C");
   await expect(history.dialog.getByRole("row", { name: /Average/ })).toContainText("\u00b0C");
