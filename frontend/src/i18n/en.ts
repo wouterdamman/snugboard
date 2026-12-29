@@ -1,4 +1,5 @@
 // The English words. One typed object: a key that is missing or extra does not compile.
+import { enCards } from "./en-cards.ts";
 import type { Messages } from "./messages.ts";
 
 const plural = (count: number, one: string, many: string): string =>
@@ -108,4 +109,5 @@ export const en: Messages = {
     days: (count, future) =>
       future ? `in ${plural(count, "day", "days")}` : `${plural(count, "day", "days")} ago`,
   },
+  cards: enCards,
 };

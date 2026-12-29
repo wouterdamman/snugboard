@@ -1,5 +1,7 @@
 // The Dutch words. One typed object: a key that is missing or extra does not compile.
+
 import type { Messages } from "./messages.ts";
+import { nlCards } from "./nl-cards.ts";
 
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
@@ -109,4 +111,5 @@ export const nl: Messages = {
     days: (count, future) =>
       future ? `over ${plural(count, "dag", "dagen")}` : `${plural(count, "dag", "dagen")} geleden`,
   },
+  cards: nlCards,
 };

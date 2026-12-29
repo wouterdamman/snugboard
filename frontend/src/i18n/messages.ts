@@ -60,6 +60,189 @@ export interface RelativeMessages {
   readonly days: (count: number, future: boolean) => string;
 }
 
+/** The words of every card of 1.4 to 1.7, grouped per card. Plain, short, nothing that claims "safe". */
+export interface CardMessages {
+  /** Used by every card. */
+  readonly common: {
+    readonly sending: string;
+    readonly failed: string;
+    readonly noAnswer: string;
+    /** The thing changed while the person decided, nothing was sent. */
+    readonly changed: string;
+    /** The step did not open (old data, no connection), nothing was sent. */
+    readonly refused: string;
+    /** The call was accepted: Home Assistant may still say no. */
+    readonly sent: string;
+    readonly lastChanged: (when: string) => string;
+    /** The label of the history button, with the name of the item. */
+    readonly history: (name: string) => string;
+    readonly unnamed: string;
+    readonly on: string;
+    readonly off: string;
+    readonly open: string;
+    readonly closed: string;
+    readonly opening: string;
+    readonly closing: string;
+    readonly detected: string;
+    readonly clear: string;
+    readonly turnOn: string;
+    readonly turnOff: string;
+    readonly percent: (value: string) => string;
+    /** The label of the code field of the confirmation, and what an empty one means. */
+    readonly code: string;
+    readonly codeNote: string;
+  };
+  readonly light: {
+    readonly brightness: string;
+    readonly colorTemperature: string;
+    readonly kelvin: (value: string) => string;
+  };
+  readonly lightGroup: {
+    readonly count: (on: number, total: number) => string;
+    readonly turnAllOn: string;
+    readonly turnAllOff: string;
+    readonly members: string;
+    readonly memberOn: (name: string) => string;
+    readonly memberOff: (name: string) => string;
+  };
+  readonly cover: {
+    readonly open: string;
+    readonly close: string;
+    readonly stop: string;
+    readonly position: string;
+    readonly partlyOpen: string;
+    readonly tilt: string;
+    readonly openTilt: string;
+    readonly closeTilt: string;
+  };
+  readonly motion: { readonly detected: string; readonly clear: string };
+  readonly climate: {
+    readonly current: string;
+    readonly target: string;
+    readonly low: string;
+    readonly high: string;
+    readonly raise: string;
+    readonly lower: string;
+    readonly setTo: (value: string) => string;
+    readonly mode: string;
+    readonly preset: string;
+    readonly modes: Readonly<
+      Record<"off" | "heat" | "cool" | "heat_cool" | "auto" | "dry" | "fan_only", string>
+    >;
+    readonly actions: Readonly<
+      Record<
+        "off" | "idle" | "heating" | "preheating" | "cooling" | "drying" | "fan" | "defrosting",
+        string
+      >
+    >;
+  };
+  readonly media: {
+    readonly play: string;
+    readonly pause: string;
+    readonly previous: string;
+    readonly next: string;
+    readonly volume: string;
+    readonly mute: string;
+    readonly unmute: string;
+    readonly turnOn: string;
+    readonly turnOff: string;
+    readonly nothingPlaying: string;
+    readonly states: Readonly<
+      Record<"off" | "on" | "idle" | "playing" | "paused" | "buffering", string>
+    >;
+  };
+  readonly camera: {
+    readonly stillPicture: string;
+    readonly loadedAt: (time: string) => string;
+    readonly newPicture: string;
+    readonly noPicture: string;
+    readonly states: Readonly<Record<"idle" | "recording" | "streaming", string>>;
+  };
+  readonly lock: {
+    readonly lock: string;
+    readonly unlock: string;
+    readonly openLatch: string;
+    readonly states: Readonly<
+      Record<
+        "locked" | "unlocked" | "locking" | "unlocking" | "jammed" | "open" | "opening",
+        string
+      >
+    >;
+  };
+  readonly entry: {
+    readonly open: string;
+    readonly close: string;
+    readonly stop: string;
+  };
+  readonly alarm: {
+    readonly armHome: string;
+    readonly armAway: string;
+    readonly armNight: string;
+    readonly armVacation: string;
+    readonly armCustom: string;
+    readonly disarm: string;
+    readonly modes: Readonly<
+      Record<
+        | "disarmed"
+        | "armed_home"
+        | "armed_away"
+        | "armed_night"
+        | "armed_vacation"
+        | "armed_custom_bypass"
+        | "pending"
+        | "arming"
+        | "disarming"
+        | "triggered",
+        string
+      >
+    >;
+  };
+  readonly fan: {
+    readonly speed: string;
+    readonly oscillation: string;
+  };
+  readonly vacuum: {
+    readonly start: string;
+    readonly pause: string;
+    readonly stop: string;
+    readonly dock: string;
+    readonly locate: string;
+    readonly battery: (percent: string) => string;
+    readonly states: Readonly<
+      Record<"cleaning" | "docked" | "idle" | "paused" | "returning" | "error", string>
+    >;
+  };
+  readonly battery: { readonly low: string; readonly notLow: string };
+  readonly detector: { readonly detected: string; readonly clear: string };
+  readonly fallback: { readonly state: string };
+  /** The history pop-up (1.7). */
+  readonly history: {
+    readonly title: (name: string) => string;
+    readonly close: string;
+    readonly period: string;
+    readonly hours24: string;
+    readonly days7: string;
+    readonly days30: string;
+    readonly loading: string;
+    readonly noConnection: string;
+    readonly failed: string;
+    readonly retry: string;
+    readonly noData: string;
+    readonly dataFrom: (when: string) => string;
+    readonly average: string;
+    readonly highest: string;
+    readonly lowest: string;
+    readonly at: (when: string) => string;
+    readonly changes: string;
+    readonly time: string;
+    readonly state: string;
+    readonly duration: string;
+    readonly leftOut: (count: number) => string;
+    readonly gap: string;
+    readonly summary: (low: string, high: string) => string;
+  };
+}
+
 export interface Messages {
   readonly tile: TileMessages;
   readonly notice: Readonly<Record<NoticeName, string>>;
@@ -69,4 +252,6 @@ export interface Messages {
   readonly actions: Readonly<Record<DeliberateActionKey, string>>;
   readonly dialog: DialogMessages;
   readonly relative: RelativeMessages;
+  /** The words of the cards of 1.4 to 1.7. */
+  readonly cards: CardMessages;
 }
