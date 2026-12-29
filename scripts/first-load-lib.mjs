@@ -110,12 +110,12 @@ export function sizeProblems(panelBytes, load, fetched) {
   say("our own code in the first load", load.product, LIMITS.productBytes);
   if (fetched !== undefined) {
     say(
-      "the files of the Cards view that are fetched on demand",
+      "the size of the Cards view files fetched on demand",
       fetched.cards,
       LIMITS.cardFileBytes,
     );
     say(
-      "the files of the history dialog that are fetched on demand",
+      "the size of the history dialog files fetched on demand",
       fetched.history,
       LIMITS.historyFileBytes,
     );

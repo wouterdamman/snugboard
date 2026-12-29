@@ -93,7 +93,7 @@ const withCards = (cardsBytes: number, historyBytes: number): Meta => {
   };
 };
 
-test("the files on demand are counted without the first load, and the history without the cards", () => {
+test("the files on demand counted without the first load, and the history without the cards", () => {
   const sizes = onDemandBytes(withCards(400, 90), "demo.js");
   // The cards: their own file and chunk-E. Chunk-A and chunk-B are in the first load already.
   assert.equal(sizes.cards, 430);
@@ -107,7 +107,7 @@ test("the files on demand have a size limit: over it is reported, exactly it is 
   assert.deepEqual(sizeProblems(1000, load, fine), []);
   assert.match(
     sizeProblems(1000, load, { ...fine, cards: fine.cards + 1 }).join(),
-    /Cards view .* fetched on demand are is \d+ bytes, the limit is \d+/,
+    /Cards view .* fetched on demand is \d+ bytes, the limit is \d+/,
   );
   assert.match(
     sizeProblems(1000, load, { ...fine, history: fine.history + 1 }).join(),
