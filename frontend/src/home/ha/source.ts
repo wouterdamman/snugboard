@@ -33,7 +33,7 @@ import {
   readEntities,
   readFloors,
 } from "./read.ts";
-import { parseDateHeader } from "./server-time.ts";
+import { agreesWithStates, parseDateHeader } from "./server-time.ts";
 import {
   CALL_TIMEOUT_MS,
   DEFAULT_BUCKETS,
@@ -44,6 +44,7 @@ import {
   PROOF_MAX_AGE_MS,
   TIME_JUMP_MS,
   TIME_REFRESH_MS,
+  TIME_RETRY_MAX_MS,
   TIME_TIMEOUT_MS,
 } from "./settings.ts";
 import { sendWs } from "./socket.ts";
@@ -153,6 +154,9 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
   let measuredSkew = 0;
   /** The request for the time waits for its answer. */
   let askingTime = false;
+  /** Requests in a row that gave no time, and the monotonic moment before which none is made. */
+  let timeFailures = 0;
+  let timeRetryAt = 0;
   /** The monotonic clock does not follow a change of the time of the device. Without one: the clock. */
   const mono = (): number => clock.monotonic?.() ?? clock.now();
   /** How far the clock of the tablet is from the monotonic one: it changes when the clock jumps. */
@@ -419,7 +423,10 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     // A `fetchWithAuth` that is not a function throws below, and the catch leaves the time unknown.
     if (disposed || askingTime || linked !== true || !from?.fetchWithAuth) return;
     if (!force && offset !== null && mono() - measured < TIME_REFRESH_MS) return;
+    if (!force && mono() < timeRetryAt) return;
+    if (force) timeFailures = 0;
     askingTime = true;
+    let got = false;
     const controller = new AbortController();
     const sentAt = clock.now();
     const sentSkew = skew();
@@ -435,7 +442,13 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       const receivedAt = clock.now();
       const header = response.ok ? parseDateHeader(response.headers.get("Date")) : null;
       // The wait is limited, so only a clock that went back can make the request negative.
-      if (header !== null && receivedAt >= sentAt && !jumped(sentSkew)) {
+      if (
+        header !== null &&
+        receivedAt >= sentAt &&
+        !jumped(sentSkew) &&
+        agreesWithStates(header, statesRef)
+      ) {
+        got = true;
         offset = header - (sentAt + receivedAt) / 2;
         measured = mono();
         measuredSkew = skew();
@@ -446,6 +459,16 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       // no answer, or a hostile one: the time stays as it was
     } finally {
       askingTime = false;
+      if (got) {
+        timeFailures = 0;
+        timeRetryAt = 0;
+      } else {
+        // Without a time: wait twice as long each time, up to an hour. The first failure is
+        // retried at the next tick; a reconnect or a jump of the clock starts again at once.
+        timeFailures += 1;
+        const wait = Math.min(TIME_RETRY_MAX_MS, PING_INTERVAL_MS * 2 ** (timeFailures - 1));
+        timeRetryAt = mono() + (timeFailures <= 1 ? 0 : wait);
+      }
     }
   }
 
@@ -564,7 +587,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       if (offset !== null && jumped(measuredSkew)) {
         // The time of the tablet changed: the offset is no longer true. Ask again.
         offset = null;
-        void askTime();
+        void askTime(true);
       }
       return offset === null ? null : clock.now() + offset;
     },

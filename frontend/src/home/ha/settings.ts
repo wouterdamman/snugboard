@@ -40,3 +40,9 @@ export const TIME_JUMP_MS = 2_000;
 /** A `Date` header before this or after `TIME_LATEST` is not a time of Home Assistant. */
 export const TIME_EARLIEST = Date.UTC(2024, 0, 1);
 export const TIME_LATEST = Date.UTC(2100, 0, 1);
+
+/** A `Date` header earlier than the newest state (see `newestMoment`) by more than this is not believed. */
+export const TIME_STATES_MARGIN_MS = 60_000;
+
+/** Without a time, the next request waits twice as long each time (60 s, 120 s, ...) up to this. */
+export const TIME_RETRY_MAX_MS = 3_600_000;
