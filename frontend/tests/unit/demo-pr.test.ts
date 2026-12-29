@@ -39,7 +39,7 @@ test("a fork, another commit, another event and a red run are refused", () => {
   assert.throws(() => pickRun(pr, [{ ...run, conclusion: null }], REPO), /not green/);
 });
 
-test("the artifact holds exactly two plain files", () => {
+test("the artifact holds the page, the entry and chunk files of the right name, all plain files", () => {
   const work = mkdtempSync(join(tmpdir(), "snugboard-test-"));
   const make = (name: string, fill: (dir: string) => void) => {
     const dir = join(work, name);
@@ -57,6 +57,19 @@ test("the artifact holds exactly two plain files", () => {
       for (const name of ["demo.html", "demo.js", "more.js"]) writeFileSync(join(dir, name), "x");
     });
     assert.throws(() => readDemo(extra), /exactly/);
+    const chunked = make("chunked", (dir) => {
+      for (const name of ["demo.html", "demo.js", "chunk-4AOXHT7C.js"]) {
+        writeFileSync(join(dir, name), name);
+      }
+    });
+    const read = readDemo(chunked);
+    assert.deepEqual([...read.chunks.keys()], ["/chunk-4AOXHT7C.js"]);
+    assert.equal(read.chunks.get("/chunk-4AOXHT7C.js")?.toString(), "chunk-4AOXHT7C.js");
+    const oddChunk = make("odd-chunk", (dir) => {
+      for (const name of ["demo.html", "demo.js", "chunk-short.js"])
+        writeFileSync(join(dir, name), "x");
+    });
+    assert.throws(() => readDemo(oddChunk), /exactly/);
     const link = make("link", (dir) => {
       writeFileSync(join(dir, "demo.html"), "x");
       symlinkSync(join(good, "demo.js"), join(dir, "demo.js"));

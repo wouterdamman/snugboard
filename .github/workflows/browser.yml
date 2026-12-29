@@ -62,6 +62,8 @@ jobs:
             cat frontend/src/icons/LICENSE-material-symbols.txt node_modules/lit/LICENSE
             echo '*/'
           } >"$RUNNER_TEMP/demo-house/demo.js"
+          # The files that the page fetches on demand.
+          cp dist/demo/chunk-*.js "$RUNNER_TEMP/demo-house/"
       - if: >-
           steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository

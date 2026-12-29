@@ -25,6 +25,9 @@ export interface DemoStrings {
   readonly roomLoading: string;
   readonly cardsTitle: string;
   readonly cardsLoading: string;
+  /** Said when a file of the card code does not arrive, for example while Home Assistant restarts. */
+  readonly cardsFailed: string;
+  readonly retry: string;
   /** Says what the code of the demo is. The code is invented. */
   readonly demoCode: (code: string) => string;
   readonly moreCards: (count: number) => string;
@@ -52,6 +55,8 @@ const en: DemoStrings = {
   roomLoading: "Loading",
   cardsTitle: "Cards",
   cardsLoading: "Loading",
+  cardsFailed: "The cards could not be loaded.",
+  retry: "Try again",
   demoCode: (code) => `Code for every lock and alarm panel in this demo: ${code}`,
   moreCards: (count) => `${count} more not shown`,
   houses: {
@@ -84,6 +89,8 @@ const nl: DemoStrings = {
   roomLoading: "Laden",
   cardsTitle: "Kaarten",
   cardsLoading: "Laden",
+  cardsFailed: "De kaarten konden niet worden geladen.",
+  retry: "Opnieuw proberen",
   demoCode: (code) => `Code voor elk slot en elk alarmpaneel in deze demo: ${code}`,
   moreCards: (count) => `${count} meer niet getoond`,
   houses: {

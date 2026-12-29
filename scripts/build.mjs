@@ -47,7 +47,13 @@ await build({
     sourcefile: "demo-entry.ts",
     loader: "ts",
   },
-  outfile: `${demoOut}/demo.js`,
+  // Code that only some views need (the cards, the history dialog) is a separate file that the
+  // page fetches on demand. The entry keeps the name demo.js; the others are chunk-<hash>.js, and
+  // the hash is of the content, so the same commit gives the same files.
+  outdir: demoOut,
+  entryNames: "demo",
+  chunkNames: "chunk-[hash]",
+  splitting: true,
   bundle: true,
   format: "esm",
   platform: "browser",

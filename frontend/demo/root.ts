@@ -3,11 +3,10 @@
 // the tiles inside inherit the theme. Every name comes from the house and is hostile input: it goes
 // in through Lit text bindings only, never as markup.
 import { css, html, LitElement, type TemplateResult } from "lit";
-import "../src/cards/base/deliberate-dialog.ts";
 import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
-import { HISTORY_EVENT, historyDetail } from "../src/cards/history-event.ts";
-import "../src/cards/history/history-dialog.ts";
+import { renderNotice } from "../src/cards/base/notice.ts";
 import type { HistoryDialog } from "../src/cards/history/history-dialog.ts";
+import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../src/cards/history-event.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../src/cards/navigate.ts";
 import "../src/cards/room-tile.ts";
 import { baseStyles, focusStyles, themeStyles } from "../src/design/styles.ts";
@@ -23,7 +22,6 @@ import {
   DEMO_THEMES,
   DEMO_VIEWS,
 } from "./params.ts";
-import "./cards-view.ts";
 import { type DemoStrings, demoStrings } from "./strings.ts";
 import type { DemoParams } from "./types.ts";
 
@@ -84,6 +82,8 @@ export class DemoRoot extends LitElement {
     home: { attribute: false },
     room: { state: true },
     dialog: { state: true },
+    cardCode: { state: true },
+    failedHistory: { state: true },
   };
 
   declare theme: string;
@@ -94,6 +94,10 @@ export class DemoRoot extends LitElement {
   declare room: string | null;
   /** The one confirmation dialog of the page, given to the cards. */
   declare dialog: DeliberateDialog | null;
+  /** The code of the cards is a separate file, loaded when the view needs it. */
+  declare cardCode: "idle" | "loading" | "ready" | "failed";
+  /** The history event whose dialog file did not arrive, kept for "Try again". */
+  declare failedHistory: { detail: HistoryDetail; from: HTMLElement | null } | null;
 
   /** Where the page goes when a choice changes. `mountDemo` sets it. */
   navigate: (search: string) => void = () => undefined;
@@ -128,11 +132,11 @@ export class DemoRoot extends LitElement {
     this.theme = "black";
     this.room = null;
     this.dialog = null;
+    this.cardCode = "idle";
+    this.failedHistory = null;
     this.addEventListener(HISTORY_EVENT, (event) => {
       const detail = historyDetail(event);
-      if (detail === null) return;
-      const history = this.shadowRoot?.querySelector<HistoryDialog>("snugboard-history-dialog");
-      history?.open(detail.entityId, deepActiveElement());
+      if (detail !== null) void this.openHistory(detail, deepActiveElement());
     });
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
@@ -140,7 +144,35 @@ export class DemoRoot extends LitElement {
     });
   }
 
+  /** Fetches the code of the cards. Called again by "Try again". */
+  private loadCards(): void {
+    this.cardCode = "loading";
+    import("./cards-view.ts").then(
+      () => {
+        this.cardCode = "ready";
+      },
+      () => {
+        this.cardCode = "failed";
+      },
+    );
+  }
+
+  /** The history dialog is a file of its own, fetched at the first history event. */
+  private async openHistory(detail: HistoryDetail, from: HTMLElement | null): Promise<void> {
+    try {
+      await import("../src/cards/history/history-dialog.ts");
+      this.failedHistory = null;
+    } catch {
+      this.failedHistory = { detail, from };
+      return;
+    }
+    this.shadowRoot
+      ?.querySelector<HistoryDialog>("snugboard-history-dialog")
+      ?.open(detail.entityId, from);
+  }
+
   protected override willUpdate(): void {
+    if (this.params?.view === "cards" && this.cardCode === "idle") this.loadCards();
     // The address is the choice. The demo does not store it.
     this.screen.setChoice(this.params?.screen ?? "auto");
   }
@@ -359,13 +391,35 @@ export class DemoRoot extends LitElement {
     </section>`;
   }
 
-  private cards(): TemplateResult {
+  private cards(t: DemoStrings): TemplateResult {
+    if (this.cardCode === "failed") {
+      return html`<p role="alert">
+        ${t.cardsFailed}
+        <button type="button" @click=${() => this.loadCards()}>${t.retry}</button>
+      </p>`;
+    }
+    if (this.cardCode !== "ready") {
+      return html`<p>${renderNotice("loading", this.params?.lang ?? "en")}</p>`;
+    }
     return html`<snugboard-demo-cards
       .home=${this.home}
       .source=${this.watched}
       .dialog=${this.dialog}
       language=${this.params?.lang ?? "en"}
     ></snugboard-demo-cards>`;
+  }
+
+  private historyFailure(t: DemoStrings): TemplateResult {
+    const failed = this.failedHistory;
+    return html`<p role="alert">
+      ${t.cardsFailed}
+      <button
+        type="button"
+        @click=${() => failed && void this.openHistory(failed.detail, failed.from)}
+      >
+        ${t.retry}
+      </button>
+    </p>`;
   }
 
   protected override render(): TemplateResult {
@@ -375,7 +429,7 @@ export class DemoRoot extends LitElement {
       this.room !== null
         ? this.roomPage(t)
         : this.params?.view === "cards"
-          ? this.cards()
+          ? this.cards(t)
           : this.tiles(t);
     return html`<snugboard-frame screen=${this.screen.screen}>
         <div slot="header">
@@ -383,6 +437,7 @@ export class DemoRoot extends LitElement {
           ${this.bar(t)}
         </div>
         ${page}
+        ${this.failedHistory === null ? "" : this.historyFailure(t)}
       </snugboard-frame>
       <snugboard-deliberate-dialog
         .home=${this.home}
