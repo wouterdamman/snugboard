@@ -602,6 +602,37 @@ test("data that grows old while the dialog is open: the confirm press sends noth
   expect(await calls(page)).toBe(0);
 });
 
+test("a request with getters shows what is sent: the service and the entity are read once", async ({
+  page,
+  baseURL,
+}) => {
+  // The second lock is an invented one: both are things that need the deliberate step.
+  for (let flipAt = 1; flipAt <= 6; flipAt += 1) {
+    await openCards(page, baseURL);
+    await page.evaluate((at) => {
+      let serviceReads = 0;
+      let entityReads = 0;
+      window.__cards.open({
+        get entityId() {
+          entityReads += 1;
+          return entityReads <= at ? "lock.front_door" : "cover.garage_door";
+        },
+        get service() {
+          serviceReads += 1;
+          return serviceReads <= at ? "unlock" : "open_cover";
+        },
+      });
+    }, flipAt);
+    await expect(page.locator(`${DIALOG} .confirm`)).toHaveText("Unlock");
+    await expect(page.locator(`${DIALOG} .kind`)).toHaveText("Lock");
+    await armed(page);
+    await page.locator(`${DIALOG} .confirm`).click();
+    await expect.poll(() => calls(page)).toBe(1);
+    const sent = await page.evaluate(() => window.__cards.calls);
+    expect(sent[0]).toMatchObject({ entityId: "lock.front_door", service: "unlock" });
+  }
+});
+
 test("it closes when the entity disappears", async ({ page, baseURL }) => {
   await openCards(page, baseURL);
   await page.evaluate(() => {

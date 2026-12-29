@@ -16,6 +16,7 @@ import type { DeliberateActionKey } from "./deliberate-actions.ts";
 import {
   CONFIRM_DELAY_MS,
   type ConfirmGate,
+  copyOpen,
   createConfirmGate,
   type DeliberateOpen,
   isNear,
@@ -199,15 +200,16 @@ export class DeliberateDialog extends LitElement {
     }
     // The snapshot can say "live" for hours of old data after a sleep: ask the source itself.
     if (!this.sourceIsLive()) return Promise.resolve("refused");
-    const plan = planDeliberate(this.home, request);
+    // What is judged, shown, confirmed and sent is this copy, made first and read once: the
+    // caller can change its own object, or give a getter that answers differently each time.
+    let copy: DeliberateOpen;
+    try {
+      copy = copyOpen(request);
+    } catch {
+      return Promise.resolve("refused");
+    }
+    const plan = planDeliberate(this.home, copy);
     if (!plan.ok) return Promise.resolve("refused");
-    // What is shown, confirmed and sent is this copy: the caller can change its own object. One
-    // level is enough, because the rules of the data only let plain values through.
-    const copy: DeliberateOpen = Object.freeze({
-      entityId: request.entityId,
-      service: request.service,
-      ...(request.data === undefined ? {} : { data: Object.freeze({ ...request.data }) }),
-    });
     return new Promise<DeliberateResult>((resolve) => {
       this.session = {
         request: copy,

@@ -8,6 +8,7 @@ import {
 } from "../../../src/cards/base/deliberate-actions.ts";
 import {
   CONFIRM_DELAY_MS,
+  copyOpen,
   createConfirmGate,
   isNear,
   isStillValid,
@@ -280,4 +281,73 @@ test("a press that a script made is ignored: it opens nothing and spoils nothing
   person.pointerDown(SHOWN + 10, false);
   person.keyDown(SHOWN + 10, "Enter", true, false);
   assert.equal(person.click(READY + 1, true), true);
+});
+
+// ---------------------------------------------------------------------------
+// A request is copied once, and only the copy is judged and shown
+
+test("copyOpen reads each field once and gives a frozen copy", () => {
+  const reads = { entityId: 0, service: 0, data: 0 };
+  const request = {
+    get entityId() {
+      reads.entityId += 1;
+      return "cover.garage";
+    },
+    get service() {
+      reads.service += 1;
+      return reads.service === 1 ? "set_cover_position" : "close_cover";
+    },
+    get data() {
+      reads.data += 1;
+      return { position: reads.data === 1 ? 50 : 100 };
+    },
+  };
+  const copy = copyOpen(request);
+  assert.deepEqual(reads, { entityId: 1, service: 1, data: 1 });
+  assert.deepEqual(copy, {
+    entityId: "cover.garage",
+    service: "set_cover_position",
+    data: { position: 50 },
+  });
+  assert.ok(Object.isFrozen(copy));
+  assert.ok(Object.isFrozen(copy.data));
+});
+
+test("copyOpen copies the data of a plain object, and does not copy a getter's value out of it", () => {
+  const data = { position: 20 };
+  const copy = copyOpen({ entityId: "cover.garage", service: "set_cover_position", data });
+  data.position = 90;
+  assert.deepEqual(copy.data, { position: 20 });
+  let reads = 0;
+  const tricky = Object.defineProperty({}, "position", {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads === 1 ? 10 : 90;
+    },
+  });
+  const tricked = copyOpen({
+    entityId: "cover.garage",
+    service: "set_cover_position",
+    data: tricky,
+  });
+  assert.equal(reads, 0, "a getter is never run");
+  const home = house({
+    ...snapshotOf({ entities: [entity("cover.garage", "closed", { device_class: "garage" })] }),
+  });
+  assert.equal(reason(home, tricked), "data");
+});
+
+test("copyOpen keeps data that is not a plain object as it is, so that the plan refuses it", () => {
+  const home = house({
+    ...snapshotOf({ entities: [entity("cover.garage", "closed", { device_class: "garage" })] }),
+  });
+  for (const data of [new Map([["position", 1]]), [1], "text", Object.create({ position: 1 })]) {
+    const copy = copyOpen({
+      entityId: "cover.garage",
+      service: "set_cover_position",
+      data: data as never,
+    });
+    assert.equal(reason(home, copy), "data", String(data));
+  }
 });

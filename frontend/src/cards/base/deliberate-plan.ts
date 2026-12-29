@@ -18,6 +18,23 @@ export interface DeliberateOpen {
   readonly data?: ActionData;
 }
 
+/**
+ * The request as the dialog keeps it: each field read exactly once, then frozen, and the data
+ * copied one level (the rules of the data only let plain values through). Everything after this,
+ * the plan, the words, the confirmation and the call, goes from the copy and never from the
+ * caller's object again, so a getter cannot show one action and send another. Data that is not a
+ * plain object, or has a key or value the rules refuse, is kept as it is: the plan refuses it.
+ */
+export function copyOpen(request: DeliberateOpen): DeliberateOpen {
+  const { entityId, service, data } = request;
+  if (data === undefined) return Object.freeze({ entityId, service });
+  const plain =
+    typeof entityId === "string" &&
+    typeof service === "string" &&
+    dataProblem(data, entityId, service) === null;
+  return Object.freeze({ entityId, service, data: plain ? Object.freeze({ ...data }) : data });
+}
+
 export type Refusal =
   | "no_home"
   | "not_live"
