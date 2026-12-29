@@ -94,7 +94,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
 - **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and no "Last changed".
-- **Stopping a garage door** (1.5): stopping a door that moves asks for the confirmation too, which costs about a second. It stays that way until you choose otherwise. The other choices of 1.5 (lock colours, battery low at 20 %, steps of the thermostat) are in the same list.
+- **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 

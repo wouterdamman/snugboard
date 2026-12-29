@@ -9,7 +9,9 @@ import {
   DELIBERATE_MAX_AGE_MS,
   DELIBERATE_MAX_VISITED,
   dataProblem,
+  needsConfirmation,
   requiresDeliberateAction,
+  stopsAtOnce,
 } from "../../../src/home/deliberate.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
 import type { Entity } from "../../../src/home/types.ts";
@@ -401,4 +403,80 @@ test("createDeliberateIntent keeps a copy of the data, so a later change is refu
   );
   (data.list as number[]).pop();
   assert.equal(attempt(lock, { ...base, deliberate: intent }), "ok", "back to what was confirmed");
+});
+
+/** A garage door that moves and can stop: the one case that needs no confirmation. */
+function moving(value = "opening", attributes: Record<string, unknown> = {}, id = "cover.a") {
+  const entity = make(id, { device_class: "garage", supported_features: 11, ...attributes });
+  return { ...entity, state: entity.state && { ...entity.state, value } };
+}
+const STOP = { entityId: "cover.a", service: "stop_cover" };
+
+test("stopping a garage door or a gate that moves goes at once", () => {
+  for (const state of ["opening", "closing"]) {
+    for (const device_class of ["garage", "gate"]) {
+      const door = moving(state, { device_class });
+      assert.equal(stopsAtOnce(STOP, door, "live"), true, `${state} ${device_class}`);
+      assert.equal(attempt(door, STOP), "ok");
+      assert.equal(
+        needsConfirmation(STOP, door, () => undefined, "live"),
+        false,
+      );
+    }
+  }
+});
+
+test("every other stop, and every other action on the same moving door, still asks", () => {
+  const cases: [string, Entity, { service?: string; entityId?: string; data?: object }?][] = [
+    ["it stands open", moving("open")],
+    ["it is closed", moving("closed")],
+    ["a state that only looks like moving", moving("Opening")],
+    ["a state we do not know", moving("stopped")],
+    ["no class", moving("opening", { device_class: undefined })],
+    ["a door", moving("opening", { device_class: "door" })],
+    ["a window", moving("opening", { device_class: "window" })],
+    ["a class with other capitals", moving("opening", { device_class: "Garage" })],
+    ["a class that is no text", moving("opening", { device_class: ["garage"] })],
+    ["it cannot stop", moving("opening", { supported_features: 3 })],
+    ["it does not say what it can", moving("opening", { supported_features: undefined })],
+    ["what it can is no number", moving("opening", { supported_features: "11" })],
+    ["what it can is not whole", moving("opening", { supported_features: 8.5 })],
+    ["a group of covers", moving("opening", { entity_id: ["cover.b", "cover.c"] })],
+    ["a group without members", moving("opening", { entity_id: [] })],
+    ["a member list of a strange shape", moving("opening", { entity_id: undefined })],
+    ["open", moving(), { service: "open_cover" }],
+    ["close", moving(), { service: "close_cover" }],
+    ["toggle", moving(), { service: "toggle" }],
+    ["stop the slats", moving(), { service: "stop_cover_tilt" }],
+    ["other capitals", moving(), { service: "STOP_COVER" }],
+    ["a space", moving(), { service: "stop_cover " }],
+    ["empty data", moving(), { data: {} }],
+    ["data", moving(), { data: { position: 100 } }],
+    ["another entity", moving(), { entityId: "cover.b" }],
+    ["a valve", moving("opening", {}, "valve.a"), { entityId: "valve.a" }],
+    ["a lock", moving("opening", {}, "lock.a"), { entityId: "lock.a" }],
+  ];
+  for (const [name, entity, over] of cases) {
+    const action = { ...STOP, ...over } as Parameters<typeof assertDeliberate>[0];
+    assert.equal(stopsAtOnce(action, entity, "live"), false, name);
+    assert.equal(
+      needsConfirmation(action, entity, () => undefined, "live"),
+      true,
+      name,
+    );
+    assert.notEqual(attempt(entity, action), "ok", name);
+  }
+});
+
+test("a stop on old data, without a state or while unavailable never goes at once", () => {
+  for (const freshness of ["stale", "loading"] as const) {
+    assert.equal(stopsAtOnce(STOP, moving(), freshness), false, freshness);
+    assert.equal(attempt(moving(), STOP, { freshness }), "not_connected", freshness);
+  }
+  const door = moving();
+  assert.equal(stopsAtOnce(STOP, { ...door, state: null }, "live"), false);
+  for (const availability of ["unavailable", "unknown"] as const) {
+    const state = door.state && { ...door.state, availability };
+    assert.equal(stopsAtOnce(STOP, { ...door, state }, "live"), false, availability);
+  }
 });

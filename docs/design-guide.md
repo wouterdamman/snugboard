@@ -397,7 +397,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The big button of a group turns everything off when at least one light is on | `groupControls` in `cards/items/lamp-card.ts` | Turn everything on when at least one is off |
 | "Motion" and "No motion" have the same icon and differ by word, colour and border | `face` in `cards/items/motion-card.ts` | Add a second icon |
 | A temperature or humidity shows at most one decimal | `MAX_DIGITS` in `cards/items/reading-card.ts` | Change the number |
-| Stopping a moving garage door, gate, door or window asks for the confirmation, like opening and closing | `requiresDeliberateAction` in `home/deliberate.ts`: the rule looks at the thing, not at the action | Let the rule skip `stop_cover`: one tap then stops the door at once |
+| Stopping a door or a window that is a cover asks for the confirmation; a garage door or a gate that moves stops at once (D10) | `STOP_AT_ONCE_CLASSES` in `home/deliberate.ts` | Add `door` and `window` to the list |
 | A locked lock is quiet, an unlocked or moving lock has the accent colour, a jammed lock has the alarm look | `LOOK` in `cards/items/lock-card.ts` | Change the tones |
 | "Open the latch" is a button of its own on a lock that supports it | `controls` in `cards/items/lock-card.ts` | Leave the button out |
 | The code field always takes letters for a lock, also when the lock only wants digits: we never read the format, because it is a pattern from the house | `codeFor` in `cards/items/lock-card.ts` | Show digits when the format is one of a few known texts |
@@ -418,6 +418,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D10 | 2026-12-29 | Stopping a garage door or a gate that moves works with one tap. Opening and closing keep the confirmation, and so does a second stop of the same movement | A second counts when something moves | An opener with one button could start again when its state is wrong | Wouter (decision 0016) |
 | D9 | 2026-12-29 | The screen type follows the width of the panel element, with a band of 32 px around a border, and a person can override it for one device in `localStorage` key `snugboard.screen`, the one use of browser storage. The demo takes it from the address and stores nothing | Home Assistant's sidebar takes room; a scroll bar must not make the layout flip; an old wall tablet may need `tablet` on a screen that reports otherwise | Browser storage is a new place for hostile input and a new rule in the lint | Placeholder, Wouter decides (contract 1.8) |
 | D8 | 2026-12-28 | Roller shutters (`shutter`) move without a confirmation. Garage doors, gates, doors, windows, locks and a cover without a class or state keep theirs | Wouter chose it after the demo | A shutter can cover a window or a door | Wouter, 2026-12-28 |
 | D7 | 2026-12-28 | A tap on a room tile opens the room page. The tile is a container with two sibling controls: the main control, and a lamp button (at least 44 by 44 px) that switches only lights. Locks, covers and alarm panels stay display only. Replaces D6 | Wouter chose it after seeing the demo: looking is always allowed, switching is a separate act | A second control per tile is one more thing to tab through | Wouter, 2026-12-28 |

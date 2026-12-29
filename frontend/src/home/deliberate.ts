@@ -97,6 +97,55 @@ export function requiresDeliberateAction(
   return false;
 }
 
+/** The covers whose movement stops with one tap. A door or a window that is a cover still asks. */
+const STOP_AT_ONCE_CLASSES: readonly unknown[] = ["garage", "gate"];
+/** The states in which a cover moves. Exactly as Home Assistant writes them. */
+const MOVING: readonly string[] = ["opening", "closing"];
+/** `CoverEntityFeature.STOP` (core, components/cover/__init__.py). */
+const COVER_STOP = 8;
+
+/**
+ * The one exception to the rule above: stopping a garage door or a gate that moves needs no
+ * confirmation. Wouter decided so on 2026-12-29 (decision 0016), because a second counts there.
+ * Everything must hold, and whatever is missing or unclear means that the old rule stays:
+ * - the service is exactly `stop_cover`, without data;
+ * - the entity is one cover, not a group: it lists no members;
+ * - its class is `garage` or `gate`;
+ * - the device says that it can stop;
+ * - its state is `opening` or `closing`, on live data. Some openers work with one button, so a
+ *   stop on a door that stands still could make it move.
+ *
+ * Known limit: we believe the state. A device that keeps saying `opening` after it stopped would
+ * get the stop without a question.
+ */
+export function stopsAtOnce(
+  action: Pick<ActionRequest, "entityId" | "service" | "data">,
+  entity: Entity,
+  freshness: Freshness,
+): boolean {
+  if (freshness !== "live") return false;
+  if (action.service !== "stop_cover" || action.data !== undefined) return false;
+  if (action.entityId !== entity.id || !entity.id.startsWith("cover.")) return false;
+  const state = entity.state;
+  if (state === null || state.availability !== "available" || !MOVING.includes(state.value)) {
+    return false;
+  }
+  if (state.attributes.has("entity_id")) return false;
+  if (!STOP_AT_ONCE_CLASSES.includes(state.attributes.get("device_class"))) return false;
+  const features = state.attributes.get("supported_features");
+  return Number.isInteger(features) && ((features as number) & COVER_STOP) === COVER_STOP;
+}
+
+/** What a card and a source ask about one action: the rule for the entity, and its one exception. */
+export function needsConfirmation(
+  action: Pick<ActionRequest, "entityId" | "service" | "data">,
+  entity: Entity,
+  lookup: (id: string) => Entity | undefined,
+  freshness: Freshness,
+): boolean {
+  return requiresDeliberateAction(entity, lookup) && !stopsAtOnce(action, entity, freshness);
+}
+
 /**
  * The only keys that service data may have, per domain and service (threat T03b). Everything
  * else is refused, because Home Assistant adds the target of a call to the service data
@@ -363,7 +412,8 @@ export interface DeliberateContext {
 /**
  * The whole check for an action, in one place: every source calls it after the
  * connection and the entity are checked. Does nothing for an action that needs
- * no deliberate step. Otherwise it refuses, in this order:
+ * no deliberate step, nor for a stop that may go at once (`stopsAtOnce`). Otherwise it refuses, in
+ * this order:
  * - data that is not live (a deliberate call is never made on old data),
  * - `toggle` (a person confirms "close", and it must not open),
  * - no intent, or an intent for another entity, service or data,
@@ -377,7 +427,7 @@ export function assertDeliberate(
   lookup: (id: string) => Entity | undefined,
   context: DeliberateContext,
 ): void {
-  if (!requiresDeliberateAction(entity, lookup)) return;
+  if (!needsConfirmation(action, entity, lookup, context.freshness)) return;
   if (context.freshness !== "live") {
     throw new HomeSourceError("not_connected", "this action needs live data, and the data is old");
   }

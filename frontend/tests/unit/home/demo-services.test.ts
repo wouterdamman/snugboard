@@ -117,3 +117,21 @@ test("a new action replaces the steps that were on their way", async () => {
   assert.ok(["closed", "closing", "open"].includes(t.value("valve.garden_tap") ?? ""));
   t.source.dispose();
 });
+
+test("the garage door stops at once while it moves, and every other call on it needs a confirmation", async () => {
+  const t = setup();
+  await t.ready();
+  const door = "cover.garage_door";
+  const bare = (service: string) => t.source.call({ entityId: door, service });
+  const refused = (e: { code?: string }) => e.code === "deliberate_required";
+  await assert.rejects(bare("stop_cover"), refused, "it stands still");
+  await assert.rejects(bare("open_cover"), refused);
+  await t.call(door, "open_cover");
+  assert.equal(t.value(door), "opening");
+  await assert.rejects(bare("close_cover"), refused, "closing while it opens");
+  await assert.rejects(bare("open_cover"), refused);
+  await bare("stop_cover");
+  await t.ready();
+  assert.notEqual(t.value(door), "opening");
+  t.source.dispose();
+});
