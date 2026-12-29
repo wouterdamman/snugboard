@@ -50,13 +50,24 @@ Phase 1, wave A: card research (1.1), data layer (1.2), layouts (1.8) and then t
 | Sub-phase | State |
 |---|---|
 | 1.1 Card research | Done: [research](research/1.1-cards.md) |
-| 1.2 Data layer | Running: [contract](contracts/1.2-data-layer.md) |
-| 1.8 Layouts | Done: [contract](contracts/1.8-layouts.md). Fable has not checked it yet. The panel in Home Assistant uses it from 1.9 on |
-| 1.3 Card base | Waits for 1.2. The fixed points are in the [contract](contracts/1.3-card-base.md) |
+| 1.8 Layouts | Built: [contract](contracts/1.8-layouts.md), #74. The panel in Home Assistant uses it from 1.9 on |
+| 1.2 Data layer | Built and reviewed: [contract](contracts/1.2-data-layer.md) |
+| 1.3 Card base | Built and reviewed: [contract](contracts/1.3-card-base.md) |
+
+1.8, 1.2 and 1.3 passed every check that runs on the sponsor's machine. The container tests did not run for them, and Fable has not checked them. Merge them in that order.
+
+Left for later sub-phases:
+
+- 1.4: a garage door or gate that is open or silent does not show on the room tile yet. The tile shows "Old data" without the shared icon.
+- 1.5: stopping a garage door that moves asks for a confirmation too, which costs about a second. Decide whether stop may skip it. The code field of the dialog.
+- 1.9: a cover without a class is kind `other` and not in the safety list; the Security page must not forget it. The panel owns the one confirmation dialog and uses the page frame.
+- 1.9: the message when another copy took the name of the panel element (T29).
+- 1.10: a container test that the panel reaches `live` in a real Home Assistant (`data-freshness`), and the group members and history rows of a real one.
 
 ## Blocked
 
-- Nothing. Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **GitHub Actions started no jobs on 2026-12-29 because of billing**: "recent account payments have failed or your spending limit needs to be increased". Nothing merges until that is solved in the billing settings of the account. Then: rerun the checks of #74, and open the pull requests of 1.2 and 1.3 one after the other.
+- Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
 
@@ -64,6 +75,7 @@ The work continues tonight without waiting ([0012](decisions/0012-night-run-with
 
 - **The gate of phase 0**: does the demo look like your dashboard, and may phase 1 continue? The product owner passed it for one night only.
 - **Choices of taste** in the [design guide](design-guide.md), under "Placeholders, Wouter decides". Each one says how to undo it.
+- **New choices of phase 1** that are easy to undo, in the same list: the navigation at the bottom on a phone and at the side elsewhere, the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
