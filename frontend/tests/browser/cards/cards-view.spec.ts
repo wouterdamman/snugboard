@@ -109,11 +109,15 @@ test("the hostile house in the view shows no markup and makes no error", async (
   expect(errors).toEqual([]);
 });
 
-test("the camera of the demo shows its invented picture", async ({ page }) => {
+test("the camera and the media player of the demo show their invented pictures", async ({
+  page,
+}) => {
   await page.goto(VIEW);
-  const picture = page.locator('snugboard-card[item-id="camera.garden"] img');
-  await picture.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth))
-    .toBeGreaterThan(0);
+  for (const id of ["camera.garden", "media_player.workshop_speaker"]) {
+    const picture = page.locator(`snugboard-card[item-id="${id}"] img`);
+    await picture.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth), id)
+      .toBeGreaterThan(0);
+  }
 });
