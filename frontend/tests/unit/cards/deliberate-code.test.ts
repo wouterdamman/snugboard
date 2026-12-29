@@ -165,3 +165,37 @@ test("the files of the code hold it nowhere: no state, no event, no log, no stor
   assert.equal((dialog.match(/\.take\(\)/g) ?? []).length, 1);
   assert.match(dialog, /interface Session \{[^}]*code: CodeKind \| undefined;/);
 });
+
+test("the confirmation still holds with a code: it is for exactly that call", async () => {
+  const { assertDeliberate, createDeliberateIntent, createIntentLedger } = await import(
+    "../../../src/home/deliberate.ts"
+  );
+  const lock = entity("lock.front", "locked");
+  const context = (ledger = createIntentLedger()) => ({
+    now: 1_000,
+    freshness: "live" as const,
+    ledger,
+  });
+  const base = { entityId: "lock.front", service: "unlock", data: { code: CANARY } };
+  const intent = createDeliberateIntent(base, 1_000);
+  assertDeliberate({ ...base, deliberate: intent }, lock, () => undefined, context());
+  // another code, no code, or no confirmation: refused
+  for (const other of [{ code: "other" }, undefined]) {
+    assert.throws(
+      () =>
+        assertDeliberate(
+          {
+            entityId: base.entityId,
+            service: base.service,
+            ...(other === undefined ? {} : { data: other }),
+            deliberate: intent,
+          },
+          lock,
+          () => undefined,
+          context(),
+        ),
+      /another action/,
+    );
+  }
+  assert.throws(() => assertDeliberate(base, lock, () => undefined, context()), /deliberate step/);
+});
