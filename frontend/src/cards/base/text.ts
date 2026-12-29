@@ -13,7 +13,8 @@ import { cleanName } from "../../home/text.ts";
 export function renderName(name: unknown, fallback: string, extraClass = ""): TemplateResult {
   const text = cleanName(name) ?? fallback;
   // `extraClass` is a class of the card that calls, written in its own code, never from data.
-  return html`<span class=${extraClass === "" ? "sb-name" : `sb-name ${extraClass}`} dir="auto">${text}</span>`;
+  if (extraClass === "") return html`<span class="sb-name" dir="auto">${text}</span>`;
+  return html`<span class="sb-name ${extraClass}" dir="auto">${text}</span>`;
 }
 
 /** The look of the name element. Long words wrap and never push the layout open. */

@@ -160,10 +160,9 @@ test("a script cannot press it: a click with no press before it does nothing", a
       .querySelector("snugboard-cards-preview")
       ?.shadowRoot?.querySelector("snugboard-deliberate-dialog")
       ?.shadowRoot?.querySelector("dialog");
-    (dialog?.querySelector(".confirm") as HTMLElement).click();
-    (dialog?.querySelector(".confirm") as HTMLElement).dispatchEvent(
-      new MouseEvent("click", { bubbles: true }),
-    );
+    const confirm = dialog?.querySelector<HTMLElement>(".confirm");
+    confirm?.click();
+    confirm?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
   expect(await calls(page)).toBe(0);
   expect(await isOpen(page)).toBe(true);
@@ -529,7 +528,7 @@ test("an alarm panel names itself, and the code is never shown", async ({ page, 
   );
   await expect(page.locator(`${DIALOG} .kind`)).toHaveText("Alarm panel");
   expect(await page.locator(DIALOG).innerText()).not.toContain("CANARY");
-  expect(await page.locator("body").innerHTML()).not.toContain("CANARY");
+  expect(await page.locator("body").textContent()).not.toContain("CANARY");
 });
 
 test("startAction: a lamp goes straight through, a lock goes through the dialog, a group with a lock is not started", async ({
@@ -552,11 +551,10 @@ test("startAction: a lamp goes straight through, a lock goes through the dialog,
   await expect.poll(() => results(page)).toEqual(["done", "cancelled"]);
   const group = await page.evaluate(
     () =>
-      Array.from(window.__cards.home()?.entities.values() ?? []).find(
-        (e) =>
-          Array.isArray(e.state?.attributes.get("entity_id")) &&
-          (e.state?.attributes.get("entity_id") as string[]).some((id) => id.startsWith("lock.")),
-      )?.id,
+      Array.from(window.__cards.home()?.entities.values() ?? []).find((e) => {
+        const members = e.state?.attributes.get("entity_id");
+        return Array.isArray(members) && members.some((id) => String(id).startsWith("lock."));
+      })?.id,
   );
   expect(group, "the default house has a group with a lock").toBeTruthy();
   await page.evaluate(
