@@ -51,7 +51,7 @@ test("a class of the wrong type does not make a motion sensor", () => {
   }
 });
 
-test("old data keeps a motion that was seen", () => {
+test("old data keeps the word of a motion that was seen, but is not lit", () => {
   const face = faceOf(MotionCard, sensor("on"), { freshness: "stale" });
-  assert.deepEqual([face.word, face.tone], ["Motion", "active"]);
+  assert.deepEqual([face.word, face.tone], ["Motion", "idle"]);
 });

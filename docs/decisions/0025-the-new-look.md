@@ -28,11 +28,12 @@
 ## Rules that came with it
 
 - **Attention and alarm.** The pill for attention has the full accent colour with a sign and a word, and no ring. The pill of an alarm has the full alarm colour, and its border replaces the ring.
-- **Old data** has no ring, no lit pill, no lit slider and no control that works. A calm safety state says "Not known" in a row too (threats T14 and T15).
+- **Old data** has no ring, no lit pill, no lit motion, no lit slider and no control that works. A calm safety state says "Not known" in a row too (threats T14 and T15).
 - **A thick slider and a finger.** A finger that moves up or down scrolls the page and changes nothing. A finger that moves sideways slides, and one call is sent when it lets go. A tap sets the value at that place, because not everybody can drag (WCAG 2.5.7). Browsers differ here, so the slider decides it itself.
 - **Dragging a lamp that is off** turns it on at that brightness. The brightness of a group is one call to the group; its switch still calls each lamp, so that a partial result can be told.
 - **What needs attention keeps its order.** Cards and rows follow each other there, so an alarm is always first.
 - **The home uses its full width.** The columns that no floor uses are left out, so the tiles get wider. The other rules of [0023](0023-floors-and-more-sensors.md) stay.
+- **A tile is 126 px high** on a tablet and a desktop (it was 118), so that tiles next to each other stay in line when one of them needs three lines.
 - **A name next to the humidity** never breaks in the middle of a word: the humidity goes under it. A water drop shows that the number is no brightness.
 - **The wide form** of the thermostat and the media player starts at 28 em (420 px) instead of 22. At 22 em a phone got it too, and its head was squeezed against the top.
 - **The page takes no press after a move** ([0024](0024-focus-and-presses-when-cards-move.md)): a row is a cell like a card, so this holds for rows as well.

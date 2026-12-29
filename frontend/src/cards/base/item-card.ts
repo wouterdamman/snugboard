@@ -207,6 +207,8 @@ export abstract class ItemCard extends LitElement {
     if (!quiet) return face;
     if (!isReliedOn(item)) return { ...face, tone: "idle" };
     // A state that warns goes on warning; the notice next to it says that it is old.
+    // Motion is no danger: it keeps its word, but old data is not lit (decision 0025).
+    if (item.kind === "motion" && face.tone === "active") return { ...face, tone: "idle" };
     if ((face.tone !== "idle" && face.calm !== true) || warns(item)) return face;
     // A calm one is not known now. What it was is said smaller, never as the state.
     return {

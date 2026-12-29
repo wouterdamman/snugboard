@@ -113,7 +113,8 @@ export class RoomTile extends LitElement {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         width: 100%;
-        min-height: var(--sb-height-tile-tablet);
+        /* Room for three lines, so tiles next to each other stay in line when one of them needs them. */
+        min-height: calc(var(--sb-height-tile-tablet) + var(--sb-space-2));
         margin: 0;
         background: var(--sb-surface-card);
         color: var(--sb-text-primary);

@@ -90,6 +90,13 @@ export const stateStyles = css`
     cursor: default;
   }
 
+  /* Without a colour it is text, in line with the text around it. */
+  .tile[data-state="off"] .state-pill,
+  .tile[data-state="empty"] .state-pill,
+  .tile[data-state="unavailable"] .state-pill {
+    padding-left: 0;
+    padding-right: 0;
+  }
   .tile[data-state="on"] .state-pill {
     background: var(--sb-accent-soft);
     color: var(--sb-accent-text);

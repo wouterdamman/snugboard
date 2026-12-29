@@ -74,8 +74,8 @@ test("the room tiles have the size and the place that were agreed", async ({ pag
   // and the tiles fill the width: columns that no floor uses are left out.
   const expected = [
     { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
-    { width: 820, columns: 4, tileWidth: 180, height: 118, compact: false, left: 32 },
-    { width: 1440, columns: 7, tileWidth: 186.29, height: 118, compact: false, left: 32 },
+    { width: 820, columns: 4, tileWidth: 180, height: 126, compact: false, left: 32 },
+    { width: 1440, columns: 7, tileWidth: 186.29, height: 126, compact: false, left: 32 },
   ];
   for (const want of expected) {
     await page.setViewportSize({ width: want.width, height: 900 });
@@ -102,7 +102,7 @@ test("the screen type, not the window, sets the arrangement: a desktop on a phon
   await waitForTiles(page);
   const all = await tiles(page);
   expect(all.every((tile) => !tile.compact)).toBe(true);
-  expect(all.every((tile) => tile.height >= 118)).toBe(true);
+  expect(all.every((tile) => tile.height >= 126)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await openDemo(page, "?screen=phone");
   await waitForTiles(page);
