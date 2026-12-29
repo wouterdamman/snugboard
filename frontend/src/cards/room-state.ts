@@ -2,10 +2,10 @@
 // DOM. Every name and state in the snapshot is hostile input: this file only compares and counts,
 // it never builds markup or styles from them.
 
+import { modelOf } from "../data/cache.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
-import { buildHome } from "../data/model.ts";
-import type { HomeModel, Item } from "../data/types.ts";
+import type { Item } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";
 import { parseDecimal } from "../home/text.ts";
 import type { Entity, HomeSnapshot } from "../home/types.ts";
@@ -50,23 +50,6 @@ function numberOf(entity: Entity | undefined, limits: Limits): number | null {
   if (entity.state.availability !== "available") return null;
   const value = parseDecimal(entity.state.value);
   return value !== null && value >= limits.min && value <= limits.max ? value : null;
-}
-
-/**
- * The model of a snapshot, made once per snapshot however many tiles ask. The model of the last
- * snapshot is the `previous` of the next, so items and rooms that did not change keep their object.
- */
-const models = new WeakMap<HomeSnapshot, HomeModel>();
-let latest: HomeModel | undefined;
-
-function modelOf(home: HomeSnapshot): HomeModel {
-  let model = models.get(home);
-  if (model === undefined) {
-    model = buildHome(home, latest);
-    models.set(home, model);
-    latest = model;
-  }
-  return model;
 }
 
 const reports = (item: Item) => item.report === "live";
