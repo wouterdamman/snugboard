@@ -24,3 +24,49 @@ test("the same ages on a tablet that is far ahead and one that is far behind", a
   expect(texts[0]).toMatch(/^Last changed /);
   expect(texts[0]).toBe(texts[1]);
 });
+
+test("an age moves on while the home is quiet, and the focus stays where it was", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-29T09:00:00Z") });
+  await page.goto(VIEW);
+  await expect(door(page)).toBeVisible();
+  const before = (await door(page).innerText()).trim();
+  // The focus is on a control of another card.
+  const control = page.locator('section[data-kind="switch"] button').first();
+  await control.focus();
+  const element = await control.elementHandle();
+  expect(element).not.toBeNull();
+  await page.clock.runFor(10 * 60_000);
+  await expect.poll(async () => (await door(page).innerText()).trim()).not.toBe(before);
+  expect(
+    await element?.evaluate((node) => node.isConnected),
+    "the same control is still there",
+  ).toBe(true);
+  expect(
+    await element?.evaluate(
+      (node) =>
+        node.getRootNode() instanceof ShadowRoot &&
+        (node.getRootNode() as ShadowRoot).activeElement === node,
+    ),
+  ).toBe(true);
+});
+
+test("the ages stand still while the page is hidden and move at once when it is shown", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-29T09:00:00Z") });
+  await page.goto(VIEW);
+  await expect(door(page)).toBeVisible();
+  const before = (await door(page).innerText()).trim();
+  const visibility = (state: "hidden" | "visible") =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await visibility("hidden");
+  await page.clock.runFor(30 * 60_000);
+  expect((await door(page).innerText()).trim(), "no timer while hidden").toBe(before);
+  await visibility("visible");
+  await expect.poll(async () => (await door(page).innerText()).trim()).not.toBe(before);
+});
