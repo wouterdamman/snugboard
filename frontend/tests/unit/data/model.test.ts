@@ -187,7 +187,7 @@ test("safety items stay in the safety lists when they are hidden, in a diagnosti
   assert.deepEqual(ids(model.unassigned), [], "the hidden garage door is not shown");
 });
 
-test("every safety kind is in the safety list", () => {
+test("everything that watches over the house is in the safety list", () => {
   const entities = [
     entity("lock.a", "locked"),
     entity("alarm_control_panel.a", "disarmed"),
@@ -202,18 +202,22 @@ test("every safety kind is in the safety list", () => {
     entity("binary_sensor.gas", "off", { device_class: "gas" }),
     entity("binary_sensor.heat", "off", { device_class: "heat" }),
     entity("binary_sensor.leak", "off", { device_class: "moisture" }),
+    // No kind of their own, and the security page counts them (decision 0026).
+    entity("binary_sensor.lockish", "on", { device_class: "lock" }),
+    entity("binary_sensor.glass", "off", { device_class: "glass_break" }),
+    entity("siren.a", "off"),
+    entity("valve.a", "closed"),
     // Not safety kinds.
     entity("light.a"),
     entity("cover.blind", "open", { device_class: "blind" }),
     entity("binary_sensor.motion", "off", { device_class: "motion" }),
-    entity("binary_sensor.lockish", "on", { device_class: "lock" }),
     entity("sensor.moist", "40", {
       device_class: "moisture",
       unit_of_measurement: "%",
     }),
   ];
   const model = buildHome(snapshotOf({ entities }));
-  assert.equal(model.safety.length, 13);
+  assert.equal(model.safety.length, 17);
   assert.ok(model.safety.every((item) => item.entity.id !== "light.a"));
 });
 

@@ -11,11 +11,10 @@ import { nl } from "../../../src/i18n/nl.ts";
 import { cardOf, entity, faceOf } from "./support/card.ts";
 
 const valve = (state: string, attributes = {}) => entity("valve.garden", state, attributes);
+const note = (state: string, attributes = {}) => entity("input_text.note", state, attributes);
 
 test("the fallback gets the icon and our word of the kind, and the state as it is", () => {
   const cases: [string, string, string][] = [
-    ["valve.garden", "Valve", "valve"],
-    ["siren.hall", "Siren", "siren"],
     ["input_text.note", "Device", "other"],
     ["button.thing", "Device", "other"],
   ];
@@ -56,9 +55,6 @@ test("every kind that the table could give it has an icon and a word in both lan
 // Changed: the states that Home Assistant defines get our word (before: the raw `on`, `open`).
 // A class that we do not know still gets on and off only, and no claim about what they mean.
 test("on and off of a class that we do not know are On and Off, and nothing more", () => {
-  assert.equal(faceOf(FallbackCard, entity("siren.hall", "on")).detail, "On");
-  assert.equal(faceOf(FallbackCard, entity("valve.garden", "off")).detail, "Off");
-  assert.equal(faceOf(FallbackCard, entity("valve.garden", "open")).detail, "Open");
   assert.equal(
     faceOf(FallbackCard, entity("binary_sensor.thing", "on", { device_class: "banana" })).detail,
     "On",
@@ -90,7 +86,7 @@ test("the unit follows the state, cleaned and short", () => {
   );
   const loud = faceOf(
     FallbackCard,
-    valve("5", { unit_of_measurement: `<img src=x onerror=1>\u202e\u200b${"u".repeat(50)}` }),
+    note("5", { unit_of_measurement: `<img src=x onerror=1>\u202e\u200b${"u".repeat(50)}` }),
   ).detail as string;
   assert.ok(loud.startsWith("5 <img src=x"), "markup stays a text");
   assert.ok(!/[\u202e\u200b]/.test(loud));
@@ -100,30 +96,30 @@ test("the unit follows the state, cleaned and short", () => {
 test("hostile state text is cleaned and cut, never cut inside a character", () => {
   assert.equal(
     stateText(
-      modelOf(cardOf(FallbackCard, valve("a\n\t b")).home as never).items.get(
-        "valve.garden",
+      modelOf(cardOf(FallbackCard, note("a\n\t b")).home as never).items.get(
+        "input_text.note",
       ) as never,
       "en",
     ),
     "a b",
   );
   const long = stateText(
-    modelOf(cardOf(FallbackCard, valve("\u{1F600}".repeat(100))).home as never).items.get(
-      "valve.garden",
+    modelOf(cardOf(FallbackCard, note("\u{1F600}".repeat(100))).home as never).items.get(
+      "input_text.note",
     ) as never,
     "en",
   );
   assert.ok(!/\ud83d$/.test(long), "no lone surrogate");
   assert.ok(Array.from(long).length <= 41);
-  assert.equal(faceOf(FallbackCard, valve("\u202e\u200b")).detail, "");
+  assert.equal(faceOf(FallbackCard, note("\u202e\u200b")).detail, "");
 });
 
 test("a wrong type for the unit or a strange state is not drawn", () => {
   for (const unit of [42, null, undefined, {}, [], true, Symbol.iterator]) {
-    const face = faceOf(FallbackCard, valve("7", { unit_of_measurement: unit }));
+    const face = faceOf(FallbackCard, note("7", { unit_of_measurement: unit }));
     assert.equal(face.detail, "7", String(unit));
   }
-  const odd = faceOf(FallbackCard, entity("valve.garden", 5 as unknown as string));
+  const odd = faceOf(FallbackCard, entity("input_text.note", 5 as unknown as string));
   assert.equal(odd.detail, "");
 });
 

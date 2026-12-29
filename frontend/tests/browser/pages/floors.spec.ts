@@ -9,6 +9,7 @@ interface Box {
   readonly left: number;
   readonly top: number;
   readonly right: number;
+  readonly headingTop: number;
   readonly tiles: readonly { left: number; top: number; width: number }[];
 }
 interface House {
@@ -64,6 +65,7 @@ const boxes = (page: Page): Promise<Box[]> =>
         left: Math.round(box.left),
         top: Math.round(section.getBoundingClientRect().top),
         right: Math.round(box.right),
+        headingTop: Math.round(box.top),
         tiles: Array.from(section.querySelectorAll("snugboard-room-tile")).map((tile) => {
           const t = tile.getBoundingClientRect();
           return { left: Math.round(t.left), top: Math.round(t.top), width: t.width };
@@ -119,6 +121,9 @@ test("a floor with many rooms has rows of its own, also between small ones", asy
   expect(new Set(first.tiles.map((t) => t.top)).size).toBe(3);
   expect(attic.top).toBeGreaterThan(first.tiles[14]?.top ?? 0);
   expect(outside.top).toBe(attic.top);
+  // A floor never asks for more columns than there are: that would add narrow ones at the side.
+  expect(widths([ground, first, attic, outside])).toHaveLength(1);
+  expect(first.right).toBe(1408);
 });
 
 test("the width decides, also when it changes and when a floor gets a room", async ({ page }) => {
@@ -179,6 +184,8 @@ test("long names, one floor and double text never scroll sideways, and the tiles
   const [first, second, attic] = (await boxes(page)) as [Box, Box, Box];
   expect(second.tiles[0]?.top).toBe(first.tiles[0]?.top);
   expect(attic.tiles[0]?.top).toBe(first.tiles[0]?.top);
+  // A short heading stands at its tiles too, not at the top of the long one next to it.
+  expect(attic.headingTop).toBeGreaterThan(second.headingTop);
   for (const double of [false, true]) {
     if (double)
       await page.locator("snugboard-demo-root").evaluate((root) => {

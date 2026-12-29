@@ -5,9 +5,9 @@ import { requiresDeliberateAction } from "../home/deliberate.ts";
 import { cleanName } from "../home/text.ts";
 import type { Area, Entity, Floor, HomeSnapshot } from "../home/types.ts";
 import { membersOf } from "./groups.ts";
-import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, SAFETY_KINDS, UNUSED_DOMAINS } from "./kinds.ts";
+import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, UNUSED_DOMAINS } from "./kinds.ts";
 import { roomReading } from "./room-reading.ts";
-import { securityGroupOf } from "./security.ts";
+import { isWatched } from "./security.ts";
 import type { FloorGroup, HomeModel, Item, Report, Room, RoomReading } from "./types.ts";
 
 function reportOf(entity: Entity): Report {
@@ -168,11 +168,11 @@ export function buildHome(snapshot: HomeSnapshot, previous?: HomeModel): HomeMod
     const item = itemOf(entity, roomId, lookup, previous?.items.get(id));
     items.set(id, item);
     const visible = !entity.hidden && entity.category === null;
-    const isSafety = SAFETY_KINDS.includes(item.kind);
+    const isSafety = isWatched(item);
     if (isSafety) safety.push(item);
     if (roomId === null) {
       // The page No room is for what a person looks for in a room, and never hides what security shows.
-      if (visible && (!NOT_A_ROOM_DOMAINS.has(domainKey(entity)) || securityGroupOf(item) !== null))
+      if (visible && (!NOT_A_ROOM_DOMAINS.has(domainKey(entity)) || isSafety))
         unassigned.push(item);
       return;
     }

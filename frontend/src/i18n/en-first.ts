@@ -9,6 +9,7 @@ export const enFirst: FirstMessages = {
     on: (count) => `${count} on`,
     off: "Off",
     attention: "Open",
+    look: "Needs attention",
     checkSensor: "Check sensor",
     alarm: "Alarm",
     unavailable: "Unavailable",

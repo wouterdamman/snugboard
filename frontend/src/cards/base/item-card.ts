@@ -7,9 +7,8 @@
 // `controls()` and nothing else (cards/README.md, "Making a card").
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
-import { SAFETY_KINDS } from "../../data/kinds.ts";
 import { meaning } from "../../data/meaning.ts";
-import { isReliedOn, warns } from "../../data/security.ts";
+import { isReliedOn, isWatched, warns } from "../../data/security.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
 import { formatRelative } from "../../i18n/format-relative.ts";
@@ -196,11 +195,10 @@ export abstract class ItemCard extends LitElement {
     }
     const quiet = notice === "stale" || notice === "offline";
     if (this.isSilent(item)) {
-      const safety = SAFETY_KINDS.includes(item.kind);
       return {
         icon: NOTICE_ICONS.silent,
         word: t.notice.silent,
-        tone: quiet || !safety ? "idle" : "attention",
+        tone: quiet || !isWatched(item) ? "idle" : "attention",
       };
     }
     const face = this.face(item);

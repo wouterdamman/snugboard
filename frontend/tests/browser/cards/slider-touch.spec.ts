@@ -148,6 +148,29 @@ test("a tap on the slider sets the value there, once", async ({ page, baseURL })
   expect(asked).toBeLessThan(32);
 });
 
+test("a mouse sends one call, also when the browser reports the same press itself", async ({
+  page,
+  baseURL,
+}) => {
+  const { card, input, at } = await open(page, baseURL, LAMP);
+  const [from, to] = [at(0.5), at(0.8)];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await card.calls()).length).toBe(1);
+  // The Chromium of this test does not report the press after we handled it. A browser that does
+  // sends these two events; they are sent by hand here, just after the answer has come.
+  await input.evaluate((el: HTMLInputElement) => {
+    el.value = "80";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settled(page);
+  expect(await card.calls()).toHaveLength(1);
+  expect(await input.inputValue()).toBe("50");
+});
+
 test("the brightness of a group is one call to the group", async ({ page, baseURL }) => {
   const { card, at } = await open(page, baseURL, {
     ...LAMP,

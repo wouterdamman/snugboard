@@ -67,6 +67,24 @@ test("old data, no connection and loading: nothing can be pressed and nothing is
   expect(await card.calls()).toEqual([]);
 });
 
+test("the switch is at least 64 px wide, whatever its word, so that a finger finds it", async ({
+  page,
+  baseURL,
+}) => {
+  for (const spec of [ON, OFF]) {
+    const card = await openCard(page, baseURL, spec);
+    const toggle = card.surface.getByRole("switch");
+    // Without its word, so that the font of this machine does not decide the width.
+    await toggle.locator(".switch-face > span").evaluate((el) => {
+      el.textContent = "";
+    });
+    const box = await toggle.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(64);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await page.unroute(`${baseURL}/__card/preview.html`);
+  }
+});
+
 test("a silent switch says 'Not reporting', shows no switch and no old state", async ({
   page,
   baseURL,

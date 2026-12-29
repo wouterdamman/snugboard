@@ -12,9 +12,11 @@ test("it shows the name, our word for the kind and the state as text, and no age
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, { ...VALVE, changedAgo: 3 * 24 * 3600 * 1000 });
-  await expect(card.surface).toContainText("Valve");
+  // Changed (0026): what the Security page counts says its state first, and what it is second.
+  await expect(card.surface.locator(".pill")).toHaveText("Open");
+  await expect(card.surface.locator(".detail")).toHaveText("Valve");
+  await expect(card.surface).toHaveAttribute("data-tone", "idle");
   await expect(card.surface).toContainText("Garden valve");
-  await expect(card.surface.locator(".detail")).toHaveText("Open");
   // Changed: a valve and the other fallback kinds no longer show the age; the history gives it.
   await expect(card.surface).not.toContainText("Last changed");
   await card.show({
@@ -46,13 +48,28 @@ test("on and off of a class that we do not know are On and Off in our words, wit
   baseURL,
 }) => {
   const card = await openCard(page, baseURL, {
-    id: "siren.hall",
+    id: "binary_sensor.thing",
     state: "on",
-    name: "Hall siren",
+    name: "Hall thing",
+    attributes: { device_class: "banana" },
   });
   await expect(card.surface.locator(".detail")).toHaveText("On");
   await expect(card.surface).toHaveAttribute("data-tone", "idle");
   await expect(card.surface).not.toContainText(/safe|secure|fine|ok\b|good|bad/i);
+});
+
+test("a siren that sounds is an alarm, and text that is no state of it is not reporting", async ({
+  page,
+  baseURL,
+}) => {
+  const siren = { id: "siren.hall", state: "on", name: "Hall siren" } as const;
+  const card = await openCard(page, baseURL, siren);
+  await expect(card.surface.locator(".pill")).toHaveText("On");
+  await expect(card.surface).toHaveAttribute("data-tone", "alarm");
+  await card.show({ ...siren, state: "<b>fine</b>" });
+  await expect(card.surface.locator(".pill")).toHaveText("Not reporting");
+  await expect(card.surface).toHaveAttribute("data-tone", "attention");
+  await expect(card.surface).not.toContainText("fine");
 });
 
 test("unavailable, unknown and no state say 'Not reporting' and never the old state", async ({
@@ -88,7 +105,7 @@ test("a hostile name, state and unit stay text", async ({ page, baseURL }) => {
   const failed: string[] = [];
   page.on("pageerror", (e) => failed.push(e.message));
   const card = await openCard(page, baseURL, {
-    id: "valve.garden",
+    id: "input_text.note",
     state: '<img src=x onerror="document.title=1">\u202e',
     name: '<script>document.title=2</script> "Locked"',
     attributes: { unit_of_measurement: '</div><img src=y onerror="document.title=3">' },
@@ -120,7 +137,7 @@ for (const language of ["en", "nl"]) {
       page,
       baseURL,
       {
-        ...VALVE,
+        id: "input_text.note",
         name: "Garden valve of the long wall",
         state: "a rather long state of a device",
         attributes: { unit_of_measurement: "kWh/m\u00b2" },
@@ -129,7 +146,7 @@ for (const language of ["en", "nl"]) {
     );
     await card.fitsNarrow();
     await card.doubleText();
-    await expect(card.surface).toContainText(language === "nl" ? "Klep" : "Valve");
+    await expect(card.surface).toContainText(language === "nl" ? "Apparaat" : "Device");
   });
 }
 

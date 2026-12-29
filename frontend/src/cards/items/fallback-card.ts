@@ -1,11 +1,14 @@
 // The fallback card (1.6, contract section 5): everything that no other card expects. It shows the
 // icon of the kind, the name, our word for the kind, the state as readable text with its unit, and
 // no age (the base draws none for these kinds). It never has a control and says nothing about good
-// or bad: a state that Home Assistant defines gets our word, a moment, a number and unknown text are
+// or bad, except for what the security page counts (glass break, tamper, a siren): that takes its tone
+// from `data/security.ts` and says its state first. For the rest: a state that Home Assistant defines gets our word, a moment, a number and unknown text are
 // read by `base/state-text.ts`. A device that
 // is unavailable, unknown or has no state says "Not reporting" (the base decides, from the report),
 // except a button, scene and the like that was not used yet: "Not used yet".
 import { domainKey } from "../../data/kinds.ts";
+import { meaning } from "../../data/meaning.ts";
+import { isWatched, securityLevel } from "../../data/security.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
@@ -16,9 +19,12 @@ import { stateText } from "../base/state-text.ts";
 export { STATE_LIMIT, stateText, UNIT_LIMIT } from "../base/state-text.ts";
 
 export class FallbackCard extends ItemCard {
-  /** Any state that Home Assistant reports is readable text here, so only a missing report is silent. */
+  /**
+   * Any state that Home Assistant reports is readable text here, so only a missing report is silent.
+   * Not for what watches over the house: there a text that is no state claims nothing.
+   */
   protected override isSilent(item: Item): boolean {
-    return item.report !== "live";
+    return item.report !== "live" || (isWatched(item) && meaning(item) === "unreported");
   }
 
   /**
@@ -49,6 +55,13 @@ export class FallbackCard extends ItemCard {
       item.kind === "other" && domainKey(item.entity) === "sensor"
         ? t.cards.fallback.measurement
         : t.kind[item.kind];
+    if (isWatched(item)) {
+      // What watches over the house says its state first, as loud as the security page finds it.
+      const level = securityLevel(item, true);
+      const tone = level === "alarm" ? "alarm" : level === "open" ? "attention" : "idle";
+      const sign = tone === "idle" ? KIND_ICONS[item.kind] : tone;
+      return { icon: sign, word: state, tone, detail: word, known: state };
+    }
     return {
       icon: KIND_ICONS[item.kind],
       word,
