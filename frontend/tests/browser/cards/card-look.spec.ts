@@ -183,7 +183,7 @@ for (const [name, spec] of KINDS) {
         'button "Warmer"',
         'button "Cooler"',
         'button "Heat or cool" [pressed]',
-        'button "eco" [pressed]',
+        'button "Eco" [pressed]',
       ]) {
         expect(tree).toContain(part);
       }
