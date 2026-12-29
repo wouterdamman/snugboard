@@ -41,7 +41,7 @@ test("a longer period can never show a lower peak than a shorter one inside it",
     { start: end - 30 * 24 * HOUR, count: 180 },
   ];
   const summaries = periods.map(({ start, count }) =>
-    summarize(usableBuckets(bucketsOf(sorted, start, end, count)), start, end),
+    summarize(usableBuckets(bucketsOf(sorted, start, end, count, end)), start, end),
   );
   for (const s of summaries) assert.ok(s);
   const [day, week, month] = summaries as NonNullable<(typeof summaries)[number]>[];
@@ -177,4 +177,36 @@ test("the extreme names the bucket that holds it, the latest when two are equal"
   assert.equal(summary?.highest.at, 10);
   assert.equal(summary?.lowest.at, 10);
   assert.equal(summary?.dataFrom, 0);
+});
+
+test("a steady value is a line, and only a time without a value is a hole", () => {
+  const rows: Row[] = [
+    { at: 20, value: "21" },
+    { at: 45, value: "unavailable" },
+    { at: 72, value: "19" },
+  ];
+  const blocks = bucketsOf(rows, 0, 100, 10, 90);
+  assert.deepEqual(
+    blocks.map((b) => [b.from, b.mean, b.count]),
+    [
+      [20, 21, 1],
+      [30, 21, 1],
+      [70, 19, 1],
+      [80, 19, 1],
+    ],
+    "not before the first row, not from the block in which it went silent, not after now",
+  );
+  const summary = summarize(usableBuckets(blocks), 0, 100);
+  assert.deepEqual(
+    summary?.lineParts.map((part) => part.length),
+    [2, 2],
+  );
+});
+
+test("a value from before the period still holds at its start", () => {
+  const blocks = bucketsOf([{ at: -50, value: "7" }], 0, 20, 2, 20);
+  assert.deepEqual(
+    blocks.map((b) => b.mean),
+    [7, 7],
+  );
 });

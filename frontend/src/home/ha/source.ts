@@ -532,7 +532,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         start,
         end,
         unit,
-        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets)),
+        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), clock.now()),
       };
     },
 

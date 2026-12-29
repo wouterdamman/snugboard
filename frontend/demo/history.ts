@@ -130,7 +130,13 @@ function numericHistory(
       max = Math.max(max, value);
       n += 1;
     }
-    if (n === 0) continue;
+    if (n === 0) {
+      // No sample in this block: the last one still holds, like in the real source.
+      if (from >= stop || from < reach.start) continue;
+      const held = sampleAt(seed, entity, profile, Math.ceil(from / HOUR) - 1);
+      buckets.push({ from, to, mean: held, min: held, max: held, count: 1 });
+      continue;
+    }
     const mean = Math.min(max, Math.max(min, sum / n));
     buckets.push({ from, to, mean, min, max, count: n });
   }

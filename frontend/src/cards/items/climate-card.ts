@@ -124,11 +124,13 @@ export class ClimateCard extends ItemCard {
     css`
       .stepper {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-gap: var(--sb-space-2);
         align-items: center;
       }
+      /* A line of its own: between the buttons a card of 200 px has no room for "21.5". */
       .stepper-value {
+        grid-column: 1 / -1;
         text-align: center;
         min-width: 0;
       }
@@ -144,7 +146,7 @@ export class ClimateCard extends ItemCard {
         font-size: var(--sb-font-size-number-small);
         font-weight: var(--sb-font-weight-light);
         letter-spacing: var(--sb-tracking-number);
-        overflow-wrap: break-word;
+        white-space: nowrap;
       }
       .wanted {
         margin: var(--sb-space-2) 0 0;
@@ -219,6 +221,10 @@ export class ClimateCard extends ItemCard {
       waiting.add(reported, delta, limits, originOf(event));
     return html`<div role="group" aria-label=${label}>
       <div class="stepper">
+        <div class="stepper-value">
+          <span class="stepper-label">${label}</span>
+          <span class="stepper-number">${this.temperature(reported)}</span>
+        </div>
         ${renderButton({
           label: t.lower,
           icon: "remove",
@@ -226,10 +232,6 @@ export class ClimateCard extends ItemCard {
           disabled: !usable || shown <= limits.min,
           onPress: move(-step),
         })}
-        <div class="stepper-value">
-          <span class="stepper-label">${label}</span>
-          <span class="stepper-number">${this.temperature(reported)}</span>
-        </div>
         ${renderButton({
           label: t.raise,
           icon: "add",
