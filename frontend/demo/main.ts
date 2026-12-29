@@ -26,7 +26,7 @@ let stop: (() => void) | null = null;
 /** The page that is drawn now, so that the back button can change only the room. */
 let current: { readonly search: string; readonly page: DemoRoot } | null = null;
 
-const KEYS = ["house", "network", "theme", "lang", "view"] as const;
+const KEYS = ["house", "network", "theme", "lang", "view", "screen"] as const;
 
 function sameChoices(a: string, b: string): boolean {
   const left = parseDemoParams(a);

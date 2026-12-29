@@ -1,6 +1,13 @@
 // The words of the demo page itself (the bar and the headings), in English and Dutch. The words of
 // the tiles live with the tile (src/cards/strings.ts).
-import type { DemoHouseId, DemoLanguage, DemoNetwork, DemoTheme, DemoView } from "./types.ts";
+import type {
+  DemoHouseId,
+  DemoLanguage,
+  DemoNetwork,
+  DemoScreen,
+  DemoTheme,
+  DemoView,
+} from "./types.ts";
 
 export interface DemoStrings {
   readonly title: string;
@@ -10,6 +17,7 @@ export interface DemoStrings {
   readonly theme: string;
   readonly language: string;
   readonly view: string;
+  readonly screen: string;
   readonly otherFloor: string;
   readonly roomPlaceholder: string;
   readonly back: string;
@@ -20,6 +28,7 @@ export interface DemoStrings {
   readonly themes: Readonly<Record<DemoTheme, string>>;
   readonly languages: Readonly<Record<DemoLanguage, string>>;
   readonly views: Readonly<Record<DemoView, string>>;
+  readonly screens: Readonly<Record<DemoScreen, string>>;
 }
 
 const en: DemoStrings = {
@@ -30,6 +39,7 @@ const en: DemoStrings = {
   theme: "Theme",
   language: "Language",
   view: "View",
+  screen: "Screen",
   otherFloor: "Other rooms",
   roomPlaceholder: "The room page comes in phase 1.",
   back: "Back to the rooms",
@@ -46,6 +56,7 @@ const en: DemoStrings = {
   themes: { black: "Black", grey: "Grey", white: "White", pastel: "Pastel" },
   languages: { en: "English", nl: "Nederlands" },
   views: { tiles: "Tiles", list: "List" },
+  screens: { auto: "Automatic", phone: "Phone", tablet: "Tablet", desktop: "Desktop" },
 };
 
 const nl: DemoStrings = {
@@ -56,6 +67,7 @@ const nl: DemoStrings = {
   theme: "Thema",
   language: "Taal",
   view: "Weergave",
+  screen: "Scherm",
   otherFloor: "Overige kamers",
   roomPlaceholder: "De kamerpagina komt in fase 1.",
   back: "Terug naar de kamers",
@@ -72,6 +84,7 @@ const nl: DemoStrings = {
   themes: { black: "Zwart", grey: "Grijs", white: "Wit", pastel: "Pastel" },
   languages: { en: "English", nl: "Nederlands" },
   views: { tiles: "Tegels", list: "Lijst" },
+  screens: { auto: "Automatisch", phone: "Telefoon", tablet: "Tablet", desktop: "Desktop" },
 };
 
 export function demoStrings(language: DemoLanguage): DemoStrings {

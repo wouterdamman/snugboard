@@ -96,7 +96,7 @@ test("rooms are grouped by floor and the page root alone owns the theme", async 
   expect(result).toEqual({ attribute: "grey", card: "#3a3a3d", tileOwnsTheme: false });
 });
 
-test("Tab visits the five choices, then every tile followed by its lamp, with a focus ring", async ({
+test("Tab visits the six choices, then every tile followed by its lamp, with a focus ring", async ({
   page,
 }) => {
   await openDemo(page, "?house=default");
@@ -120,14 +120,14 @@ test("Tab visits the five choices, then every tile followed by its lamp, with a 
       };
     });
   const order: string[] = [];
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     await page.keyboard.press("Tab");
     const now = await active();
     expect(now.tag).toBe("SELECT");
     expect(now.ring, `focus ring on ${now.id}`).toBe("solid");
     order.push(now.id);
   }
-  expect(order).toEqual(["house", "network", "theme", "lang", "view"]);
+  expect(order).toEqual(["house", "network", "theme", "lang", "view", "screen"]);
   // The controls of the tiles in the order of the page: the tile, then its lamp when it has one.
   const expected = await page.evaluate(() => {
     const out: string[] = [];
