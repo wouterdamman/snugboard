@@ -23,11 +23,11 @@ type Mode = keyof ReturnType<typeof messagesFor>["cards"]["alarm"]["modes"];
 
 const LOOK: Readonly<Record<Mode, { icon: IconName; tone: Tone }>> = {
   disarmed: { icon: "shield", tone: "idle" },
-  armed_home: { icon: "shield-armed", tone: "active" },
-  armed_away: { icon: "shield-armed", tone: "active" },
-  armed_night: { icon: "shield-armed", tone: "active" },
-  armed_vacation: { icon: "shield-armed", tone: "active" },
-  armed_custom_bypass: { icon: "shield-armed", tone: "active" },
+  armed_home: { icon: "shield-armed", tone: "idle" },
+  armed_away: { icon: "shield-armed", tone: "idle" },
+  armed_night: { icon: "shield-armed", tone: "idle" },
+  armed_vacation: { icon: "shield-armed", tone: "idle" },
+  armed_custom_bypass: { icon: "shield-armed", tone: "idle" },
   // On its way: the panel is not armed yet, or not disarmed yet, and the card says so.
   pending: { icon: "shield", tone: "attention" },
   arming: { icon: "shield", tone: "attention" },
