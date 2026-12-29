@@ -102,14 +102,15 @@ await writeFile(entryFile, entryText.replace(PLACEHOLDER, cardFiles.join(",")));
 // them only after the entry has arrived, one round trip later. The panel of the product is one
 // file, so it never has that wait.
 const page = await readFile(`${root}frontend/demo/index.html`, "utf8");
-const SCRIPT = '<script type="module" src="/demo.js"></script>';
-if (!page.includes(SCRIPT)) throw new Error("build: the page of the demo lost its script");
+const HEAD_END = "</head>";
+if (page.split(HEAD_END).length !== 2)
+  throw new Error("build: the page of the demo has no single head");
 const preloads = [...already]
   .filter((path) => path !== entryOutput)
-  .map((path) => `<link rel="modulepreload" href="/${path.split("/").pop()}" />\n    `);
+  .map((path) => `<link rel="modulepreload" href="/${path.split("/").pop()}" />\n`);
 await writeFile(
   `${demoOut}/demo.html`,
-  page.replace(SCRIPT, () => preloads.join("") + SCRIPT),
+  page.replace(HEAD_END, () => preloads.join("") + HEAD_END),
 );
 
 // What is in which file, for the size check (check-bundle.mjs). Next to the demo, never served.
