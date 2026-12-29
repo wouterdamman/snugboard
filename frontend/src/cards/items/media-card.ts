@@ -10,7 +10,7 @@ import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { cardStyles } from "../base/card-styles.ts";
-import { type ButtonSpec, renderButton, renderButtonRow } from "../base/controls.ts";
+import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { localUrl } from "../base/url.ts";
@@ -149,6 +149,23 @@ export class MediaCard extends ItemCard {
     }
     const muted = flagAttr(item, "is_volume_muted");
     const volume = volumeOf(item);
+    const extra: ButtonSpec[] = [];
+    if (hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
+      extra.push({
+        label: muted ? t.unmute : t.mute,
+        icon: muted ? "volume-off" : "volume",
+        disabled: !usable,
+        onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
+      });
+    }
+    if (hasFeature(item, MEDIA_FEATURES.turnOff)) {
+      extra.push({
+        label: t.turnOff,
+        icon: "power",
+        disabled: !usable,
+        onPress: (event) => this.act(event, "turn_off"),
+      });
+    }
     return html`
       ${this.renderNow(item)}
       ${specs.length === 0 ? nothing : renderButtonRow(specs)}
@@ -169,26 +186,7 @@ export class MediaCard extends ItemCard {
             ></snugboard-slider>`
           : nothing
       }
-      ${
-        hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null
-          ? renderButton({
-              label: muted ? t.unmute : t.mute,
-              icon: muted ? "volume-off" : "volume",
-              disabled: !usable,
-              onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
-            })
-          : nothing
-      }
-      ${
-        hasFeature(item, MEDIA_FEATURES.turnOff)
-          ? renderButton({
-              label: t.turnOff,
-              icon: "power",
-              disabled: !usable,
-              onPress: (event) => this.act(event, "turn_off"),
-            })
-          : nothing
-      }
+      ${extra.length === 0 ? nothing : renderButtonRow(extra)}
     `;
   }
 }
