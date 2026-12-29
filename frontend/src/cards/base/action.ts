@@ -68,12 +68,15 @@ export interface ActionContext {
  *
  * The answer of the dialog comes back as it is. `cancelled` (the person said no), `changed` (the
  * data changed while it was open) and `refused` (it did not open) all mean that nothing was sent.
+ * `onSending` is called once at the moment a call is really sent: at once for an entity without the
+ * deliberate step, and at the confirmation for one with it. Never while the dialog is open.
  * They stay apart because a card says nothing after a "no", but must say why after the others.
  */
 export async function startAction(
   context: ActionContext,
   request: Omit<ActionRequest, "deliberate">,
   origin: DeliberateOrigin,
+  onSending?: () => void,
 ): Promise<DeliberateResult> {
   const { source, home, dialog } = context;
   if (!source || !home) return "failed";
@@ -91,7 +94,8 @@ export async function startAction(
   if (entity === undefined) return "failed";
   if (requiresDeliberateAction(entity, (id) => home.entities.get(id))) {
     if (!dialog) return "failed";
-    return dialog.open(action, origin);
+    return dialog.open(action, origin, onSending);
   }
+  onSending?.();
   return runAction(source, action);
 }

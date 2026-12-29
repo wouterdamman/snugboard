@@ -1,0 +1,114 @@
+// The shared card seen through the switch card: what the base must hold whatever the kind does.
+import { expect, test } from "../fixtures.ts";
+import { openCard } from "./card-page.ts";
+
+const ON = { id: "switch.plug", state: "on", name: "Kitchen plug" } as const;
+// A lock: its button needs the confirmation dialog.
+const DELIBERATE = { id: "lock.door", state: "locked", name: "Door", as: "test-lock" } as const;
+
+/** Moves the card inside the page: it is disconnected and connected again. */
+const moveCard = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const find = (root: ParentNode, selector: string): Element | null => {
+      for (const element of Array.from(root.querySelectorAll("*"))) {
+        if (element.matches(selector)) return element;
+        if (element.shadowRoot) {
+          const found = find(element.shadowRoot, selector);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const card = find(document, "snugboard-switch-card");
+    const parent = card?.parentNode;
+    if (!card || !parent) throw new Error("no card");
+    card.remove();
+    parent.append(card);
+  });
+
+test("a second finger that lifts on the head does not end the hold of the first", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, ON);
+  await page.evaluate(() => {
+    const find = (root: ParentNode): Element | null => {
+      for (const element of Array.from(root.querySelectorAll("*"))) {
+        if (element.matches(".head")) return element;
+        if (element.shadowRoot) {
+          const found = find(element.shadowRoot);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const head = find(document) as HTMLElement;
+    const fire = (type: string, pointerId: number, isPrimary: boolean) =>
+      head.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId,
+          isPrimary,
+          button: 0,
+          clientX: 20,
+          clientY: 20,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    fire("pointerdown", 1, true);
+    setTimeout(() => {
+      // A second pointer that was down before the press and lifts now.
+      fire("pointerup", 2, false);
+    }, 200);
+  });
+  await expect.poll(() => card.history(), { timeout: 3000 }).toEqual(["switch.plug"]);
+});
+
+test("a card that is moved in the page while a call runs does not stay busy", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, ON);
+  await card.answer("hang");
+  await card.press("Turn off");
+  await expect(card.surface).toHaveAttribute("aria-busy", "true");
+  await moveCard(page);
+  await expect(card.surface).toHaveAttribute("aria-busy", "false");
+  await expect(card.surface.getByRole("status")).toHaveText("");
+  await card.release();
+  await expect(card.surface).toHaveAttribute("aria-busy", "false");
+});
+
+test("a message of a card that is moved in the page does not stay for ever", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, ON);
+  await card.answer("rejected");
+  await card.press("Turn off");
+  await expect(card.surface.getByRole("status")).toHaveText("Did not work");
+  await moveCard(page);
+  await expect(card.surface.getByRole("status")).toHaveText("");
+});
+
+test("with a confirmation first, the card says Sending only when the call is on its way", async ({
+  page,
+  baseURL,
+}) => {
+  const card = await openCard(page, baseURL, DELIBERATE);
+  await card.answer("hang");
+  await card.press("Unlock");
+  const dialog = page.locator("snugboard-card-preview snugboard-deliberate-dialog dialog");
+  await expect(dialog).toBeVisible();
+  // The dialog is open and nothing is sent: no "Sending", and a second tap does nothing.
+  await expect(card.surface.getByRole("status")).toHaveText("");
+  await card.button("Unlock").click({ force: true });
+  expect(await card.calls()).toEqual([]);
+  const confirm = dialog.locator(".confirm");
+  await expect(confirm).toHaveAttribute("aria-disabled", "false");
+  await confirm.click();
+  await expect(card.surface.getByRole("status")).toHaveText("Sending");
+  expect(await card.calls()).toHaveLength(1);
+  await card.release();
+  await expect(card.surface.getByRole("status")).toHaveText("");
+});

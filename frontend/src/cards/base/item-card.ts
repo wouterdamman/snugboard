@@ -66,6 +66,7 @@ export abstract class ItemCard extends LitElement {
     language: {},
     now: { attribute: false },
     busy: { state: true },
+    sending: { state: true },
     message: { state: true },
   };
 
@@ -77,8 +78,10 @@ export abstract class ItemCard extends LitElement {
   declare language: string;
   /** The clock of the source, for ages. */
   declare now: () => number;
-  /** An action is running: the card says "Sending" and a second tap does nothing. */
+  /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
+  /** The call is on its way: only now the card says "Sending". */
+  declare sending: boolean;
   /** What the last action says, for MESSAGE_MS. */
   declare message: string;
 
@@ -101,6 +104,7 @@ export abstract class ItemCard extends LitElement {
     this.language = "en";
     this.now = () => Date.now();
     this.busy = false;
+    this.sending = false;
     this.message = "";
   }
 
@@ -203,9 +207,13 @@ export abstract class ItemCard extends LitElement {
       { source: this.source, home: this.home, dialog: this.dialog },
       { entityId, service, ...(data === undefined ? {} : { data }) },
       originOf(from),
+      () => {
+        if (run === this.run) this.sending = true;
+      },
     );
     if (run !== this.run) return result;
     this.busy = false;
+    this.sending = false;
     this.say(this.sentenceOf(result));
     return result;
   }
@@ -233,6 +241,7 @@ export abstract class ItemCard extends LitElement {
     if (other) {
       this.run += 1;
       this.busy = false;
+      this.sending = false;
     }
     if (other || item !== this.seen) this.say(null);
     if (other || item !== this.seen || !this.canAct()) {
@@ -243,9 +252,12 @@ export abstract class ItemCard extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    clearTimeout(this.messageTimer);
-    this.hold.dispose(); // floor-ok: our own tap-hold object, not a browser API
+    // The answer of a call that is still running is dropped (run), so nothing else would end it.
     this.run += 1;
+    this.busy = false;
+    this.sending = false;
+    this.say(null);
+    this.hold.dispose(); // floor-ok: our own tap-hold object, not a browser API
     super.disconnectedCallback();
   }
 
@@ -265,8 +277,8 @@ export abstract class ItemCard extends LitElement {
       class="head"
       @pointerdown=${(event: PointerEvent) => this.hold.onPointerDown(event)}
       @pointermove=${(event: PointerEvent) => this.hold.onPointerMove(event)}
-      @pointerup=${() => this.hold.onPointerUp()}
-      @pointercancel=${() => this.hold.onPointerCancel()}
+      @pointerup=${(event: PointerEvent) => this.hold.onPointerUp(event)}
+      @pointercancel=${(event: PointerEvent) => this.hold.onPointerCancel(event)}
       @contextmenu=${(event: Event) => this.hold.onContextMenu(event)}
     >
       <span class="pill">${icon(face.icon)}${face.word}</span>
@@ -324,7 +336,7 @@ export abstract class ItemCard extends LitElement {
     >
       ${this.renderHead(item, face, notice)}
       ${controls === nothing ? nothing : html`<div class="controls">${controls}</div>`}
-      <p class="message" role="status">${this.busy ? t.cards.common.sending : this.message}</p>
+      <p class="message" role="status">${this.sending ? t.cards.common.sending : this.message}</p>
     </div>`;
   }
 }

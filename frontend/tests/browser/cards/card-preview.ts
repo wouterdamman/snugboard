@@ -6,6 +6,8 @@ import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";
 import { type CardContext, renderCard } from "../../../src/cards/card-for.ts";
 import "../../../src/cards/base/deliberate-dialog.ts";
+import { renderButtonRow } from "../../../src/cards/base/controls.ts";
+import { type Face, ItemCard } from "../../../src/cards/base/item-card.ts";
 import { modelOf } from "../../../src/data/cache.ts";
 import { baseStyles, focusStyles, themeStyles } from "../../../src/design/styles.ts";
 import type { ActionRequest, Entity, HomeSnapshot, HomeSource } from "../../../src/home/types.ts";
@@ -18,6 +20,8 @@ export interface EntitySpec {
   readonly name?: string;
   /** Milliseconds before now. */
   readonly changedAgo?: number;
+  /** `test-lock`: a card whose only button unlocks, for the paths that need a confirmation. */
+  readonly as?: "test-lock";
   /** Other entities of the house (members of a group). */
   readonly others?: readonly EntitySpec[];
 }
@@ -98,8 +102,22 @@ const source: HomeSource = {
     return Promise.resolve();
   },
   connection: () => "connected",
+  freshness: () => "live",
   history: () => Promise.reject(new Error("not used")),
 };
+
+/** A lock card for the tests of the base: its button needs the confirmation dialog. */
+class TestLockCard extends ItemCard {
+  protected face(): Face {
+    return { icon: "lock", word: "Locked", tone: "idle" };
+  }
+  protected override controls(_item: unknown, usable: boolean) {
+    return renderButtonRow([
+      { label: "Unlock", disabled: !usable, onPress: (event) => this.act(event, "unlock") },
+    ]);
+  }
+}
+customElements.define("snugboard-test-lock-card", TestLockCard);
 
 class CardPreview extends LitElement {
   static override properties = {
@@ -107,7 +125,9 @@ class CardPreview extends LitElement {
     home: { attribute: false },
     language: {},
     itemId: { state: true },
+    testLock: { state: true },
   };
+  declare testLock: boolean;
   declare theme: string;
   declare home: HomeSnapshot | undefined;
   declare language: string;
@@ -135,6 +155,7 @@ class CardPreview extends LitElement {
     this.theme = "black";
     this.language = "en";
     this.itemId = "";
+    this.testLock = false;
     this.addEventListener("snugboard-history", (event) => {
       api.history.push((event as CustomEvent<{ entityId: string }>).detail.entityId);
     });
@@ -146,6 +167,7 @@ class CardPreview extends LitElement {
     for (const one of [spec, ...(spec.others ?? [])]) entities.set(one.id, entityOf(one));
     this.language = options.language ?? "en";
     this.itemId = spec.id;
+    this.testLock = spec.as === "test-lock";
     this.home = {
       revision: (this.home?.revision ?? 0) + 1,
       connection: options.connection ?? "connected",
@@ -169,7 +191,20 @@ class CardPreview extends LitElement {
       language: this.language,
       now: () => Date.now(),
     };
-    return html`<div class="slot">${item === undefined ? "" : renderCard(item, context)}</div>
+    const card =
+      item === undefined
+        ? ""
+        : this.testLock
+          ? html`<snugboard-test-lock-card
+              .home=${home}
+              .source=${source}
+              .dialog=${dialog}
+              .now=${context.now}
+              language=${this.language}
+              item-id=${this.itemId}
+            ></snugboard-test-lock-card>`
+          : renderCard(item, context);
+    return html`<div class="slot">${card}</div>
       <snugboard-deliberate-dialog
         .home=${home}
         .source=${source}

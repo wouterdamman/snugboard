@@ -77,7 +77,7 @@ export async function openCard(
     spec,
     options,
   ] as const);
-  const surface = page.locator("snugboard-card-preview snugboard-card .card");
+  const surface = page.locator("snugboard-card-preview .slot .card");
   await expect(surface).toBeVisible();
 
   const handle: CardHandle = {
