@@ -297,9 +297,18 @@ test("'Sent' ends on old data, and does not come back after the reconnect", asyn
   await card.press("Arm, away");
   await card.confirm();
   await expect(card.surface).toContainText("Sent");
-  await card.show(PANEL, { freshness: "stale", connection: "offline" });
+  // Only the connection changes: the same panel, in the same state, since the same moment.
+  const setHome = (over: Record<string, string>) =>
+    page.evaluate((change) => {
+      const shell = document
+        .querySelector("snugboard-code-preview")
+        ?.shadowRoot?.querySelector("snugboard-card") as HTMLElement & { home: object };
+      shell.home = { ...shell.home, ...change };
+    }, over);
+  await setHome({ freshness: "stale", connection: "offline" });
+  await expect(card.surface).toContainText("Offline");
   await expect(card.surface).not.toContainText("Sent");
-  await card.show(PANEL);
+  await setHome({ freshness: "live", connection: "connected" });
   await expect(card.surface).toContainText("Disarmed");
   await expect(card.surface).not.toContainText("Sent");
 });
