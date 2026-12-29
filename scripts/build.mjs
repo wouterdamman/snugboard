@@ -98,17 +98,16 @@ const demo = await build({
     __SB_PART_FILES__: JSON.stringify(PARTS_PLACEHOLDER),
   },
 });
-// Which files the cards need besides the ones that the entry imports itself (the cards are the
+// Which files the first cards of the Cards view (the lamps) need besides the ones that the entry imports itself (the cards are the
 // biggest and deepest of the files fetched on demand). The entry gets that list in the place of the
 // word above, so that the page asks for all of them at once (preloadCardFiles in
 // frontend/demo/root.ts). Only the entry changes, and it has no hash in its name.
 const outputs = demo.metafile.outputs;
 const entryOutput = Object.keys(outputs).find((path) => path.endsWith("/demo.js"));
 const already = staticImports(outputs, entryOutput);
-const { rest: _pages, ...parts } = PART_ENTRIES;
 const cardFiles = [
   ...new Set(
-    ["frontend/demo/cards-view.ts", ...Object.values(parts)].flatMap((entry) =>
+    ["frontend/demo/cards-view.ts", PART_ENTRIES.lamps].flatMap((entry) =>
       filesForPart(demo.metafile, "demo.js", entry),
     ),
   ),

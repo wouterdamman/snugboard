@@ -96,6 +96,8 @@ test("a history file that does not arrive says so next to working cards", async 
   await page.goto("/demo.html?view=cards");
   const plug = page.locator('snugboard-card[item-id="switch.kitchen_plug"]');
   await expect(plug).toBeVisible();
+  // The files of the cards further down come after the first cards.
+  await page.waitForLoadState("networkidle");
   let fail = true;
   await page.route(/\/chunk-.*\.js$/, (route) => (fail ? route.abort("failed") : route.fallback()));
   await plug.getByRole("button", { name: /History of/ }).click();
@@ -110,6 +112,8 @@ test("a history file that does not arrive says so next to working cards", async 
 test("once loaded, the cards need no network any more", async ({ page, context }) => {
   await page.goto("/demo.html?view=cards");
   await expect(page.locator("snugboard-card").first()).toBeVisible();
+  // The files of the cards further down come after the first cards.
+  await page.waitForLoadState("networkidle");
   await context.setOffline(true);
   await page.getByLabel("View", { exact: true }).selectOption("tiles");
   await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
