@@ -163,3 +163,22 @@ test.describe("the time zone of Home Assistant", () => {
     expect(new Set(labels).size).toBe(8);
   });
 });
+
+test("the labels of the table are whole words, on a phone too", async ({ page, baseURL }) => {
+  for (const language of ["en", "nl"]) {
+    const history = await openHistoryPage(page, baseURL, { language });
+    await history.reply(numericReply(history.clock, DAY));
+    await history.open(TEMP);
+    const labels = history.dialog.locator("tbody th");
+    await expect(labels.first()).toBeVisible();
+    for (const label of await labels.all()) {
+      const lines = await label.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set(Array.from(range.getClientRects(), (box) => Math.round(box.top))).size;
+      });
+      expect(lines, `${language}: ${await label.innerText()}`).toBe(1);
+    }
+    await page.unrouteAll();
+  }
+});

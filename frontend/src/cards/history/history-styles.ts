@@ -254,8 +254,11 @@ export const historyStyles = [
       overflow-wrap: break-word;
       word-break: break-word;
     }
+    /* A label is one word, and stays whole. */
     th {
       font-weight: var(--sb-font-weight-strong);
+      overflow-wrap: normal;
+      word-break: normal;
     }
     thead th {
       color: var(--sb-text-secondary);

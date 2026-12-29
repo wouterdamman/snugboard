@@ -147,6 +147,9 @@ function summarize({ ids }) {
     connection: home.connection,
     revision: home.revision,
     staleSince: home.staleSince,
+    timeZone: home.timeZone,
+    serverNow: window.__snugboardLiveTest.element.source.serverNow(),
+    browserNow: Date.now(),
     entityCount: home.entities.size,
     entities: Object.fromEntries(
       ids.map((id) => {

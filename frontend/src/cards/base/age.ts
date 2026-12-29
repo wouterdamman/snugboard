@@ -77,7 +77,10 @@ export function ageText(
     return span === null ? null : t.noReport(span);
   }
   if (rule === "never" || (rule === "old" && !isOld(item, now))) return null;
-  return t.lastChanged(known ? formatRelative(language, at, now) : formatMoment(language, at));
+  // The two clocks can differ by a second: a change is never said to be in the future.
+  return t.lastChanged(
+    known ? formatRelative(language, Math.min(at, now), now) : formatMoment(language, at),
+  );
 }
 
 /** The sentence of `ageText` in an element of its own, or nothing. Plain text. */

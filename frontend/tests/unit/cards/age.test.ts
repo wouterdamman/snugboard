@@ -188,3 +188,10 @@ test("the age follows the time it is given and never the clock of the tablet", (
     Date.now = was;
   }
 });
+
+test("a change is never said to be in the future, also when the two clocks differ", () => {
+  const door = entity("binary_sensor.d", "off", { device_class: "door" });
+  const justNow = age(door, NOW);
+  assert.equal(age(door, NOW - 1500), justNow);
+  assert.equal(age(door, NOW - 33 * 60_000), justNow);
+});

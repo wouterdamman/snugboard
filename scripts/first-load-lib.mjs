@@ -5,14 +5,14 @@
 // Placeholders, Wouter decides: the sizes of 2026-12-29 plus about 5 %. Raise a limit only on purpose, in
 // the pull request that needs it, with the reason.
 export const LIMITS = {
-  /** The panel that Home Assistant loads, one minified file (35.0 kB that day). */
-  panelBytes: 36_700,
+  /** The panel that Home Assistant loads, one minified file (36.7 kB that day: the stop rule and the clock of Home Assistant came with the cards). */
+  panelBytes: 38_500,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (53.0 kB). */
   productBytes: 57_000,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 116.6 kB that day; the base is not counted in the first load). */
   cardFileBytes: 122_400,
-  /** The files that the history dialog fetches on its first tap (22.6 kB that day). */
-  historyFileBytes: 23_700,
+  /** The files that the history dialog fetches on its first tap (25.9 kB that day, with the honest averages, gaps and time zones). */
+  historyFileBytes: 27_200,
 };
 
 /** The entries of the files that are fetched on demand, as esbuild names them in the metafile. */
@@ -109,11 +109,7 @@ export function sizeProblems(panelBytes, load, fetched) {
   say("the panel", panelBytes, LIMITS.panelBytes);
   say("our own code in the first load", load.product, LIMITS.productBytes);
   if (fetched !== undefined) {
-    say(
-      "the size of the Cards view files fetched on demand",
-      fetched.cards,
-      LIMITS.cardFileBytes,
-    );
+    say("the size of the Cards view files fetched on demand", fetched.cards, LIMITS.cardFileBytes);
     say(
       "the size of the history dialog files fetched on demand",
       fetched.history,
