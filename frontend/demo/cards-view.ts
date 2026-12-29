@@ -13,11 +13,15 @@ import { baseStyles } from "../src/design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../src/home/types.ts";
 import { messagesFor } from "../src/i18n/index.ts";
 import "../src/layout/grid.ts";
+import "../src/layout/lazy-cell.ts";
 import { DEMO_CODE } from "./services.ts";
 import { demoStrings } from "./strings.ts";
 
 /** A house with thousands of things shows this many cards of one kind and says how many are left. */
 const MAX_PER_KIND = 60;
+
+/** Kinds whose card is about twice as high as the others: their cells keep more room until drawn. */
+const TALL_KINDS: readonly ItemKind[] = ["camera", "media", "climate"];
 
 /** Settings and diagnostics are left out; a safety kind stays, hidden or not. */
 function shown(item: Item): boolean {
@@ -79,7 +83,13 @@ export class DemoCards extends LitElement {
     return html`<section data-kind=${kind}>
       <h2>${word}</h2>
       <snugboard-grid role="list">
-        ${items.slice(0, MAX_PER_KIND).map((item) => html`<div role="listitem">${renderCard(item, context)}</div>`)}
+        ${items.slice(0, MAX_PER_KIND).map(
+          (item) => html`<snugboard-lazy-cell
+            role="listitem"
+            size=${TALL_KINDS.includes(kind) ? "tall" : "normal"}
+            .content=${() => renderCard(item, context)}
+          ></snugboard-lazy-cell>`,
+        )}
       </snugboard-grid>
       ${more > 0 ? html`<p>${t.moreCards(more)}</p>` : ""}
     </section>`;
