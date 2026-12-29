@@ -74,6 +74,20 @@ class Interrupted(Exception):
 # The command whose work is done and durable, for the message after a Ctrl-C. Emptied by main.
 WORK_DONE = []
 
+# The signals that arrived. A signal is only written down here: raising an exception between two
+# file operations would leave things behind that nobody knows of. Emptied by main.
+SIGNALS = []
+
+
+def stop_if_asked():
+    """A safe place to stop: what is on disk is known, and the caller can put it back.
+
+    There is none after the commit point and none while things are put back, so those always end
+    whole, and the message can say what is true.
+    """
+    if SIGNALS:
+        raise Interrupted("stopped by signal %d" % SIGNALS[0])
+
 
 def checkpoint(name):
     """A place where tests inject a failure or a crash. Does nothing."""
@@ -534,6 +548,7 @@ class Target:
             "swap": os.path.join(self.inst, "swap"),
         }
         self.journal_path = os.path.join(self.inst, "journal.json")
+        self.journal_tmp = self.journal_path + ".tmp"
         self.lock_path = os.path.join(self.inst, "lock")
         self.lock_fd = None
         self.created_inst = False
@@ -650,12 +665,15 @@ class Target:
     # -- journal --
 
     def write_journal(self, journal):
-        tmp = self.journal_path + ".tmp"
-        if lexists(tmp):
-            os.unlink(tmp)
-        write_file_fsync(tmp, json.dumps(journal).encode("utf-8"))
-        os.rename(tmp, self.journal_path)
+        self.drop_unfinished_journal()
+        write_file_fsync(self.journal_tmp, json.dumps(journal).encode("utf-8"))
+        os.rename(self.journal_tmp, self.journal_path)
         fsync_path(self.inst)
+
+    def drop_unfinished_journal(self):
+        """A journal that never got its name (a full disk, a crash) means nothing."""
+        if lexists(self.journal_tmp):
+            os.unlink(self.journal_tmp)
 
     def read_journal(self):
         if not lexists(self.journal_path):
@@ -689,6 +707,13 @@ class Target:
             )
         return journal
 
+    def committed_on_disk(self):
+        try:
+            journal = self.read_journal()
+        except HalfDone:
+            return False
+        return journal is not None and journal["committed"]
+
     def state_line(self):
         parts = []
         for token in TOKENS:
@@ -700,6 +725,7 @@ class Target:
     def recover(self):
         """Put an interrupted run back, or finish its cleanup. Returns a message or None."""
         journal = self.read_journal()
+        self.drop_unfinished_journal()
         if journal is None:
             # No journal: nothing was in flight. Scratch folders hold nothing we need.
             gone = []
@@ -794,6 +820,7 @@ class Target:
         }
         try:
             for index, (src, dst) in enumerate(steps):
+                stop_if_asked()
                 journal["done"] = index
                 self.write_journal(journal)
                 checkpoint("journal-%d" % index)
@@ -801,11 +828,16 @@ class Target:
                 fsync_path(os.path.dirname(self.paths[src]))
                 fsync_path(os.path.dirname(self.paths[dst]))
                 checkpoint("renamed-%d" % index)
+            stop_if_asked()
             journal["done"] = len(steps)
             journal["committed"] = True
             self.write_journal(journal)
         except Exception as err:
-            self.undo_after_failure(op, err)
+            if self.undo_after_failure(op, err):
+                # The commit was on the disk before the failure, so the work is done after all.
+                self.keep = True
+                WORK_DONE.append(op)
+                return
         # From here on the work is done and durable; a failure can only leave cleanup to do.
         self.keep = True
         WORK_DONE.append(op)
@@ -821,17 +853,29 @@ class Target:
             )
 
     def undo_after_failure(self, op, err):
-        """Put things back after a failure. Always raises: Refused when it worked, else HalfDone."""
+        """Put things back after a failure: raises Refused when that worked, HalfDone when not.
+
+        Returns True when there was nothing to put back, because the commit had reached the disk
+        and the work is done.
+        """
+        self.finished_op = None
         try:
             self.recover()
         except HalfDone:
             raise
         except Exception as second:
+            if self.committed_on_disk():
+                raise HalfDone(
+                    "the %s is done, but cleaning up failed (%s).%s Run the same command again; "
+                    "it finishes the cleanup." % (op, second, permission_hint(second))
+                )
             raise HalfDone(
                 "the %s failed (%s) and putting things back failed too (%s). Do not delete "
                 "anything. Run the same command again, it tries once more %s."
                 % (op, err, second, self.state_line())
             )
+        if self.finished_op == op:
+            return True
         raise Refused(
             "the %s failed (%s). The script put everything back, so nothing was changed. Try "
             "again; if it keeps failing, check the free disk space and the permissions of the "
@@ -888,6 +932,7 @@ def stage_package(target, package):
     target.chown(staging)
     made = set()
     for name in sorted(package["files"]) + [INFO_NAME]:
+        stop_if_asked()
         data = package["info_bytes"] if name == INFO_NAME else package["files"][name]
         parts = name.split("/")
         for i in range(1, len(parts)):
@@ -977,12 +1022,14 @@ def cmd_install(args):
         _locked, recovered = target.begin(create=True)
         if recovered:
             say(recovered)
+        stop_if_asked()
         version, info_sha, modified = require_unmodified(target, args.discard_changes)
         if version is not None and not modified and info_sha == package["info_sha"]:
             say("version %s is already installed with the same files. Nothing was changed." % version)
             return 0
         try:
             stage_package(target, package)
+            stop_if_asked()
             checkpoint("staged")
             steps = []
             if lexists(target.paths["current"]):
@@ -1218,7 +1265,7 @@ def cmd_status(args):
 
 
 def _on_signal(signum, _frame):
-    raise Interrupted("stopped by signal %d" % signum)
+    SIGNALS.append(signum)
 
 
 class Parser(argparse.ArgumentParser):
@@ -1274,11 +1321,20 @@ def main(argv=None):
     }
     saved = {}
     del WORK_DONE[:]
+    del SIGNALS[:]
     try:
         if args.command != "status" and not args.dry_run:
             for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
                 saved[sig] = signal.signal(sig, _on_signal)
-        return handlers[args.command](args)
+        code = handlers[args.command](args)
+        if SIGNALS and WORK_DONE:
+            print(
+                "%s: stopped by signal %d, but the %s was already done. Restart Home Assistant to "
+                "use the result; the command status shows what is installed."
+                % (NAME, SIGNALS[0], WORK_DONE[0]),
+                file=sys.stderr,
+            )
+        return code
     except Refused as err:
         print("%s: refused, nothing was changed: %s" % (NAME, err), file=sys.stderr)
         return 1
@@ -1310,24 +1366,9 @@ def main(argv=None):
         print("%s: stopped. This command only looks, so nothing was changed." % NAME, file=sys.stderr)
         return 1
     except Interrupted as err:
-        journal = os.path.join(os.path.abspath(args.config), "snugboard-install", "journal.json")
-        if not os.path.lexists(journal):
-            # Without a journal nothing is half done: it had not begun, or it had finished.
-            if WORK_DONE:
-                print(
-                    "%s: %s, but the %s was already done. Restart Home Assistant to use the "
-                    "result; the command status shows what is installed." % (NAME, err, WORK_DONE[0]),
-                    file=sys.stderr,
-                )
-                return 0
-            print("%s: refused, nothing was changed: %s." % (NAME, err), file=sys.stderr)
-            return 1
-        print(
-            "%s: HALF DONE: %s. Run the same command again; it puts everything back or "
-            "finishes." % (NAME, err),
-            file=sys.stderr,
-        )
-        return 2
+        # Only from a safe place outside the steps: this run has not changed anything yet.
+        print("%s: refused, nothing was changed: %s." % (NAME, err), file=sys.stderr)
+        return 1
     finally:
         for sig, old in saved.items():
             signal.signal(sig, old)
