@@ -68,13 +68,18 @@ test("unavailable, unknown and no state say 'Not reporting' and never the old st
   }
 });
 
-test("old data and no connection keep the state readable but quiet", async ({ page, baseURL }) => {
+test("old data and no connection: a valve is not known, and its last state is smaller", async ({
+  page,
+  baseURL,
+}) => {
   const card = await openCard(page, baseURL, VALVE, {
     freshness: "stale",
     connection: "reconnecting",
   });
   await expect(card.surface).toContainText("Old data");
-  await expect(card.surface.locator(".detail")).toHaveText("Open");
+  await expect(card.surface.locator(".pill")).toHaveText("Not known");
+  await expect(card.surface.locator(".detail")).toHaveCount(0);
+  await expect(card.surface.locator(".last")).toHaveText("Last known: Open");
   await card.show(VALVE, { freshness: "stale", connection: "offline" });
   await expect(card.surface).toContainText("Offline");
 });

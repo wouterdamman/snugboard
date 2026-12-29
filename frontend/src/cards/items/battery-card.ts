@@ -32,10 +32,14 @@ export class BatteryCard extends ItemCard {
     const low =
       state === "low" || (state === "value" && percent !== null && percent <= LOW_PERCENT);
     const detail =
-      percent === null ? {} : { detail: t.common.percent(formatNumber(this.language, percent)) };
-    return low
-      ? { icon: "battery-low", word: t.battery.low, tone: "attention", ...detail }
-      : { icon: "battery", word: t.battery.notLow, tone: "idle", ...detail };
+      percent === null ? undefined : t.common.percent(formatNumber(this.language, percent));
+    const word = low ? t.battery.low : t.battery.notLow;
+    return {
+      icon: low ? "battery-low" : "battery",
+      word,
+      tone: low ? "attention" : "idle",
+      ...(detail === undefined ? {} : { detail, known: `${word}, ${detail}` }),
+    };
   }
 }
 

@@ -61,6 +61,56 @@ test("the navigation opens every page, says which one is open and moves the focu
   expect(seen.errors).toEqual([]);
 });
 
+test("the navigation never covers the control that has the focus", async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const { page: name, element } of PAGES) {
+    await openDemo(page, `?house=default&page=${name}`);
+    await expect(page.locator(`${element} snugboard-card`).first()).toBeVisible();
+    let inside = 0;
+    const hidden: string[] = [];
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 0; i < 45; i += 1) {
+        await page.keyboard.press(key);
+        const seen = await page.evaluate(async (tag) => {
+          // Two frames: the frame scrolls in the first one.
+          await new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done(null))),
+          );
+          let active = document.activeElement;
+          let within = false;
+          while (active?.shadowRoot?.activeElement) {
+            within = within || active.localName === tag;
+            active = active.shadowRoot.activeElement;
+          }
+          let frame: Element | undefined;
+          const walk = (root: ParentNode) => {
+            for (const el of Array.from(root.querySelectorAll("*"))) {
+              if (el.localName === "snugboard-frame") frame = el;
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          walk(document);
+          const bar = (frame as Element | undefined)?.shadowRoot?.querySelector(".nav");
+          if (!within || !active || !bar) return null;
+          const box = active.getBoundingClientRect();
+          const cover = bar.getBoundingClientRect();
+          const under =
+            box.bottom > cover.top + 1 &&
+            box.top < cover.bottom &&
+            box.right > cover.left &&
+            box.left < cover.right;
+          return `${under ? "hidden" : "clear"} ${active.localName}.${active.className} ${active.getAttribute("aria-label") ?? active.textContent}`;
+        }, element);
+        if (seen === null) continue;
+        inside += 1;
+        if (seen.startsWith("hidden")) hidden.push(seen);
+      }
+    }
+    expect(hidden, name).toEqual([]);
+    expect(inside, name).toBeGreaterThan(20);
+  }
+});
+
 for (const theme of THEMES) {
   test(`every page has no accessibility violations in ${theme}`, async ({ page }) => {
     test.setTimeout(60_000);
@@ -288,7 +338,7 @@ test.describe("the real panel in the address of Home Assistant", () => {
       entity_id: id, state: value, attributes: { friendly_name: id.split(".")[1], ...attributes },
       last_changed: "2026-12-29T10:00:00.000Z", last_updated: "2026-12-29T10:00:00.000Z",
     });
-    const hass = {
+    let hass = {
       connected: true, language: "en",
       states: {
         "light.lamp": state("light.lamp", "on"),
@@ -306,6 +356,12 @@ test.describe("the real panel in the address of Home Assistant", () => {
     const follow = () => { panel.route = route(); };
     window.addEventListener("location-changed", follow);
     window.addEventListener("popstate", follow);
+    window.setThings = (things) => {
+      const states = {};
+      for (const [id, value, attributes] of things) states[id] = state(id, value, attributes);
+      hass = { ...hass, states };
+      panel.hass = hass;
+    };
     window.replacePanel = () => {
       const next = document.createElement("snugboard-panel");
       give(next); panel.replaceWith(next); panel = next;
@@ -325,6 +381,78 @@ test.describe("the real panel in the address of Home Assistant", () => {
     await page.addScriptTag({ content: STAND_IN });
     return failed;
   }
+
+  type Thing = readonly [id: string, state: string, attributes?: Record<string, unknown>];
+  const setThings = (page: Page, things: readonly Thing[]) =>
+    page.evaluate(
+      (list) => (window as never as { setThings(t: unknown): void }).setThings(list),
+      things,
+    );
+
+  test("the line of the home and the sign in the navigation say what needs attention", async ({
+    page,
+  }) => {
+    await openPanel(page, "/snugboard");
+    const strip = page.locator(".strip");
+    const sign = nav(page, "security").locator(".nav-sign");
+    const smoke = (name: string): Thing => [
+      `binary_sensor.${name}`,
+      "on",
+      { device_class: "smoke" },
+    ];
+    // Calm: nothing at all.
+    await setThings(page, [["lock.front", "locked"]]);
+    await expect(nav(page, "security")).toBeVisible();
+    await expect(strip).toHaveCount(0);
+    await expect(sign).toHaveCount(0);
+    // Only an alarm.
+    await setThings(page, [["lock.front", "locked"], smoke("attic")]);
+    await expect(strip.locator(".strip-text")).toHaveText("Alarm: attic");
+    await expect(strip).toHaveAttribute("data-state", "alarm");
+    await expect(sign).toHaveAttribute("data-state", "alarm");
+    await expect(nav(page, "security")).toHaveAccessibleName(/^Security\s?, \S/);
+    // Only something that does not report.
+    await setThings(page, [["lock.front", "unavailable"]]);
+    await expect(strip.locator(".strip-text")).toHaveText("1 thing is not reporting.");
+    await expect(strip).toHaveAttribute("data-state", "attention");
+    await expect(sign).toHaveAttribute("data-state", "attention");
+    // Three names, and a number for the rest; exactly three names have no number.
+    await setThings(page, ["a", "b", "c"].map(smoke));
+    await expect(strip.locator("strong")).toHaveText("Alarm: a, b, c");
+    await setThings(page, ["a", "b", "c", "d", "e"].map(smoke));
+    await expect(strip.locator("strong")).toHaveText("Alarm: a, b, c +2");
+    // All three at once, the alarm first.
+    await setThings(page, [
+      ["lock.front", "unlocked"],
+      ["lock.side", "unavailable"],
+      smoke("attic"),
+    ]);
+    await expect(strip.locator(".strip-text > *")).toHaveText([
+      "Alarm: attic",
+      "Needs a look: front",
+      "1 thing is not reporting.",
+    ]);
+    await strip.click();
+    await expect(title(page)).toHaveText("Security");
+  });
+
+  test("an address is written only under the place that Home Assistant gave the panel", async ({
+    page,
+  }) => {
+    const failed = await openPanel(page, "/snugboard");
+    await expect(title(page)).toHaveText("Home");
+    for (const prefix of ["", "/", "//other.invalid", "/a/b", "/snugboard?x=", "snugboard", 7]) {
+      await page.evaluate((value) => {
+        const panel = document.querySelector("snugboard-panel") as unknown as { route: unknown };
+        panel.route = { prefix: value, path: "" };
+      }, prefix);
+      const before = await page.evaluate(() => history.length);
+      await nav(page, "lamps").click();
+      expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/snugboard");
+      expect(await page.evaluate(() => history.length)).toBe(before);
+    }
+    expect(failed).toEqual([]);
+  });
 
   test("a tap, back, forward, a link and a replaced element all show the page of the address", async ({
     page,

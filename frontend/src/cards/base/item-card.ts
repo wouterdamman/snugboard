@@ -6,8 +6,9 @@
 // `controls()` and nothing else (cards/README.md, "Making a card").
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
-import { type ItemKind, SAFETY_KINDS } from "../../data/kinds.ts";
+import { SAFETY_KINDS } from "../../data/kinds.ts";
 import { meaning } from "../../data/meaning.ts";
+import { isReliedOn, warns } from "../../data/security.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
@@ -35,6 +36,8 @@ export interface Face {
   readonly detail?: string;
   /** A state that reassures although it is not quiet ("Armed, away"). A quiet one always does. */
   readonly calm?: boolean;
+  /** The whole state in words, when `word` alone does not say it ("Not low, 80%"). */
+  readonly known?: string;
   /** Set by the base only: the last known state, when the state itself is not known now. */
   readonly last?: string;
 }
@@ -64,12 +67,6 @@ export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {
     ...(hasPoint ? { x: pointer.clientX as number, y: pointer.clientY as number } : {}),
   };
 }
-
-/**
- * The kinds whose calm state a person relies on. On old data that state is never the main word of a
- * card: a lock that was locked an hour ago is a lock we know nothing about (threat T15).
- */
-export const RELIED_ON_KINDS: readonly ItemKind[] = [...SAFETY_KINDS, "motion", "battery"];
 
 export abstract class ItemCard extends LitElement {
   static override properties = {
@@ -189,17 +186,16 @@ export abstract class ItemCard extends LitElement {
     }
     const face = this.face(item);
     if (!quiet) return face;
-    if (!RELIED_ON_KINDS.includes(item.kind)) return { ...face, tone: "idle" };
+    if (!isReliedOn(item)) return { ...face, tone: "idle" };
     // A state that warns goes on warning; the notice next to it says that it is old.
-    if (face.tone !== "idle" && face.calm !== true) return face;
+    if ((face.tone !== "idle" && face.calm !== true) || warns(item)) return face;
     // A calm one is not known now. What it was is said smaller, never as the state.
-    const percent = item.kind === "battery" ? face.detail : undefined;
     return {
       icon: NOTICE_ICONS.stale,
       word: t.cards.common.notKnown,
       tone: "idle",
-      ...(percent === undefined && face.detail !== undefined ? { detail: face.detail } : {}),
-      last: percent === undefined ? face.word : `${face.word}, ${percent}`,
+      ...(face.known === undefined && face.detail !== undefined ? { detail: face.detail } : {}),
+      last: face.known ?? face.word,
     };
   }
 

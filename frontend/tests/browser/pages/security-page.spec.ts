@@ -92,6 +92,50 @@ test("an alarm on a hidden detector is drawn and said, a calm hidden one is only
   await expect(page.locator("snugboard-security-page p.plain")).toHaveCount(0);
 });
 
+test("a hidden thing that does not report is drawn", async ({ page, baseURL }) => {
+  const security = await openSecurity(page, baseURL, [
+    ...CALM_HOUSE,
+    { id: "lock.cellar", state: "unavailable", hidden: true },
+  ]);
+  await security.drawAll();
+  await expect(security.summary).toHaveText("1 thing is not reporting.");
+  expect(await security.cards("attention")).toEqual(["lock.cellar"]);
+  await expect(page.locator("snugboard-security-page p.plain")).toHaveCount(0);
+});
+
+test("a tamper sensor is on the page", async ({ page, baseURL }) => {
+  const tamper = (state: string): ThingSpec => ({
+    id: "binary_sensor.case",
+    state,
+    attributes: { device_class: "tamper" },
+  });
+  const security = await openSecurity(page, baseURL, [tamper("off")]);
+  await security.drawAll();
+  expect(await security.cards("detectors")).toEqual(["binary_sensor.case"]);
+  await security.show([tamper("on")]);
+  await expect(security.summary).toHaveText("Alarm: 1 thing needs you now.");
+});
+
+test("an alarm that was there at opening keeps the first place when it is over", async ({
+  page,
+  baseURL,
+}) => {
+  const leak: ThingSpec = {
+    id: "binary_sensor.leak",
+    state: "on",
+    attributes: { device_class: "moisture" },
+  };
+  const security = await openSecurity(page, baseURL, [
+    { id: "lock.front", state: "unlocked" },
+    leak,
+  ]);
+  await security.drawAll();
+  expect(await security.cards("attention")).toEqual(["binary_sensor.leak", "lock.front"]);
+  await security.change({ ...leak, state: "off" });
+  await expect(security.summary).toHaveText("1 thing is open, unlocked or busy.");
+  expect(await security.cards("attention")).toEqual(["binary_sensor.leak", "lock.front"]);
+});
+
 test("a diagnostic item counts, and is drawn when it is not calm", async ({ page, baseURL }) => {
   const security = await openSecurity(page, baseURL, [
     { id: "lock.diag", state: "unlocked", category: "diagnostic" },

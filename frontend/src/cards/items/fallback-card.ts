@@ -24,11 +24,14 @@ export class FallbackCard extends ItemCard {
   }
 
   protected override face(item: Item): Face {
+    const state = stateText(item, this.language);
     return {
       icon: KIND_ICONS[item.kind],
       word: messagesFor(this.language).kind[item.kind],
       tone: "idle",
-      detail: stateText(item, this.language),
+      detail: state,
+      // On old data the state is the last known one, not our word for the kind.
+      ...(state === "" ? {} : { known: state }),
     };
   }
 }
