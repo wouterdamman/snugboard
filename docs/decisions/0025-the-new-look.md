@@ -40,12 +40,20 @@
 
 ## Size limits
 
-The old form was removed first: the side navigation, the list and the buttons of a lamp group, the history icon, and the code that measured where a message fits on a tile. The first load stays within its limits. The pages after it do not, because two forms are really more than one: the row, the grouping in rows and cards, and a slider that knows a scroll from a slide.
+The old form was removed first: the side navigation, the list and the buttons of a lamp group, the history icon, and the code that measured where a message fits on a tile. The first load and a page after it stay within their limits. All the cards together do not, because two forms are really more than one: the row, the grouping in rows and cards, and a slider that knows a scroll from a slide.
 
 | Limit | Was | Is | Measured |
 |---|---|---|---|
-| A page after the first load | 81.5 kB | 86 kB | 84.3 kB |
-| The same with every card | 117.5 kB | 126 kB | 124.2 kB |
-| The Cards view of the demo | 122.4 kB | 128 kB | 126.2 kB |
+| A page after the first load | 81.5 kB | 81.5 kB | 75.1 kB |
+| The same with every card | 117.5 kB | 126 kB | 124.4 kB |
+| The Cards view of the demo | 122.4 kB | 128 kB | 126.4 kB |
 
-More cards fit on the first screen now, so the climate page asks for the card of a fan at once when it has one or two thermostats; it was 200 ms later without that. The build now takes more white space out of the styles, about 1 kB in each large file. The speed budget of 2,000 ms and the profile of the test did not change.
+## Speed
+
+More cards fit on the first screen now: 23 lamps on a tablet instead of 14. That cost 50 to 200 ms, so three things changed with it.
+
+- The card for things without a card of their own, with all its words for states, has a file of its own: 9 kB less for every other page.
+- The first cells of a page are drawn at once, not after a first look at empty cells.
+- The climate page asks for the card of a fan at once when it has one or two thermostats; it was 200 ms later without that.
+
+The build also takes more white space out of the styles, about 1 kB in each large file. The speed budget of 2,000 ms and the profile of the test did not change.

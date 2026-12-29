@@ -25,6 +25,7 @@ export const PART_ENTRIES = {
   climate: "frontend/src/cards/parts/climate.ts",
   covers: "frontend/src/cards/parts/covers.ts",
   media: "frontend/src/cards/parts/media.ts",
+  other: "frontend/src/cards/parts/other.ts",
   security: "frontend/src/cards/parts/security.ts",
 };
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */

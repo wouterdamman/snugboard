@@ -9,9 +9,9 @@ import { PART_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 113_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (84.3 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). */
-  restFileBytes: 86_000,
-  /** The same with the files of all the other cards. A page fetches only the ones that it shows. */
+  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (75.1 kB with decision 0025: the card for other things has a file of its own). */
+  restFileBytes: 81_500,
+  /** The same with the files of all the other cards (124.4 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). A page fetches only the ones that it shows. */
   allFileBytes: 126_000,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,

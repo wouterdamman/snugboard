@@ -251,6 +251,33 @@ test.describe("sets its own widths, once is enough", () => {
       });
 });
 
+test("the first screen of a page is drawn in one turn, and a hidden page draws nothing", async ({
+  page,
+}) => {
+  await openDemo(page, "?house=small");
+  await page.evaluate(() => customElements.whenDefined("snugboard-lazy-cell"));
+  const drawn = (hidden: boolean) =>
+    page.evaluate((isHidden) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+      const list = document.createElement("div");
+      for (let i = 0; i < 100; i += 1) {
+        const cell = document.createElement("snugboard-lazy-cell") as HTMLElement & {
+          drawn: boolean;
+        };
+        list.append(cell);
+      }
+      document.body.append(list);
+      const count = Array.from(list.children).filter(
+        (c) => (c as unknown as { drawn: boolean }).drawn,
+      );
+      list.remove();
+      return count.length;
+    }, hidden);
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  expect(await drawn(false)).toBe(Math.floor((width * height) / 40_000));
+  expect(await drawn(true)).toBe(0);
+});
+
 const tile = (page: Page) => page.locator("snugboard-room-tile .tile");
 const border = (page: Page) => tile(page).evaluate((el) => getComputedStyle(el).borderTopColor);
 const token = (page: Page, name: string) =>

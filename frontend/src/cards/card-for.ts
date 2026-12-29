@@ -1,7 +1,7 @@
 // From an item to the right card, in one table (contract 1.4 to 1.7, section 1). The table says
 // which element shows which kind, with the domain where it matters: a garage door that is a cover
 // is operated by the entry card, one that is a binary sensor is only shown by the contact card.
-// The cards that nearly every page shows are imported here. The others are in four parts
+// The cards that nearly every page shows are imported here. The others are in parts
 // (card-parts.ts) that are fetched when a page shows such a thing: until then a card waits.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../data/cache.ts";
@@ -17,7 +17,6 @@ import { COVER_ENTRIES, needCardParts, onCardParts, partOf } from "./card-parts.
 import "./items/battery-card.ts";
 import "./items/contact-card.ts";
 import "./items/detector-card.ts";
-import "./items/fallback-card.ts";
 import "./items/motion-card.ts";
 import "./items/reading-card.ts";
 import "./items/switch-card.ts";

@@ -36,6 +36,25 @@ let observer: IntersectionObserver | null = null;
 let wide = false;
 /** The observer has said which cells are on the screen. */
 let looked = false;
+/** The square pixels of the cells that were drawn at once, before the observer spoke. */
+let early = 0;
+/** About how much of the screen a cell takes, in square pixels: 8 lamps on a phone, 24 on a tablet. */
+const AREA_PX: Readonly<Record<LazyCellSize, number>> = {
+  row: 20_000,
+  normal: 40_000,
+  tall: 120_000,
+};
+
+/**
+ * True for the first cells of a page, as many as fill the screen by a rough count. They are drawn in
+ * the turn that adds them. Without that the browser first lays out and paints empty cells, and asks
+ * again each time that a drawn card is lower than its empty cell and lets the next one in.
+ */
+function isEarly(size: LazyCellSize): boolean {
+  if (looked || document.hidden) return false;
+  early += AREA_PX[size];
+  return early <= window.innerWidth * window.innerHeight;
+}
 let timer: ReturnType<typeof setTimeout> | number | null = null;
 let printing = false;
 
@@ -167,7 +186,7 @@ export class SnugboardLazyCell extends LitElement {
     all.add(this);
     if (this.drawn) return;
     this.setAttribute("aria-busy", "true");
-    if (printing) {
+    if (printing || isEarly(this.size)) {
       this.drawNow();
       return;
     }
@@ -189,6 +208,7 @@ export class SnugboardLazyCell extends LitElement {
       observer = null;
       wide = false;
       looked = false;
+      early = 0;
     }
   }
 
