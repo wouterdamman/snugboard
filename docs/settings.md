@@ -66,7 +66,7 @@ A save replaces the layer: start from what you read, or you lose the rest. An au
 
 | The error starts with | It means | Do this |
 |---|---|---|
-| `invalid_settings` | Something in the settings is wrong. Each line names the place | Repair it |
+| `invalid_settings` | Something in the settings or in the file is wrong. Each line names the place | Repair it |
 | `conflict` | Somebody saved in the meantime | Read again, make your change on top, save |
 | `unauthorized` | No user, or the house without being an administrator | Use the access of the right person |
 | `unknown_user` | There is no active person with that `user_id` | Look at the `person` entity again |
@@ -74,6 +74,11 @@ A save replaces the layer: start from what you read, or you lose the rest. An au
 | `read_only` | The settings file cannot be used | See Repairs in Home Assistant |
 | `not_loaded` | Snugboard is not set up, or is being loaded again | Try again in a moment |
 | `write_failed` | The disk did not take it. Nothing changed | Look whether the disk is full |
+
+Under `invalid_settings` every problem has a code of its own, which `validate_settings` gives too. Two that need a word:
+
+- `not_a_colour`: a colour is `#` with six digits or letters from a to f, such as `#4fb3e8`. A word such as `blue` is not one.
+- `not_a_file`: what you gave to `import_settings` did not come from `export_settings`. Give the whole `file` from that answer, with `snugboard_settings` in it, and not only the settings.
 
 Limits: 64 KiB per layer, 2,000 keys and list entries, 256 characters per text, 8 levels deep. A name or an id with a character that nobody can see, such as a line break, is refused (`not_visible`).
 

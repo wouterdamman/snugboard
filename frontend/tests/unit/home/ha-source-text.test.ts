@@ -48,24 +48,31 @@ test("only the wrapper calls callWS, and only the source calls callService", () 
 });
 
 /**
- * The one use of browser storage (contract 1.8, section 1): the screen choice of this device, in one
- * file, with one key written out. Exactly these calls are taken out before the scan, so any other
- * use in that file, or the same call in another file, is still found.
+ * The one use of browser storage: the screen choice of this device (contract 1.8, section 1) and the
+ * last look of a person (decision 0039), in one file, with the key written out. Exactly these calls
+ * are taken out before the scan, so any other use in that file, or the same call in another file, is
+ * still found.
  */
-const SCREEN_CHOICE = /\blocalStorage\.(?:getItem|setItem)\("snugboard\.screen"(?=[,)])/g;
-const withoutScreenChoice = (name: string, text: string) =>
-  name === "layout/device-store.ts" ? text.replace(SCREEN_CHOICE, "") : text;
+const KEPT =
+  /\blocalStorage\.(?:(?:getItem|setItem)\("snugboard\.(?:screen|look)"|removeItem\("snugboard\.look")(?=[,)])/g;
+const withoutKept = (name: string, text: string) =>
+  name === "layout/device-store.ts" ? text.replace(KEPT, "") : text;
 
-test("the exception for the screen choice is one file, one key and two calls", () => {
+test("the exception for browser storage is one file, two keys and three calls", () => {
   const store = "layout/device-store.ts";
-  const left = (name: string, text: string) =>
-    /\blocalStorage\b/.test(withoutScreenChoice(name, text));
-  assert.equal(left(store, 'localStorage.getItem("snugboard.screen")'), false);
-  assert.equal(left(store, 'localStorage.setItem("snugboard.screen", choice)'), false);
-  assert.equal(left("panel.ts", 'localStorage.getItem("snugboard.screen")'), true);
+  const left = (name: string, text: string) => /\blocalStorage\b/.test(withoutKept(name, text));
+  for (const key of ["screen", "look"]) {
+    assert.equal(left(store, `localStorage.getItem("snugboard.${key}")`), false);
+    assert.equal(left(store, `localStorage.setItem("snugboard.${key}", choice)`), false);
+    assert.equal(left("panel.ts", `localStorage.getItem("snugboard.${key}")`), true);
+    assert.equal(left(store, `localStorage.getItem("snugboard.${key}" + x)`), true);
+  }
+  assert.equal(left(store, 'localStorage.removeItem("snugboard.look")'), false);
+  assert.equal(left(store, 'localStorage.removeItem("snugboard.screen")'), true);
+  assert.equal(left(store, 'localStorage.getItem("snugboard.looks")'), true);
   assert.equal(left(store, 'localStorage.getItem("hassTokens")'), true);
-  assert.equal(left(store, 'localStorage.getItem("snugboard.screen" + x)'), true);
   assert.equal(left(store, "localStorage.getItem(key)"), true);
+  assert.equal(left(store, "localStorage.clear()"), true);
   assert.equal(left(store, "const s = localStorage;"), true);
 });
 
@@ -80,7 +87,7 @@ test("no file reads the login or the token storage, or names a token command", (
     [/\bcallApi(Raw)?\b/, "an API call of hass"],
   ];
   for (const file of files) {
-    const text = withoutScreenChoice(file.name, code(file.text));
+    const text = withoutKept(file.name, code(file.text));
     for (const [pattern, what] of patterns) {
       assert.ok(!pattern.test(text), `${file.name} mentions ${what}`);
     }

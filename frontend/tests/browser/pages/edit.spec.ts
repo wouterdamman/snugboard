@@ -216,6 +216,11 @@ test.describe("the real panel", () => {
       states[lamp] = { entity_id: lamp, state: "off", attributes: {}, last_changed: "2026-12-30T10:00:00Z", last_updated: "2026-12-30T10:00:00Z" };
       entities[lamp] = { entity_id: lamp, area_id: id, labels: [] };
     }
+    for (const id of ["a", "b", "c"]) {
+      const heat = "climate." + id;
+      states[heat] = { entity_id: heat, state: "heat", attributes: { friendly_name: "Heat " + id, current_temperature: 20, temperature: 21, min_temp: 7, max_temp: 30, hvac_modes: ["off", "heat"], supported_features: 1 }, last_changed: "2026-12-30T10:00:00Z", last_updated: "2026-12-30T10:00:00Z" };
+      entities[heat] = { entity_id: heat, area_id: id, labels: [] };
+    }
     window.called = [];
     window.hass = {
       connected: true, language: "en", states, entities, devices: {}, areas, floors: {},
@@ -345,6 +350,46 @@ test.describe("the real panel", () => {
     expect((await server(page)).sent.length).toBe(1);
   });
 
+  test("Cancel while it saves does nothing: a save cannot be taken back", async ({ page }) => {
+    await openPanel(page);
+    await start(page);
+    await editing(page);
+    await order(page, ["c"]);
+    await page.evaluate(() => {
+      const w = window as never as StandIn & { go(): void };
+      w.hold = new Promise((go) => {
+        w.go = go;
+      });
+    });
+    await main(page).click();
+    await expect(main(page)).toHaveText("Saving");
+    await cancel(page).click({ force: true });
+    await cancel(page).evaluate((one) => (one as HTMLElement).click());
+    await expect(main(page)).toHaveText("Saving");
+    expect(await rooms(page)).toEqual(["c", "a", "b"]);
+    await page.evaluate(() => (window as never as { go(): void }).go());
+    await expect(bar(page)).toHaveCount(0);
+    expect(await rooms(page)).toEqual(["c", "a", "b"]);
+    expect((await server(page)).layers.user).toEqual({ rooms_order: ["c"] });
+  });
+
+  test("without a way to save there is no pencil and no gear", async ({ page }) => {
+    await openPanel(page);
+    await expect(pencil(page)).toBeVisible();
+    await expect(page.locator(".gear")).toBeVisible();
+    await page.evaluate(() => {
+      const panel = (window as never as StandIn).panel() as unknown as {
+        source: object;
+        requestUpdate(): void;
+      };
+      panel.source = Object.create(panel.source, { settings: { value: undefined } });
+      panel.requestUpdate();
+    });
+    await expect(pencil(page)).toHaveCount(0);
+    await expect(page.locator(".gear")).toHaveCount(0);
+    await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+  });
+
   test("another version of the integration: nothing can be changed, and a reload is offered", async ({
     page,
   }) => {
@@ -434,19 +479,58 @@ test.describe("the real panel", () => {
     ).toBe("auto");
   });
 
-  test("lamps: a press just after rooms changed places does nothing (0024)", async ({ page }) => {
+  for (const [name, word] of [
+    ["lamps", "Room"],
+    ["climate", "Heat"],
+  ] as const)
+    test(`${name}: a press just after things moved does nothing (0024)`, async ({ page }) => {
+      await openPanel(page);
+      await page.locator(`.nav-item[data-page="${name}"]`).click();
+      const heads = page.locator("snugboard-kind-page").getByText(new RegExp(`^${word} [abc]$`));
+      await expect(heads).toHaveText(["a", "b", "c"].map((id) => `${word} ${id}`));
+      const kind = page.locator("snugboard-kind-page");
+      await expect(kind).toHaveCSS("pointer-events", "auto");
+      await elsewhere(page, { rooms_order: ["c"] });
+      await expect(heads).toHaveText(["c", "a", "b"].map((id) => `${word} ${id}`));
+      await expect(kind).toHaveCSS("pointer-events", "none");
+      await expect(kind).toHaveCSS("pointer-events", "auto");
+      // Larger text moves them too, without another order.
+      await elsewhere(page, { rooms_order: ["c"], text_scale: 150 });
+      await expect(kind).toHaveCSS("pointer-events", "none");
+      await expect(kind).toHaveCSS("pointer-events", "auto");
+      // Another colour moves nothing, so nobody has to wait.
+      const accent = () =>
+        page.evaluate(() =>
+          (window as never as StandIn).panel().style.getPropertyValue("--sb-accent"),
+        );
+      const before = await accent();
+      await elsewhere(page, { rooms_order: ["c"], text_scale: 150, accent: "#4fb3e8" });
+      await expect.poll(accent).not.toBe(before);
+      expect(await kind.evaluate((one) => getComputedStyle(one).pointerEvents)).toBe("auto");
+    });
+
+  test("home: a press just after the text of a person grew opens no other room", async ({
+    page,
+  }) => {
     await openPanel(page);
-    await page.locator('.nav-item[data-page="lamps"]').click();
-    const heads = page.locator("snugboard-kind-page h3 span[dir]");
-    await expect(heads).toHaveText(["Room a", "Room b", "Room c"]);
-    const card = page.locator("snugboard-lamp-card").first();
-    await expect(card).toBeVisible();
-    const kind = page.locator("snugboard-kind-page");
-    await expect(kind).toHaveCSS("pointer-events", "auto");
-    await elsewhere(page, { rooms_order: ["c"] });
-    await expect(heads).toHaveText(["Room c", "Room a", "Room b"]);
-    await expect(kind).toHaveCSS("pointer-events", "none");
-    await expect(kind).toHaveCSS("pointer-events", "auto");
+    const spots = await page.locator("snugboard-room-tile").evaluateAll((all) =>
+      all.map((one) => {
+        const box = one.getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height * 0.8] as const;
+      }),
+    );
+    await elsewhere(page, { text_scale: 200 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as never as StandIn).panel().style.getPropertyValue("--sb-scale"),
+        ),
+      )
+      .toBe("2");
+    for (const [x, y] of spots) await page.mouse.click(x, y);
+    await expect(page.locator(".page-title")).toHaveText("Home");
+    expect(await called(page)).toEqual([]);
+    await expect(page.locator(".floors")).toHaveCSS("pointer-events", "auto");
   });
 
   const focusedRoom = (page: Page) =>

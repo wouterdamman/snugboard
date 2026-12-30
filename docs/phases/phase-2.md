@@ -50,7 +50,23 @@ No high finding. The repairs of M1, L2, L3, L5 and L6, and the press on the lamp
 | L5 | Damaged copies stayed for ever | Gone after 30 days, with a day to look after a long time off |
 | L6 | A file put back while Home Assistant runs was overwritten at the next save | 2.1 repaired it only for a reload. Now it is noticed before every write |
 | L7 | `not_loaded` was not in the guide | It is |
-| L8 | Gaps in the tests | A test for each, except one that nothing outside can see: after a page is gone, two guards stop the same message |
+| L8 | Gaps in the tests | A test for most of them. Not for one that nothing outside can see: after a page is gone, two guards stop the same message. The rest came after step 2, see below |
+
+## Found by Fable in step 2
+
+No high finding. One medium and eight low ones.
+
+| # | What | What we did |
+|---|---|---|
+| M1 | A person's own size of the text arrived after the first draw. The page jumped, and a press opened another room | The device remembers the last look of a person, and the page takes no press for 0.8 seconds when things still move ([0039](../decisions/0039-the-last-look-on-the-device.md)) |
+| L1 | A colour close to red could be chosen | In the package of our own colour picker |
+| L2 | An agent can set a red accent | Not changed: chosen in [0037](../decisions/0037-a-colour-of-your-own.md). No state is told by colour alone |
+| L3 | A look at an import, without storing it, has no pace | Not now: harmless. One look takes about 1 ms |
+| L4 | `base_revision: false` counted as 0 | Refused, in every action and command that takes a revision |
+| L5 | A reload of the page while somebody edits does not ask first | Not now: nothing is saved wrongly, and the draft is small |
+| L6 | The topics of the repository are not set | Waits for the launch. It is under the questions for Wouter in [STATUS](../STATUS.md) |
+| L7 | Two codes were not in the guide, and `AGENTS.md` did not name export and import | They are |
+| L8 | Gaps in the tests | A test for each |
 
 ## What 2.1 gives the rest
 
@@ -114,7 +130,7 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 79.0 of 79.0 kB with the pencil and the gear menu. The product owner set that limit. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79.2 of 79.3 kB. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
 - `frontend/src/edit/` has a limit of its own, 41 kB with the pencil, the gear menu and our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)), and almost full. Only who edits downloads it.

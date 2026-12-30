@@ -290,6 +290,38 @@ def test_a_file_that_does_not_say_what_it_left_out_takes_nothing_away() -> None:
     }
 
 
+def test_a_file_that_holds_what_it_says_it_left_out_wins() -> None:
+    """Nobody loses what is in the file: what is there now only fills what is missing."""
+    settings = {"text_scale": 90, "rooms": {"hall": {"name": "From the file"}}}
+    now = {"text_scale": 160, "rooms": {"hall": {"name": "Old"}, "attic": {"name": "Loft"}}}
+    assert exchange.keep_left_out(settings, ["accessibility", "names"], now) == {
+        "text_scale": 90,
+        "rooms": {"hall": {"name": "From the file"}, "attic": {"name": "Loft"}},
+    }
+
+
+def test_less_movement_is_an_accessibility_choice_of_a_file() -> None:
+    """Written out, so that a key that is taken off the list is noticed (T51)."""
+    easier = {"text_scale": 90, "high_contrast": True, "extra_labels": True, "reduce_motion": True}
+    for key, value in easier.items():
+        file = exchange.to_file({"theme": "grey", key: value}, names=True, accessibility=False)
+        assert file["settings"] == {"theme": "grey"}, key
+
+
+def test_after_a_migration_nobody_saves_as_the_first_one() -> None:
+    """Revision 0 says that nobody saved yet. A migrated layer was saved by somebody."""
+    old = {"version": 1, "house": {"theme": "grey"}, "users": {"a": {"theme": "white"}}}
+    data = layout.migrate(1, old)
+    assert (data["house"]["revision"], data["users"]["a"]["revision"]) == (1, 1)
+
+
+@pytest.mark.parametrize("value", [True, False, None, "1", 1.0, [], {}])
+def test_a_revision_is_a_whole_number_and_no_truth_value(value: Any) -> None:
+    with pytest.raises(ValueError, match="whole number"):
+        validation.whole_number(value)
+    assert validation.whole_number(0) == 0
+
+
 def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
     good = {"revision": 2, "settings": {"theme": "grey"}}
     spare: dict[str, Any] = {

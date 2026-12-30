@@ -14,9 +14,12 @@ from homeassistant.core import HomeAssistant
 
 from .saving import async_save_settings, check, read_settings
 from .store import SaveError
-from .validation import LAYERS
+from .validation import LAYERS, whole_number
 
-_SAVE: Final = {probatio.Required("settings"): dict, probatio.Required("base_revision"): int}
+_SAVE: Final = {
+    probatio.Required("settings"): dict,
+    probatio.Required("base_revision"): whole_number,
+}
 
 
 def _refuse(
@@ -53,7 +56,7 @@ async def _async_save(
 @websocket_api.websocket_command(
     {
         probatio.Required("type"): "snugboard/settings/get",
-        probatio.Optional("known"): dict,
+        probatio.Optional("known"): {str: whole_number},
     }
 )
 def ws_get(

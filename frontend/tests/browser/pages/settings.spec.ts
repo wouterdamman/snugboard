@@ -89,7 +89,7 @@ test.describe("the real panel", () => {
     const areas = {};
     for (const id of ["a", "b", "c"]) areas[id] = { area_id: id, name: "Room " + id };
     const hass = {
-      connected: true, language: "en", states: {}, entities: {}, devices: {}, areas, floors: {},
+      connected: true, language: "en", user: { id: "person-1" }, states: {}, entities: {}, devices: {}, areas, floors: {},
       callWS: (message) => {
         if (message.type !== "snugboard/settings/get") return Promise.resolve();
         window.asked.push(message);
@@ -169,6 +169,88 @@ test.describe("the real panel", () => {
     });
     expect(seen).toEqual(["white rgb(37,99,201) 1.2"]);
     // The layer of the person comes with the answer.
+    await answer(page, { theme: "white" }, { theme: "grey" });
+    await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "grey");
+    expect(failed).toEqual([]);
+  });
+
+  /** What every frame showed in the first moments, from the first one with a tile. */
+  const frames = (page: Page) =>
+    page.evaluate(async () => {
+      const found = new Set<string>();
+      const start = performance.now();
+      while (performance.now() - start < 300) {
+        await new Promise((go) => requestAnimationFrame(go));
+        const panel = document.querySelector("snugboard-panel") as HTMLElement;
+        if (panel.shadowRoot?.querySelector("snugboard-room-tile"))
+          found.add(`${panel.dataset.theme} ${panel.style.getPropertyValue("--sb-scale")}`);
+      }
+      return [...found];
+    });
+  const kept = (page: Page) => page.evaluate(() => localStorage.getItem("snugboard.look"));
+
+  test("the next time the first draw has the look of the person, before any answer (0039)", async ({
+    page,
+  }) => {
+    await openPanel(page, { theme: "white" });
+    const own = {
+      theme: "grey",
+      text_scale: 150,
+      rooms_order: ["c"],
+      rooms: { a: { hidden: true } },
+    };
+    await answer(page, { theme: "white" }, own);
+    await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "grey");
+    // Only the look, and nothing about rooms.
+    expect(JSON.parse(JSON.parse((await kept(page)) ?? "")[1])).toEqual({
+      theme: "grey",
+      text_scale: 150,
+    });
+    const failed = await openPanel(page, { theme: "white" });
+    expect(await frames(page)).toEqual(["grey 1.5"]);
+    await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+    // Start again: without a look of their own nothing stays on the device.
+    await answer(page, { theme: "white" }, {});
+    await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "white");
+    expect(await kept(page)).toBeNull();
+    expect(failed).toEqual([]);
+  });
+
+  for (const [name, text] of [
+    ["of somebody else", JSON.stringify(["person-2", '{"theme":"grey"}'])],
+    ["not JSON", "<img src=x onerror=alert(1)>"],
+    [
+      "with rooms",
+      JSON.stringify(["person-1", '{"rooms":{"a":{"hidden":true}},"rooms_order":["c"]}']),
+    ],
+    [
+      "with hostile values",
+      JSON.stringify([
+        "person-1",
+        '{"theme":"x\\" onload=\\"alert(1)","accent":"red;background:url(x)","text_scale":"9e9","high_contrast":"yes"}',
+      ]),
+    ],
+    ["of the wrong shape", '{"0":"person-1","1":{}}'],
+  ] as const)
+    test(`a remembered look ${name} is as if there was none`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("snugboard.look", value), text);
+      const failed = await openPanel(page, { theme: "white" });
+      expect(await frames(page)).toEqual(["white 1"]);
+      await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+      expect(failed).toEqual([]);
+    });
+
+  test("a browser that refuses storage shows the look of the house, and then the one of the person", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("no", "SecurityError");
+        },
+      }),
+    );
+    const failed = await openPanel(page, { theme: "white" });
     await answer(page, { theme: "white" }, { theme: "grey" });
     await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "grey");
     expect(failed).toEqual([]);

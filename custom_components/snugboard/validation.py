@@ -82,6 +82,14 @@ class _Refused(Exception):
         self.error: SettingsError = {"path": path, "code": code, "message": message}
 
 
+def whole_number(value: Any) -> int:
+    """For the schema of a revision. True and False are numbers in Python, and a client that sends
+    false for "none" would save as if nobody had saved before. Raises ValueError."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("expected a whole number")
+    return value
+
+
 def shown(text: str) -> str:
     """A short piece of hostile text on one line, without characters that cannot be seen."""
     cut = text[:MAX_SHOWN]
