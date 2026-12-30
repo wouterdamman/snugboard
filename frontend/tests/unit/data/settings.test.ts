@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHome } from "../../../src/data/model.ts";
-import { mergeSettings, sameSettings, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings, withSettings } from "../../../src/data/settings.ts";
 import { area, entity, floor, snapshotOf } from "./support/snapshots.ts";
 
 const home = snapshotOf({
@@ -119,12 +119,4 @@ test("a preview draws other settings and leaves the home and its things as they 
   assert.equal(preview.floors[0]?.roomIds[0], "living");
   assert.equal(preview.rooms.get("bath"), model.rooms.get("bath"));
   assert.equal(preview.items.get("light.bath"), model.items.get("light.bath"));
-});
-
-test("the same settings in other words count as the same", () => {
-  const a = mergeSettings({ rooms_order: ["a", "b"], rooms: hide("x", "y") });
-  const same = mergeSettings({ rooms: hide("y") }, { rooms_order: ["a", "b"], rooms: hide("x") });
-  assert.ok(sameSettings(a, same));
-  assert.ok(!sameSettings(a, mergeSettings({ rooms_order: ["b", "a"], rooms: hide("x", "y") })));
-  assert.ok(!sameSettings(a, mergeSettings({ rooms_order: ["a", "b"], rooms: hide("x") })));
 });

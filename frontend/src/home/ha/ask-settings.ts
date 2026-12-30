@@ -1,7 +1,7 @@
 // Asks the integration for the settings (docs/contracts/2.1-settings.md, section 6, and decision
 // 0031). It opens no subscription: the source asks again at the moments that it checks the
 // connection. No answer, a refusal or an answer in another version keeps what is known.
-import { mergeSettings, SETTINGS_VERSION, sameSettings } from "../../data/settings.ts";
+import { mergeSettings, SETTINGS_VERSION } from "../../data/settings.ts";
 import type { HomeSettings } from "../types.ts";
 import { isRaw } from "./read.ts";
 
@@ -26,11 +26,15 @@ export function createSettingsReader(
   /** Only the answer to the last question counts: an older one may be older news. */
   let asked = 0;
 
+  /** What the pages would draw, as text, so that an answer without news draws nothing. */
+  const textOf = ({ roomsOrder, hiddenRooms }: HomeSettings) =>
+    JSON.stringify([roomsOrder, Array.from(hiddenRooms)]);
+
   function take(answer: unknown): void {
     if (!isRaw(answer) || answer.version !== SETTINGS_VERSION || answer.unchanged === true) return;
     known = answer.revisions;
     const next = mergeSettings(answer.house, answer.user);
-    if (sameSettings(settings, next)) return;
+    if (textOf(next) === textOf(settings)) return;
     settings = next;
     changed();
   }

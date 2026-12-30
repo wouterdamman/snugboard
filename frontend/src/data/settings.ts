@@ -6,40 +6,26 @@ import type { HomeSettings, HomeSnapshot } from "../home/types.ts";
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
 export const SETTINGS_VERSION = 2;
 
-type Raw = Readonly<Record<string, unknown>>;
+type Layer = Readonly<Record<string, unknown>> | null | undefined;
 
-const raw = (value: unknown): Raw =>
-  typeof value === "object" && value !== null ? (value as Raw) : {};
+/** One field of anything at all. */
+const field = (from: unknown, key: string): unknown => (from as Layer)?.[key];
 
-/** Puts what `layer` says over what is in the sets: a layer only holds what differs. */
-function apply(layer: unknown, order: Set<string>, hidden: Set<string>): Set<string> {
-  const { rooms_order: listed, rooms } = raw(layer);
-  // The ids that this layer puts first, and then the rest as it was.
-  const next = new Set<string>();
-  if (Array.isArray(listed)) for (const id of listed) if (typeof id === "string") next.add(id);
-  order.forEach((id) => {
-    next.add(id);
-  });
-  const settings = raw(rooms);
-  for (const id of Object.keys(settings)) {
-    const wanted = raw(settings[id]).hidden;
-    if (wanted === true) hidden.add(id);
-    else if (wanted === false) hidden.delete(id);
-  }
-  return next;
-}
-
-export function mergeSettings(house: unknown, user?: unknown): HomeSettings {
+export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
+  let order: string[] = [];
   const hiddenRooms = new Set<string>();
-  const roomsOrder = apply(user, apply(house, new Set(), hiddenRooms), hiddenRooms);
-  return { roomsOrder: Array.from(roomsOrder), hiddenRooms };
-}
-
-/** Whether both give the same pages, so that an answer without news draws nothing. */
-export function sameSettings(a: HomeSettings, b: HomeSettings): boolean {
-  const list = (settings: HomeSettings) =>
-    JSON.stringify([settings.roomsOrder, Array.from(settings.hiddenRooms).sort()]);
-  return list(a) === list(b);
+  // From the lowest layer up: each says what comes first and what is hidden, the rest stays.
+  for (const layer of layers) {
+    const listed = field(layer, "rooms_order");
+    if (Array.isArray(listed)) order = [...listed.filter((id) => typeof id === "string"), ...order];
+    const rooms = Object(field(layer, "rooms")) as object;
+    for (const id of Object.keys(rooms)) {
+      const hidden = field(field(rooms, id), "hidden");
+      if (hidden === true) hiddenRooms.add(id);
+      if (hidden === false) hiddenRooms.delete(id);
+    }
+  }
+  return { roomsOrder: Array.from(new Set(order)), hiddenRooms };
 }
 
 /** The same home with other settings, for a preview: nothing is sent and nothing is stored. */
