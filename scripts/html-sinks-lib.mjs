@@ -113,8 +113,9 @@ export function litTemplates(text) {
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-// The one use of browser storage (T10, contract 1.8): the screen choice of this device. Only this
-// file, only localStorage, only these two calls, only this key written out as a plain string.
+// The one use of browser storage (T10, T51): the screen choice of this device (contract 1.8) and the
+// last look of a person (decision 0039). Only this file, only localStorage, only reading and writing these
+// two keys and removing the look, and only with the key written out as a plain string.
 // Everything else that names browser storage is refused, as before.
 export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
 
@@ -124,7 +125,8 @@ export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
 // a review of its own. `panelAddress` accepts one exact shape, and `start` only our own origin.
 export const START_SOURCE = "frontend/src/start.ts";
 const START_LINE = /^\.src = panelAddress\(src\);/;
-const STORAGE_CALL = /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.screen\1\s*[,)]/;
+const STORAGE_CALL =
+  /^\s*\.\s*(?:(?:getItem|setItem)\s*\(\s*(["'])snugboard\.(?:screen|look)\1|removeItem\s*\(\s*(["'])snugboard\.look\2)\s*[,)]/;
 
 /**
  * @param {string} rawText the source
@@ -239,7 +241,7 @@ export function scan(rawText, file = "") {
 
   // 7. Reading the login of Home Assistant (T10, decision 0005 net). The panel gets what it needs
   // through the hass object's data and services; the token and the browser storage are not
-  // ours to read. The only exception is the screen choice of the device (STORAGE_FILE).
+  // ours to read. The only exceptions are the screen choice and the last look (STORAGE_FILE).
   for (const m of text.matchAll(/\.\s*auth\b/g)) add(m.index ?? 0, "reading .auth (the login)");
   for (const m of text.matchAll(/\[\s*["'`]auth["'`]\s*\]/g))
     add(m.index ?? 0, 'reading ["auth"] (the login)');
@@ -254,7 +256,7 @@ export function scan(rawText, file = "") {
     add(
       m.index ?? 0,
       storageFile
-        ? `${m[1]}: this file may only call getItem or setItem on localStorage with "snugboard.screen"`
+        ? `${m[1]}: this file may only call getItem or setItem on localStorage with "snugboard.screen" or "snugboard.look", or removeItem with the second`
         : `${m[1]}: browser storage is only used in ${STORAGE_FILE}`,
     );
   }

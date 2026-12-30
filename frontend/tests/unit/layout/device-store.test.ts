@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  keepOwnLook,
+  readOwnLook,
   readScreenChoice,
   SCREEN_KEY,
   watchScreenChoice,
@@ -76,5 +78,68 @@ test("another tab: the listener hears the screen key and a cleared storage, noth
     assert.equal(win.count("storage"), 0);
     win.fire("storage", { key: "snugboard.screen" });
     assert.equal(heard.length, 2);
+  });
+});
+
+const LOOK = { theme: "grey", accent: "#4fb3e8", text_scale: 150, reduce_motion: true };
+
+test("the look of a person is read back for that person only, and only the look", () => {
+  withBrowser((storage) => {
+    assert.equal(readOwnLook("anna"), undefined);
+    keepOwnLook("anna", { ...LOOK, rooms: { hall: { name: "Entry" } }, rooms_order: ["hall"] });
+    assert.deepEqual([...new Set(storage.keysUsed)], ["snugboard.look"]);
+    assert.ok(!storage.data.get("snugboard.look")?.includes("hall"));
+    assert.deepEqual(readOwnLook("anna"), LOOK);
+    for (const other of ["bert", "", undefined, null, 1])
+      assert.equal(readOwnLook(other), undefined);
+  });
+});
+
+test("without a look of their own, or without a person, nothing stays, also not of somebody else", () => {
+  withBrowser((storage) => {
+    for (const [user, layer] of [
+      ["anna", {}],
+      ["bert", { rooms_order: ["hall"] }],
+      [undefined, LOOK],
+    ] as const) {
+      keepOwnLook("anna", LOOK);
+      keepOwnLook(user, layer);
+      assert.equal(storage.data.has("snugboard.look"), false);
+    }
+  });
+});
+
+test("a hostile look in the storage gives known keys or nothing, and never throws", () => {
+  withBrowser((storage) => {
+    const inside = '{"theme":{"rooms":1},"rooms":{"a":{"hidden":true}},"__proto__":{"theme":"x"}}';
+    storage.data.set("snugboard.look", JSON.stringify(["anna", inside]));
+    assert.deepEqual(readOwnLook("anna"), { theme: {} });
+    for (const text of [
+      "",
+      "x",
+      "null",
+      "5",
+      "[]",
+      "{}",
+      '["anna"]',
+      '["anna",5]',
+      '["anna","x"]',
+    ]) {
+      storage.data.set("snugboard.look", text);
+      const found = readOwnLook("anna");
+      assert.ok(found === undefined || typeof found !== "object", text);
+    }
+  });
+});
+
+test("blocked or full storage remembers nothing and says nothing", () => {
+  withBrowser((storage) => {
+    for (const mode of ["blocked", "full"] as const) {
+      storage.mode = mode;
+      keepOwnLook("anna", LOOK);
+      keepOwnLook("anna", {});
+      storage.mode = "ok";
+      assert.equal(readOwnLook("anna"), undefined);
+    }
   });
 });

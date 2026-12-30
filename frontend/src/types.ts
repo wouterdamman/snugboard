@@ -21,6 +21,8 @@ export interface Hass {
   readonly areas?: unknown;
   readonly floors?: unknown;
   readonly connected?: unknown;
+  /** Only the id: whose look this device remembers (decision 0039). It is sent nowhere. */
+  readonly user?: { readonly id?: unknown };
   /** Only the zone that the days of the history start in and the unit of a thermostat are read. */
   readonly config?: {
     readonly time_zone?: unknown;

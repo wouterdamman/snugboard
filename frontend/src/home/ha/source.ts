@@ -103,11 +103,15 @@ function isoOf(time: number): string {
   }
 }
 
-/** `first`: the settings that the registration of the panel holds, for the first draw. */
+/**
+ * `first`: the settings that the registration of the panel holds, for the first draw. `user`: the id of
+ * the person, for the look that this device remembers.
+ */
 export function createHaSource(
   clock: Clock,
   page: PageVisibility = browserPage,
   first?: unknown,
+  user?: unknown,
 ): HaSource {
   let hass: Hass | undefined;
   let disposed = false;
@@ -202,6 +206,7 @@ export function createHaSource(
 
   const reader = createSettingsReader(
     first,
+    user,
     (message) => waitFor(send(message), PING_TIMEOUT_MS, noAnswer),
     () => {
       if (!disposed) changed();

@@ -1,10 +1,12 @@
-// The one place that uses browser storage (contract 1.8, section 1; threat T10). It keeps one value,
-// the screen choice of this device, under one key. The lint (scripts/html-sinks-lib.mjs) refuses
-// browser storage in every other file, and here every use must name the key as a plain string.
+// The one place that uses browser storage (contract 1.8, section 1; threats T10 and T51). It keeps two
+// values, each under its own key: the screen choice of this device, and the look that the last person
+// chose for themselves (decision 0039). The lint (scripts/html-sinks-lib.mjs) refuses browser storage in
+// every other file, and here every use must name the key as a plain string.
 //
-// Storage is not a settings layer (PROJECT.md 3.1). What it holds is read as hostile input: anything
-// but the four words is `auto`. Blocked, full or missing storage never throws: the caller keeps the
-// choice in memory until the page closes.
+// Storage is not a settings layer (PROJECT.md 3.1): the integration decides. What it holds is read as
+// hostile input: anything but the four words is `auto`, and of a look only the known keys are read.
+// Blocked, full or missing storage never throws: the caller goes on without it.
+import { LOOK_KEYS } from "../design/look.ts";
 import { parseScreenChoice, type ScreenChoice } from "./screen.ts";
 
 /** The key. It is repeated as a string in every call below, because the lint wants it spelled out. */
@@ -40,4 +42,34 @@ export function watchScreenChoice(listener: (choice: ScreenChoice) => void): () 
   };
   window.addEventListener("storage", onStorage);
   return () => window.removeEventListener("storage", onStorage);
+}
+
+/**
+ * The look that this person chose for themselves, as it was the last time: a layer of settings with only
+ * the keys of a look, for the first draw. Nothing when it is of somebody else. The values are not
+ * checked here: `lookOf` does that for every layer.
+ */
+export function readOwnLook(user: unknown): unknown {
+  try {
+    const [owner, look] = JSON.parse(localStorage.getItem("snugboard.look") as string);
+    // Only the known keys: anything else could hide a room or change the order.
+    return owner === user ? JSON.parse(JSON.stringify(JSON.parse(look), LOOK_KEYS)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Keeps the look out of the layer of a person. Without a choice of their own nothing stays, not of
+ * anybody else either.
+ */
+export function keepOwnLook(user: unknown, layer: unknown): void {
+  const look = JSON.stringify(layer, LOOK_KEYS);
+  try {
+    if (typeof user === "string" && look !== "{}")
+      localStorage.setItem("snugboard.look", JSON.stringify([user, look]));
+    else localStorage.removeItem("snugboard.look");
+  } catch {
+    // The next first draw has the look of the house then.
+  }
 }

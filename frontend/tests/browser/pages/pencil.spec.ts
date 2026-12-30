@@ -123,6 +123,40 @@ test.describe("with a mouse", () => {
     expect(calls).toEqual([]);
   });
 
+  test("the picture of a room is not there for a screen reader, and its lamp switches nothing", async ({
+    page,
+  }) => {
+    await edit(page);
+    const tiles = page.locator("snugboard-still-tile");
+    expect(await tiles.count()).toBeGreaterThan(3);
+    const found = await tiles.evaluateAll(async (all) => {
+      const calls: unknown[] = [];
+      let lamps = 0;
+      for (const tile of all) {
+        // Also with a way to switch: the picture itself refuses.
+        const real = tile as HTMLElement & { source: unknown; updateComplete: Promise<unknown> };
+        real.source = { call: (action: unknown) => Promise.resolve(calls.push(action)) };
+        await real.updateComplete;
+        const lamp = tile.shadowRoot?.querySelector<HTMLElement>(".lamp");
+        if (lamp?.getAttribute("aria-disabled") === "false") lamps += 1;
+        lamp?.click();
+      }
+      await new Promise((go) => setTimeout(go, 50));
+      return {
+        calls: calls.length,
+        lamps,
+        hidden: all.every((tile) => tile.getAttribute("aria-hidden") === "true"),
+        reached: all.flatMap((tile) =>
+          Array.from(tile.shadowRoot?.querySelectorAll("button") ?? []).filter(
+            (one) => one.tabIndex >= 0,
+          ),
+        ).length,
+      };
+    });
+    expect(found.lamps).toBeGreaterThan(0);
+    expect(found).toMatchObject({ calls: 0, hidden: true, reached: 0 });
+  });
+
   test("a fast second click after an arrow does not move the room that came there", async ({
     page,
   }) => {
@@ -188,6 +222,40 @@ test.describe("with a finger", () => {
     await expect.poll(() => scrolled(page)).toBeGreaterThan(before + 100);
     expect(await ground(page)).toEqual(GROUND);
     expect(calls).toEqual([]);
+  });
+
+  test("a finger that rests shorter than a quarter of a second still scrolls", async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 600 });
+    await edit(page);
+    const before = await scrolled(page);
+    const from = await face(room(page, "kitchen"));
+    const touch = await finger(page);
+    // The time is measured on the page: a slow machine must not turn it into a hold.
+    await page.evaluate(() => {
+      const w = window as never as { rested: number };
+      window.addEventListener(
+        "pointerdown",
+        (down) =>
+          window.addEventListener(
+            "pointermove",
+            (move) => {
+              w.rested = move.timeStamp - down.timeStamp;
+            },
+            { once: true, capture: true },
+          ),
+        { once: true, capture: true },
+      );
+    });
+    await touch.down(from);
+    await page.waitForTimeout(100);
+    await touch.to({ x: from.x + 4, y: from.y - 200 });
+    const rested = await page.evaluate(() => (window as never as { rested: number }).rested);
+    expect(rested).toBeGreaterThanOrEqual(90);
+    test.skip(rested >= 240, "this machine was too slow to rest shorter than a hold");
+    await expect(page.locator("[data-held]")).toHaveCount(0);
+    await touch.up();
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(before + 100);
+    expect(await ground(page)).toEqual(GROUND);
   });
 
   test("a room that is held for a moment follows the finger, and the page stays still", async ({

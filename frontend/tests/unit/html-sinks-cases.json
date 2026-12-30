@@ -73,6 +73,21 @@
       "frontend/demo/device-store.ts"
     ],
     [
+      "storage: the look in another file",
+      "localStorage.getItem(\"snugboard.look\");",
+      "frontend/src/layout/frame.ts"
+    ],
+    [
+      "storage: a longer name than the look",
+      "localStorage.setItem(\"snugboard.looks\", \"a\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
+      "storage: removing another key",
+      "localStorage.removeItem(\"hassTokens\");",
+      "frontend/src/layout/device-store.ts"
+    ],
+    [
       "storage: other key in the storage file",
       "localStorage.getItem(\"snugboard.other\");",
       "frontend/src/layout/device-store.ts"

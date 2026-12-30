@@ -27,7 +27,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of phase 1** that are easy to undo, in the same list: the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
-- **The size limits** are placeholders. The first load of the panel may be 116.5 kB, our own code in the first load of the demo 79 kB, and a page after it 69 kB, or 119 kB with every card.
+- **The size limits** are placeholders. The first load of the panel may be 116.5 kB, our own code in the first load of the demo 79.3 kB, and a page after it 69 kB, or 119 kB with every card.
 - **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
@@ -38,7 +38,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Fable checks step 2. After that the product owner starts step 3 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
+1. Fable checked step 2: no high finding, and the medium one is [repaired](phases/phase-2.md#found-by-fable-in-step-2). The product owner starts step 3 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
 
 ## Not proven yet
 

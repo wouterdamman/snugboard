@@ -8,6 +8,7 @@ import { SETTINGS_VERSION } from "../../../src/data/settings.ts";
 import { CALL_TIMEOUT_MS, PING_INTERVAL_MS } from "../../../src/home/ha/settings.ts";
 import { createHaSource } from "../../../src/home/ha/source.ts";
 import type { HomeSnapshot } from "../../../src/home/types.ts";
+import { FakeStorage } from "../layout/support.ts";
 import { createFakeHass } from "./support/fake-hass.ts";
 import { createTestPage, flush, NOW } from "./support/ha-harness.ts";
 
@@ -23,11 +24,11 @@ const answer = (house: object, user: object = {}, revisions: object = EMPTY) => 
   problem: null,
 });
 
-function start(first?: unknown) {
+function start(first?: unknown, user?: unknown) {
   const clock = createManualClock(NOW);
   const page = createTestPage();
   const fake = createFakeHass(createDefaultHouse(), () => clock.now());
-  const source = createHaSource(clock, page, first);
+  const source = createHaSource(clock, page, first, user);
   const seen: HomeSnapshot[] = [];
   source.subscribe((home) => seen.push(home));
   fake.onChange = (hass) => source.update(hass);
@@ -260,4 +261,29 @@ test("a save of this page shows at once, and an older answer on its way changes 
   await flush();
   assert.deepEqual(h.asked()[1], { type: GET, known: revisions });
   h.source.dispose();
+});
+
+test("the first draw has the last look of this person, and every answer renews it (0039)", async (t) => {
+  const storage = new FakeStorage();
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  t.after(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  const kept = () => storage.data.get("snugboard.look");
+  storage.data.set("snugboard.look", JSON.stringify(["anna", '{"theme":"grey","text_scale":150}']));
+  const h = start({ theme: "white" }, "anna");
+  const { replies, ask } = waiting();
+  h.fake.settingsAnswer = ask;
+  await h.connect();
+  const look = () => h.seen[h.seen.length - 1]?.settings?.look;
+  assert.deepEqual([look()?.theme, look()?.textScale], ["grey", 1.5]);
+  // The answer wins, and another person at the same device would not get this.
+  replies[0]?.(answer({ theme: "white" }, { theme: "black", rooms_order: ["hall"] }));
+  await flush();
+  assert.deepEqual([look()?.theme, look()?.textScale], ["black", 1]);
+  assert.equal(kept(), JSON.stringify(["anna", '{"theme":"black"}']));
+  h.source.dispose();
+  const other = start({ theme: "white" }, "bert");
+  other.fake.settingsAnswer = waiting().ask;
+  await other.connect();
+  assert.equal(other.seen[other.seen.length - 1]?.settings?.look?.theme, "white");
+  other.source.dispose();
 });

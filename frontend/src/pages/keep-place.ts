@@ -1,6 +1,11 @@
 // What a person was about to press, and what has the focus, when things of a page change places
 // (decision 0024). In the first load: the home needs it too.
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { HomeSnapshot } from "../home/types.ts";
+
+/** A page that shows a home. */
+export type PlaceHost = ReactiveControllerHost &
+  HTMLElement & { readonly home?: HomeSnapshot | undefined };
 
 /** As long as the confirmation of a lock waits (`CONFIRM_DELAY_MS`): time to see that things moved. */
 export const MOVED_MS = 800;
@@ -15,9 +20,11 @@ export function deepActiveElement(): HTMLElement | null {
 export class KeepPlace implements ReactiveController {
   private focus: HTMLElement | null = null;
   private things: readonly Element[] = [];
+  /** What of the look moves things: the size of the text, and the words next to signs. */
+  private size = "";
   private shut: HTMLElement | null = null;
   private moved: ReturnType<typeof setTimeout> | undefined;
-  protected readonly host: ReactiveControllerHost & HTMLElement;
+  protected readonly host: PlaceHost;
   private readonly selector: string;
   private readonly area: () => HTMLElement | null;
   private readonly onGone: () => void;
@@ -27,7 +34,7 @@ export class KeepPlace implements ReactiveController {
    * when the thing with the focus is gone, for example because its room was hidden.
    */
   constructor(
-    host: ReactiveControllerHost & HTMLElement,
+    host: PlaceHost,
     selector: string,
     area: () => HTMLElement | null,
     onGone: () => void,
@@ -44,7 +51,7 @@ export class KeepPlace implements ReactiveController {
   }
 
   /**
-   * When things changed places the page takes no press for a moment: a finger on its way to one
+   * When things changed places, or got another size because the look of a person arrived, the page takes no press for a moment: a finger on its way to one
    * thing must not operate another. Only pointers: the keyboard and scrolling go on, and the focus
    * stays on the thing that had it. A browser takes it away from an element that moves.
    */
@@ -57,7 +64,12 @@ export class KeepPlace implements ReactiveController {
     }
     const before = this.things;
     this.things = Array.from(this.host.shadowRoot?.querySelectorAll(this.selector) ?? []);
-    if (before.every((thing, at) => thing === this.things[at])) return;
+    const look = this.host.home?.settings?.look;
+    const size = `${look?.textScale}${look?.wishes}`;
+    const same = size === this.size;
+    this.size = size;
+    if (before.length === 0) return;
+    if (same && before.every((thing, at) => thing === this.things[at])) return;
     this.release();
     this.shut = this.area();
     this.press("none");
