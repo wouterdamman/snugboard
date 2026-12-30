@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 import types
 from pathlib import Path
@@ -252,3 +253,22 @@ def test_reading_never_raises(raw: Any) -> None:
 
 def test_the_schema_names_the_version() -> None:
     assert validation.SCHEMA["title"].endswith(f"version {const.SETTINGS_VERSION}")
+
+
+def test_the_frontend_reads_the_same_format() -> None:
+    """The panel ignores an answer with another version, so the numbers must rise together."""
+    source = (ROOT / "frontend/src/data/settings.ts").read_text()
+    found = re.search(r"^export const SETTINGS_VERSION = (\d+);", source, re.MULTILINE)
+    assert found is not None
+    assert int(found[1]) == const.SETTINGS_VERSION
+
+
+def test_every_theme_of_the_demo_can_be_stored() -> None:
+    source = (ROOT / "frontend/demo/params.ts").read_text()
+    found = re.search(r"^const THEMES[^=]*= \[([^\]]+)\]", source, re.MULTILINE)
+    assert found is not None
+    themes = re.findall(r'"(\w+)"', found[1])
+    assert themes
+    for theme in themes:
+        assert codes({"theme": theme}) == []
+    assert codes({"theme": "no-such-theme"}) != []
