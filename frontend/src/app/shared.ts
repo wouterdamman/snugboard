@@ -6,6 +6,7 @@
 
 // Also in the first load.
 import "./address.ts";
+import "./kept-editor.ts";
 import "../cards/base/action.ts";
 import "../cards/base/notice.ts";
 import "../cards/base/text.ts";

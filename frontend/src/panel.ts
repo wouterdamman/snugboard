@@ -3,8 +3,6 @@ import { Shell } from "./app/shell.ts";
 import { systemClock } from "./home/ha/clock.ts";
 import { createHaSource, type HaSource } from "./home/ha/source.ts";
 import type { HomeSource } from "./home/types.ts";
-import { languageOf } from "./i18n/first.ts";
-import type { Language } from "./i18n/messages.ts";
 import { ScreenController } from "./layout/screen-controller.ts";
 import type { Hass, PanelInfo, Route } from "./types.ts";
 
@@ -121,8 +119,8 @@ export class SnugboardPanel extends Shell {
     return this.source;
   }
 
-  protected override languageNow(): Language {
-    return languageOf(this.currentHass?.language);
+  protected override profileLanguage(): unknown {
+    return this.currentHass?.language;
   }
 
   protected override writeAddress(address: Address): void {

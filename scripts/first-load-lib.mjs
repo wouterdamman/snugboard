@@ -13,12 +13,16 @@ export const LIMITS = {
   restFileBytes: 71_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. */
   allFileBytes: 121_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words; 1.8 kB more with 2.5b: the question about a change that makes the house less safe, and the code that fetches a rarely used screen; 0.7 kB more with 2.5a, for the way to the pencil of a room; 3.4 kB more for our own colour picker, in place of the one of the browser, decision 0038). Only who edits downloads it. */
-  editFileBytes: 44_500,
+  /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
+  editFileBytes: 32_500,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
+    /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
+    gear: 17_000,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     safety: 17_000,
+    /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
+    setup: 19_500,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     room: 22_000,
   },
@@ -44,9 +48,10 @@ export const ON_DEMAND_ENTRIES = {
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
-  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room))\.ts$/,
+  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room|setup)|invite)\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
+  /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 

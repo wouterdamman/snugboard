@@ -7,6 +7,10 @@ const days = (hours: number): string =>
 export const WORDS: SafetyWords = {
   intro:
     "These settings protect the house. They change nothing in Home Assistant. Nothing is kept until you choose Done.",
+  setup: {
+    title: "Does a switch or button open a door?",
+    text: "A switch, button or script can open a door, gate or garage, and nothing in Home Assistant says so. Choose the ones that do, and Snugboard asks before it does something. Nothing like that here, or not sure? Go on, you can choose them later under Security.",
+  },
   lists: {
     deliberate: {
       title: "Ask first",

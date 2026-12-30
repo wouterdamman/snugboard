@@ -61,7 +61,13 @@ test("the example settings fit the house: another order and one room less", () =
       () => Promise.resolve(),
       () => undefined,
     ).current();
-  assert.deepEqual(demoSettings("none"), { ...mergeSettings(), safety: safetyOf({}), admin: true });
+  assert.deepEqual(demoSettings("none"), {
+    ...mergeSettings(),
+    safety: safetyOf({}),
+    admin: true,
+    setup: null,
+  });
+  assert.equal(demoSettings("new").setup, "safety");
   assert.equal(demoSettings("unread").safety, null);
   const { safety } = demoSettings("safety");
   assert.equal(safety?.deliberate.size, 1);

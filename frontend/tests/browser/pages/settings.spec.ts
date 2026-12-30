@@ -85,6 +85,7 @@ test.describe("the real panel", () => {
   /** Home Assistant sets everything before it puts the panel on the page (ha-panel-custom.ts). */
   const STAND_IN = `
     window.asked = [];
+    window.extra = {};
     window.answers = [];
     const areas = {};
     for (const id of ["a", "b", "c"]) areas[id] = { area_id: id, name: "Room " + id };
@@ -104,8 +105,8 @@ test.describe("the real panel", () => {
       document.querySelector("snugboard-panel").replaceWith(panel);
     };
     window.answer = (house, user) => window.answers.pop()({
-      version: 3, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
-      house, user, safety: {}, may_save_house: true, problem: null,
+      version: 4, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
+      house, user, safety: {}, may_save_house: true, problem: null, ...window.extra,
     });
   `;
   type StandIn = {
@@ -148,6 +149,40 @@ test.describe("the real panel", () => {
       ]);
     await answer(page, {}, {});
     await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+    expect(failed).toEqual([]);
+  });
+
+  for (const [who, extra, house, user, words] of [
+    ["an administrator of a new house", {}, {}, {}, /Three short questions/],
+    ["somebody else in it", { may_save_house: false }, {}, {}, /One short question/],
+    ["a new person", {}, { setup_done: true }, {}, /One short question/],
+    ["an administrator who is done alone", {}, {}, { setup_done: true }, /Three short questions/],
+    ["nobody when all is done", {}, { setup_done: true }, { setup_done: true }, null],
+    ["nobody when nothing can be saved", { problem: "newer" }, {}, {}, null],
+  ] as const)
+    test(`the questions of the setup are offered to ${who}`, async ({ page }) => {
+      const failed = await openPanel(page, undefined);
+      await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+      const invite = page.locator("snugboard-invite");
+      // Before the answer nobody knows.
+      await expect(invite).toHaveCount(0);
+      await page.evaluate((more) => Object.assign(window, { extra: more }), extra);
+      await answer(page, { ...house, rooms_order: ["c"] }, user);
+      await expect.poll(() => rooms(page)).toEqual(["c", "a", "b"]);
+      if (words === null) await expect(invite).toHaveCount(0);
+      else await expect(invite).toContainText(words);
+      expect(failed).toEqual([]);
+    });
+
+  test("the language of the house is there in the first draw, and a person has their own", async ({
+    page,
+  }) => {
+    const failed = await openPanel(page, { language: "nl" });
+    await expect(title(page)).toHaveText("Thuis");
+    await answer(page, { language: "nl" }, { language: "en" });
+    await expect(title(page)).toHaveText("Home");
+    await openPanel(page, { language: "nl" });
+    await expect(title(page)).toHaveText("Home");
     expect(failed).toEqual([]);
   });
 

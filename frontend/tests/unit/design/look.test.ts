@@ -11,7 +11,7 @@ import { type Colors, THEME_NAMES } from "../../../src/design/tokens.ts";
 import { looksLikeAlarm } from "../../../src/edit/near-alarm.ts";
 
 const look = (...layers: unknown[]) => mergeSettings(...layers).look;
-const PLAIN = { theme: null, accent: null, textScale: 1, wishes: "" };
+const PLAIN = { theme: null, accent: null, textScale: 1, language: null, wishes: "" };
 
 test("the grounds of the first load are the colours of the themes", () => {
   assert.deepEqual([...GROUNDS.keys()], [...THEME_NAMES]);
@@ -58,8 +58,12 @@ test("the highest layer that says something decides, key by key", () => {
     theme: "grey",
     accent: "#112233",
     textScale: 1.2,
+    language: null,
     wishes: "reduce_motion",
   });
+  assert.equal(look({ language: "nl" }).language, "nl");
+  // A person can go back to the language of their profile.
+  assert.equal(look({ language: "nl" }, { language: "home_assistant" }).language, null);
   // A person can go back to what the device and the theme say, over a choice of the house.
   assert.deepEqual(look(house, { theme: "device", accent: "theme", text_scale: 100 }), {
     ...PLAIN,
@@ -83,9 +87,14 @@ test("what is not a theme, a colour, a number or true is as if it was not there"
     {},
     [],
     ["black"],
+    ["nl"],
+    "nl\n",
   ];
   for (const value of hostile)
-    assert.deepEqual(look({ theme: value, accent: value, text_scale: value }), PLAIN);
+    assert.deepEqual(
+      look({ theme: value, accent: value, text_scale: value, language: value }),
+      PLAIN,
+    );
   for (const value of ["true", 1, {}, []])
     assert.deepEqual(look({ high_contrast: value, extra_labels: value }), PLAIN);
   assert.deepEqual(

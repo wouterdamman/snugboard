@@ -1,7 +1,7 @@
 // Asks the integration for the settings (docs/contracts/2.1-settings.md, section 6, and decision
 // 0031). It opens no subscription: the source asks again at the moments that it checks the
 // connection. No answer, a refusal or an answer in another version keeps what is known.
-import { mergeSettings, SETTINGS_VERSION, safetyOf } from "../../data/settings.ts";
+import { mergeSettings, SETTINGS_VERSION, safetyOf, setupOf } from "../../data/settings.ts";
 import { keepOwnLook, readOwnLook } from "../../layout/device-store.ts";
 import type { HomeSettings } from "../types.ts";
 import { isRaw } from "./read.ts";
@@ -48,10 +48,12 @@ export function createSettingsReader(
       if (text !== safetyText) safety = safetyOf(answer.safety);
       safetyText = text;
     }
-    const text = JSON.stringify([answer.house, answer.user, safetyText, admin]);
+    // With a problem nothing can be saved, so nobody is asked anything.
+    const setup = answer.problem == null ? setupOf(answer.house, answer.user, admin) : null;
+    const text = JSON.stringify([answer.house, answer.user, safetyText, admin, setup]);
     if (text === last) return;
     last = text;
-    settings = { ...mergeSettings(answer.house, answer.user), safety, admin };
+    settings = { ...mergeSettings(answer.house, answer.user), safety, admin, setup };
     changed();
   }
 

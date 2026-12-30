@@ -18,6 +18,15 @@ export const baseStyles = css`
   *::after {
     box-sizing: inherit;
   }
+  /* For a screen reader only. */
+  .sr-only {
+    position: absolute;
+    width: var(--sb-line-hairline);
+    height: var(--sb-line-hairline);
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 `;
 
 // One focus style for every control. The ring shows on :focus; only :focus:not(:focus-visible)

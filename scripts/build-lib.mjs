@@ -21,9 +21,15 @@ export const REST_ENTRY = "frontend/src/app/rest.ts";
 export const EDIT_ENTRY = "frontend/src/app/edit.ts";
 /** Screens of the edit mode that are rarely opened: a file each, with words of its own. */
 export const EDIT_PAGES = {
+  /** Its words are the ones of the edit mode. */
+  gear: { entry: "frontend/src/edit/look.ts", words: [] },
   safety: {
     entry: "frontend/src/edit/safety-page.ts",
     words: ["frontend/src/i18n/en-safety.ts", "frontend/src/i18n/nl-safety.ts"],
+  },
+  setup: {
+    entry: "frontend/src/edit/setup-page.ts",
+    words: ["frontend/src/i18n/en-setup.ts", "frontend/src/i18n/nl-setup.ts"],
   },
   room: {
     entry: "frontend/src/edit/room-page.ts",

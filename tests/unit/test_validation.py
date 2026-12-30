@@ -40,6 +40,8 @@ EVERY_KEY: dict[str, Any] = {
     "high_contrast": True,
     "extra_labels": False,
     "reduce_motion": True,
+    "language": "nl",
+    "setup_done": True,
     "rooms_order": ["kitchen", "hall"],
     "rooms": {
         "kitchen": {
@@ -277,7 +279,8 @@ def test_a_file_that_somebody_kept_can_always_be_read(version: int) -> None:
 
 def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
     whole = exchange.to_file(EVERY_KEY, names=True, accessibility=True)
-    assert (whole["settings"], whole["left_out"]) == (EVERY_KEY, [])
+    there = {key: value for key, value in EVERY_KEY.items() if key != "setup_done"}
+    assert (whole["settings"], whole["left_out"]) == (there, [])
     assert exchange.names_in(EVERY_KEY) == 2
     bare = exchange.to_file(EVERY_KEY, names=False, accessibility=False)
     assert bare["left_out"] == ["accessibility", "names"]
@@ -287,6 +290,15 @@ def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
     assert exchange.keep_left_out(bare["settings"], bare["left_out"], EVERY_KEY) == EVERY_KEY
     # The settings that were given did not change.
     assert EVERY_KEY["rooms"]["kitchen"]["name"] == "Cooking"
+
+
+def test_a_file_never_says_that_the_setup_was_done() -> None:
+    """Another home would not be asked what opens a door then (decision 0040)."""
+    told = {"theme": "grey", "setup_done": True}
+    assert exchange.keep_left_out(told, [], {}) == {"theme": "grey"}
+    assert exchange.keep_left_out({"theme": "grey"}, [], {"setup_done": True}) == told
+    with pytest.raises(exchange.NotAFile):
+        exchange.from_file({"snugboard_settings": 2, "settings": {}})
 
 
 def test_a_file_that_does_not_say_what_it_left_out_takes_nothing_away() -> None:

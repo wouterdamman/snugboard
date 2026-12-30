@@ -3,11 +3,13 @@
 // editor and shows at once, on the whole page. Only the type of this screen is kept at once: it
 // belongs to the device and not to a person.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import "../app/shared.ts";
 import { modelOf } from "../data/cache.ts";
 import { ACCENTS, accentColors } from "../design/look.ts";
 import { THEME_NAMES, type ThemeName } from "../design/tokens.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
+import { LANGUAGES } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import "../layout/grid.ts";
 import { PICTURE_PARTS, PICTURES, SCHEMES, type Scheme } from "../design/schemes.ts";
@@ -15,7 +17,7 @@ import { SCREEN_CHOICES, type ScreenChoice } from "../layout/screen.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import { choiceStyles } from "./choice-styles.ts";
 import "./color-picker.ts";
-import type { Editor } from "./editor.ts";
+import { type Editor, SETUP_DONE } from "./editor.ts";
 import { type Layer, withSetting } from "./layers.ts";
 import "./still-tile.ts";
 
@@ -115,24 +117,24 @@ export class EditLook extends LitElement {
     `,
   ];
 
-  private get ready(): boolean {
+  protected get ready(): boolean {
     return this.editor?.phase === "editing";
   }
 
   /** What the settings say about a key now, the layer below included. */
-  private value(key: string): unknown {
+  protected value(key: string): unknown {
     const { editor } = this;
     return editor?.settings[key] ?? editor?.below[key];
   }
 
   /** Puts a choice in the draft. What the layer below says anyway is not stored. */
-  private set(key: string, value: string | number | boolean, normal: unknown): void {
+  protected set(key: string, value: string | number | boolean, normal: unknown): void {
     if (!this.ready) return;
     this.editor?.say(null);
     this.editor?.change((settings, below) => withSetting(settings, below, key, value, normal));
   }
 
-  private radios(
+  protected radios(
     name: string,
     legend: string,
     options: readonly Option[],
@@ -208,7 +210,7 @@ export class EditLook extends LitElement {
     return THEME_NAMES.find((name) => name === host.getAttribute("data-theme")) ?? "black";
   }
 
-  private size(t: EditWords["look"]): TemplateResult {
+  protected size(t: EditWords["look"]): TemplateResult {
     const now =
       typeof this.value("text_scale") === "number" ? Number(this.value("text_scale")) : 100;
     const button = (name: string, label: string, sign: string, to: number) => {
@@ -233,7 +235,7 @@ export class EditLook extends LitElement {
     </fieldset>`;
   }
 
-  private easier(t: EditWords["look"]): TemplateResult {
+  protected easier(t: EditWords["look"]): TemplateResult {
     const wishes: readonly Option[] = [
       ["high_contrast", t.contrast],
       ["extra_labels", t.labels],
@@ -256,8 +258,48 @@ export class EditLook extends LitElement {
     </fieldset>`;
   }
 
+  protected languages(t: EditWords["look"]): TemplateResult {
+    return this.radios(
+      "language",
+      t.language,
+      (["home_assistant", ...LANGUAGES] as const).map((name) => [name, t.languages[name]] as const),
+      String(this.value("language") ?? "home_assistant"),
+      (value) => this.set("language", value, "home_assistant"),
+    );
+  }
+
+  protected themes(t: EditWords["look"]): TemplateResult {
+    return this.radios(
+      "theme",
+      t.theme,
+      (["device", ...THEME_NAMES] as const).map((name) => [name, t.themes[name]] as const),
+      String(this.value("theme") ?? "device"),
+      (value) => this.set("theme", value, "device"),
+    );
+  }
+
+  /** The way back to the questions of the setup. A draft would be lost, so that is kept first. */
+  private questions(t: EditWords["look"], editor: Editor): TemplateResult {
+    const stop = !this.ready || editor.dirty;
+    return html`<fieldset>
+      <legend>${t.questions}</legend>
+      <p>${t.questionsNote}</p>
+      <button
+        type="button"
+        class="questions"
+        aria-disabled=${stop ? "true" : nothing}
+        @click=${() => {
+          if (stop) return;
+          editor.setup(editor.mayEditHouse ? "safety" : "user");
+          void editor.open();
+        }}
+      >${t.questionsDo}</button>
+    </fieldset>`;
+  }
+
   private reset(t: EditWords["look"], layer: "house" | "user"): TemplateResult {
-    const empty = Object.keys(this.editor?.settings ?? {}).length === 0;
+    const { [SETUP_DONE]: done, ...rest } = this.editor?.settings ?? {};
+    const empty = Object.keys(rest).length === 0;
     return html`<fieldset>
       <legend>${t.reset}</legend>
       <p>${t.resetNote[layer]}</p>
@@ -267,7 +309,7 @@ export class EditLook extends LitElement {
         aria-disabled=${empty || !this.ready ? "true" : nothing}
         @click=${() => {
           if (empty || !this.ready) return;
-          this.editor?.change((): Layer => ({}));
+          this.editor?.change((): Layer => (done === undefined ? {} : { [SETUP_DONE]: done }));
           this.editor?.say(t.resetDone);
         }}
       >${t.resetDo[layer]}</button>
@@ -310,16 +352,11 @@ export class EditLook extends LitElement {
         ></snugboard-still-tile>`,
       )}</snugboard-grid>
       ${this.schemes(t, theme, accent)}
-      ${this.radios(
-        "theme",
-        t.theme,
-        (["device", ...THEME_NAMES] as const).map((name) => [name, t.themes[name]] as const),
-        theme,
-        (value) => this.set("theme", value, "device"),
-      )}
+      ${this.themes(t)}
       ${this.accent(t, accent)}
       ${this.size(t)}
       ${this.easier(t)}
+      ${this.languages(t)}
       ${this.radios(
         "screen",
         t.screen,
@@ -331,6 +368,7 @@ export class EditLook extends LitElement {
         },
         html`<p>${t.screenNote}</p>`,
       )}
+      ${this.questions(t, editor)}
       ${this.reset(t, editor.layer === "house" ? "house" : "user")}`;
   }
 }

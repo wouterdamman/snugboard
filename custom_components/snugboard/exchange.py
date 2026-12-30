@@ -24,6 +24,11 @@ ACCESSIBILITY: Final = "accessibility"
 PARTS: Final = (ACCESSIBILITY, NAMES)
 # What makes a dashboard easier to read says something about a person (T51).
 ACCESSIBILITY_KEYS: Final = ("text_scale", "high_contrast", "extra_labels", "reduce_motion")
+# Whether somebody answered the questions of the setup is about this home and this person. A file
+# never says it: another home would then not be asked what opens a door (decision 0040).
+SETUP_DONE: Final = "setup_done"
+# The first version of the format that had files. A newer version only added keys since.
+_FIRST: Final = 3
 # Where a name can be: in every entry of these.
 _NAMED: Final = ("rooms", "items")
 
@@ -39,6 +44,7 @@ class NotAFile(Exception):
 def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> dict[str, Any]:
     """One layer as a file. `left_out` says what was asked, not whether there was something."""
     kept = copy.deepcopy(settings)
+    kept.pop(SETUP_DONE, None)
     if not accessibility:
         for key in ACCESSIBILITY_KEYS:
             kept.pop(key, None)
@@ -78,8 +84,7 @@ def from_file(file: Any) -> tuple[Any, list[str]]:
         raise NotAFile(
             f"/{MARK}", "newer", "This file is from a newer version of Snugboard. Update first."
         )
-    if version < SETTINGS_VERSION:
-        # Version 3 is the first one with files. A later version reads the older ones here.
+    if version < _FIRST:
         raise NotAFile(f"/{MARK}", "older", "There are no files with this version of the format.")
     left_out = file.get(LEFT_OUT, list(PARTS))
     if (
@@ -99,6 +104,9 @@ def keep_left_out(
     So an import never takes away the larger text of somebody, and never the names they gave.
     """
     merged = copy.deepcopy(settings)
+    merged.pop(SETUP_DONE, None)
+    if SETUP_DONE in now:
+        merged[SETUP_DONE] = now[SETUP_DONE]
     if ACCESSIBILITY in left_out:
         for key in ACCESSIBILITY_KEYS:
             if key in now:

@@ -7,6 +7,10 @@ const days = (hours: number): string =>
 export const WORDS: SafetyWords = {
   intro:
     "Deze instellingen beschermen het huis. Ze veranderen niets in Home Assistant. Er wordt niets bewaard tot je Klaar kiest.",
+  setup: {
+    title: "Opent een schakelaar of knop een deur?",
+    text: "Een schakelaar, knop of script kan een deur, poort of garage openen, zonder dat Home Assistant dat zegt. Kies ze hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Heb je die niet, of weet je het niet zeker? Ga verder, je kunt ze later kiezen bij Beveiliging.",
+  },
   lists: {
     deliberate: {
       title: "Eerst vragen",

@@ -333,14 +333,6 @@ export class RoomTile extends LitElement {
         width: 80%;
         height: var(--sb-font-size-row-title);
       }
-      .sr-only {
-        position: absolute;
-        width: var(--sb-line-hairline);
-        height: var(--sb-line-hairline);
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-      }
       /* The words of a sign that has none. With extra labels everybody sees them. */
       .sign {
         position: var(--sb-word-place, absolute);

@@ -311,12 +311,12 @@ test.describe("the real panel", () => {
       callWS: async (message) => {
         if (!message.type.startsWith("snugboard/")) return;
         if (message.type.endsWith("/get")) return {
-          version: 3, revisions: { house: 0, user: 0, safety: 0 }, house: {}, user: {},
+          version: 4, revisions: { house: 0, user: 0, safety: 0 }, house: {}, user: {},
           safety: { expected: ["binary_sensor.smoke"] }, may_save_house: window.admin, problem: null,
         };
         window.sent.push(message);
         if (!message.weaker) throw { code: "needs_confirmation", message: "x", weaker: ["expected/binary_sensor.smoke"] };
-        return { version: 3, revision: 1, not_applied: [] };
+        return { version: 4, revision: 1, not_applied: [] };
       },
     };
     const panel = document.createElement("snugboard-panel");

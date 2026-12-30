@@ -3,6 +3,8 @@ import type { SafetyList } from "../edit/safety.ts";
 
 export interface SafetyWords {
   readonly intro: string;
+  /** The first list as a question of the setup (contract 2.2). */
+  readonly setup: { readonly title: string; readonly text: string };
   /** One part per list: its question, what choosing does, and what is said when there is nothing. */
   readonly lists: Readonly<
     Record<

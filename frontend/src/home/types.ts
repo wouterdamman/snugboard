@@ -100,6 +100,8 @@ export interface HomeSettings {
   readonly safety?: Safety | null | undefined;
   /** The person may change the house and the safety settings. The server decides again at a save. */
   readonly admin?: boolean | undefined;
+  /** The questions of the setup that nobody answered or skipped yet (contract 2.2), the first of them. Missing: not known. */
+  readonly setup?: "safety" | "user" | null | undefined;
 }
 
 export interface RoomSettings {

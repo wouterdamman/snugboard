@@ -107,7 +107,12 @@ export class EditBar extends LitElement {
       return editor.problem === null
         ? button(t.done, null)
         : button(load.retry, () => void editor.open());
-    return button(t.done, () => void editor.done());
+    const [place, total] = editor.place;
+    // What went wrong says "choose Done again", so the button says that then.
+    return button(
+      place < total && editor.problem === null ? t.further : t.done,
+      () => void editor.done(),
+    );
   }
 
   /** The line under it: what went wrong, else what just happened, else how it works. */
@@ -139,7 +144,12 @@ export class EditBar extends LitElement {
 
   /** The same changes for the house, or only for the person. Administrators only. */
   private other(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
-    if (!editor.mayEditHouse || editor.phase !== "editing" || editor.layer === "safety")
+    if (
+      !editor.mayEditHouse ||
+      editor.phase !== "editing" ||
+      editor.layer === "safety" ||
+      editor.view === "setup"
+    )
       return nothing;
     const to = editor.layer === "user" ? "house" : "user";
     return html`<button type="button" class="switch" @click=${() => editor.setLayer(to)}>
@@ -163,8 +173,8 @@ export class EditBar extends LitElement {
         type="button"
         class="cancel"
         aria-disabled=${phase === "saving" ? "true" : nothing}
-        @click=${() => editor.cancel()}
-      >${t.cancel}</button>
+        @click=${() => (editor.view === "setup" ? void editor.skip() : editor.cancel())}
+      >${editor.view === "setup" ? t.skip : t.cancel}</button>
       ${this.main(editor)}
     </div>`;
   }

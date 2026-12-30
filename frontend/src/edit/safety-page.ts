@@ -29,6 +29,7 @@ import {
   withHours,
   withListed,
 } from "./safety.ts";
+import { focusStep, renderStep, stepStyles } from "./step.ts";
 
 /** The answer "yes" is not taken from a press that was still going on when the question appeared. */
 const QUESTION_WAIT_MS = 800;
@@ -63,6 +64,7 @@ export class EditSafety extends LitElement {
     baseStyles,
     focusStyles,
     foldStyles,
+    stepStyles,
     css`
       :host {
         display: block;
@@ -221,16 +223,27 @@ export class EditSafety extends LitElement {
   }
 
   private list(model: HomeModel, list: SafetyList): TemplateResult {
-    const words = this.words;
-    const t = words.lists[list];
     const chosen = listed(this.editor?.settings ?? {}, list);
-    return this.fold(list, t.title, words.chosen(chosen.length), () => {
-      const things = this.things(model, list, chosen);
-      return html`<p>${t.text}</p>
+    const { title, text } = this.words.lists[list];
+    return this.fold(list, title, this.words.chosen(chosen.length), () =>
+      this.picks(model, list, chosen, text),
+    );
+  }
+
+  private picks(
+    model: HomeModel,
+    list: SafetyList,
+    chosen: readonly string[],
+    text: string,
+  ): TemplateResult {
+    const words = this.words;
+    const nothingHere = words.lists[list].none;
+    const things = this.things(model, list, chosen);
+    return html`<p>${text}</p>
         ${list === "expected" ? this.allDetectors(model, chosen) : nothing}
         ${
           things.length === 0
-            ? html`<p>${t.none}</p>`
+            ? html`<p>${nothingHere}</p>`
             : html`<snugboard-pick-list
                 .things=${things}
                 .chosen=${chosen}
@@ -245,7 +258,13 @@ export class EditSafety extends LitElement {
                 }}
               ></snugboard-pick-list>`
         }`;
-    });
+  }
+
+  /** The first question of the setup: only the list of what asks first (threat T02). */
+  private setup(editor: Editor, model: HomeModel): TemplateResult {
+    const { title, text } = this.words.setup;
+    return html`${renderStep(editor, this.language, title)}
+      ${this.picks(model, "deliberate", listed(editor.settings, "deliberate"), text)}`;
   }
 
   /** A house has many detectors, and the point is to have all of them. */
@@ -325,7 +344,8 @@ export class EditSafety extends LitElement {
     }
     // Back to the lists: the first one, because the button is gone.
     if (!asking && this.asked && this.ready)
-      this.renderRoot.querySelector<HTMLElement>(".part")?.focus();
+      this.renderRoot.querySelector<HTMLElement>(".part, #step")?.focus();
+    if (this.editor?.view === "setup" && this.ready) focusStep(this, "safety");
     this.asked = asking;
   }
 
@@ -335,6 +355,7 @@ export class EditSafety extends LitElement {
     if (editor.phase === "asking") return this.question(editor);
     // While it reads there is nothing to show: an empty list would say that nothing is chosen.
     if (editor.phase === "opening") return nothing;
+    if (editor.view === "setup") return this.setup(editor, model);
     return html`<p>${this.words.intro}</p>
       ${SAFETY_LISTS.map((list) => this.list(model, list))}
       ${this.oldPart()}`;

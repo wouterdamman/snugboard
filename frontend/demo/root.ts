@@ -9,7 +9,6 @@ import { renderNotice } from "../src/cards/base/notice.ts";
 import { needCardParts } from "../src/cards/card-parts.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import type { HomeSource } from "../src/home/types.ts";
-import type { Language } from "../src/i18n/messages.ts";
 import { loadWords, worst } from "../src/i18n/words.ts";
 import { ScreenController } from "../src/layout/screen-controller.ts";
 import {
@@ -92,8 +91,8 @@ export class DemoRoot extends Shell {
     return this.watched;
   }
 
-  protected override languageNow(): Language {
-    return this.params?.lang ?? "en";
+  protected override profileLanguage(): unknown {
+    return this.params?.lang;
   }
 
   protected override writeAddress(address: Address): void {
@@ -118,7 +117,7 @@ export class DemoRoot extends Shell {
     void Promise.all([
       loadPart(importCards, (part) => {
         const ours = typeof part.DemoCards === "function";
-        if (ours) this.hear(part.hearHistory);
+        if (ours) part.hearHistory(this);
         return ours;
       }),
       loadWords("pages", this.languageNow()),

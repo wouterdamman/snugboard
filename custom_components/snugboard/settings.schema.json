@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Snugboard settings, version 3",
+  "title": "Snugboard settings, version 4",
   "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme.",
   "$defs": {
     "house": {
@@ -35,6 +35,14 @@
         },
         "reduce_motion": {
           "description": "Less movement, also when the device does not ask for it.",
+          "type": "boolean"
+        },
+        "language": {
+          "description": "The language of the dashboard. home_assistant means the language that each person chose in the profile of Home Assistant.",
+          "enum": ["home_assistant", "en", "nl"]
+        },
+        "setup_done": {
+          "description": "The questions of the setup were answered or skipped. Counts only for its own layer: the house for the house, a person for that person. Never in a file.",
           "type": "boolean"
         },
         "rooms_order": {

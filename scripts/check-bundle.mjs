@@ -80,7 +80,7 @@ const editPages = Object.entries(EDIT_PAGES).map(([name, page]) => {
     ),
   );
   const limit = LIMITS.editPageBytes[name];
-  if (pageWords === 0 || code === 0 || pageWords + code > limit)
+  if ((pageWords === 0 && page.words.length > 0) || code === 0 || pageWords + code > limit)
     problems.push(`the edit page ${name} is ${pageWords + code} bytes, the limit is ${limit}`);
   return `${name} ${pageWords + code} of ${limit}`;
 });

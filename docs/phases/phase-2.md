@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 and 2 of the plan below are built and checked. Step 3 is on its way: 2.5b, the safety settings, and 2.5a, the pencil of a room, are built.
+Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 and 2 of the plan below are built and checked. Step 3 is built: 2.5b, the safety settings, 2.5a, the pencil of a room, and 2.2, the setup. Fable checks it together with step 4.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -102,7 +102,7 @@ New screens live in `frontend/src/edit/`, a file on demand that nobody downloads
 | **2.4** Pencil on Home | Shaking tiles that stand still when less movement is asked, drag, buttons as an alternative, hide and show with the words of T13, Done and Cancel. It changes your own dashboard; an administrator can choose "for everybody" before Done | `edit/home*.ts`, `edit/drag.ts` |
 | **2.5a** Pencil per room ([contract](../contracts/2.5a-room.md)) | Order, names, hidden things, things from elsewhere, and what makes a room light up | `edit/room*.ts`, `data/model.ts`, `data/room-reading.ts`, `cards/room-state.ts` |
 | **2.5b** Safety ([contract](../contracts/2.5b-safety.md)) | Which doors are inside, sensors off the Security page, things that always ask first, sensors that must exist, after how long a state is old. A change that makes the house less safe shows the list and asks | `edit/safety*.ts`, `data/security.ts`, `home/deliberate.ts`, `home/ha/source.ts`, `demo/source.ts` |
-| **2.2** Setup | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both are screens of Snugboard, can be skipped and done again | `edit/setup*.ts`, `config_flow.py` (asks nothing) |
+| **2.2** Setup ([contract](../contracts/2.2-setup.md)) | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both are screens of Snugboard, can be skipped and done again | `edit/setup-page.ts`, `edit/step.ts`, `app/invite.ts`, `app/not-now.ts`, `edit/editor.ts` |
 | **2.6a** Check command | `validate` warns about an id that does not exist, and an administrator can write the layer of another user (T50) | `services.py`, `saving.py`, `services.yaml`, tests |
 | **2.6b** For agents | `AGENTS.md` and `docs/settings.md` with examples for every key, when to ask, and a trial: a fresh agent does the "done when" with only our documents | `AGENTS.md`, `docs/settings.md` |
 | **2.7a** Export and import ([contract](../contracts/2.7a-files.md)) | Actions with the same check and limits, never safety settings, names left out unless asked (T31), accessibility left out by default (T51), rooms and things that do not exist here are named (T31) | `exchange.py`, `services.py`, tests |
@@ -130,10 +130,10 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 79.2 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, and with 2.5a the code that opens the history of a card. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79.2 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 44.5 kB with the pencil, the gear menu and our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)). Only who edits downloads it. A screen that is rarely opened is a file of its own on top: the safety settings may be 17 kB and the pencil of a room 22 kB (`editPageBytes`). A page after the first load may be 71 kB, 2 kB more for the history code that moved there and for the own order.
+- `frontend/src/edit/` has a limit of its own, 32.5 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 17 kB, the safety settings 17 kB, the pencil of a room 22 kB and the setup 19.5 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71 kB, 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1

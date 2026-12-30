@@ -3,4 +3,4 @@ import "./shared.ts";
 import "../edit/edit-bar.ts";
 import "../edit/edit-page.ts";
 
-export { Editor } from "../edit/editor.ts";
+export { startEditor } from "../edit/editor.ts";
