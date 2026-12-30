@@ -1,6 +1,9 @@
 // The English words of the pages. They come with `en.ts`, never in the first load.
 import type { PageMessages } from "./messages-pages.ts";
 
+const things = (count: number, one: string, many: string): string =>
+  count === 1 ? `1 ${one}` : `${count} ${many}`;
+
 export const enPages: PageMessages = {
   rooms: {
     groups: {
@@ -23,6 +26,24 @@ export const enPages: PageMessages = {
     room: "Room",
   },
   security: {
+    line: {
+      loading: "Loading",
+      none: "No doors, locks or detectors to watch.",
+      alarm: (count) => `Alarm: ${things(count, "thing needs", "things need")} you now.`,
+      open: (count) => `${things(count, "thing is", "things are")} open, unlocked or active.`,
+      silent: (count) => `${things(count, "thing is", "things are")} not reporting.`,
+      unsure: (count) =>
+        `Old data: the state of ${things(count, "thing", "things")} is not known right now.`,
+      calm: (count) =>
+        count === 1
+          ? "1 thing reports, and nothing needs attention."
+          : `All ${count} report, and nothing needs attention.`,
+    },
+    leftOut: (count) =>
+      count === 1
+        ? "1 thing is left out in the safety settings. An alarm of it still shows here."
+        : `${count} things are left out in the safety settings. An alarm of them still shows here.`,
+    settings: "Safety settings",
     groups: {
       locks: "Locks and alarm panels",
       entries: "Garage doors and gates",

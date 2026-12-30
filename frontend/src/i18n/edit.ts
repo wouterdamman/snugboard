@@ -3,7 +3,7 @@
 import type { SchemeId } from "../design/schemes.ts";
 import type { ThemeName } from "../design/tokens.ts";
 import type { EditProblem } from "../edit/editor.ts";
-import type { SettingsLayer } from "../home/types.ts";
+import type { SettingsLayer, SettingsPart } from "../home/types.ts";
 import type { ScreenChoice } from "../layout/screen.ts";
 import { wordsOf } from "./words.ts";
 
@@ -42,7 +42,11 @@ export interface EditWords {
   /** The name of the bar, for a screen reader. */
   readonly bar: string;
   /** For whom the change is. Always on the screen. For everybody: also what is not on it. */
-  readonly layer: Readonly<Record<SettingsLayer, string>>;
+  readonly layer: Readonly<Record<SettingsPart, string>>;
+  /** The title of the page with the safety settings. Its other words are a file of their own. */
+  readonly safety: string;
+  /** The question about a change that makes the house less safe is on the page. */
+  readonly asking: string;
   /** The button that makes the change for the other: the key is for whom it will be. */
   readonly switchTo: Readonly<Record<SettingsLayer, string>>;
   readonly opening: string;

@@ -36,8 +36,11 @@ export type DemoView = "tiles" | "list" | "cards";
 export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
 
 /** The address: `?house=huge&network=slow&theme=black&lang=nl&screen=tablet`. */
-/** Settings to look at: none, a new order with a hidden room, or every room hidden. */
-export type DemoSettings = "none" | "example" | "hidden";
+/**
+ * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room, or
+ * safety settings that never arrive.
+ */
+export type DemoSettings = "none" | "example" | "hidden" | "safety" | "unread" | "room";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

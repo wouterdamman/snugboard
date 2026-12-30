@@ -1,0 +1,115 @@
+[
+  {
+    "old": {},
+    "new": {
+      "inside": [
+        "binary_sensor.pantry"
+      ],
+      "not_watched": [
+        "binary_sensor.shed"
+      ]
+    },
+    "weaker": [
+      "inside/binary_sensor.pantry",
+      "not_watched/binary_sensor.shed"
+    ]
+  },
+  {
+    "old": {
+      "deliberate": [
+        "switch.gate",
+        "script.garage"
+      ],
+      "expected": [
+        "binary_sensor.smoke"
+      ]
+    },
+    "new": {
+      "deliberate": [
+        "switch.gate"
+      ]
+    },
+    "weaker": [
+      "deliberate/script.garage",
+      "expected/binary_sensor.smoke"
+    ]
+  },
+  {
+    "old": {},
+    "new": {
+      "deliberate": [
+        "switch.gate"
+      ],
+      "expected": [
+        "binary_sensor.smoke"
+      ],
+      "silent_after_hours": 5
+    },
+    "weaker": []
+  },
+  {
+    "old": {
+      "inside": [
+        "binary_sensor.pantry"
+      ],
+      "not_watched": [
+        "binary_sensor.shed"
+      ]
+    },
+    "new": {},
+    "weaker": []
+  },
+  {
+    "old": {},
+    "new": {
+      "silent_after_hours": 25
+    },
+    "weaker": [
+      "silent_after_hours"
+    ]
+  },
+  {
+    "old": {
+      "silent_after_hours": 5
+    },
+    "new": {},
+    "weaker": [
+      "silent_after_hours"
+    ]
+  },
+  {
+    "old": {
+      "silent_after_hours": 48
+    },
+    "new": {},
+    "weaker": []
+  },
+  {
+    "old": {
+      "silent_after_hours": 48
+    },
+    "new": {
+      "silent_after_hours": 24
+    },
+    "weaker": []
+  },
+  {
+    "old": {
+      "deliberate": [
+        "switch.b",
+        "switch.a"
+      ]
+    },
+    "new": {
+      "deliberate": [
+        "switch.c"
+      ],
+      "silent_after_hours": 168
+    },
+    "weaker": [
+      "deliberate/switch.a",
+      "deliberate/switch.b",
+      "silent_after_hours"
+    ]
+  }
+]

@@ -1,0 +1,56 @@
+// The English words of the safety settings. Fetched with their page.
+import type { SafetyWords } from "./safety.ts";
+
+const days = (hours: number): string =>
+  hours % 24 !== 0 ? `${hours} hours` : hours === 24 ? "1 day" : `${hours / 24} days`;
+
+export const WORDS: SafetyWords = {
+  intro:
+    "These settings protect the house. They change nothing in Home Assistant. Nothing is kept until you choose Done.",
+  lists: {
+    deliberate: {
+      title: "Ask first",
+      text: "Is there a switch, button, script or blind that opens a door, gate or garage? Choose it here, and Snugboard asks before it does something. Locks, alarm panels, garage doors, gates and valves always ask.",
+      none: "There are no switches, buttons, scripts, lamps or blinds in this home.",
+      less: (name) => `${name}: one tap is enough, nothing asks first`,
+    },
+    inside: {
+      title: "Doors and windows inside",
+      text: "Choose the ones that are inside the house. Security and the room on Home no longer say that they are open.",
+      none: "There are no doors or windows in this home.",
+      less: (name) => `${name}: nothing says that it is open`,
+    },
+    not_watched: {
+      title: "Off the Security page",
+      text: "Choose what does not belong there, such as a sensor on a washing machine. You no longer see there that it is open or stopped reporting. An alarm, such as smoke, gas, water or carbon monoxide, always shows.",
+      none: "The Security page is empty.",
+      less: (name) => `${name}: only an alarm of it still shows`,
+    },
+    expected: {
+      title: "Must be there",
+      text: "Choose the sensors that this house must have. When one is gone from Home Assistant or says nothing, Snugboard says that it does not report.",
+      none: "There are no detectors, doors, windows or locks in this home.",
+      less: (name) => `${name}: when it is gone, nothing says so`,
+    },
+  },
+  old: {
+    title: "When is a state old?",
+    text: "A detector or a thermometer that said nothing new for this long shows how old its state is.",
+    option: days,
+    less: (hours) => `A detector only says how old its state is after ${days(hours)}`,
+  },
+  chosen: (count) => (count === 0 ? "None chosen" : `${count} chosen`),
+  search: "Search by name or room",
+  more: (count) => `And ${count} more. Type a part of the name to find one.`,
+  nothingFound: "Nothing has that name.",
+  gone: "Not in Home Assistant now",
+  allDetectors: (count) =>
+    count === 1 ? "Choose the 1 detector of this house" : `Choose all ${count} detectors`,
+  allChosen: "All detectors are chosen.",
+  question: {
+    title: "This makes the house less safe",
+    text: "This is what changes:",
+    yes: "Make it less safe",
+    no: "Go back, change nothing yet",
+  },
+};

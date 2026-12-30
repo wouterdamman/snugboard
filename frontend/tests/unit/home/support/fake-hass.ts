@@ -18,6 +18,7 @@
 //   recorded, so a test can prove that the source never touches them.
 // - `ping` answers with a pong, and any unknown message type is an error result.
 import type { DemoHouse } from "../../../../demo/types.ts";
+import { SETTINGS_VERSION } from "../../../../src/data/settings.ts";
 import type { Hass, WsMessage } from "../../../../src/types.ts";
 
 type Records = Record<string, Record<string, unknown>>;
@@ -91,7 +92,7 @@ export interface FakeHass {
   historyAnswer: ((message: WsMessage) => Promise<unknown>) | null;
   /** What a save of the settings answers with. By default the integration is not there. */
   saveAnswer: ((message: WsMessage) => Promise<unknown>) | null;
-  /** What the next question for the settings answers with. By default the integration is not there. */
+  /** What the next question for the settings answers with. By default a house without any settings. */
   settingsAnswer: ((message: WsMessage) => Promise<unknown>) | null;
   /** Every request of `fetchWithAuth`: the path and what the source asked for. */
   readonly fetches: { readonly path: string; readonly init: RequestInit | undefined }[];
@@ -104,6 +105,17 @@ export interface FakeHass {
   /** The time of Home Assistant now, as the source should know it (a whole second less than the truth). */
   serverTime(): number;
 }
+
+/** The answer of the integration in a house where nobody changed anything. */
+export const noSettings = () => ({
+  version: SETTINGS_VERSION,
+  revisions: { house: 0, user: 0, safety: 0 },
+  house: {},
+  user: {},
+  safety: {},
+  may_save_house: false,
+  problem: null,
+});
 
 export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
   const touched: string[] = [];
@@ -210,7 +222,7 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     },
     pingAnswer: () => Promise.resolve(),
     historyAnswer: null,
-    settingsAnswer: null,
+    settingsAnswer: () => Promise.resolve(noSettings()),
     saveAnswer: null,
     fetches: [],
     serverSkew: 0,

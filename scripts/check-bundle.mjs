@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   EDIT_ENTRY,
+  EDIT_PAGES,
   filesForPart,
   folderProblems,
   PANEL_FILE,
@@ -65,13 +66,24 @@ if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)
     `the other pages with every card are ${allBytes} bytes, the limit is ${LIMITS.allFileBytes}`,
   );
 const editWords = wordBytes(panelMeta, WORD_ENTRIES.edit);
-const editBytes =
-  editWords +
-  bytesOf(
-    filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter((name) => !restFiles.includes(name)),
-  );
+const editFiles = filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter(
+  (name) => !restFiles.includes(name),
+);
+const editBytes = editWords + bytesOf(editFiles);
 if (editWords === 0 || editBytes === editWords || editBytes > LIMITS.editFileBytes)
   problems.push(`the edit mode is ${editBytes} bytes, the limit is ${LIMITS.editFileBytes}`);
+const editPages = Object.entries(EDIT_PAGES).map(([name, page]) => {
+  const pageWords = wordBytes(panelMeta, page.words);
+  const code = bytesOf(
+    filesForPart(panelMeta, PANEL_FILE, page.entry).filter(
+      (file) => !restFiles.includes(file) && !editFiles.includes(file),
+    ),
+  );
+  const limit = LIMITS.editPageBytes[name];
+  if (pageWords === 0 || code === 0 || pageWords + code > limit)
+    problems.push(`the edit page ${name} is ${pageWords + code} bytes, the limit is ${limit}`);
+  return `${name} ${pageWords + code} of ${limit}`;
+});
 // Many small files cost a slow line more than a few bigger ones (frontend/src/app/shared.ts).
 if (panelLoad.files > LIMITS.firstFiles)
   problems.push(`the first load is ${panelLoad.files} files, the limit is ${LIMITS.firstFiles}`);
@@ -91,7 +103,8 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}; ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
+    `its pages: ${editPages.join(", ")}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,
 );

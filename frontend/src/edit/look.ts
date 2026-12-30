@@ -331,7 +331,7 @@ export class EditLook extends LitElement {
         },
         html`<p>${t.screenNote}</p>`,
       )}
-      ${this.reset(t, editor.layer)}`;
+      ${this.reset(t, editor.layer === "house" ? "house" : "user")}`;
   }
 }
 

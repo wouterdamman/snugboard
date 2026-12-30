@@ -2,8 +2,17 @@
 // Nothing is sent before `done`. No Lit and no page in here. It lives longer than the element that
 // shows it: Home Assistant can build that again at any moment (decision 0031), and then the new
 // element takes over with `attach`.
+import { type Address, HOME } from "../app/address.ts";
 import { mergeSettings, SETTINGS_VERSION, withSettings } from "../data/settings.ts";
-import type { HomeSettings, HomeSnapshot, HomeSource, SettingsLayer } from "../home/types.ts";
+import type {
+  HomeSettings,
+  HomeSnapshot,
+  HomeSource,
+  SettingsLayer,
+  SettingsPart,
+} from "../home/types.ts";
+import { editWords } from "../i18n/edit.ts";
+import { firstMessagesFor } from "../i18n/first.ts";
 import { isLayer, type Layer, type OtherChange, otherChanges, rebase, same } from "./layers.ts";
 
 export type EditProblem =
@@ -39,7 +48,8 @@ const PROBLEMS: ReadonlyMap<unknown, EditProblem> = new Map<unknown, EditProblem
   ["invalid_settings", "refused"],
 ]);
 
-export type EditPhase = "opening" | "editing" | "saving" | "closed";
+/** `asking`: the change makes the house less safe, and nothing is saved until the person says yes. */
+export type EditPhase = "opening" | "editing" | "asking" | "saving" | "closed";
 
 /** The element that shows the editor now. */
 export interface EditHost {
@@ -53,24 +63,36 @@ interface Known {
   readonly revisions: Layer;
   readonly house: Layer;
   readonly user: Layer;
+  /** Null: the answer did not have it. That is not an empty list. */
+  readonly safety: Layer | null;
   readonly mayEditHouse: boolean;
 }
 
-/** What a person changes: the rooms on the home, or how the dashboard looks. */
-export type EditView = "pencil" | "gear";
+/** What a person changes: the things of a page, how the dashboard looks, or what protects the house. */
+export type EditView = "pencil" | "gear" | "safety";
 
 export class Editor {
   phase: EditPhase = "opening";
   problem: EditProblem | null = null;
-  layer: SettingsLayer;
+  layer: SettingsPart;
   private host: EditHost;
-  private known: Known = { revisions: {}, house: {}, user: {}, mayEditHouse: false };
+  private known: Known = {
+    revisions: {},
+    house: {},
+    user: {},
+    safety: null,
+    mayEditHouse: false,
+  };
   /** The layer as it was read, and as the person wants it. */
   private base: Layer = {};
   private draft: Layer = {};
   private merged: HomeSettings | null = null;
   /** Kept here, so that a panel that is built again shows the same screen. */
   readonly view: EditView;
+  /** The page that it was opened on. */
+  readonly address: Address;
+  /** What makes the house less safe, as the integration says it: "deliberate/switch.gate". */
+  weaker: readonly string[] = [];
   /** What the person just did, in words, for the bar. Whoever changes the draft says it. */
   said: string | null = null;
   /** What somebody else saved in between, after a conflict. */
@@ -78,10 +100,22 @@ export class Editor {
   private shown: { readonly from: HomeSnapshot; readonly to: HomeSnapshot } | null = null;
 
   /** There is no default layer: whoever starts the editor says whose dashboard it is about. */
-  constructor(layer: SettingsLayer, host: EditHost, view: EditView = "pencil") {
+  constructor(
+    layer: SettingsPart,
+    host: EditHost,
+    view: EditView = "pencil",
+    address: Address = HOME,
+  ) {
     this.layer = layer;
     this.host = host;
     this.view = view;
+    this.address = address;
+  }
+
+  /** The title of the page while it is open. Null: the page keeps its own. */
+  title(language: unknown): string | null {
+    if (this.view === "safety") return editWords(language).safety;
+    return this.view === "gear" ? firstMessagesFor(language).shell.look : null;
   }
 
   attach(host: EditHost): void {
@@ -113,7 +147,7 @@ export class Editor {
     if (this.phase === "closed") return;
     if (known === null) return this.host.redraw();
     this.known = known;
-    this.base = known[this.layer];
+    this.base = known[this.layer] ?? {};
     this.setDraft(this.base);
     this.step("editing");
   }
@@ -136,7 +170,8 @@ export class Editor {
     return this.settingsNow().hiddenRooms.has(roomId);
   }
 
-  private settingsNow(): HomeSettings {
+  /** The settings as the page will have them. */
+  settingsNow(): HomeSettings {
     this.merged ??= mergeSettings(this.below, this.draft);
     return this.merged;
   }
@@ -166,14 +201,32 @@ export class Editor {
   async done(): Promise<void> {
     if (this.phase !== "editing") return;
     if (!this.dirty) return this.close();
+    await this.save([]);
+  }
+
+  /** The answer to "this makes the house less safe". Yes: save it, with the list that was on the screen. */
+  async agree(yes: boolean): Promise<void> {
+    if (this.phase !== "asking") return;
+    if (yes) await this.save(this.weaker);
+    else this.step("editing");
+  }
+
+  private async save(weaker: readonly string[]): Promise<void> {
     this.step("saving");
     try {
       const answer = await this.send(`save_${this.layer}`, {
         settings: this.draft,
         base_revision: this.known.revisions[this.layer],
+        ...(weaker.length > 0 ? { weaker } : {}),
       });
       this.saved(isLayer(answer) ? answer.revision : undefined);
     } catch (error) {
+      const list = weakerOf(error);
+      if (list !== null) {
+        this.weaker = list;
+        this.step("asking");
+        return;
+      }
       const problem = problemOf(error);
       if (problem === "conflict" || problem === "unsure") await this.lookAgain(problem);
       else this.step("editing", problem);
@@ -201,7 +254,7 @@ export class Editor {
     this.shown = null;
   }
 
-  private send(command: "get" | "save_house" | "save_user", data?: object): Promise<unknown> {
+  private send(command: "get" | `save_${SettingsPart}`, data?: object): Promise<unknown> {
     const route = this.host.source()?.settings;
     return route === undefined
       ? Promise.reject({ code: "not_connected" })
@@ -224,10 +277,12 @@ export class Editor {
       return null;
     }
     const { revisions, house, user } = answer;
+    const safety = isLayer(answer.safety) ? answer.safety : null;
     if (answer.problem != null) this.problem = "readOnly";
     else if (!isLayer(revisions) || !isLayer(house) || !isLayer(user)) this.problem = "failed";
-    else if (this.layer === "house" && answer.may_save_house !== true) this.problem = "notAllowed";
-    else return { revisions, house, user, mayEditHouse: answer.may_save_house === true };
+    else if (this.layer !== "user" && answer.may_save_house !== true) this.problem = "notAllowed";
+    else if (this.layer === "safety" && safety === null) this.problem = "failed";
+    else return { revisions, house, user, safety, mayEditHouse: answer.may_save_house === true };
     return null;
   }
 
@@ -240,7 +295,7 @@ export class Editor {
       this.step("editing", now === "offline" || now === "failed" ? problem : now);
       return;
     }
-    const theirs = known[this.layer];
+    const theirs = known[this.layer] ?? {};
     if (same(theirs, this.draft)) {
       // It was saved after all, or somebody else wants exactly the same.
       this.known = known;
@@ -261,18 +316,26 @@ export class Editor {
   /** Shows it at once on this screen: the source gets what it would hear half a minute later. */
   private saved(revision: unknown): void {
     if (typeof revision === "number") {
-      const { revisions, house, user } = this.known;
+      const { revisions, house, user, safety } = this.known;
       // floor-ok: settings and use are our own HomeSource, not the browser one
       this.host.source()?.settings?.use({
         version: SETTINGS_VERSION,
         revisions: { ...revisions, [this.layer]: revision },
         house,
         user,
+        safety,
         [this.layer]: this.draft,
       });
     }
     this.close();
   }
+}
+
+/** The list of the integration when a change makes the house less safe, else null. */
+function weakerOf(error: unknown): readonly string[] | null {
+  if (!isLayer(error) || error.code !== "needs_confirmation" || !Array.isArray(error.weaker))
+    return null;
+  return error.weaker.filter((what): what is string => typeof what === "string");
 }
 
 function problemOf(error: unknown): EditProblem {

@@ -3,6 +3,7 @@ them needs Home Assistant, so they run without a container."""
 
 from __future__ import annotations
 
+import copy
 import importlib
 import json
 import re
@@ -78,16 +79,16 @@ def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
         assert checked.settings == settings
 
 
-def test_a_key_that_is_not_used_yet_is_said() -> None:
-    settings = {
-        "theme": "grey",
-        "accent": "theme",
-        "text_scale": 120,
-        "rooms_order": ["a"],
-        "rooms": {"a": {"hidden": True, "name": "B"}},
-    }
-    checked = validation.check_settings("user", settings)
-    assert checked.not_applied == ["/rooms/a/name"]
+def test_a_key_that_is_not_used_yet_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = {"theme": "grey", "rooms": {"a": {"hidden": True, "name": "B"}}}
+    # Every key of today does something. A later one may be stored before it does.
+    assert validation.check_settings("user", settings).not_applied == []
+    assert "x-not-used-yet" not in json.dumps(validation.SCHEMA["$defs"])
+    schema = copy.deepcopy(validation.SCHEMA)
+    room = schema["$defs"]["house"]["properties"]["rooms"]["additionalProperties"]
+    room["properties"]["name"]["x-not-used-yet"] = True
+    monkeypatch.setattr(validation, "SCHEMA", schema)
+    assert validation.check_settings("house", settings).not_applied == ["/rooms/a/name"]
 
 
 def test_every_word_of_the_schema_is_checked_and_an_unknown_word_is_an_error() -> None:
@@ -237,6 +238,13 @@ def test_what_makes_a_house_less_safe() -> None:
     assert weaker({}, {"silent_after_hours": 25}) == ["silent_after_hours"]
     # Taking away a stricter number is weaker too.
     assert weaker({"silent_after_hours": 5}, {}) == ["silent_after_hours"]
+
+
+def test_what_makes_a_house_less_safe_is_the_same_rule_as_in_the_demo() -> None:
+    """The unit test of the demo reads the same cases (frontend/tests/unit/edit/safety.test.ts)."""
+    cases = json.loads((FIXTURES / "less-safe.json").read_text(encoding="utf-8"))
+    for case in cases:
+        assert validation.weaker_safety(case["old"], case["new"]) == case["weaker"]
 
 
 # The file --------------------------------------------------------------------------------------

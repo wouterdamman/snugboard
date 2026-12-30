@@ -102,6 +102,7 @@ export class EditBar extends LitElement {
     >${word}</button>`;
     if (editor.problem === "outdated") return button(load.reload, () => this.reload());
     if (editor.phase === "saving") return button(t.saving, null);
+    if (editor.phase === "asking") return button(t.done, null);
     if (editor.phase === "opening")
       return editor.problem === null
         ? button(t.done, null)
@@ -114,8 +115,10 @@ export class EditBar extends LitElement {
     const { phase, problem } = editor;
     if (problem !== null)
       return html`<p class="problem">${problem === "conflict" ? `${this.others(editor, t)} ` : ""}${t.problems[problem]}</p>`;
+    if (phase === "asking") return html`<p class="problem">${t.asking}</p>`;
     if (phase !== "editing") return nothing;
-    if (editor.view === "gear") return html`<p>${editor.said ?? ""}</p>`;
+    if (editor.view !== "pencil" || editor.address.page !== "home")
+      return html`<p>${editor.said ?? ""}</p>`;
     const touch = window.matchMedia("(pointer: coarse)").matches;
     return html`<p>${editor.said ?? (touch ? t.home.hold : t.home.drag)}</p>`;
   }
@@ -136,7 +139,8 @@ export class EditBar extends LitElement {
 
   /** The same changes for the house, or only for the person. Administrators only. */
   private other(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
-    if (!editor.mayEditHouse || editor.phase !== "editing") return nothing;
+    if (!editor.mayEditHouse || editor.phase !== "editing" || editor.layer === "safety")
+      return nothing;
     const to = editor.layer === "user" ? "house" : "user";
     return html`<button type="button" class="switch" @click=${() => editor.setLayer(to)}>
       ${t.switchTo[to]}

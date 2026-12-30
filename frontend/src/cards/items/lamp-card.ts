@@ -79,6 +79,8 @@ export class LampCard extends ItemCard {
   private members(item: Item): readonly Member[] {
     if (this.home === undefined) return [];
     const items = modelOf(this.home).items;
+    // Until we know which lights ask first, none goes with the others.
+    const unread = this.home.settings?.safety === null;
     const out: Member[] = [];
     for (const id of item.members) {
       if (id === item.id || !id.toLowerCase().startsWith("light.")) continue;
@@ -91,7 +93,11 @@ export class LampCard extends ItemCard {
         item: member,
         state,
         callable:
-          state !== null && member !== undefined && id.startsWith("light.") && !member.deliberate,
+          !unread &&
+          state !== null &&
+          member !== undefined &&
+          id.startsWith("light.") &&
+          !member.deliberate,
       });
     }
     return out;

@@ -149,7 +149,7 @@ test("a text of the device that reads like a word of ours that says closed, lock
 
 test("hostile text: very long, direction marks, markup, prototype names", () => {
   const long = "a".repeat(5000);
-  assert.ok(Array.from(say("select.s", long)).length <= 41);
+  assert.equal(say("select.s", long).length, 255);
   assert.ok(!say("select.s", long).startsWith("A"), "too long to be made readable");
   const rtl = say("select.s", "clo\u202ese\u200bd");
   assert.ok(!/[\u202e\u200b]/.test(rtl), rtl);

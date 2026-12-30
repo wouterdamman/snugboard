@@ -22,10 +22,7 @@ import {
   partOf,
   preloadCardPartsWith,
   retryCardParts,
-  securityPageState,
 } from "../cards/card-parts.ts";
-import type { HistoryDialog } from "../cards/history/history-dialog.ts";
-import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
 import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
@@ -34,7 +31,7 @@ import type { HomeModel, Item } from "../data/types.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { EditHost, Editor, EditView } from "../edit/editor.ts";
-import type { HomeSnapshot, HomeSource, SettingsLayer } from "../home/types.ts";
+import type { HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
 import { loadWords, worst } from "../i18n/words.ts";
@@ -45,9 +42,11 @@ import type { ScreenController } from "../layout/screen-controller.ts";
 import { homeStyles, renderHome } from "../pages/home-page.ts";
 import { deepActiveElement, KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
+import type { hearHistory as hears } from "./hear-history.ts";
 import { keepEditor, keptEditor } from "./kept-editor.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
 import { preloadFiles } from "./preload.ts";
+import type { renderRest } from "./rest.ts";
 
 /**
  * What stands on the first screen of the climate page besides the thermostats: the fans of the rooms,
@@ -62,7 +61,6 @@ function climateItems(model: HomeModel): readonly Item[] {
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
 const importDialog = () => import("./dialog.ts");
-const importHistory = () => import("./history.ts");
 const importEdit = () => import("./edit.ts");
 
 preloadCardPartsWith(preloadFiles);
@@ -125,6 +123,7 @@ export abstract class Shell extends LitElement {
   private dialogHere = false;
   /** The cards and every page but the home. */
   declare rest: LoadState;
+  private pages: typeof renderRest | null = null;
   /** The language that the rest of the files is for. The first screen has the words of both. */
   private words: Language | null = null;
   /** A file that a person needed did not arrive. `retry` is null when only a reload can help. */
@@ -157,7 +156,7 @@ export abstract class Shell extends LitElement {
       }
     },
   };
-  private historyFileHere = false;
+  private hearing = false;
   /** The rest of the files was asked for without a tap. */
   private ahead = false;
   /** The pages do not wait for their cards any more. */
@@ -197,10 +196,6 @@ export abstract class Shell extends LitElement {
         if (this.focusNext === null) this.focusTitle();
       },
     );
-    this.addEventListener(HISTORY_EVENT, (event) => {
-      const detail = historyDetail(event);
-      if (detail !== null) void this.openHistory(detail, deepActiveElement());
-    });
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
       if (detail === null) return;
@@ -246,7 +241,7 @@ export abstract class Shell extends LitElement {
   }
 
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
-  async startEditing(layer: SettingsLayer, view: EditView = "pencil"): Promise<void> {
+  async startEditing(layer: SettingsPart, view: EditView = "pencil"): Promise<void> {
     if (this.editor !== null) return;
     this.editedFrom = deepActiveElement();
     const language = this.languageNow();
@@ -259,7 +254,7 @@ export abstract class Shell extends LitElement {
     if (!this.arrived(state, () => void this.startEditing(layer, view))) return;
     const { Editor } = await importEdit();
     if (!this.isConnected || keptEditor() !== null) return;
-    const editor = new Editor(layer, this.editHost, view);
+    const editor = new Editor(layer, this.editHost, view, this.address);
     keepEditor(editor);
     void editor.open();
     // The button goes away, and what can be changed comes after the title.
@@ -270,8 +265,18 @@ export abstract class Shell extends LitElement {
   /** There is something to change, and a way to save it. */
   protected canEdit(): boolean {
     const rooms = this.home?.areas.size ?? 0;
+    return rooms > 0 && this.canSave();
+  }
+
+  private canSave(): boolean {
     // floor-ok: settings is our own HomeSource, not the browser one
-    return this.editor === null && rooms > 0 && this.sourceNow()?.settings !== undefined;
+    return this.editor === null && this.sourceNow()?.settings !== undefined;
+  }
+
+  /** The editor, on the page that it was opened on. Another page is as it will be. */
+  private editorHere(): Editor | null {
+    const { editor } = this;
+    return editor !== null && sameAddress(editor.address, this.address) ? editor : null;
   }
 
   private focusTitle(): void {
@@ -300,7 +305,16 @@ export abstract class Shell extends LitElement {
       this.loadRest();
     };
     void Promise.all([
-      loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, { onLate }),
+      loadPart(
+        importRest,
+        (part) => {
+          this.pages = part.renderRest;
+          if (part.REST === true) this.hear(part.hearHistory);
+          return part.REST === true;
+        },
+        PART_TIMEOUT_MS,
+        { onLate },
+      ),
       loadWords("pages", language, onLate),
     ]).then((states) => {
       if (this.words !== language) return;
@@ -376,19 +390,16 @@ export abstract class Shell extends LitElement {
     return this.dialogHere;
   }
 
-  /** The history dialog is a file of its own, fetched at the first history event. */
-  private async openHistory(detail: HistoryDetail, from: HTMLElement | null): Promise<void> {
-    // The first tap fetches the file of the dialog. On a slow line that takes seconds, and a tap
-    // that shows nothing looks broken, so the page shows a busy state in the next frame.
-    if (!this.historyFileHere) this.waitingForHistory = true;
-    this.failed = null;
-    const state = await loadPart(importHistory, (part) => typeof part.HistoryDialog === "function");
-    this.waitingForHistory = false;
-    if (!this.arrived(state, () => void this.openHistory(detail, from))) return;
-    this.historyFileHere = true;
-    this.shadowRoot
-      ?.querySelector<HistoryDialog>("snugboard-history-dialog")
-      ?.open(detail.entityId, from);
+  /** From the first file with cards on: only a card asks for a history. */
+  protected hear(hearHistory: typeof hears): void {
+    if (this.hearing) return;
+    this.hearing = true;
+    hearHistory(this, {
+      busy: (on) => {
+        this.waitingForHistory = on;
+      },
+      arrived: (state, retry) => this.arrived(state, retry),
+    });
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -634,7 +645,8 @@ export abstract class Shell extends LitElement {
 
   private pageTitle(t: ShellMessages): string {
     const address = this.address;
-    if (address.page === "home" && this.editor?.view === "gear") return t.look;
+    const own = this.editorHere()?.title(this.languageNow());
+    if (own) return own;
     if (address.page === "unknown") return t.pageNotFound;
     if (address.page !== "room") return t[address.page];
     const home = this.shownHome();
@@ -645,6 +657,13 @@ export abstract class Shell extends LitElement {
     return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
   }
 
+  /** Whether the room of the address exists. Null while nobody knows. */
+  private known(): boolean | null {
+    const { address, home } = this;
+    if (home === undefined || home.freshness === "loading") return null;
+    return address.page !== "room" || home.areas.has(address.areaId);
+  }
+
   private top(t: ShellMessages): TemplateResult {
     const inside = this.address.page === "room" || this.address.page === "loose";
     return html`<div class="top">
@@ -652,11 +671,14 @@ export abstract class Shell extends LitElement {
       ${inside ? this.round("back", t.back, () => this.go(HOME)) : nothing}
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
       ${
-        this.address.page === "home" && this.canEdit()
-          ? [
-              this.round("pencil", t.edit, () => this.startEditing("user")),
-              this.round("gear", t.look, () => this.startEditing("user", "gear")),
-            ]
+        // The rooms, or the things of one page. Without rooms there is still a look to choose.
+        (this.address.page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
+          ? this.round("pencil", t.edit, () => this.startEditing("user"))
+          : nothing
+      }
+      ${
+        this.address.page === "home" && this.known() && this.canSave()
+          ? this.round("gear", t.look, () => this.startEditing("user", "gear"))
           : nothing
       }
     </div>`;
@@ -664,7 +686,7 @@ export abstract class Shell extends LitElement {
 
   /** A round button next to the title. Its class is the name of its icon. */
   private round(
-    icon: "menu" | "back" | EditView,
+    icon: "menu" | "back" | "pencil" | "gear",
     label: string,
     act: () => unknown,
   ): TemplateResult {
@@ -685,14 +707,14 @@ export abstract class Shell extends LitElement {
     const language = this.languageNow();
     const address = this.address;
     const t = firstMessagesFor(language).shell;
-    if (address.page === "home") {
-      if (this.editor !== null)
-        return html`<snugboard-edit-page
-          .home=${this.home}
-          .editor=${this.editor}
-          .device=${this.screen}
-          language=${language}
-        ></snugboard-edit-page>`;
+    if (this.editorHere() !== null)
+      return html`<snugboard-edit-page
+        .home=${this.home}
+        .editor=${this.editor}
+        .device=${this.screen}
+        language=${language}
+      ></snugboard-edit-page>`;
+    if (address.page === "home")
       return renderHome({
         home: this.shownHome(),
         source: this.sourceNow(),
@@ -700,50 +722,22 @@ export abstract class Shell extends LitElement {
         screen: this.screen.screen,
         go: (next) => this.go(next),
       });
-    }
     const home = this.shownHome();
-    const known = home !== undefined && home.freshness !== "loading";
-    const lost =
-      address.page === "unknown" ||
-      (address.page === "room" && known && !modelOf(home).rooms.has(address.areaId));
-    if (lost) {
+    if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
     }
-    return this.withRest(() => {
-      const source = this.sourceNow();
-      switch (address.page) {
-        case "security": {
-          // Its file is one of the parts. Without it the message of the parts stands above this.
-          const file = securityPageState();
-          if (file === "failed" || file === "broken") return html``;
-          if (file !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
-          return html`<snugboard-security-page
-            .home=${home}
-            .source=${source}
-            .dialog=${this.dialog}
-            .screen=${this.screen.screen}
-            language=${language}
-          ></snugboard-security-page>`;
-        }
-        case "lamps":
-        case "climate":
-          return html`<snugboard-kind-page
-            page=${address.page}
-            .home=${home}
-            .source=${source}
-            .dialog=${this.dialog}
-            language=${language}
-          ></snugboard-kind-page>`;
-        default:
-          return html`<snugboard-room-page
-            .areaId=${address.page === "room" ? address.areaId : null}
-            .home=${home}
-            .source=${source}
-            .dialog=${this.dialog}
-            language=${language}
-          ></snugboard-room-page>`;
-      }
-    });
+    return this.withRest(
+      () =>
+        this.pages?.({
+          address,
+          home,
+          source: this.sourceNow(),
+          dialog: this.dialog,
+          screen: this.screen.screen,
+          language,
+          edit: this.canSave() ? (layer, view) => void this.startEditing(layer, view) : null,
+        }) ?? html``,
+    );
   }
 
   /** Draws `page` when its files are here, and until then says what is going on. */

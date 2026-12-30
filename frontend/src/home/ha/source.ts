@@ -5,7 +5,12 @@
 // subscription of its own, and has no real timers: all time comes from the clock.
 
 import type { Hass } from "../../types.ts";
-import { assertActionShape, assertDeliberate, createIntentLedger } from "../deliberate.ts";
+import {
+  assertActionShape,
+  assertDeliberate,
+  createIntentLedger,
+  listedIn,
+} from "../deliberate.ts";
 import { HomeSourceError } from "../errors.ts";
 import { cleanName, parseDecimal } from "../text.ts";
 import type {
@@ -586,6 +591,7 @@ export function createHaSource(
         now: clock.now(),
         freshness,
         ledger,
+        listed: listedIn(reader.current()),
       });
       const sent = hass;
       if (sent === undefined || typeof sent.callService !== "function") {

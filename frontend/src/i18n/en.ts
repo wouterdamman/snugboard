@@ -59,9 +59,13 @@ export const en: Messages = {
     "valve.close_valve": "Close",
     "siren.turn_on": "Sound the siren",
     "siren.turn_off": "Silence the siren",
+    turn_on: "Turn on",
+    turn_off: "Turn off",
+    other: "Change",
   },
   dialog: {
     cancel: "Cancel",
+    nameThere: (name) => `In Home Assistant: ${name}`,
     note: "This extra step only prevents a wrong tap.",
     position: (percent) => `Position: ${percent}`,
     tilt: (percent) => `Tilt: ${percent}`,

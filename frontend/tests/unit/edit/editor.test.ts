@@ -86,6 +86,8 @@ test("a save shows at once: the source gets the new layer with its new revision"
       revisions: { house: 5, user: 7, safety: 0 },
       house: { rooms: { b: { hidden: true } } },
       user: { rooms_order: ["mine"] },
+      // The integration did not say it: that is not an empty list.
+      safety: null,
     },
   ]);
 });

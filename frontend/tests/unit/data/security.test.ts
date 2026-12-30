@@ -2,20 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHome } from "../../../src/data/model.ts";
 import {
-  isReliedOn,
   type SecurityLevel,
   securityGroupOf,
   securityItems,
   securityLevel,
-  securityLine,
   securitySummary,
-  warns,
 } from "../../../src/data/security.ts";
+import { isReliedOn, securityLine, warns } from "../../../src/data/security-page.ts";
 import type { Item } from "../../../src/data/types.ts";
 import type { Entity } from "../../../src/home/types.ts";
-import { enSecurityLine } from "../../../src/i18n/en-security-line.ts";
-import { nlSecurityLine } from "../../../src/i18n/nl-security-line.ts";
+import { enPages } from "../../../src/i18n/en-pages.ts";
+import { nlPages } from "../../../src/i18n/nl-pages.ts";
 import { entity, snapshotOf } from "./support/snapshots.ts";
+
+const enSecurityLine = enPages.security.line;
+const nlSecurityLine = nlPages.security.line;
 
 function itemOf(e: Entity): Item {
   const model = buildHome(snapshotOf({ entities: [e] }));

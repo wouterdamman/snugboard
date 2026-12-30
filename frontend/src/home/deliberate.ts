@@ -1,5 +1,5 @@
 import { HomeSourceError } from "./errors.ts";
-import type { ActionData, ActionRequest, Entity, Freshness } from "./types.ts";
+import type { ActionData, ActionRequest, Entity, Freshness, HomeSettings } from "./types.ts";
 
 /** A `DeliberateIntent` older than this is refused. */
 export const DELIBERATE_MAX_AGE_MS = 15_000;
@@ -39,6 +39,12 @@ function normalizedId(id: string): string {
   return id.trim().toLowerCase();
 }
 
+/** The things that an administrator put on the list. Null: not known yet. Undefined: there is no list. */
+export type Listed = ReadonlySet<string> | null | undefined;
+
+export const listedIn = (settings: HomeSettings | undefined): Listed =>
+  settings?.safety && settings.safety.deliberate;
+
 /**
  * True when the action needs a deliberate step. Every service of: a lock, an
  * alarm panel, a valve, a siren, a cover that is not visibly harmless (see
@@ -53,15 +59,18 @@ function normalizedId(id: string): string {
  * spaces. A tree of more than DELIBERATE_MAX_VISITED entities counts as "needs
  * it". Only a cycle, or a member that is visibly harmless, ends in false.
  *
- * Known limit: a `switch`, `button`, `script` or `input_boolean` that opens
- * something looks harmless. Nothing in the data tells us.
+ * A `switch`, `button`, `script` or `input_boolean` that opens something looks harmless: nothing in the
+ * data tells us. `listed` has the ones that an administrator named (contract 2.5b), also as a member
+ * of a group. Null: the list is not known, and then everything needs the step.
  *
  * One rule, shared by every source and by the cards, so they cannot disagree.
  */
 export function requiresDeliberateAction(
   entity: Entity,
   lookup: (id: string) => Entity | undefined,
+  listed?: Listed,
 ): boolean {
+  if (listed === null) return true;
   const visited = new Set<string>();
   const stack: Entity[] = [entity];
   while (stack.length > 0) {
@@ -70,6 +79,7 @@ export function requiresDeliberateAction(
     if (visited.has(key)) continue;
     if (visited.size >= DELIBERATE_MAX_VISITED) return true;
     visited.add(key);
+    if (listed?.has(key)) return true;
     const domain = domainOf(current.id) || current.domain.trim().toLowerCase();
     if (ALWAYS_DELIBERATE.includes(domain)) return true;
     const attributes = current.state?.attributes;
@@ -91,7 +101,8 @@ export function requiresDeliberateAction(
       if (visited.has(normalizedId(id))) continue;
       const member = lookup(id) ?? lookup(normalizedId(id));
       if (member !== undefined) stack.push(member);
-      else if (UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id))) return true;
+      else if (UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id)) || listed?.has(normalizedId(id)))
+        return true;
     }
   }
   return false;
@@ -142,8 +153,11 @@ export function needsConfirmation(
   entity: Entity,
   lookup: (id: string) => Entity | undefined,
   freshness: Freshness,
+  listed?: Listed,
 ): boolean {
-  return requiresDeliberateAction(entity, lookup) && !stopsAtOnce(action, entity, freshness);
+  return (
+    requiresDeliberateAction(entity, lookup, listed) && !stopsAtOnce(action, entity, freshness)
+  );
 }
 
 /**
@@ -372,6 +386,7 @@ export interface DeliberateContext {
   /** The freshness of the data the call is made on. */
   readonly freshness: Freshness;
   readonly ledger: IntentLedger;
+  readonly listed?: Listed;
 }
 
 /**
@@ -392,7 +407,7 @@ export function assertDeliberate(
   lookup: (id: string) => Entity | undefined,
   context: DeliberateContext,
 ): void {
-  if (!needsConfirmation(action, entity, lookup, context.freshness)) return;
+  if (!needsConfirmation(action, entity, lookup, context.freshness, context.listed)) return;
   if (context.freshness !== "live") {
     throw new HomeSourceError("not_connected", "this action needs live data, and the data is old");
   }

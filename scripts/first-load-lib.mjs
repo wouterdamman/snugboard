@@ -9,12 +9,19 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). */
-  restFileBytes: 69_000,
-  /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. */
-  allFileBytes: 119_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (41.0 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes and words; our own colour picker, in place of the one of the browser, is 6.5 kB of it, decision 0038). Only who edits downloads it. */
-  editFileBytes: 41_000,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. */
+  restFileBytes: 71_000,
+  /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. */
+  allFileBytes: 121_000,
+  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words; 1.8 kB more with 2.5b: the question about a change that makes the house less safe, and the code that fetches a rarely used screen; 0.7 kB more with 2.5a, for the way to the pencil of a room; 3.4 kB more for our own colour picker, in place of the one of the browser, decision 0038). Only who edits downloads it. */
+  editFileBytes: 44_500,
+  /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
+  editPageBytes: {
+    /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
+    safety: 17_000,
+    /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
+    room: 22_000,
+  },
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
@@ -37,7 +44,7 @@ export const ON_DEMAND_ENTRIES = {
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
-  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit))\.ts$/,
+  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room))\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,

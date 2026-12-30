@@ -5,12 +5,13 @@
 // (scripts/check-bundle.mjs): when it says that there are too many, add the shared file here.
 
 // Also in the first load.
+import "./address.ts";
 import "../cards/base/action.ts";
 import "../cards/base/notice.ts";
 import "../cards/base/text.ts";
 import "../cards/card-parts.ts";
-import "../cards/history-event.ts";
 import "../cards/lamps.ts";
+import "../cards/load-failure.ts";
 import "../cards/room-state.ts";
 import "../cards/room-tile.ts";
 import "../data/cache.ts";
@@ -34,12 +35,17 @@ import "../pages/home-page.ts";
 import "../pages/keep-place.ts";
 import "lit/directives/repeat.js";
 // Not in the first load.
+import "./hear-history.ts";
 import "../cards/base/age.ts";
 import "../cards/base/controls.ts";
 import "../cards/base/item-card.ts";
+import "../cards/base/kind-icons.ts";
 import "../cards/base/wide.ts";
 import "../cards/card-for.ts";
+import "../cards/history-event.ts";
 import "../data/features.ts";
+import "../data/order.ts";
+import "../data/security-page.ts";
 import "../i18n/index.ts";
 import "../icons/icons.ts";
 import "../layout/lazy-cell.ts";

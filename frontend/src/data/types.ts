@@ -65,4 +65,9 @@ export interface Item {
   /** Groups only: the ids in the attribute `entity_id`, cleaned and capped, never the item itself. */
   readonly members: readonly string[];
   readonly report: Report;
+  /**
+   * What the safety settings say about it (contract 2.5b). "less": it is inside or off the Security page,
+   * and only an alarm of it counts. "must": it has to be there, and it does not report.
+   */
+  readonly watch?: "less" | "must" | undefined;
 }
