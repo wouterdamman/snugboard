@@ -1,8 +1,9 @@
 // Puts the things of a page in order again when nobody touched the page for a while (decision
 // 0021). Without it a tablet on a wall, which never closes its page, keeps a door that was shut
 // days ago under "Needs attention". One helper for every page that keeps things in their place.
-import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { ReactiveControllerHost } from "lit";
 import { type MinuteTimer, minuteTimer } from "../cards/base/minute.ts";
+import { KeepPlace } from "./keep-place.ts";
 
 /** Longer than any call of ours takes, so no action can be waiting when the order changes. */
 export const QUIET_MS = 5 * 60_000;
@@ -11,21 +12,30 @@ const USE = ["pointerdown", "pointermove", "touchstart", "wheel", "keydown", "sc
 const DIALOGS = "snugboard-deliberate-dialog, snugboard-history-dialog";
 const LISTEN = { capture: true, passive: true } as const;
 
-/** As long as the confirmation of a lock waits (`CONFIRM_DELAY_MS`): time to see that things moved. */
-export const MOVED_MS = 800;
-
 export interface QuietEnvironment {
   /** Milliseconds of a clock that is never set back. */
   now(): number;
   readonly timer: Pick<MinuteTimer, "subscribe">;
 }
 
-export class QuietOrder implements ReactiveController {
+/** `KeepPlace` for a page that is made of cells. The title of the page is in the shell. */
+export class KeepCells extends KeepPlace {
+  constructor(host: ReactiveControllerHost & HTMLElement) {
+    super(
+      host,
+      "snugboard-lazy-cell",
+      () => host,
+      () =>
+        (host.getRootNode() as ParentNode)
+          .querySelector<HTMLElement>(".page-title")
+          ?.focus({ preventScroll: true }),
+    );
+  }
+}
+
+export class QuietOrder extends KeepCells {
   private lastUse = 0;
-  private cells: readonly Element[] = [];
-  private moved: ReturnType<typeof setTimeout> | undefined;
   private stop: (() => void) | null = null;
-  private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly again: () => void;
   private readonly blocked: () => boolean;
   private readonly env: QuietEnvironment;
@@ -40,11 +50,10 @@ export class QuietOrder implements ReactiveController {
     blocked: () => boolean,
     env: QuietEnvironment = { now: () => performance.now(), timer: minuteTimer },
   ) {
-    this.host = host;
+    super(host);
     this.again = again;
     this.blocked = blocked;
     this.env = env;
-    host.addController(this);
   }
 
   hostConnected(): void {
@@ -54,32 +63,12 @@ export class QuietOrder implements ReactiveController {
     this.stop = this.env.timer.subscribe(this.tick);
   }
 
-  hostDisconnected(): void {
+  override hostDisconnected(): void {
+    super.hostDisconnected();
     for (const name of USE) document.removeEventListener(name, this.used, LISTEN);
     this.stop?.();
     this.stop = null;
-    this.cells = [];
-    this.release();
   }
-
-  /**
-   * When cards changed places, by the quiet order, an alarm or a thing that came or went, the page
-   * takes no press for a moment: a finger on its way to one thing must not operate another
-   * (decision 0024). Only pointers: the focus, the keyboard and scrolling go on.
-   */
-  hostUpdated(): void {
-    const before = this.cells;
-    this.cells = Array.from(this.host.shadowRoot?.querySelectorAll("snugboard-lazy-cell") ?? []);
-    if (before.every((cell, at) => cell === this.cells[at])) return;
-    clearTimeout(this.moved);
-    this.host.style.pointerEvents = "none";
-    this.moved = setTimeout(this.release, MOVED_MS);
-  }
-
-  private readonly release = (): void => {
-    clearTimeout(this.moved);
-    this.host.style.pointerEvents = "";
-  };
 
   private readonly used = (): void => {
     this.lastUse = this.env.now();

@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and waits for Fable's check. Step 1 of the plan below, 2.3a and 2.6a, is built. Step 2 waits for the product owner.
+Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Step 1 of the plan below, 2.3a and 2.6a, is built. Step 2 waits for the product owner.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -34,6 +34,23 @@ Each one gets a test that fails before the repair. All six are repaired in 2.1: 
 - **L3:** an unknown key is repeated in the error message as it came in, line breaks included, so it can fake a line in the log (`validation.py`, `services.py`).
 - **L4:** the validate command has no limit on the size of what it checks.
 - **L5:** the subscription of a normal user fires when another user saves a personal layer. It shows that something was saved, not what.
+
+## Found by Fable in 2.1
+
+No high finding. Each repair has a test that failed before.
+
+| # | What | What we did |
+|---|---|---|
+| M1 | Code in Home Assistant could change our settings through an answer | An answer is a copy, and so is the order for the first draw |
+| M2 | A press just after rooms changed places landed on another room | The tiles take no press for 0.8 seconds, on Home, Lamps and Climate |
+| L1 | The focus stayed at the place, not with the room | It stays with the room. When the room is hidden it goes to the title |
+| L2 | A removed user could save on an open connection | The user is looked up at every save |
+| L3 | A revision could come back after a restore | A revision is a moment ([0034](../decisions/0034-a-revision-is-a-moment.md)) |
+| L4 | Names and ids with characters that nobody can see | Refused with `not_visible` |
+| L5 | Damaged copies stayed for ever | Gone after 30 days, with a day to look after a long time off |
+| L6 | A file put back while Home Assistant runs was overwritten at the next save | 2.1 repaired it only for a reload. Now it is noticed before every write |
+| L7 | `not_loaded` was not in the guide | It is |
+| L8 | Gaps in the tests | A test for each, except one that nothing outside can see: after a page is gone, two guards stop the same message |
 
 ## What 2.1 gives the rest
 
@@ -97,8 +114,8 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load has almost nothing left (77.4 of 77.5 kB). The button of step 2 needs some room: shorten something, or ask with a reason.
-- **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
+- Our own code in the first load has almost nothing left (78.47 of 78.5 kB). The button of step 2 needs some room: shorten something, or ask with a reason.
+- **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - Everybody downloads the words of the cards in both languages. Loading only the language in use saves 7.5 to 7.9 kB with every card. It costs one more file and words that arrive later. This is the largest thing to win, if 2.5a needs it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
 - `frontend/src/edit/` has a limit of its own, 9.5 kB.
 - Every package measures old against new on the same machine before it merges.

@@ -1,7 +1,7 @@
 // The base of the edit mode (docs/contracts/2.3a-edit-base.md): first in the demo, with the simple
 // buttons of `?edit=try`, then in the real panel with a stand-in for Home Assistant.
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { openDemo, problems } from "../demo-page.ts";
 import { expect, test } from "../fixtures.ts";
 
@@ -361,5 +361,117 @@ test.describe("the real panel", () => {
       ["b", true],
       ["a", true],
     ]);
+  });
+
+  /** Another screen saved: this page hears it the next time that it asks. */
+  const elsewhere = (page: Page, user: object) =>
+    page.evaluate((settings) => {
+      const w = window as never as StandIn;
+      w.layers = { ...w.layers, user: settings };
+      w.revisions.user += 1;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, user);
+  const placeOf = async (lamp: Locator) => {
+    const box = await lamp.boundingBox();
+    if (box === null) throw new Error("no lamp");
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const called = async (page: Page) => (await server(page)).called;
+
+  test("home: a press just after rooms changed places does nothing (0024)", async ({ page }) => {
+    await openPanel(page);
+    const at = await placeOf(page.locator("snugboard-room-tile").first().locator(".lamp"));
+    await page.mouse.move(at[0], at[1]);
+    await elsewhere(page, { rooms_order: ["c"] });
+    await expect.poll(() => rooms(page)).toEqual(["c", "a", "b"]);
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await called(page)).toEqual([]);
+    // Not for long, and then it is the room that a person sees there.
+    await expect(page.locator(".floors")).toHaveCSS("pointer-events", "auto");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(() => called(page)).toEqual(["light.c"]);
+  });
+
+  test("home: the first rooms take a press at once", async ({ page }) => {
+    await openPanel(page);
+    expect(
+      await page.locator(".floors").evaluate((floors) => getComputedStyle(floors).pointerEvents),
+    ).toBe("auto");
+  });
+
+  test("lamps: a press just after rooms changed places does nothing (0024)", async ({ page }) => {
+    await openPanel(page);
+    await page.locator('.nav-item[data-page="lamps"]').click();
+    const heads = page.locator("snugboard-kind-page h3 span[dir]");
+    await expect(heads).toHaveText(["Room a", "Room b", "Room c"]);
+    const card = page.locator("snugboard-lamp-card").first();
+    await expect(card).toBeVisible();
+    const kind = page.locator("snugboard-kind-page");
+    await expect(kind).toHaveCSS("pointer-events", "auto");
+    await elsewhere(page, { rooms_order: ["c"] });
+    await expect(heads).toHaveText(["Room c", "Room a", "Room b"]);
+    await expect(kind).toHaveCSS("pointer-events", "none");
+    await expect(kind).toHaveCSS("pointer-events", "auto");
+  });
+
+  const focusedRoom = (page: Page) =>
+    page.evaluate(() => {
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      const host = (at?.getRootNode() as ShadowRoot | undefined)?.host;
+      return host?.getAttribute("area-id") ?? at?.className ?? null;
+    });
+
+  test("home: the focus stays with its room, and goes to the title when that is hidden", async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await page.locator('snugboard-room-tile[area-id="c"] .main').focus();
+    for (const order of [["c"], ["b", "a"], ["c", "b"]]) {
+      await elsewhere(page, { rooms_order: order });
+      await expect.poll(async () => (await rooms(page))[0]).toBe(order[0]);
+      expect(await focusedRoom(page)).toBe("c");
+    }
+    await elsewhere(page, { rooms: { c: { hidden: true } } });
+    await expect.poll(() => rooms(page)).toEqual(["a", "b"]);
+    expect(await focusedRoom(page)).toBe("page-title");
+  });
+
+  test("lamps: the focus stays with its lamp, and goes to the title when the room is hidden", async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await page.locator('.nav-item[data-page="lamps"]').click();
+    const heads = page.locator("snugboard-kind-page h3 span[dir]");
+    await expect(page.locator("snugboard-lamp-card").nth(2)).toBeVisible();
+    await page.locator("snugboard-lamp-card").nth(2).locator("button").first().focus();
+    const name = () =>
+      page.evaluate(() => {
+        let at = document.activeElement;
+        const path: string[] = [];
+        while (at !== null) {
+          path.push(at.tagName.toLowerCase());
+          at = at.shadowRoot?.activeElement ?? null;
+        }
+        return path.join(" ");
+      });
+    const before = await name();
+    expect(before).toContain("snugboard-lamp-card");
+    await elsewhere(page, { rooms_order: ["c"] });
+    await expect(heads.first()).toHaveText("Room c");
+    expect(await name()).toBe(before);
+    const first = await page
+      .locator("snugboard-lamp-card")
+      .first()
+      .evaluate((card) => {
+        const root = card.getRootNode() as ShadowRoot;
+        return card.shadowRoot?.activeElement !== null || root.activeElement === card;
+      });
+    expect(first).toBe(true);
+    await elsewhere(page, { rooms: { c: { hidden: true } } });
+    await expect(heads).toHaveText(["Room a", "Room b"]);
+    expect(await focusedRoom(page)).toBe("page-title");
   });
 });

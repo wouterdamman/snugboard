@@ -212,7 +212,8 @@ export class RoomTile extends LitElement {
         min-height: var(--sb-height-tap-min);
         padding: 0;
         border-radius: var(--sb-radius-card);
-        pointer-events: auto;
+        /* KeepPlace says none for a moment. */
+        pointer-events: var(--press, auto);
       }
       /* The pill keeps its place, height and width. A lamp button is 44 px tall, so it takes no height
          in the row (a negative margin) and reaches down from the top of the pill. */

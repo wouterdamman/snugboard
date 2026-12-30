@@ -290,3 +290,81 @@ def test_every_id_in_the_format_is_found_with_what_it_is_an_id_of() -> None:
     lists = [value for value in EVERY_SAFETY_KEY.values() if isinstance(value, list)]
     assert [value for _, _, value in safety] == [entry for entries in lists for entry in entries]
     assert {kind for _, kind, _ in safety} == {"entity"}
+
+
+@pytest.mark.parametrize(
+    "char",
+    [
+        "\n",
+        "\r",
+        "\t",
+        "\x00",
+        "\x1b",
+        "\x7f",
+        "\u2028",
+        "\u2029",
+        "\u200b",
+        "\u200e",
+        "\u200f",
+        "\u202e",
+        "\u2066",
+        "\ufeff",
+        "\u00ad",
+        "\u3164",
+        "\u2800",
+    ],
+)
+def test_a_character_that_nobody_can_see_is_refused_in_names_and_ids(char: str) -> None:
+    text = f"a{char}b"
+    for settings, path in (
+        ({"rooms": {"hall": {"name": text}}}, "/rooms/hall/name"),
+        ({"items": {"light.a": {"name": text}}}, "/items/light.a/name"),
+        ({"rooms_order": [text]}, "/rooms_order/0"),
+    ):
+        assert codes(settings) == [(path, "not_visible")]
+    assert [code for _, code in codes({"rooms": {text: {}}})] == ["not_visible"]
+    assert [code for _, code in codes({"deliberate": [text]}, "safety")] == ["not_visible"]
+    [error] = validation.check_settings("user", {"rooms_order": [text]}).errors
+    assert f"U+{ord(char):04X}" in error["message"]
+    assert error["message"].isprintable()
+
+
+def test_names_of_every_language_are_kept() -> None:
+    names = [
+        "Woonkamer",
+        "Café 2",
+        "\u063a\u0631\u0641\u0629",
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+        "👨\u200d👩\u200d👧",
+        "❤️",
+        "居間",
+        "a b",
+    ]
+    for name in names:
+        assert codes({"rooms": {"hall": {"name": name}}}) == [], name
+    # Only joiners: nobody sees a name.
+    assert codes({"rooms": {"hall": {"name": "\u200d \u200c"}}})[0][1] == "wrong_length"
+    # Two ids that look the same are not the same thing.
+    assert codes({"rooms_order": ["hall\u200d"]}) == [("/rooms_order/0", "not_visible")]
+
+
+def test_every_id_that_home_assistant_makes_is_accepted() -> None:
+    ids = ["living_room", "living_room_2", "0a1b2c3d", "a" * 255, "constructor"]
+    assert codes({"rooms_order": ids}) == []
+    assert codes({"deliberate": ["light.a_1", "binary_sensor.x"]}, "safety") == []
+
+
+def test_l8_the_limits_are_exact() -> None:
+    assert validation.check_settings("user", nested(8)).errors[0]["code"] == "unknown_key"
+    assert validation.check_settings("user", nested(9)).errors[0]["code"] == "too_deep"
+    path = validation.check_settings("user", {"k" * 64: 1}).errors[0]["path"]
+    assert path == "/" + "k" * 64
+    path = validation.check_settings("user", {"k" * 65: 1}).errors[0]["path"]
+    assert path == "/" + "k" * 64 + "..."
+
+
+def test_a_revision_that_a_browser_cannot_hold_is_damaged() -> None:
+    good = {"revision": 2**53 - 1, "settings": {}}
+    for revision, damaged in ((2**53 - 1, []), (2**53, ["house"])):
+        raw = {"house": {**good, "revision": revision}, "safety": good, "users": {}}
+        assert layout.read_layout(raw)[1] == damaged

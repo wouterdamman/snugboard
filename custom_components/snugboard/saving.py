@@ -139,6 +139,9 @@ async def async_save_settings(
 
     `user_id`: the user whose own layer it is, when that is not `user` (async_whose_layer).
     """
+    if user is not None:
+        # An open connection keeps its user object, also when that user was removed.
+        user = await hass.auth.async_get_user(user.id)
     reason = refusal(user, layer)
     if user is None or reason is not None:
         raise SaveError("unauthorized", reason or "")

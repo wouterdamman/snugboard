@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Snugboard settings, version 2",
-  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet.",
+  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see.",
   "$defs": {
     "house": {
       "description": "What differs from the automatic dashboard, for everybody.",
@@ -140,6 +140,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 255,
+      "x-visible": true,
       "x-id-of": "area"
     },
     "area_ids": {
@@ -152,6 +153,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 255,
+      "x-visible": true,
       "x-id-of": "entity"
     },
     "entity_ids": {
@@ -162,7 +164,8 @@
     "name": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 80
+      "maxLength": 80,
+      "x-visible": true
     }
   }
 }

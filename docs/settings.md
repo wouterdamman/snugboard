@@ -40,7 +40,7 @@ In Home Assistant, under Developer tools, Actions:
 
 1. `snugboard.get_settings` gives the layers and a `revisions` number for each.
 2. `snugboard.validate_settings` checks a layer and stores nothing. `errors` stop a save. `warnings` do not: they name the ids that Home Assistant does not have, often a typing mistake.
-3. `snugboard.save_settings` replaces one whole layer. Give the `base_revision` that you read.
+3. `snugboard.save_settings` replaces one whole layer. Give the `base_revision` that you read. It is a long number, or 0 when nobody saved this layer yet.
 
 ```yaml
 action: snugboard.save_settings
@@ -63,15 +63,17 @@ A save replaces the layer: start from what you read, or you lose the rest. An au
 | `unknown_user` | There is no active person with that `user_id` | Look at the `person` entity again |
 | `too_fast` | More than ten saves at once | Wait a few seconds |
 | `read_only` | The settings file cannot be used | See Repairs in Home Assistant |
+| `not_loaded` | Snugboard is not set up, or is being loaded again | Try again in a moment |
 | `write_failed` | The disk did not take it. Nothing changed | Look whether the disk is full |
 
-Limits: 64 KiB per layer, 2,000 keys and list entries, 256 characters per text, 8 levels deep.
+Limits: 64 KiB per layer, 2,000 keys and list entries, 256 characters per text, 8 levels deep. A name or an id with a character that nobody can see, such as a line break, is refused (`not_visible`).
 
 ## The file, and what if it breaks
 
 The settings are in `.storage/snugboard.settings` of Home Assistant, so they are in its backups. Snugboard keeps up to three copies next to it, `snugboard.settings.backup.<time>`, one per day and one before an update of the format. Copies older than 30 days are removed.
 
-- **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. The damaged file is kept, and Repairs says its name.
+- **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. The damaged file is kept for 30 days, and Repairs says its name.
 - **File from a newer version:** it is not touched. The dashboard shows the automatic layout and nothing can be saved until the newer version is back.
+- **You put an older file back:** restart Home Assistant, or load Snugboard again under Settings, Devices and services. Without that Snugboard notices it at the next save, uses it, and does not write over it.
 - **Snugboard is removed:** the file stays, so a new installation has everything back. To remove it too, delete the files in `.storage` whose names start with `snugboard.settings`, after removing Snugboard and restarting Home Assistant.
 - **Somebody is removed from Home Assistant:** the settings of that person go too. They can still be in a copy for 30 days.

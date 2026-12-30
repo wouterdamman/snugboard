@@ -13,7 +13,7 @@
   "issues": {
     "settings_damaged": {
       "title": "De instellingen van Snugboard waren beschadigd",
-      "description": "Snugboard kon niet alle instellingen lezen. Het ging verder met de laatste goede kopie, of zonder het beschadigde deel. Het beschadigde bestand is bewaard in de map .storage als {file}. Kijk of het dashboard en de veiligheidsinstellingen zijn zoals je ze wilt."
+      "description": "Snugboard kon niet alle instellingen lezen. Het ging verder met de laatste goede kopie, of zonder het beschadigde deel. Het beschadigde bestand blijft 30 dagen bewaard in de map .storage als {file}. Kijk of het dashboard en de veiligheidsinstellingen zijn zoals je ze wilt."
     },
     "settings_newer": {
       "title": "De instellingen van Snugboard zijn van een nieuwere versie",
