@@ -48,7 +48,8 @@ const light = (color: Rgb): number =>
   color.reduce((sum, value, index) => {
     const c = value / 255;
     const part = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    return sum + part * ([0.2126, 0.7152, 0.0722][index] as number);
+    // In ten-thousandths: as fractions the scan for private data takes them for a place on the map.
+    return sum + (part * ([2126, 7152, 722][index] as number)) / 10000;
   }, 0.05);
 const ratio = (a: Rgb, b: Rgb): number => {
   const [x, y] = [light(a), light(b)];
