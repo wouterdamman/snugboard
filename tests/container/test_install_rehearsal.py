@@ -472,12 +472,12 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
                 "add integration: the bundle is served without a token and is A's",
                 r.served_bundle() == bundle_a,
             )
-            ws.call(SETTINGS + "save_house", settings=HOUSE)
-            ws.call(SETTINGS + "save_user", settings=OWNER_LAYER)
+            assert h.save_settings(ws, "house", HOUSE)["success"]
+            assert h.save_settings(ws, "user", OWNER_LAYER)["success"]
             guest_session = h.login(r.inst, h.GUEST_USERNAME, h.GUEST_PASSWORD)
             guest_ws = r.inst.ws(guest_session.access_token)
             try:
-                guest_ws.call(SETTINGS + "save_user", settings=GUEST_LAYER)
+                assert h.save_settings(guest_ws, "user", GUEST_LAYER)["success"]
                 report.check(
                     "add integration: the second user sees the panel",
                     DOMAIN in guest_ws.call("get_panels"),
