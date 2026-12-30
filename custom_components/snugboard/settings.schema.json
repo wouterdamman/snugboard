@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Snugboard settings, version 2",
-  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see.",
+  "title": "Snugboard settings, version 3",
+  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme.",
   "$defs": {
     "house": {
       "description": "What differs from the automatic dashboard, for everybody.",
@@ -9,31 +9,33 @@
       "additionalProperties": false,
       "properties": {
         "theme": {
-          "description": "The colours of the dashboard.",
-          "enum": ["black", "grey", "white", "pastel"],
-          "x-not-used-yet": true
+          "description": "The colours of the dashboard. device means light or dark, as the device asks.",
+          "enum": ["device", "black", "grey", "white", "pastel"]
+        },
+        "accent": {
+          "description": "The colour of what is on: #rrggbb, or theme for the colour of the theme. Snugboard makes it lighter or darker where that is needed to read it. What needs a look stays orange and an alarm stays red.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "x-colour": true
         },
         "text_scale": {
           "description": "The size of text in percent.",
           "type": "integer",
           "minimum": 80,
-          "maximum": 200,
-          "x-not-used-yet": true
+          "maximum": 200
         },
         "high_contrast": {
           "description": "Stronger contrast.",
-          "type": "boolean",
-          "x-not-used-yet": true
+          "type": "boolean"
         },
         "extra_labels": {
           "description": "Words next to signs.",
-          "type": "boolean",
-          "x-not-used-yet": true
+          "type": "boolean"
         },
         "reduce_motion": {
           "description": "Less movement, also when the device does not ask for it.",
-          "type": "boolean",
-          "x-not-used-yet": true
+          "type": "boolean"
         },
         "rooms_order": {
           "description": "Area ids that come first on their floor, in this order. The other rooms follow as they were.",

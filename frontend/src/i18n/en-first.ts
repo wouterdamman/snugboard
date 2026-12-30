@@ -64,6 +64,7 @@ export const enFirst: FirstMessages = {
     toHome: "Go to the rooms",
     otherRooms: "Other rooms",
     rooms: "Rooms",
+    look: "Settings",
     edit: "Change the dashboard",
     allHidden: "Every room is hidden.",
     noRooms: "There are no rooms yet.",

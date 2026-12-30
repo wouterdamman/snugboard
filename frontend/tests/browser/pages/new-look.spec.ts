@@ -1,7 +1,9 @@
 // The look of decision 0025 on the pages: the navigation at the bottom of every screen, columns, rows,
 // and the ring of a room in use. The house is invented here; the demo shell draws it.
+
 import type { Page } from "@playwright/test";
 import { openDemo } from "../demo-page.ts";
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 import { CALM_HOUSE, openSecurity, type ThingSpec } from "./security-page.ts";
 
@@ -103,17 +105,7 @@ const ROOM: readonly Thing[] = [
   },
 ];
 
-async function double(page: Page): Promise<void> {
-  await page.locator("snugboard-demo-root").evaluate((root) => {
-    const style = getComputedStyle(root);
-    for (const name of ["label", "body", "meta", "row-title", "number-small"]) {
-      const token = `--sb-font-size-${name}`;
-      const size = Number.parseFloat(style.getPropertyValue(token));
-      if (!(size > 0)) throw new Error(`no ${token}`);
-      (root as HTMLElement).style.setProperty(token, `${size * 2}px`);
-    }
-  });
-}
+const double = (page: Page) => doubleText(page, "snugboard-demo-root");
 
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

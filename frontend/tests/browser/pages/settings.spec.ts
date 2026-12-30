@@ -104,7 +104,7 @@ test.describe("the real panel", () => {
       document.querySelector("snugboard-panel").replaceWith(panel);
     };
     window.answer = (house, user) => window.answers.pop()({
-      version: 2, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
+      version: 3, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
       house, user, safety: {}, may_save_house: true, problem: null,
     });
   `;
@@ -148,6 +148,43 @@ test.describe("the real panel", () => {
       ]);
     await answer(page, {}, {});
     await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+    expect(failed).toEqual([]);
+  });
+
+  test("the first draw has the colours of the house, before any answer", async ({ page }) => {
+    const failed = await openPanel(page, { theme: "white", accent: "#2563c9", text_scale: 120 });
+    // What every frame showed, from the first one with a tile.
+    const seen = await page.evaluate(async () => {
+      const found = new Set<string>();
+      const start = performance.now();
+      while (performance.now() - start < 300) {
+        await new Promise((go) => requestAnimationFrame(go));
+        const panel = document.querySelector("snugboard-panel") as HTMLElement;
+        if (panel.shadowRoot?.querySelector("snugboard-room-tile"))
+          found.add(
+            `${panel.dataset.theme} ${panel.style.getPropertyValue("--sb-accent")} ${panel.style.getPropertyValue("--sb-scale")}`,
+          );
+      }
+      return [...found];
+    });
+    expect(seen).toEqual(["white rgb(37,99,201) 1.2"]);
+    // The layer of the person comes with the answer.
+    await answer(page, { theme: "white" }, { theme: "grey" });
+    await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "grey");
+    expect(failed).toEqual([]);
+  });
+
+  test("a hostile look is a home without one", async ({ page }) => {
+    const failed = await openPanel(page, {
+      theme: 'x" onload="alert(1)',
+      accent: "red;background:url(//example.invalid)",
+      text_scale: "9e9",
+      high_contrast: "yes",
+    });
+    await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+    const panel = page.locator("snugboard-panel");
+    await expect(panel).toHaveAttribute("data-theme", /^(black|white)$/);
+    expect(await panel.getAttribute("style")).toBe("--sb-scale: 1;");
     expect(failed).toEqual([]);
   });
 

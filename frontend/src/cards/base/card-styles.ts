@@ -85,8 +85,8 @@ export const cardStyles = [
       color: var(--sb-accent-text);
     }
     .card[data-tone="attention"] .pill {
-      background: var(--sb-accent);
-      color: var(--sb-on-accent);
+      background: var(--sb-attention);
+      color: var(--sb-surface-card);
     }
     .card[data-tone="alarm"] .pill {
       color: var(--sb-alarm);
@@ -249,9 +249,11 @@ export const cardStyles = [
       color: var(--sb-text-secondary);
       font-size: var(--sb-font-size-meta);
     }
-    .row[data-tone="active"] .value,
-    .row[data-tone="attention"] .value {
+    .row[data-tone="active"] .value {
       color: var(--sb-accent-text);
+    }
+    .row[data-tone="attention"] .value {
+      color: var(--sb-attention);
     }
     .row[data-tone="alarm"] .value {
       color: var(--sb-alarm);

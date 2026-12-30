@@ -1,6 +1,6 @@
 # Settings
 
-Snugboard builds itself from the rooms in Home Assistant. Settings only hold what somebody wants to be different. There is no screen to edit them yet: that comes later in phase 2. Until then they can be read and written with three actions.
+Snugboard builds itself from the rooms in Home Assistant. Settings only hold what somebody wants to be different. People change them with two buttons next to the title of the home: **the pencil** for the rooms, **the gear** for how it looks. An agent or a script uses the actions below.
 
 ## Whose settings
 
@@ -12,18 +12,27 @@ Snugboard builds itself from the rooms in Home Assistant. Settings only hold wha
 
 Leave something out and it is as the layer below has it. Save an empty layer to start again.
 
-Everybody who signs in can read the settings of the house. An administrator of Home Assistant can read every layer, because it is in a file on the server. **Hiding only tidies the screen.** It does not stop anyone from seeing or using a thing.
+Everybody who signs in can read the settings of the house. An administrator of Home Assistant can read every layer, because it is in a file on the server. That includes choices such as larger text. **Hiding only tidies the screen.** It does not stop anyone from seeing or using a thing.
 
 ## What works now
 
 ```json
 {
+  "theme": "grey",
+  "accent": "#4fb3e8",
+  "text_scale": 120,
+  "reduce_motion": true,
   "rooms_order": ["kitchen", "hall"],
   "rooms": {
     "attic": { "hidden": true }
   }
 }
 ```
+
+- `theme`: `device`, `black`, `grey`, `white` or `pastel`. `device` is light or dark, as the device asks, and is what you get without this key.
+- `accent`: the colour of what is on, as `#rrggbb`, or `theme` for the one that belongs to the theme. Snugboard makes it lighter or darker where nobody could read it. What needs a look stays orange, an alarm stays red.
+- `text_scale`: the size of the text in percent, 80 to 200.
+- `high_contrast`, `extra_labels` (words next to signs), `reduce_motion`: `true` or `false`.
 
 - `rooms_order`: these rooms come first on their floor, in this order. The other rooms follow as they were. Your list goes on top of the list of the house.
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
@@ -68,7 +77,21 @@ A save replaces the layer: start from what you read, or you lose the rest. An au
 
 Limits: 64 KiB per layer, 2,000 keys and list entries, 256 characters per text, 8 levels deep. A name or an id with a character that nobody can see, such as a line break, is refused (`not_visible`).
 
-## The file, and what if it breaks
+## Keep them in a file, or take them to another home
+
+```yaml
+action: snugboard.export_settings
+data:
+  layer: user
+```
+
+Copy what the answer has under `file` and keep it. Two things are left out, because they can say something about a person: the names that somebody gave to rooms and things, and larger text, contrast and the like. For a copy that stays with you, add `names: true` and `accessibility: true`. **Look at the file before you share it:** ids stay in it, and an id such as `light.anna` holds a name too. Safety settings are never in a file.
+
+`snugboard.import_settings` with `layer` and that `file` first only shows what would happen, with a warning for every room or thing that does not exist here. Add the `revision` from the answer as `base_revision` to store it. It takes the place of that layer. What the file left out stays as it is.
+
+Only import a file from somebody you trust as much as you trust their taste: it cannot open, switch or unlock anything and it cannot change a safety setting, but it can hide rooms.
+
+## The settings file of Home Assistant, and what if it breaks
 
 The settings are in `.storage/snugboard.settings` of Home Assistant, so they are in its backups. Snugboard keeps up to three copies next to it, `snugboard.settings.backup.<time>`, one per day and one before an update of the format. Copies older than 30 days are removed.
 

@@ -16,21 +16,18 @@ export const themeStyles = css`
   --sb-radius-inner: 10px;
   --sb-radius-round: 50%;
   --sb-height-control: 52px;
-  --sb-height-segment: 44px;
   --sb-height-row: 48px;
   --sb-height-row-large: 64px;
   --sb-height-tap-min: 44px;
   --sb-height-tile-phone: 88px;
   --sb-height-tile-tablet: 118px;
-  --sb-height-tile-wide: 52px;
   --sb-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
-  --sb-font-size-label: 12px;
-  --sb-font-size-meta: 13px;
-  --sb-font-size-body: 15px;
-  --sb-font-size-row-title: 16px;
-  --sb-font-size-number-small: 24px;
-  --sb-font-size-page-title: 32px;
-  --sb-font-size-number-hero: 48px;
+  --sb-font-size-label: calc(12px * var(--sb-scale, 1));
+  --sb-font-size-meta: calc(13px * var(--sb-scale, 1));
+  --sb-font-size-body: calc(15px * var(--sb-scale, 1));
+  --sb-font-size-row-title: calc(16px * var(--sb-scale, 1));
+  --sb-font-size-number-small: calc(24px * var(--sb-scale, 1));
+  --sb-font-size-page-title: calc(32px * var(--sb-scale, 1));
   --sb-font-weight-light: 300;
   --sb-font-weight-regular: 400;
   --sb-font-weight-strong: 600;
@@ -43,37 +40,12 @@ export const themeStyles = css`
   --sb-icon-size-small: 16px;
   --sb-icon-size-medium: 20px;
   --sb-icon-size-large: 24px;
-  --sb-duration-fast: 120ms;
   --sb-duration-normal: 200ms;
   --sb-duration-slow: 320ms;
   --sb-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --sb-surface-page: #000000;
-  --sb-surface-card: #0f0f0f;
-  --sb-surface-control: #1a1a1a;
-  --sb-surface-selected: #262626;
-  --sb-surface-sheet: #0a0a0a;
-  --sb-line: #1c1c1c;
-  --sb-track: #262626;
-  --sb-state-off: #3a3a3a;
-  --sb-text-primary: #f5f5f5;
-  --sb-text-soft: #bdbdbd;
-  --sb-text-secondary: #8f8f8f;
-  --sb-text-muted: #7c7c7c;
-  --sb-accent: #ff8a1f;
-  --sb-accent-soft: rgba(255, 138, 31, 0.14);
-  --sb-accent-text: #ff8a1f;
-  --sb-on-accent: #000000;
-  --sb-alarm: #ff4d4d;
-  --sb-signal-ok: #30d158;
-  --sb-signal-caution: #ffd60a;
-  --sb-signal-warning: #ff8a1f;
-  --sb-signal-severe: #ff4d4d;
-  --sb-focus: #f5f5f5;
-  --sb-scrim: rgba(0, 0, 0, 0.6);
-  --sb-halo: rgba(245, 245, 245, 0.12);
 }
 
-[data-theme="black"], :host([data-theme="black"]) {
+:host, [data-theme="black"], :host([data-theme="black"]) {
   --sb-surface-page: #000000;
   --sb-surface-card: #0f0f0f;
   --sb-surface-control: #1a1a1a;
@@ -81,7 +53,6 @@ export const themeStyles = css`
   --sb-surface-sheet: #0a0a0a;
   --sb-line: #1c1c1c;
   --sb-track: #262626;
-  --sb-state-off: #3a3a3a;
   --sb-text-primary: #f5f5f5;
   --sb-text-soft: #bdbdbd;
   --sb-text-secondary: #8f8f8f;
@@ -90,11 +61,8 @@ export const themeStyles = css`
   --sb-accent-soft: rgba(255, 138, 31, 0.14);
   --sb-accent-text: #ff8a1f;
   --sb-on-accent: #000000;
+  --sb-attention: #ff8a1f;
   --sb-alarm: #ff4d4d;
-  --sb-signal-ok: #30d158;
-  --sb-signal-caution: #ffd60a;
-  --sb-signal-warning: #ff8a1f;
-  --sb-signal-severe: #ff4d4d;
   --sb-focus: #f5f5f5;
   --sb-scrim: rgba(0, 0, 0, 0.6);
   --sb-halo: rgba(245, 245, 245, 0.12);
@@ -108,7 +76,6 @@ export const themeStyles = css`
   --sb-surface-sheet: #323235;
   --sb-line: #48484c;
   --sb-track: #505055;
-  --sb-state-off: #6c6c70;
   --sb-text-primary: #f5f5f5;
   --sb-text-soft: #d1d1d6;
   --sb-text-secondary: #bababd;
@@ -117,11 +84,8 @@ export const themeStyles = css`
   --sb-accent-soft: rgba(255, 138, 31, 0.16);
   --sb-accent-text: #ffa756;
   --sb-on-accent: #000000;
+  --sb-attention: #ff8a1f;
   --sb-alarm: #ff7d7d;
-  --sb-signal-ok: #30d158;
-  --sb-signal-caution: #ffd60a;
-  --sb-signal-warning: #ff8a1f;
-  --sb-signal-severe: #ff7d7d;
   --sb-focus: #f5f5f5;
   --sb-scrim: rgba(0, 0, 0, 0.5);
   --sb-halo: rgba(245, 245, 245, 0.16);
@@ -135,7 +99,6 @@ export const themeStyles = css`
   --sb-surface-sheet: #f2f2f7;
   --sb-line: #e5e5ea;
   --sb-track: #e5e5ea;
-  --sb-state-off: #c7c7cc;
   --sb-text-primary: #111111;
   --sb-text-soft: #3a3a3c;
   --sb-text-secondary: #68686d;
@@ -144,11 +107,8 @@ export const themeStyles = css`
   --sb-accent-soft: rgba(188, 89, 8, 0.12);
   --sb-accent-text: #a14c06;
   --sb-on-accent: #ffffff;
+  --sb-attention: #b34700;
   --sb-alarm: #d70015;
-  --sb-signal-ok: #1a7f37;
-  --sb-signal-caution: #8a6500;
-  --sb-signal-warning: #b34700;
-  --sb-signal-severe: #c4001a;
   --sb-focus: #111111;
   --sb-scrim: rgba(0, 0, 0, 0.25);
   --sb-halo: rgba(17, 17, 17, 0.1);
@@ -162,7 +122,6 @@ export const themeStyles = css`
   --sb-surface-sheet: #f6efe7;
   --sb-line: #eee4da;
   --sb-track: #ece1d4;
-  --sb-state-off: #d2c6b6;
   --sb-text-primary: #2f2a36;
   --sb-text-soft: #4a4452;
   --sb-text-secondary: #686073;
@@ -171,13 +130,26 @@ export const themeStyles = css`
   --sb-accent-soft: rgba(194, 79, 101, 0.14);
   --sb-accent-text: #a83b50;
   --sb-on-accent: #ffffff;
+  --sb-attention: #b34700;
   --sb-alarm: #c62828;
-  --sb-signal-ok: #1a7d36;
-  --sb-signal-caution: #8a6500;
-  --sb-signal-warning: #b34700;
-  --sb-signal-severe: #c4001a;
   --sb-focus: #2f2a36;
   --sb-scrim: rgba(47, 42, 54, 0.25);
   --sb-halo: rgba(47, 42, 54, 0.1);
+}
+
+:host([data-wishes~="high_contrast"]) {
+  --sb-text-secondary: var(--sb-text-soft);
+  --sb-text-muted: var(--sb-text-soft);
+  --sb-line: var(--sb-text-soft);
+}
+
+:host([data-wishes~="reduce_motion"]) {
+  --sb-duration-normal: 0s;
+  --sb-duration-slow: 0s;
+}
+
+:host([data-wishes~="extra_labels"]) {
+  --sb-word-place: static;
+  --sb-word-size: auto;
 }
 `;

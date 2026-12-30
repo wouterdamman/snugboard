@@ -126,4 +126,4 @@ def test_a_new_page_starts_with_the_order_of_the_house(ha: Any) -> None:
     assert config["first"] == {"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": True}}}
     assert h.save_settings(ha.owner_ws, "house", HOUSE)["success"]
     config = ha.owner_ws.send({"type": "get_panels"})["result"]["snugboard"]["config"]
-    assert config["first"] == {}
+    assert config["first"] == HOUSE

@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, entity_registry
 
 from .const import DOMAIN, SETTINGS_VERSION
+from .exchange import NotAFile, from_file, keep_left_out, names_in, to_file
 from .store import SaveError, SettingsStore
 from .validation import MAX_ERRORS, SettingsError, check_settings, shown
 
@@ -122,6 +123,49 @@ def read_settings(hass: HomeAssistant, user: User, known: Any = None) -> dict[st
         **store.settings(user.id),
         "may_save_house": store.problem is None and refusal(user, "house") is None,
     }
+
+
+def export_settings(
+    hass: HomeAssistant, user: User, layer: str, *, names: bool, accessibility: bool
+) -> dict[str, Any]:
+    """One layer that this user can see, as a file. Never the safety settings."""
+    if layer not in ("house", "user"):
+        raise ValueError("layer")
+    settings: dict[str, Any] = get_store(hass).settings(user.id)[layer]
+    file = to_file(settings, names=names, accessibility=accessibility)
+    return {"file": file, "name_count": names_in(settings)}
+
+
+async def async_import_settings(
+    hass: HomeAssistant, user: User | None, layer: str, file: Any, base_revision: int | None
+) -> dict[str, Any]:
+    """Put a file in one layer, in the place of what is there. Raises SaveError.
+
+    Without a base revision nothing is stored: the answer says what the layer would be.
+    """
+    reason = refusal(user, layer)
+    if user is None or reason is not None:
+        raise SaveError("unauthorized", reason or "")
+    store = get_store(hass)
+    now: dict[str, Any] = store.settings(user.id)[layer]
+    revision = store.revisions(user.id)[layer]
+    try:
+        settings, left_out = from_file(file)
+    except NotAFile as wrong:
+        raise SaveError("invalid_settings", "Nothing was stored.", errors=[wrong.error]) from None
+    checked = check_settings(layer, settings)
+    if checked.errors:
+        raise SaveError("invalid_settings", "Nothing was stored.", errors=checked.errors)
+    wanted = keep_left_out(checked.settings, left_out, now)
+    found = check(hass, layer, wanted)
+    if found["errors"]:
+        # Together with what was kept it can be too large.
+        raise SaveError("invalid_settings", "Nothing was stored.", errors=found["errors"])
+    answer = {"warnings": found["warnings"], "not_applied": found["not_applied"]}
+    if base_revision is None:
+        return {**answer, "saved": False, "settings": wanted, "revision": revision}
+    saved = await async_save_settings(hass, user, layer, wanted, base_revision, source="import")
+    return {**answer, "saved": True, "settings": wanted, "revision": saved["revision"]}
 
 
 async def async_save_settings(

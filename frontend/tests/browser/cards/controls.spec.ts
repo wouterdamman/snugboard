@@ -1,5 +1,6 @@
 // The shared controls on their own (cards/base/slider.ts and controls.ts): what no card may have to
 // test again. The page plays the card: it sets `value`, `busy` and `disabled` from outside.
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 import { openControls } from "./controls-page.ts";
 
@@ -164,12 +165,8 @@ for (const [language, label] of [
     await page.evaluate(() => {
       const host = document.querySelector("snugboard-controls-preview") as HTMLElement;
       host.shadowRoot?.querySelector<HTMLElement>(".slot")?.style.setProperty("max-width", "150px");
-      const style = getComputedStyle(host);
-      for (const name of ["label", "meta", "body"]) {
-        const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-        if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-      }
     });
+    await doubleText(page, "snugboard-controls-preview");
     const result = await page.evaluate(() => {
       const slot = document
         .querySelector("snugboard-controls-preview")

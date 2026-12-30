@@ -31,8 +31,9 @@ import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { securityItems, securitySummary } from "../data/security.ts";
 import type { HomeModel, Item } from "../data/types.ts";
+import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
-import type { EditHost, Editor } from "../edit/editor.ts";
+import type { EditHost, Editor, EditView } from "../edit/editor.ts";
 import type { HomeSnapshot, HomeSource, SettingsLayer } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
@@ -86,7 +87,7 @@ const CARDS_WAIT_MS = 1000;
 
 export abstract class Shell extends LitElement {
   static override properties: PropertyDeclarations = {
-    theme: { attribute: "data-theme", reflect: true },
+    theme: {},
     home: { attribute: false },
     address: { attribute: false },
     rest: { state: true },
@@ -95,7 +96,9 @@ export abstract class Shell extends LitElement {
     editor: { state: true },
   };
 
+  /** Of the device: for who did not choose one. */
   declare theme: string;
+  private dressed: readonly unknown[] = [];
   declare home: HomeSnapshot | undefined;
   /** The page that is open. It came from the address: data, never trusted. */
   declare address: Address;
@@ -135,18 +138,20 @@ export abstract class Shell extends LitElement {
   private readonly editHost: EditHost = {
     source: () => this.sourceNow(),
     redraw: () => {
-      const closed = keptEditor()?.phase === "closed";
+      const editor = keptEditor();
+      const closed = editor?.phase === "closed";
       if (closed) keepEditor(null);
       this.editor = keptEditor();
       this.requestUpdate();
       if (closed) {
         const back = this.editedFrom;
         this.editedFrom = null;
-        // The pencil was away in the meantime: it is a new one now.
+        // The button was away in the meantime: it is a new one now.
         void this.updateComplete.then(() =>
           (back?.isConnected
             ? back
-            : (this.shadowRoot?.querySelector<HTMLElement>(".pencil") ?? this.titleElement())
+            : (this.shadowRoot?.querySelector<HTMLElement>(`.${editor.view}`) ??
+              this.titleElement())
           )?.focus({ preventScroll: true }),
         );
       }
@@ -189,7 +194,7 @@ export abstract class Shell extends LitElement {
       'snugboard-room-tile:not([area-id=""])',
       () => this.renderRoot.querySelector<HTMLElement>(".floors"),
       () => {
-        if (this.focusNext === null) this.titleElement()?.focus({ preventScroll: true });
+        if (this.focusNext === null) this.focusTitle();
       },
     );
     this.addEventListener(HISTORY_EVENT, (event) => {
@@ -241,7 +246,7 @@ export abstract class Shell extends LitElement {
   }
 
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
-  async startEditing(layer: SettingsLayer): Promise<void> {
+  async startEditing(layer: SettingsLayer, view: EditView = "pencil"): Promise<void> {
     if (this.editor !== null) return;
     this.editedFrom = deepActiveElement();
     const language = this.languageNow();
@@ -251,15 +256,15 @@ export abstract class Shell extends LitElement {
         loadWords("edit", language),
       ]),
     );
-    if (!this.arrived(state, () => void this.startEditing(layer))) return;
+    if (!this.arrived(state, () => void this.startEditing(layer, view))) return;
     const { Editor } = await importEdit();
     if (!this.isConnected || keptEditor() !== null) return;
-    const editor = new Editor(layer, this.editHost);
+    const editor = new Editor(layer, this.editHost, view);
     keepEditor(editor);
     void editor.open();
-    // The pencil goes away, and the rooms come after the title.
+    // The button goes away, and what can be changed comes after the title.
     await this.updateComplete;
-    if (this.editedFrom?.isConnected !== true) this.titleElement()?.focus({ preventScroll: true });
+    if (this.editedFrom?.isConnected !== true) this.focusTitle();
   }
 
   /** There is something to change, and a way to save it. */
@@ -267,6 +272,10 @@ export abstract class Shell extends LitElement {
     const rooms = this.home?.areas.size ?? 0;
     // floor-ok: settings is our own HomeSource, not the browser one
     return this.editor === null && rooms > 0 && this.sourceNow()?.settings !== undefined;
+  }
+
+  private focusTitle(): void {
+    this.titleElement()?.focus({ preventScroll: true });
   }
 
   private titleElement(): HTMLElement | null | undefined {
@@ -383,6 +392,9 @@ export abstract class Shell extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    const look = [this.shownHome()?.settings?.look ?? PLAIN, this.theme] as const;
+    if (look.some((part, index) => part !== this.dressed[index])) dress(this, ...look);
+    this.dressed = look;
     const language = this.languageNow();
     if (this.words !== language) {
       // Also when the language changes while a page is open: its words are another file.
@@ -508,7 +520,7 @@ export abstract class Shell extends LitElement {
         border-radius: var(--sb-radius-round);
         --sb-icon-size: var(--sb-icon-size-large);
       }
-      .round + .page-title {
+      .round + * {
         margin-left: var(--sb-space-3);
       }
       .page-notice {
@@ -554,7 +566,7 @@ export abstract class Shell extends LitElement {
         position: absolute;
         top: var(--sb-space-1);
         left: calc(50% + var(--sb-space-2));
-        color: var(--sb-accent-text);
+        color: var(--sb-attention);
         --sb-icon-size: var(--sb-icon-size-small);
       }
       .nav-sign[data-state="alarm"] {
@@ -622,6 +634,7 @@ export abstract class Shell extends LitElement {
 
   private pageTitle(t: ShellMessages): string {
     const address = this.address;
+    if (address.page === "home" && this.editor?.view === "gear") return t.look;
     if (address.page === "unknown") return t.pageNotFound;
     if (address.page !== "room") return t[address.page];
     const home = this.shownHome();
@@ -635,35 +648,27 @@ export abstract class Shell extends LitElement {
   private top(t: ShellMessages): TemplateResult {
     const inside = this.address.page === "room" || this.address.page === "loose";
     return html`<div class="top">
-      ${
-        this.openMenu !== null && !inside
-          ? html`<button type="button" class="round menu" aria-label=${t.menu} @click=${this.openMenu}>
-            ${firstIcon("menu")}
-          </button>`
-          : nothing
-      }
-      ${
-        inside
-          ? html`<button
-            type="button"
-            class="round back"
-            aria-label=${t.back}
-            @click=${() => this.go(HOME)}
-          >${firstIcon("back")}</button>`
-          : nothing
-      }
+      ${this.openMenu !== null && !inside ? this.round("menu", t.menu, this.openMenu) : nothing}
+      ${inside ? this.round("back", t.back, () => this.go(HOME)) : nothing}
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
       ${
         this.address.page === "home" && this.canEdit()
-          ? html`<button
-            type="button"
-            class="round pencil"
-            aria-label=${t.edit}
-            @click=${() => this.startEditing("user")}
-          >${firstIcon("pencil")}</button>`
+          ? [
+              this.round("pencil", t.edit, () => this.startEditing("user")),
+              this.round("gear", t.look, () => this.startEditing("user", "gear")),
+            ]
           : nothing
       }
     </div>`;
+  }
+
+  /** A round button next to the title. Its class is the name of its icon. */
+  private round(
+    icon: "menu" | "back" | EditView,
+    label: string,
+    act: () => unknown,
+  ): TemplateResult {
+    return html`<button type="button" class="round ${icon}" aria-label=${label} @click=${act}>${firstIcon(icon)}</button>`;
   }
 
   /** Once on top, on every page: the data is old or there is no connection. */
@@ -682,12 +687,12 @@ export abstract class Shell extends LitElement {
     const t = firstMessagesFor(language).shell;
     if (address.page === "home") {
       if (this.editor !== null)
-        return html`<snugboard-edit-home
+        return html`<snugboard-edit-page
           .home=${this.home}
           .editor=${this.editor}
+          .device=${this.screen}
           language=${language}
-          screen=${this.screen.screen}
-        ></snugboard-edit-home>`;
+        ></snugboard-edit-page>`;
       return renderHome({
         home: this.shownHome(),
         source: this.sourceNow(),

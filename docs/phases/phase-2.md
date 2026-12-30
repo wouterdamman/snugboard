@@ -82,14 +82,14 @@ New screens live in `frontend/src/edit/`, a file on demand that nobody downloads
 | Package | Delivers | Its files |
 |---|---|---|
 | **2.3a** Base ([contract](../contracts/2.3a-edit-base.md)) | Saving from the panel: read, draft, save with the revision, ask again at once, and clear words for `conflict`, `read_only` and a panel that is too old (T32). The draft lives outside the page element, because Home Assistant can build that again (0031). Loading the edit file on demand. The things of a page keep their element when the order changes, so a finger or the keyboard stays on the same room | `home/ha/ask-settings.ts`, `socket.ts`, `edit/editor.ts`, `edit/layers.ts`, `edit/edit-bar.ts`, `app/edit.ts`, `pages/home-page.ts` (the list of tiles), words `i18n/edit.ts` |
-| **2.3b** Gear menu | Themes, ready-made colour schemes, one accent colour of your own on which text stays readable, text size, contrast, extra labels, less movement, screen type, reset per layer, and the state of the settings file (`problem`) | `edit/gear*.ts`, `design/` (scheme from settings), `app/shell.ts` (the button and the theme) |
+| **2.3b** Gear menu ([contract](../contracts/2.3b-gear-menu.md)) | Themes, ready-made colour schemes, one accent colour of your own on which text stays readable, text size, contrast, extra labels, less movement, screen type, reset per layer, and the state of the settings file (`problem`) | `edit/gear*.ts`, `design/` (scheme from settings), `app/shell.ts` (the button and the theme) |
 | **2.4** Pencil on Home | Shaking tiles that stand still when less movement is asked, drag, buttons as an alternative, hide and show with the words of T13, Done and Cancel. It changes your own dashboard; an administrator can choose "for everybody" before Done | `edit/home*.ts`, `edit/drag.ts` |
 | **2.5a** Pencil per room | Order, names, hidden things, things from elsewhere, and what makes a room light up | `edit/room*.ts`, `data/model.ts`, `data/room-reading.ts`, `cards/room-state.ts` |
 | **2.5b** Safety | Which doors are inside, sensors off the Security page, things that always ask first, sensors that must exist, after how long a state is old. A change that makes the house less safe shows the list and asks | `edit/safety*.ts`, `data/security.ts`, `home/deliberate.ts`, `home/ha/source.ts`, `demo/source.ts` |
 | **2.2** Setup | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both are screens of Snugboard, can be skipped and done again | `edit/setup*.ts`, `config_flow.py` (asks nothing) |
 | **2.6a** Check command | `validate` warns about an id that does not exist, and an administrator can write the layer of another user (T50) | `services.py`, `saving.py`, `services.yaml`, tests |
 | **2.6b** For agents | `AGENTS.md` and `docs/settings.md` with examples for every key, when to ask, and a trial: a fresh agent does the "done when" with only our documents | `AGENTS.md`, `docs/settings.md` |
-| **2.7a** Export and import | Actions with the same check and limits, never safety settings, names left out on request, accessibility left out by default (T51), rooms and things that do not exist here are named (T31) | `exchange.py`, `services.py`, tests |
+| **2.7a** Export and import ([contract](../contracts/2.7a-files.md)) | Actions with the same check and limits, never safety settings, names left out unless asked (T31), accessibility left out by default (T51), rooms and things that do not exist here are named (T31) | `exchange.py`, `services.py`, tests |
 | **2.7b** Screens | A file out, a file in with a preview before Done | `edit/exchange*.ts` |
 
 2.3b and 2.4 both need a button next to the title. The one that starts first makes the place for both. `services.py` belongs to 2.6a in step 1 and to 2.7a in step 2.
@@ -114,10 +114,10 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 78.6 of 79.0 kB with the pencil. The product owner set that limit; the gear menu has to fit in it too.
+- Our own code in the first load is 79.0 of 79.0 kB with the pencil and the gear menu. The product owner set that limit. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 9.5 kB.
+- `frontend/src/edit/` has a limit of its own, 39 kB with the pencil and the gear menu. Only who edits downloads it.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1

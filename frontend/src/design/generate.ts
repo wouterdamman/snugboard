@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { designTokens } from "./all.ts";
 import { type ContrastResult, checkContrast } from "./contrast.ts";
-import { STATE_CUES, STATE_NAMES } from "./states.ts";
+import { STATE_CUES, STATE_NAMES } from "./state-cues.ts";
 import {
   COLOR_TOKENS,
   CONTRAST_RULES,
@@ -66,6 +66,41 @@ function pairs<K extends string, V>(
 
 const px = (value: number): string => `${value}px`;
 
+/**
+ * Names that nothing uses yet. They stay in the tokens and in the guide, but nobody downloads them. A
+ * test says so when the code starts to use one.
+ */
+export const NOT_SHIPPED: ReadonlySet<string> = new Set([
+  "signal-ok",
+  "signal-caution",
+  "signal-warning",
+  "signal-severe",
+  "state-off",
+  "duration-fast",
+  "font-size-number-hero",
+  "height-segment",
+  "height-tile-wide",
+]);
+
+/** What a person can ask for on top of a theme. After the themes, so it wins. */
+const WISHES = `
+:host([data-wishes~="high_contrast"]) {
+  --sb-text-secondary: var(--sb-text-soft);
+  --sb-text-muted: var(--sb-text-soft);
+  --sb-line: var(--sb-text-soft);
+}
+
+:host([data-wishes~="reduce_motion"]) {
+  --sb-duration-normal: 0s;
+  --sb-duration-slow: 0s;
+}
+
+:host([data-wishes~="extra_labels"]) {
+  --sb-word-place: static;
+  --sb-word-size: auto;
+}
+`;
+
 function declaration(name: string, value: string): string {
   return `  --${CSS_PREFIX}-${name}: ${value};`;
 }
@@ -83,7 +118,7 @@ function scaleDeclarations(scales: Scales, tokens: DesignTokens): string[] {
   }
   out.push(declaration("font-family", scales.fontFamily));
   for (const [name, value] of pairs(scales.fontSize, FONT_SIZE_NAMES)) {
-    out.push(declaration(`font-size-${name}`, px(value)));
+    out.push(declaration(`font-size-${name}`, `calc(${px(value)} * var(--sb-scale, 1))`));
   }
   for (const [name, value] of pairs(scales.fontWeight, FONT_WEIGHT_NAMES)) {
     out.push(declaration(`font-weight-${name}`, String(value)));
@@ -111,23 +146,27 @@ function colorDeclarations(palette: Readonly<Record<ColorToken, string>>): strin
 }
 
 /**
- * The CSS of every theme: one `:host` rule with all scale variables and the default colours,
- * then one rule per theme in THEME_NAMES order.
+ * The CSS of every theme: one `:host` rule with all scale variables, then one rule per theme in
+ * THEME_NAMES order. The default theme is there without an attribute too.
  */
 export function buildThemeCss(tokens: DesignTokens): string {
-  const blocks: string[] = [
+  const block = (selector: string, lines: string[]): string =>
     [
-      ":host {",
-      ...scaleDeclarations(tokens.scales, tokens),
-      ...colorDeclarations(tokens.colors[DEFAULT_THEME]),
+      `${selector} {`,
+      ...lines.filter((line) => !NOT_SHIPPED.has(line.replace(/^ *--sb-|:.*$/g, ""))),
       "}",
-    ].join("\n"),
-  ];
+    ].join("\n");
+  const blocks = [block(":host", scaleDeclarations(tokens.scales, tokens))];
   for (const theme of THEME_NAMES) {
-    const selector = `[data-theme="${theme}"], :host([data-theme="${theme}"])`;
-    blocks.push([`${selector} {`, ...colorDeclarations(tokens.colors[theme]), "}"].join("\n"));
+    const own = `[data-theme="${theme}"], :host([data-theme="${theme}"])`;
+    blocks.push(
+      block(
+        theme === DEFAULT_THEME ? `:host, ${own}` : own,
+        colorDeclarations(tokens.colors[theme]),
+      ),
+    );
   }
-  return `${blocks.join("\n\n")}\n`;
+  return `${blocks.join("\n\n")}\n${WISHES}`;
 }
 
 /** The TypeScript module that ships the CSS as a Lit stylesheet. */

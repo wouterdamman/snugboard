@@ -3,6 +3,7 @@
 // searched for in the whole page (shadow roots, attributes, the properties of the elements), in
 // the events, the console, the storage and the address, after every way the dialog can close. It
 // may be found only in the one call.
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 import { CANARY, openCodeCard, THEMES } from "./code-page.ts";
 
@@ -455,14 +456,7 @@ test("the dialog with a field holds at 200 % text and in a narrow window", async
   baseURL,
 }) => {
   const card = await openWithCode(page, baseURL);
-  await card.page.evaluate(() => {
-    const host = document.querySelector("snugboard-code-preview") as HTMLElement;
-    const style = getComputedStyle(host);
-    for (const name of ["label", "meta", "body", "row-title", "page-title"]) {
-      const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-      if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-    }
-  });
+  await doubleText(card.page, "snugboard-code-preview");
   const box = await card.dialog.boundingBox();
   const view = page.viewportSize();
   expect(box && view && box.x >= 0 && box.x + box.width <= view.width + 1).toBe(true);

@@ -39,6 +39,7 @@ from homeassistant.helpers import issue_registry as ir
 import custom_components.snugboard as snugboard
 from custom_components.snugboard import backups, layout, saving
 from custom_components.snugboard import store as store_module
+from custom_components.snugboard.const import SETTINGS_VERSION as VERSION
 
 PREFIX = "snugboard/settings/"
 FILE = "snugboard.settings"
@@ -221,9 +222,9 @@ class Layers(Case):
         self.assertEqual((answer["house"], answer["user"]), ({"theme": "grey"}, {}))
 
     async def test_what_is_stored_but_not_used_yet_is_said(self) -> None:
-        settings = {"theme": "grey", "rooms_order": ["hall"]}
+        settings = {"theme": "grey", "rooms": {"hall": {"name": "Entry"}}}
         answer = await self.admin.save("house", settings)
-        self.assertEqual(answer["result"]["not_applied"], ["/theme"])
+        self.assertEqual(answer["result"]["not_applied"], ["/rooms/hall/name"])
 
     async def test_the_first_draw_has_the_order_of_the_house_without_a_new_registration(
         self,
@@ -239,6 +240,260 @@ class Layers(Case):
         safety = {"deliberate": ["switch.gate"]}
         self.assertTrue((await self.admin.save("safety", safety))["success"])
         self.assertNotIn("switch.gate", json.dumps(self.panel_config))
+
+    async def test_the_first_draw_has_the_look_of_the_house_and_of_nobody(self) -> None:
+        look = {"theme": "white", "accent": "#3b82f6", "text_scale": 120, "reduce_motion": True}
+        # The look also goes along when there are too many rooms for the first draw.
+        rooms = [f"room_{i}" for i in range(201)]
+        await self.admin.save("house", {**look, "rooms_order": rooms})
+        await self.guest.save("user", {"theme": "pastel", "high_contrast": True})
+        self.assertEqual(self.panel_config["first"], look)
+        await self.admin.save("house", {})
+        self.assertEqual(self.panel_config["first"], {})
+
+
+HOSTILE = "<img src=x onerror=alert(1)>"
+
+
+class Exchange(Case):
+    """2.7a: a layer in a file and back. T31: a file is hostile. T46: never a safety setting."""
+
+    async def out(self, layer: str = "user", user: Any = None, **options: bool) -> dict[str, Any]:
+        data = {"layer": layer, **options}
+        answer: dict[str, Any] = await self.action("export_settings", data, user or self.guest_user)
+        return answer
+
+    async def refused_file(self, file: Any, layer: str = "user", user: Any = None) -> str:
+        data = {"layer": layer, "file": file, "base_revision": 0}
+        with self.assertRaises(ServiceValidationError) as caught:
+            await self.action("import_settings", data, user or self.guest_user)
+        text = str(caught.exception)
+        self.assertLess(len(text), 20_000)
+        self.assertTrue(text.replace("\n", "").isprintable(), text)
+        return text
+
+    async def test_there_and_back_in_another_home(self) -> None:
+        settings = {
+            "theme": "grey",
+            "accent": "#4fb3e8",
+            "rooms_order": ["hall"],
+            "rooms": {"hall": {"hidden": True, "name": "Entry"}, "attic": {"name": "Loft"}},
+        }
+        await self.guest.save("user", settings)
+        answer = await self.out(names=True)
+        self.assertEqual(
+            answer,
+            {
+                "file": {
+                    "snugboard_settings": VERSION,
+                    "left_out": ["accessibility"],
+                    "settings": settings,
+                },
+                "name_count": 2,
+            },
+        )
+        # Through JSON, as a person would keep it.
+        file = json.loads(json.dumps(answer["file"]))
+        data = {"layer": "house", "file": file, "base_revision": 0}
+        saved = await self.action("import_settings", data, self.admin_user)
+        self.assertTrue(saved["saved"])
+        read = await self.admin.get()
+        self.assertEqual((read["house"], read["revisions"]["house"]), (settings, saved["revision"]))
+
+    async def test_t31_what_does_not_exist_here_is_named(self) -> None:
+        settings = {"rooms_order": ["elsewhere"], "items": {"light.elsewhere": {"hidden": True}}}
+        file = {"snugboard_settings": VERSION, "settings": settings}
+        answer = await self.action(
+            "import_settings", {"layer": "user", "file": file}, self.guest_user
+        )
+        self.assertEqual(
+            [(one["path"], one["code"]) for one in answer["warnings"]],
+            [
+                ("/rooms_order/0", "unknown_area"),
+                ("/items/light.elsewhere", "unknown_entity"),
+            ],
+        )
+
+    async def test_looking_at_a_file_stores_nothing(self) -> None:
+        await self.guest.save("user", {"theme": "white"})
+        before = self.path.read_bytes()
+        file = {"snugboard_settings": VERSION, "settings": {"theme": "grey"}}
+        data = {"layer": "user", "file": file}
+        answer = await self.action("import_settings", data, self.guest_user)
+        self.assertFalse(answer["saved"])
+        self.assertEqual(answer["settings"], {"theme": "grey"})
+        self.assertEqual(self.path.read_bytes(), before)
+        # With the revision that it gave it goes in, and not twice.
+        data["base_revision"] = answer["revision"]
+        self.assertTrue((await self.action("import_settings", data, self.guest_user))["saved"])
+        file["settings"] = {"theme": "black"}
+        with self.assertRaisesRegex(ServiceValidationError, "^conflict"):
+            await self.action("import_settings", data, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], {"theme": "grey"})
+
+    async def test_t51_accessibility_only_goes_along_when_asked(self) -> None:
+        easier = {"text_scale": 160, "high_contrast": True}
+        await self.guest.save("user", {"theme": "grey", **easier})
+        with_it = await self.out(accessibility=True)
+        self.assertEqual(with_it["file"]["settings"], {"theme": "grey", **easier})
+        file = (await self.out())["file"]
+        self.assertEqual(file["settings"], {"theme": "grey"})
+        # A person without such a choice has the same words in the file.
+        self.assertEqual(
+            (await self.out(user=self.admin_user))["file"]["left_out"], file["left_out"]
+        )
+        # And an import does not take it away from who needs it.
+        await self.guest.save("user", easier)
+        revision = (await self.guest.get())["revisions"]["user"]
+        data = {"layer": "user", "file": file, "base_revision": revision}
+        await self.action("import_settings", data, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], {"theme": "grey", **easier})
+
+    async def test_t31_names_stay_behind_unless_asked(self) -> None:
+        settings = {
+            "rooms": {"hall": {"hidden": True, "name": CANARY}, "attic": {"name": CANARY}},
+            "items": {"light.a": {"name": CANARY}},
+        }
+        await self.guest.save("user", settings)
+        answer = await self.out()
+        self.assertNotIn(CANARY, json.dumps(answer))
+        self.assertEqual(answer["name_count"], 3)
+        self.assertEqual(answer["file"]["settings"], {"rooms": {"hall": {"hidden": True}}})
+        revision = (await self.guest.get())["revisions"]["user"]
+        data = {"layer": "user", "file": answer["file"], "base_revision": revision}
+        await self.action("import_settings", data, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], settings)
+
+    async def test_t46_never_a_safety_setting(self) -> None:
+        await self.admin.save("safety", {"deliberate": ["switch.gate"]})
+        for user in (self.admin_user, self.guest_user):
+            for layer in ("house", "user"):
+                answer = await self.out(layer, user, accessibility=True)
+                self.assertNotIn("switch.gate", json.dumps(answer))
+        weaker: tuple[dict[str, Any], ...] = ({"deliberate": []}, {"silent_after_hours": 168})
+        for settings in weaker:
+            text = await self.refused_file(
+                {"snugboard_settings": VERSION, "settings": settings}, "house", self.admin_user
+            )
+            self.assertIn("safety setting", text)
+        extras: tuple[dict[str, Any], ...] = (
+            {"safety": {}},
+            {"layer": "safety"},
+            {"user_id": self.admin_user.id},
+        )
+        for extra in extras:
+            await self.refused_file(
+                {"snugboard_settings": VERSION, "settings": {}, **extra}, "house", self.admin_user
+            )
+        self.assertEqual((await self.admin.get())["safety"], {"deliberate": ["switch.gate"]})
+
+    async def test_who_may_not(self) -> None:
+        file = {"snugboard_settings": VERSION, "settings": {"theme": "grey"}}
+        self.assertIn("administrator", await self.refused_file(file, "house"))
+        for name, data in (
+            ("export_settings", {"layer": "user"}),
+            ("import_settings", {"layer": "user", "file": file}),
+        ):
+            with self.assertRaisesRegex(ServiceValidationError, "^unauthorized"):
+                await self.action(name, data)
+        for data in ({"layer": "safety"}, {"layer": "user", "user_id": self.admin_user.id}):
+            with self.assertRaises(Exception):  # noqa: B017 - the schema of Home Assistant
+                await self.action("export_settings", data, self.guest_user)
+        # Nobody gets the layer of somebody else, and nothing says whose it was.
+        await self.admin.save("user", {"rooms": {"hall": {"name": CANARY}}})
+        self.assertNotIn(CANARY, json.dumps(await self.out()))
+        self.assertNotIn(self.admin_user.id, json.dumps(await self.out(user=self.admin_user)))
+
+    async def test_t31_hostile_files(self) -> None:
+        def deep(levels: int) -> dict[str, Any]:
+            out: dict[str, Any] = {}
+            for _ in range(levels):
+                out = {"rooms": out}
+            return out
+
+        inside: tuple[Any, ...] = (
+            None,
+            [],
+            "x" * 100_000,
+            deep(500),
+            {f"k{i}": 1 for i in range(100_000)},
+            {"rooms_order": [f"{i:0200}" for i in range(400)]},
+            {"__proto__": {"theme": "grey"}},
+            {"constructor": 1},
+            {HOSTILE: 1},
+            {"x\n/theme: planted": 1},
+            {"theme": HOSTILE},
+            {"accent": "url(//example.invalid)"},
+            {"rooms": {"hall": {"name": "a\u202eb"}}},
+            {"rooms": {"hall": {"url": "http://example.invalid"}}},
+            {"text_scale": 10**300},
+            {"text_scale": float("nan")},
+        )
+        files: list[Any] = [{"snugboard_settings": VERSION, "settings": one} for one in inside]
+        good = {"snugboard_settings": VERSION, "settings": {"theme": "grey"}}
+        files += [
+            {},
+            {"settings": {}},
+            {f"k{i}": 1 for i in range(100_000)},
+            {**good, "x\ny" * 1000: 1},
+            {**good, "url": "http://example.invalid"},
+            {**good, "left_out": "names"},
+            {**good, "left_out": ["names"] * 1000},
+            {**good, "left_out": [[]]},
+            {**good, "left_out": [HOSTILE]},
+        ]
+        files += [
+            {**good, "snugboard_settings": version}
+            for version in (None, "3", True, 3.0, 0, -1, VERSION - 1, VERSION + 1, 10**300)
+        ]
+        for file in files:
+            text = await self.refused_file(file)
+            self.assertTrue(text.startswith("invalid_settings"), text[:200])
+        self.assertFalse(self.path.exists())
+        # A name with markup is a name: the pages draw it as text.
+        file = {
+            "snugboard_settings": VERSION,
+            "settings": {"rooms": {"hall": {"name": HOSTILE}}},
+        }
+        data = {"layer": "user", "file": file, "base_revision": 0}
+        self.assertTrue((await self.action("import_settings", data, self.guest_user))["saved"])
+
+    async def test_t24_an_import_logs_who_and_never_what(self) -> None:
+        file = {"snugboard_settings": VERSION, "settings": {"rooms": {"hall": {"name": CANARY}}}}
+        with self.assertLogs("custom_components.snugboard", "INFO") as logs:
+            await self.action(
+                "import_settings",
+                {"layer": "house", "file": file, "base_revision": 0},
+                self.admin_user,
+            )
+        text = "\n".join(logs.output)
+        self.assertIn(self.admin_user.id, text)
+        self.assertIn("import", text)
+        self.assertNotIn(CANARY, text)
+
+    async def test_every_import_counts_for_the_pace(self) -> None:
+        file = {"snugboard_settings": VERSION, "settings": {}}
+        texts = []
+        for _ in range(12):
+            try:
+                await self.action(
+                    "import_settings",
+                    {"layer": "user", "file": file, "base_revision": 0},
+                    self.guest_user,
+                )
+            except ServiceValidationError as error:
+                texts.append(str(error))
+        self.assertTrue(any(text.startswith("too_fast") for text in texts), texts)
+
+    async def test_what_was_kept_and_the_file_together_can_be_too_large(self) -> None:
+        names = {f"room_{i}": {"name": "n"} for i in range(900)}
+        await self.guest.save("user", {"rooms": names})
+        file = {
+            "snugboard_settings": VERSION,
+            "left_out": ["names"],
+            "settings": {"rooms_order": [f"r{i}" for i in range(900)]},
+        }
+        self.assertIn("2000", (await self.refused_file(file)).replace(",", ""))
 
 
 class CheckCommand(Case):
@@ -665,7 +920,9 @@ class FoundInThe2_1Check(Case):
 
     async def test_l6_a_newer_or_damaged_file_put_back_while_it_runs(self) -> None:
         await self.admin.save("house", {"theme": "grey"})
-        newer = json.dumps({"version": 3, "minor_version": 1, "key": FILE, "data": {}}).encode()
+        newer = json.dumps(
+            {"version": VERSION + 1, "minor_version": 1, "key": FILE, "data": {}}
+        ).encode()
         self.path.write_bytes(newer)
         refused = await self.admin.refused("house", {"theme": "white"})
         self.assertEqual(refused["code"], "read_only")
@@ -806,7 +1063,7 @@ class TheFile(Case):
             for old in self.files("damaged"):
                 old.unlink()
             data = await self.start_with(
-                json.dumps({"version": 2, "minor_version": 1, "key": FILE, "data": content})
+                json.dumps({"version": VERSION, "minor_version": 1, "key": FILE, "data": content})
             )
             self.assertEqual((await self.admin.get())["house"], {}, content)
             self.assertEqual([f.read_bytes() for f in self.files("damaged")], [data])
@@ -821,7 +1078,7 @@ class TheFile(Case):
         house = {"revision": 4, "settings": {"theme": "grey"}}
         content = {"house": house, "safety": {"revision": 0, "settings": {}}, "users": {}}
         data = await self.start_with(
-            json.dumps({"version": 2, "minor_version": 1, "key": FILE, "data": content})
+            json.dumps({"version": VERSION, "minor_version": 1, "key": FILE, "data": content})
         )
         self.assertEqual((await self.admin.get())["house"], {"theme": "grey"})
         self.assertEqual(self.path.read_bytes(), data)
@@ -851,7 +1108,7 @@ class TheFile(Case):
         self.assertEqual(answer["safety"], {"deliberate": ["switch.gate"]})
 
     async def test_t27_t28_a_file_from_a_newer_version_is_not_touched(self) -> None:
-        for version, minor in ((3, 1), (99, 1), (2, 7)):
+        for version, minor in ((VERSION + 1, 1), (99, 1), (VERSION, 7)):
             content = {"version": version, "minor_version": minor, "key": FILE, "data": {"new": 1}}
             data = await self.start_with(json.dumps(content))
             answer = await self.admin.get()
@@ -878,7 +1135,7 @@ class TheFile(Case):
         self.assertEqual(
             (answer["house"], answer["user"]), ({"theme": "grey"}, {"text_scale": 120})
         )
-        self.assertEqual(json.loads(self.path.read_bytes())["version"], 2)
+        self.assertEqual(json.loads(self.path.read_bytes())["version"], VERSION)
         self.assertEqual([f.read_bytes() for f in self.files("backup")], [data])
 
     async def test_t28_a_failing_migration_leaves_the_file(self) -> None:

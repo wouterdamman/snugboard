@@ -1,10 +1,11 @@
 // The settings that the pages see: the house and the user, merged (docs/contracts/2.1-settings.md,
 // section 6). The only place that merges. Pure. Everything that comes in is hostile: what has the
 // wrong type is ignored, and ids live in Maps and Sets, so a name such as `__proto__` is plain data.
+import { lookOf } from "../design/look.ts";
 import type { HomeSettings, HomeSnapshot } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 type Layer = Readonly<Record<string, unknown>> | null | undefined;
 
@@ -25,7 +26,11 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
       if (hidden === false) hiddenRooms.delete(id);
     }
   }
-  return { roomsOrder: Array.from(new Set(order)), hiddenRooms };
+  // The highest layer that says something about it decides.
+  const look = lookOf((key) =>
+    layers.reduce<unknown>((below, layer) => field(layer, key) ?? below, undefined),
+  );
+  return { roomsOrder: Array.from(new Set(order)), hiddenRooms, look };
 }
 
 /** The same home with other settings, for a preview: nothing is sent and nothing is stored. */

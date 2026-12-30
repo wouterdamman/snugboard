@@ -143,7 +143,7 @@ export class SecurityPage extends LitElement {
         color: var(--sb-alarm);
       }
       .summary[data-state="attention"] {
-        color: var(--sb-accent-text);
+        color: var(--sb-attention);
       }
       .summary[data-state="unsure"],
       .summary[data-state="loading"] {

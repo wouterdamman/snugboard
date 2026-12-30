@@ -236,7 +236,7 @@ test("tight styles keep what separates: descendants, values and what is filled i
   ].join("\n");
   assert.equal(
     tightenStyles(source),
-    "css`\n@media (min-width: 2px){.a:not(.b) .c,.a > .d{margin:0 auto;--x:1px}}\n${more}\n.e{${rules}}\n`",
+    "css`\n@media (min-width: 2px){.a:not(.b) .c,.a > .d{margin:0 auto;--x:1px}}${more}\n.e{${rules}}`",
   );
 });
 

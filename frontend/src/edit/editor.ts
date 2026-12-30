@@ -56,6 +56,9 @@ interface Known {
   readonly mayEditHouse: boolean;
 }
 
+/** What a person changes: the rooms on the home, or how the dashboard looks. */
+export type EditView = "pencil" | "gear";
+
 export class Editor {
   phase: EditPhase = "opening";
   problem: EditProblem | null = null;
@@ -66,6 +69,8 @@ export class Editor {
   private base: Layer = {};
   private draft: Layer = {};
   private merged: HomeSettings | null = null;
+  /** Kept here, so that a panel that is built again shows the same screen. */
+  readonly view: EditView;
   /** What the person just did, in words, for the bar. Whoever changes the draft says it. */
   said: string | null = null;
   /** What somebody else saved in between, after a conflict. */
@@ -73,9 +78,10 @@ export class Editor {
   private shown: { readonly from: HomeSnapshot; readonly to: HomeSnapshot } | null = null;
 
   /** There is no default layer: whoever starts the editor says whose dashboard it is about. */
-  constructor(layer: SettingsLayer, host: EditHost) {
+  constructor(layer: SettingsLayer, host: EditHost, view: EditView = "pencil") {
     this.layer = layer;
     this.host = host;
+    this.view = view;
   }
 
   attach(host: EditHost): void {
@@ -120,7 +126,7 @@ export class Editor {
   }
 
   /** Says what just happened: on the screen, and to a screen reader. */
-  say(said: string): void {
+  say(said: string | null): void {
     this.said = said;
     this.host.redraw();
   }

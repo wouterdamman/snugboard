@@ -6,10 +6,12 @@
 //   const card = await openCodeCard(page, baseURL, { id: "lock.a", state: "locked" });
 //   await card.press("Unlock");
 //   await card.confirm();
+
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { ConsoleMessage, Locator, Page } from "@playwright/test";
 import { build } from "esbuild";
+import { doubleText } from "../double-text.ts";
 import { expect } from "../fixtures.ts";
 import type { EntitySpec, ShowOptions } from "./card-preview.ts";
 import type { Answer } from "./code-preview.ts";
@@ -163,14 +165,7 @@ export async function openCodeCard(
       await checkFit(page);
     },
     async doubleText() {
-      await page.evaluate(() => {
-        const host = document.querySelector("snugboard-code-preview") as HTMLElement;
-        const style = getComputedStyle(host);
-        for (const name of ["label", "meta", "body", "row-title", "number-small"]) {
-          const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-          if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-        }
-      });
+      await doubleText(page, "snugboard-code-preview");
       await checkFit(page);
     },
   };

@@ -1,6 +1,7 @@
 // Contract of HomeSource, see docs/contracts/0.1-interfaces.md section 3.
 // Types only. Every string that comes from Home Assistant (names, states,
 // attributes, ids) is hostile input: never insert it as HTML.
+import type { Look } from "../design/look.ts";
 
 /** Connection state of the source. Same values as the 0.1 contract. */
 export type ConnectionState = "connected" | "reconnecting" | "offline";
@@ -88,6 +89,7 @@ export interface HomeSettings {
   readonly roomsOrder: readonly string[];
   /** Area ids that Home, Lamps and Climate leave out. Security never does. */
   readonly hiddenRooms: ReadonlySet<string>;
+  readonly look: Look;
 }
 
 /**

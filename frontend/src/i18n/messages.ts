@@ -326,6 +326,8 @@ export interface ShellMessages {
   readonly noRooms: string;
   readonly noRoomsHelp: string;
   readonly allHidden: string;
+  /** The gear, and the title of its page. */
+  readonly look: string;
   /** The pencil. */
   readonly edit: string;
 }

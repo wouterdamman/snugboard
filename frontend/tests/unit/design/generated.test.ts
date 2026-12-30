@@ -18,6 +18,8 @@ const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
   "icon-size",
   "slider-fill",
   "span",
+  // How large a person wants the text (design/look.ts). Without it: 1.
+  "scale",
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -71,7 +73,8 @@ test("the theme CSS has the scales in :host, the default theme and one rule per 
     "--sb-space-3: 12px;",
     "--sb-radius-round: 50%;",
     "--sb-font-weight-strong: 600;",
-    "--sb-duration-fast: 120ms;",
+    "--sb-duration-slow: 320ms;",
+    "--sb-font-size-body: calc(15px * var(--sb-scale, 1));",
     "--sb-tracking-number: -0.02em;",
   ]) {
     assert.ok(css.includes(line), `missing ${line}`);

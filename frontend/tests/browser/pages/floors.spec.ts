@@ -1,7 +1,9 @@
 // The floors of the home share a row when they fit (decision 0023): by the width, in the order of
 // Home Assistant, with tiles that are all equally wide and fill the page (decision 0025).
+
 import type { Page } from "@playwright/test";
 import { openDemo } from "../demo-page.ts";
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 
 interface Box {
@@ -187,16 +189,7 @@ test("long names, one floor and double text never scroll sideways, and the tiles
   // A short heading stands at its tiles too, not at the top of the long one next to it.
   expect(attic.headingTop).toBeGreaterThan(second.headingTop);
   for (const double of [false, true]) {
-    if (double)
-      await page.locator("snugboard-demo-root").evaluate((root) => {
-        const style = getComputedStyle(root);
-        for (const name of ["label", "body", "meta", "row-title"]) {
-          const token = `--sb-font-size-${name}`;
-          const size = Number.parseFloat(style.getPropertyValue(token));
-          if (!(size > 0)) throw new Error(`no ${token}`);
-          (root as HTMLElement).style.setProperty(token, `${size * 2}px`);
-        }
-      });
+    if (double) await doubleText(page, "snugboard-demo-root");
     for (const width of [320, 390, 820, 1440, 1920]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect.poll(() => sideways(page), `${width} ${double}`).toBeLessThanOrEqual(0);

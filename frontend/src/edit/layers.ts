@@ -62,10 +62,34 @@ export function withRoomHidden(layer: Layer, below: Layer, id: string, hidden: b
   return put(layer, "rooms", put(rooms, id, room));
 }
 
+/**
+ * One setting of the look. `normal` is what a missing key means. What the layer below says anyway is
+ * not stored, so a later change of the house still shows.
+ */
+export function withSetting(
+  layer: Layer,
+  below: Layer,
+  key: string,
+  value: unknown,
+  normal: unknown,
+): Layer {
+  return put(layer, key, value === (own(below, key) ?? normal) ? undefined : value);
+}
+
+/** The keys that are about how the dashboard looks. */
+const LOOK_KEYS: readonly string[] = [
+  "theme",
+  "accent",
+  "text_scale",
+  "high_contrast",
+  "extra_labels",
+  "reduce_motion",
+];
+
 /** One thing that somebody else saved while a person was busy. */
 export interface OtherChange {
   /** "other" is everything that has no words of its own. */
-  readonly what: "order" | "hidden" | "shown" | "other";
+  readonly what: "order" | "hidden" | "shown" | "look" | "other";
   /** The room, when it is about one. */
   readonly room?: string;
   /** The person here changed the same thing, and that is what stays. */
@@ -79,6 +103,7 @@ export interface OtherChange {
 export function otherChanges(base: Layer, mine: Layer, theirs: Layer, below: Layer): OtherChange[] {
   const found: OtherChange[] = [];
   let rest = false;
+  let look: boolean | null = null;
   const looks = (path: readonly string[]) => {
     const at = (from: Layer): unknown =>
       path.reduce<unknown>((value, key) => own(mapOf(value), key), from);
@@ -101,8 +126,12 @@ export function otherChanges(base: Layer, mine: Layer, theirs: Layer, below: Lay
     if (!same(others(wasRooms), others(theirRooms))) rest = true;
   }
   for (const key of new Set([...Object.keys(base), ...Object.keys(theirs)]))
-    if (key !== "rooms" && key !== "rooms_order" && !same(own(base, key), own(theirs, key)))
-      rest = true;
+    if (key !== "rooms" && key !== "rooms_order") {
+      const one = looks([key]);
+      if (one.changed && LOOK_KEYS.includes(key)) look = look === true || one.mine;
+      else if (one.changed) rest = true;
+    }
+  if (look !== null) found.push({ what: "look", mine: look });
   if (rest) found.push({ what: "other", mine: false });
   return found;
 }

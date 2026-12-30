@@ -167,7 +167,7 @@ export const homeStyles = css`
   }
   .strip > .sb-icon:first-child {
     --sb-icon-size: var(--sb-icon-size-large);
-    color: var(--sb-accent-text);
+    color: var(--sb-attention);
   }
   .strip[data-state="alarm"] {
     border-color: var(--sb-alarm);

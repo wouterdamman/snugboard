@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
+import { SETTINGS_VERSION } from "../../../src/data/settings.ts";
 import { CALL_TIMEOUT_MS, PING_INTERVAL_MS } from "../../../src/home/ha/settings.ts";
 import { createHaSource } from "../../../src/home/ha/source.ts";
 import type { HomeSnapshot } from "../../../src/home/types.ts";
@@ -13,7 +14,7 @@ import { createTestPage, flush, NOW } from "./support/ha-harness.ts";
 const GET = "snugboard/settings/get";
 const EMPTY = { house: 0, user: 0, safety: 0 };
 const answer = (house: object, user: object = {}, revisions: object = EMPTY) => ({
-  version: 2,
+  version: SETTINGS_VERSION,
   revisions,
   house,
   user,
@@ -137,8 +138,8 @@ test("no answer, a refusal or a strange answer keeps what is known", async () =>
       (value) => () => Promise.resolve(value),
     ),
     // From a newer version (T32), and one that says that nothing changed.
-    () => Promise.resolve({ ...answer({ rooms_order: ["hall"] }), version: 3 }),
-    () => Promise.resolve({ version: 2, revisions: EMPTY, unchanged: true }),
+    () => Promise.resolve({ ...answer({ rooms_order: ["hall"] }), version: SETTINGS_VERSION + 1 }),
+    () => Promise.resolve({ version: SETTINGS_VERSION, revisions: EMPTY, unchanged: true }),
   ];
   h.fake.settingsAnswer = strange[0] as () => Promise<unknown>;
   await h.connect();
@@ -182,10 +183,13 @@ test("after dispose an answer changes nothing", async () => {
 
 test("the edit mode: a command goes out as it is, and its type cannot be replaced", async () => {
   const h = start();
-  h.fake.saveAnswer = () => Promise.resolve({ version: 2, revision: 5 });
+  h.fake.saveAnswer = () => Promise.resolve({ version: SETTINGS_VERSION, revision: 5 });
   await h.connect();
   const data = { settings: { rooms_order: ["hall"] }, base_revision: 4 };
-  assert.deepEqual(await h.source.settings?.send("save_user", data), { version: 2, revision: 5 });
+  assert.deepEqual(await h.source.settings?.send("save_user", data), {
+    version: SETTINGS_VERSION,
+    revision: 5,
+  });
   await h.source.settings?.send("save_house", { ...data, type: "auth/long_lived_access_token" });
   assert.deepEqual(
     h.fake.messages.filter((message) => message.type.includes("save_") || "settings" in message),
@@ -211,7 +215,7 @@ test("the edit mode: a refusal comes through as Home Assistant gave it", async (
 
 test("the edit mode: without a connection nothing is sent, and nothing waits for it to return", async () => {
   const h = start();
-  h.fake.saveAnswer = () => Promise.resolve({ version: 2, revision: 5 });
+  h.fake.saveAnswer = () => Promise.resolve({ version: SETTINGS_VERSION, revision: 5 });
   await h.connect();
   h.fake.disconnect();
   const before = h.fake.messages.length;

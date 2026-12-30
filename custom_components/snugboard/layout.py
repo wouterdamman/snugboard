@@ -39,9 +39,14 @@ def _from_1(data: Any) -> Any:
     return {"house": section(old.get("house") or {}), "safety": empty_section(), "users": users}
 
 
+def _from_2(data: Any) -> Any:
+    """Version 3 adds an accent colour and the theme of the device. Everything old stays good."""
+    return data
+
+
 # From this version to the next one. A migration keeps what it does not understand: reading the
 # result finds what is damaged.
-MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {1: _from_1}
+MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {1: _from_1, 2: _from_2}
 
 
 def migrate(version: int, data: Any) -> Any:

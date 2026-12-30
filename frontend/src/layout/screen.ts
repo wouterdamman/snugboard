@@ -1,6 +1,6 @@
 // The screen type (contract 1.8, section 1): phone, tablet or desktop, from the width of the panel.
 // Pure functions only; the controller that watches the width is in screen-controller.ts.
-import { scales } from "../design/scales.ts";
+import { breakpoint, widest } from "../design/first-scales.ts";
 
 export type ScreenType = "phone" | "tablet" | "desktop";
 /** What a person can choose for this device. `auto` follows the width. */
@@ -15,8 +15,8 @@ export const SCREEN_CHOICES: readonly ScreenChoice[] = ["auto", ...SCREEN_TYPES]
  */
 export function screenTypeFor(width: number): ScreenType {
   if (!(width > 0)) return "phone";
-  if (width < scales.breakpoint.tablet) return "phone";
-  if (width < scales.breakpoint.desktop) return "tablet";
+  if (width < breakpoint.tablet) return "phone";
+  if (width < breakpoint.desktop) return "tablet";
   return "desktop";
 }
 
@@ -44,4 +44,4 @@ export function settleScreenType(current: ScreenType, width: number, margin: num
 }
 
 /** The band around a border: wider than any scroll bar. */
-export const SETTLE_MARGIN = scales.space[7];
+export const SETTLE_MARGIN = widest;

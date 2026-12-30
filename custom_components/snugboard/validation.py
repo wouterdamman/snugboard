@@ -8,6 +8,7 @@ limits come first, and no message repeats more than a short, escaped piece of wh
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
@@ -32,6 +33,9 @@ _NO_JOINERS: Final = str.maketrans("", "", _JOINERS)
 # Letters by their category, but nobody sees them.
 _EMPTY_LETTERS: Final = "\u115f\u1160\u2800\u3164\uffa0"
 
+# As the panel reads it (frontend/src/design/look.ts).
+_COLOUR: Final = re.compile(r"theme|#[0-9a-fA-F]{6}")
+
 _NOT_CHECKED: Final = {"description", "x-id-of", "x-not-used-yet"}
 _CHECKED: Final = {
     "$ref",
@@ -46,6 +50,7 @@ _CHECKED: Final = {
     "propertyNames",
     "type",
     "uniqueItems",
+    "x-colour",
     "x-visible",
 }
 
@@ -219,6 +224,8 @@ class _Checker:
         if not low <= len(value) <= high or (low > 0 and not value.translate(_NO_JOINERS).strip()):
             self._add(path, "wrong_length", f"This must have {low} to {high} characters.")
             return
+        if rule.get("x-colour") and not _COLOUR.fullmatch(value):
+            self._add(path, "not_a_colour", "This must be a colour such as #3b82f6, or theme.")
         if rule.get("x-visible"):
             hidden = _hidden_in(value, "" if "x-id-of" in rule else _JOINERS)
             if hidden is not None:

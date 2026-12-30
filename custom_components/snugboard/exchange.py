@@ -1,0 +1,118 @@
+"""Settings in a file, and back (contract 2.7a). Without Home Assistant.
+
+A file holds one layer and never a safety setting. It says nothing about who made it. What comes in
+is hostile (T31): the shape is checked here, and the settings in it go through the check of every
+save.
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any, Final
+
+from .const import SETTINGS_VERSION
+from .validation import SettingsError, shown
+
+# The key that says what the file is, with the version of the format.
+MARK: Final = "snugboard_settings"
+LEFT_OUT: Final = "left_out"
+SETTINGS: Final = "settings"
+
+NAMES: Final = "names"
+ACCESSIBILITY: Final = "accessibility"
+# What can be left out, in the order in which a file says it.
+PARTS: Final = (ACCESSIBILITY, NAMES)
+# What makes a dashboard easier to read says something about a person (T51).
+ACCESSIBILITY_KEYS: Final = ("text_scale", "high_contrast", "extra_labels", "reduce_motion")
+# Where a name can be: in every entry of these.
+_NAMED: Final = ("rooms", "items")
+
+
+class NotAFile(Exception):
+    """This is no file that this version can read."""
+
+    def __init__(self, path: str, code: str, message: str) -> None:
+        super().__init__(code)
+        self.error: SettingsError = {"path": path, "code": code, "message": message}
+
+
+def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> dict[str, Any]:
+    """One layer as a file. `left_out` says what was asked, not whether there was something."""
+    kept = copy.deepcopy(settings)
+    if not accessibility:
+        for key in ACCESSIBILITY_KEYS:
+            kept.pop(key, None)
+    if not names:
+        for group in _NAMED:
+            entries = {
+                key: {name: value for name, value in entry.items() if name != "name"}
+                for key, entry in kept.pop(group, {}).items()
+            }
+            # A room that only had a name says nothing any more.
+            if entries := {key: entry for key, entry in entries.items() if entry}:
+                kept[group] = entries
+    asked = {NAMES: names, ACCESSIBILITY: accessibility}
+    return {
+        MARK: SETTINGS_VERSION,
+        LEFT_OUT: [part for part in PARTS if not asked[part]],
+        SETTINGS: kept,
+    }
+
+
+def from_file(file: Any) -> tuple[Any, list[str]]:
+    """The settings in a file, not checked yet, and what was left out. Raises NotAFile.
+
+    A file that does not say what was left out may have left out everything.
+    """
+    if not isinstance(file, dict) or MARK not in file:
+        raise NotAFile("", "not_a_file", f"This is not a file of Snugboard: {MARK} is missing.")
+    # One unknown key is enough: a hostile file could have a million.
+    for key in file:
+        if key not in (MARK, LEFT_OUT, SETTINGS):
+            name = shown(key) if isinstance(key, str) else "?"
+            raise NotAFile("", "unknown_key", f"A file of Snugboard has no {name}.")
+    version = file[MARK]
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise NotAFile(f"/{MARK}", "wrong_type", "This must be the version of the format.")
+    if version > SETTINGS_VERSION:
+        raise NotAFile(
+            f"/{MARK}", "newer", "This file is from a newer version of Snugboard. Update first."
+        )
+    if version < SETTINGS_VERSION:
+        # Version 3 is the first one with files. A later version reads the older ones here.
+        raise NotAFile(f"/{MARK}", "older", "There are no files with this version of the format.")
+    left_out = file.get(LEFT_OUT, list(PARTS))
+    if (
+        not isinstance(left_out, list)
+        or len(left_out) > len(PARTS)
+        or any(not isinstance(part, str) or part not in PARTS for part in left_out)
+    ):
+        raise NotAFile(f"/{LEFT_OUT}", "not_one_of", f"This is a list of: {', '.join(PARTS)}.")
+    return file.get(SETTINGS), left_out
+
+
+def keep_left_out(
+    settings: dict[str, Any], left_out: list[str], now: dict[str, Any]
+) -> dict[str, Any]:
+    """The settings of a file, with what it left out as it is `now`. Both are checked settings.
+
+    So an import never takes away the larger text of somebody, and never the names they gave.
+    """
+    merged = copy.deepcopy(settings)
+    if ACCESSIBILITY in left_out:
+        for key in ACCESSIBILITY_KEYS:
+            if key in now:
+                merged.setdefault(key, now[key])
+    if NAMES in left_out:
+        for group in _NAMED:
+            for key, entry in now.get(group, {}).items():
+                if "name" in entry:
+                    merged.setdefault(group, {}).setdefault(key, {}).setdefault(
+                        "name", entry["name"]
+                    )
+    return merged
+
+
+def names_in(settings: dict[str, Any]) -> int:
+    """How many names somebody typed. A name can say who sleeps where."""
+    return sum("name" in entry for group in _NAMED for entry in settings.get(group, {}).values())

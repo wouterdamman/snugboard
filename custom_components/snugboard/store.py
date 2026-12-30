@@ -31,6 +31,15 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 # More rooms than this do not go with the registration of the panel: they come one question later.
 MAX_FIRST: Final = 200
+# How the dashboard looks: the first draw needs it.
+LOOK_KEYS: Final = (
+    "theme",
+    "accent",
+    "text_scale",
+    "high_contrast",
+    "extra_labels",
+    "reduce_motion",
+)
 # A damaged file is kept for 30 days. At a start it gets longer: Home Assistant may have been off
 # since then, and somebody must have a day to look at it.
 KEEP_DAMAGED_AT_START: Final = timedelta(days=60)
@@ -227,6 +236,8 @@ class SettingsStore:
         if 0 < len(order) + len(rooms) <= MAX_FIRST:
             # The shape of a layer, so the panel reads it as it reads every layer.
             self.first.update(rooms_order=list(order), rooms=rooms)
+        # Always: it is small, and a first draw in other colours would flash.
+        self.first.update({key: house[key] for key in LOOK_KEYS if key in house})
 
     def _section(self, layer: str, user_id: str) -> Section:
         if layer != "user":
