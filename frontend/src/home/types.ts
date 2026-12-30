@@ -90,6 +90,27 @@ export interface HomeSettings {
   /** Area ids that Home, Lamps and Climate leave out. Security never does. */
   readonly hiddenRooms: ReadonlySet<string>;
   readonly look: Look;
+  /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
+  readonly safety?: Safety | null | undefined;
+  /** The person may change the house and the safety settings. The server decides again at a save. */
+  readonly admin?: boolean | undefined;
+}
+
+/**
+ * The safety settings, for everybody (decision 0029). Ids in the form that Home Assistant uses. Made by
+ * `safetyOf` only.
+ */
+export interface Safety {
+  /** These always ask first, like a lock. */
+  readonly deliberate: ReadonlySet<string>;
+  /** Doors and windows inside the house. */
+  readonly inside: ReadonlySet<string>;
+  /** Taken off the Security page. An alarm of them still shows. */
+  readonly notWatched: ReadonlySet<string>;
+  /** Must be there: one that is gone or says nothing does not report. */
+  readonly expected: ReadonlySet<string>;
+  /** After so long without a change a card says how old a state is. */
+  readonly oldAfterHours: number;
 }
 
 /**
@@ -231,13 +252,16 @@ export type HistoryResult =
 /** The two layers that a dashboard is changed in (contract 2.1, section 1). */
 export type SettingsLayer = "house" | "user";
 
+/** What one save is about. Safety is no layer: nothing overrides it. */
+export type SettingsPart = SettingsLayer | "safety";
+
 /** The way to the settings of the integration, for the edit mode (contract 2.3a, section 1). */
 export interface SettingsRoute {
   /**
    * Sends one command and gives the answer as it came: hostile until it is checked. Rejects with a
    * `HomeSourceError`, or with what Home Assistant said: an object with a `code`. Never queues.
    */
-  send(command: "get" | "save_house" | "save_user", data?: object): Promise<unknown>;
+  send(command: "get" | `save_${SettingsPart}`, data?: object): Promise<unknown>;
   /** Takes an answer of `get` as the newest one, so that the pages show it at once. */
   use(answer: unknown): void;
 }

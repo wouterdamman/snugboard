@@ -13,8 +13,13 @@ export const LIMITS = {
   restFileBytes: 69_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. */
   allFileBytes: 119_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words). Only who edits downloads it. */
-  editFileBytes: 39_000,
+  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words; 1.8 kB more with 2.5b: the question about a change that makes the house less safe, and the code that fetches a rarely used screen). Only who edits downloads it. */
+  editFileBytes: 40_000,
+  /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
+  editPageBytes: {
+    /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
+    safety: 17_000,
+  },
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
@@ -37,7 +42,7 @@ export const ON_DEMAND_ENTRIES = {
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
-  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit))\.ts$/,
+  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety))\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,

@@ -86,7 +86,13 @@ test("an answer without news draws nothing", async () => {
   const before = h.seen.length;
   replies[0]?.(answer({ rooms_order: ["kitchen"] }));
   await flush();
-  assert.equal(h.seen.length, before);
+  // The first answer is always news: it has the safety settings.
+  assert.equal(h.seen.length, before + 1);
+  h.clock.advance(PING_INTERVAL_MS);
+  await flush();
+  replies[1]?.(answer({ rooms_order: ["kitchen"] }));
+  await flush();
+  assert.equal(h.seen.length, before + 1);
   h.source.dispose();
 });
 

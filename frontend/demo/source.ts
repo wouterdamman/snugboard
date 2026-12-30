@@ -3,7 +3,12 @@
 // with the same shared checks as the real source. How the connection behaves
 // (normal, slow, offline, dropping) comes from networkProfile in network.ts.
 // All time comes from the clock; this file has no real timers.
-import { assertActionShape, assertDeliberate, createIntentLedger } from "../src/home/deliberate.ts";
+import {
+  assertActionShape,
+  assertDeliberate,
+  createIntentLedger,
+  listedIn,
+} from "../src/home/deliberate.ts";
 import { HomeSourceError } from "../src/home/errors.ts";
 import type {
   ActionRequest,
@@ -258,6 +263,7 @@ export function createDemoSource(
       now: clock.now(),
       freshness,
       ledger,
+      listed: listedIn(settings.current()),
     });
     planService(target, state, action);
   }

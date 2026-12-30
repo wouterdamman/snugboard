@@ -119,6 +119,7 @@ test("every WebSocket message goes through the allow list: ping, history and set
       "snugboard/settings/get",
       "snugboard/settings/save_house",
       "snugboard/settings/save_user",
+      "snugboard/settings/save_safety",
     ],
   );
   const h = await live();

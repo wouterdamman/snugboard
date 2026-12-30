@@ -4,6 +4,9 @@
 
 export type Layer = Readonly<Record<string, unknown>>;
 
+/** The lists of the safety settings, by their key (contract 2.5b). */
+export const SAFETY_LISTS = ["deliberate", "inside", "not_watched", "expected"] as const;
+
 export const isLayer = (value: unknown): value is Layer =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -36,8 +39,9 @@ export function put(from: Layer, key: string, value: unknown): Layer {
 
 /**
  * What a person changed between `base` and `mine`, on top of `theirs`. Per setting: what the person
- * did not touch is as in `theirs`, and where both changed the same setting the person here wins. A
- * list is one setting.
+ * did not touch is as in `theirs`, and where both changed the same setting the person here wins. The
+ * order of the rooms is one setting. In a list of the safety settings every thing is one: what somebody
+ * else put on it just now does not fall off again without a word.
  */
 export function rebase(base: Layer, mine: Layer, theirs: Layer): Layer {
   let next = theirs;
@@ -45,9 +49,28 @@ export function rebase(base: Layer, mine: Layer, theirs: Layer): Layer {
     const [was, is, other] = [own(base, key), own(mine, key), own(theirs, key)];
     if (same(was, is)) continue;
     const group = [was, is, other].every((value) => value === undefined || isLayer(value));
-    next = put(next, key, group ? rebase(mapOf(was), mapOf(is), mapOf(other)) : is);
+    next = put(
+      next,
+      key,
+      group
+        ? rebase(mapOf(was), mapOf(is), mapOf(other))
+        : SAFETY_LISTS.some((list) => list === key)
+          ? joined(was, is, other)
+          : is,
+    );
   }
   return next;
+}
+
+function joined(was: unknown, is: unknown, other: unknown): readonly unknown[] | undefined {
+  const [before, mine, theirs] = [was, is, other].map((list) =>
+    Array.isArray(list) ? (list as unknown[]) : [],
+  ) as [unknown[], unknown[], unknown[]];
+  const all = [
+    ...theirs.filter((id) => mine.includes(id) || !before.includes(id)),
+    ...mine.filter((id) => !before.includes(id) && !theirs.includes(id)),
+  ];
+  return all.length === 0 ? undefined : all.sort();
 }
 
 /** These rooms first, in this order. */

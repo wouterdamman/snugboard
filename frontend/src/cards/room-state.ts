@@ -30,7 +30,7 @@ export interface RoomSummary {
   readonly playing: boolean;
   /** The ring: a sensor reports it, a lamp is on or media plays (decision 0025). Never on old data. */
   readonly inUse: boolean;
-  /** The lights that can take a call: Home Assistant has a state for them that is not "unavailable". */
+  /** The lights that the tile may switch: with a state that is not "unavailable", and none that asks first. */
   readonly lightIds: readonly string[];
   /** Lights that are unavailable or have no state. They get no call, and the tile says so. */
   readonly lightsUnavailable: number;
@@ -136,7 +136,9 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     motion,
     playing,
     inUse: motion || playing || (fresh && lightsOn.length > 0),
-    lightIds: callable.map((i) => i.id),
+    // One that asks first is not for the tile, and neither is any until we know which those are.
+    lightIds:
+      home.settings?.safety === null ? [] : callable.filter((i) => !i.deliberate).map((i) => i.id),
     lightsUnavailable: lights.length - callable.length,
     connection: home.connection,
     freshness: home.freshness,

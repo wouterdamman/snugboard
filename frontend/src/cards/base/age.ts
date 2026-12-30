@@ -6,11 +6,16 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { ItemKind } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
+import type { HomeSnapshot } from "../../home/types.ts";
 import { formatMoment, formatRelative, formatSpan } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 
-/** One constant for the whole product: older than this, a kind of the rule "old" shows its age. */
+/** Older than this, a kind of the rule "old" shows its age, unless the safety settings say another time. */
 export const OLD_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** The time that the safety settings say (contract 2.5b). */
+export const oldAfter = (home: HomeSnapshot | undefined): number =>
+  (home?.settings?.safety?.oldAfterHours ?? 24) * 60 * 60 * 1000;
 
 export type AgeRule = "always" | "old" | "never";
 
@@ -42,14 +47,14 @@ export function changedAt(item: Item): number | null {
 }
 
 /**
- * True when the item has a state that changed more than OLD_AFTER_MS before `now`. Without a known
+ * True when the item has a state that changed more than `after` before `now`. Without a known
  * time of Home Assistant (`now` is null) nothing says it is recent, so it counts as old: the age is
  * shown rather than hidden.
  */
-export function isOld(item: Item, now: number | null): boolean {
+export function isOld(item: Item, now: number | null, after: number = OLD_AFTER_MS): boolean {
   const at = changedAt(item);
   if (at === null) return false;
-  return now === null || !Number.isFinite(now) || now - at > OLD_AFTER_MS;
+  return now === null || !Number.isFinite(now) || now - at > after;
 }
 
 /**
@@ -66,6 +71,7 @@ export function ageText(
   now: number | null,
   language: string,
   rule: AgeRule = ageRule(item),
+  after: number = OLD_AFTER_MS,
 ): string | null {
   const at = changedAt(item);
   if (at === null) return null;
@@ -78,7 +84,7 @@ export function ageText(
     const span = formatSpan(language, now - at);
     return span === null ? null : t.noReport(span);
   }
-  if (rule === "never" || (rule === "old" && !isOld(item, now))) return null;
+  if (rule === "never" || (rule === "old" && !isOld(item, now, after))) return null;
   // The two clocks can differ by a second: a change is never said to be in the future.
   return t.lastChanged(
     known ? formatRelative(language, Math.min(at, now), now) : formatMoment(language, at, now),

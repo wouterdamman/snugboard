@@ -24,7 +24,21 @@ export const DELIBERATE_ACTION_KEYS = [
   "valve.close_valve",
   "siren.turn_on",
   "siren.turn_off",
+  // Something harmless by its kind that an administrator put on the list (contract 2.5b).
+  "turn_on",
+  "turn_off",
+  "other",
 ] as const;
+
+/** For these only the actions above exist: another one could do what nobody was asked. A group has none. */
+const STRICT: readonly string[] = [
+  "lock",
+  "alarm_control_panel",
+  "cover",
+  "valve",
+  "siren",
+  "group",
+];
 
 export type DeliberateActionKey = (typeof DELIBERATE_ACTION_KEYS)[number];
 
@@ -33,5 +47,8 @@ const KEYS: ReadonlySet<string> = new Set(DELIBERATE_ACTION_KEYS);
 /** The key of a domain and a service, or null when the dialog cannot confirm that action. */
 export function deliberateActionKey(domain: string, service: string): DeliberateActionKey | null {
   const key = `${domain}.${service}`;
-  return KEYS.has(key) ? (key as DeliberateActionKey) : null;
+  if (KEYS.has(key)) return key as DeliberateActionKey;
+  if (STRICT.includes(domain)) return null;
+  // floor-ok: other is the name of our own words
+  return service === "turn_on" || service === "turn_off" ? service : "other";
 }

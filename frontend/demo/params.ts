@@ -17,7 +17,7 @@ const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
 const VIEWS: readonly DemoView[] = ["tiles", "list", "cards"];
 const SCREENS: readonly DemoScreen[] = ["auto", "phone", "tablet", "desktop"];
-const SETTINGS: readonly DemoSettings[] = ["none", "example", "hidden"];
+const SETTINGS: readonly DemoSettings[] = ["none", "example", "hidden", "safety", "unread"];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */
 export const BAR_KEYS = ["house", "network", "theme", "lang", "view", "screen"] as const;

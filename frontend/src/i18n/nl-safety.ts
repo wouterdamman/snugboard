@@ -1,0 +1,56 @@
+// The Dutch words of the safety settings. Fetched with their page.
+import type { SafetyWords } from "./safety.ts";
+
+const days = (hours: number): string =>
+  hours % 24 !== 0 ? `${hours} uur` : hours === 24 ? "1 dag" : `${hours / 24} dagen`;
+
+export const WORDS: SafetyWords = {
+  intro:
+    "Deze instellingen beschermen het huis. Ze veranderen niets in Home Assistant. Er wordt niets bewaard tot je Klaar kiest.",
+  lists: {
+    deliberate: {
+      title: "Eerst vragen",
+      text: "Is er een schakelaar, knop, script of rolgordijn dat een deur, poort of garage opent? Kies het hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Sloten, alarmpanelen, garagedeuren, poorten en kleppen vragen het altijd.",
+      none: "Er zijn geen schakelaars, knoppen, scripts, lampen of rolgordijnen in dit huis.",
+      less: (name) => `${name}: één tik is genoeg, er wordt niets gevraagd`,
+    },
+    inside: {
+      title: "Deuren en ramen binnen",
+      text: "Kies welke binnen in huis zijn. Beveiliging en de kamer op Thuis zeggen dan niet meer dat ze open zijn.",
+      none: "Er zijn geen deuren of ramen in dit huis.",
+      less: (name) => `${name}: er staat niet meer dat deze open is`,
+    },
+    not_watched: {
+      title: "Niet op de pagina Beveiliging",
+      text: "Kies wat daar niet hoort, zoals een sensor op een wasmachine. Je ziet daar dan niet meer dat iets open is of niets meer meldt. Een alarm, zoals rook, gas, water of koolmonoxide, staat er altijd.",
+      none: "De pagina Beveiliging is leeg.",
+      less: (name) => `${name}: alleen een alarm ervan staat er nog`,
+    },
+    expected: {
+      title: "Moet er zijn",
+      text: "Kies de sensoren die dit huis moet hebben. Is er een weg uit Home Assistant of meldt die niets, dan zegt Snugboard dat.",
+      none: "Er zijn geen melders, deuren, ramen of sloten in dit huis.",
+      less: (name) => `${name}: als deze weg is, zegt niets dat`,
+    },
+  },
+  old: {
+    title: "Wanneer is een stand oud?",
+    text: "Een melder of thermometer die zo lang niets nieuws meldde, laat zien hoe oud zijn stand is.",
+    option: days,
+    less: (hours) => `Een melder zegt pas na ${days(hours)} hoe oud zijn stand is`,
+  },
+  chosen: (count) => (count === 0 ? "Niets gekozen" : `${count} gekozen`),
+  search: "Zoek op naam of kamer",
+  more: (count) => `En nog ${count}. Typ een deel van de naam om er een te vinden.`,
+  nothingFound: "Niets heeft die naam.",
+  gone: "Nu niet in Home Assistant",
+  allDetectors: (count) =>
+    count === 1 ? "Kies de ene melder van dit huis" : `Kies alle ${count} melders`,
+  allChosen: "Alle melders zijn gekozen.",
+  question: {
+    title: "Dit maakt het huis minder veilig",
+    text: "Dit verandert er:",
+    yes: "Maak het minder veilig",
+    no: "Terug, nog niets veranderen",
+  },
+};

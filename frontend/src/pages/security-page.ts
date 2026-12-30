@@ -13,20 +13,18 @@ import type { CardContext } from "../cards/card-for.ts";
 import { modelOf } from "../data/cache.ts";
 import {
   isLive,
-  SECURITY_GROUPS,
   type SecurityGroup,
   type SecurityLevel,
   securityGroupOf,
   securityItems,
   securityLevel,
-  securityLine,
   securitySummary,
 } from "../data/security.ts";
+import { leftOut, SECURITY_GROUPS, securityLine } from "../data/security-page.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { messagesFor } from "../i18n/index.ts";
-import { securityLineWords } from "../i18n/security-line.ts";
 import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
 import type { ScreenType } from "../layout/screen.ts";
 import { cellStyles, renderCells, renderInOrder } from "./cells.ts";
@@ -107,6 +105,7 @@ export class SecurityPage extends LitElement {
     dialog: { attribute: false },
     language: {},
     screen: { attribute: false },
+    edit: { attribute: false },
   };
 
   declare home: HomeSnapshot | undefined;
@@ -114,6 +113,8 @@ export class SecurityPage extends LitElement {
   declare dialog: Pick<DeliberateDialog, "open"> | null;
   declare language: string;
   declare screen: ScreenType;
+  /** Opens the safety settings. Null: this person may not change them. */
+  declare edit: (() => void) | null;
 
   private frozen: Frozen | undefined;
   private model: HomeModel | undefined;
@@ -167,6 +168,18 @@ export class SecurityPage extends LitElement {
         font-size: var(--sb-font-size-meta);
         overflow-wrap: anywhere;
       }
+      .settings {
+        min-height: var(--sb-height-control);
+        margin: var(--sb-space-4) 0 0;
+        padding: var(--sb-space-1) var(--sb-space-4);
+        background: var(--sb-surface-control);
+        color: var(--sb-text-primary);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-control);
+        font: inherit;
+        font-size: var(--sb-font-size-body);
+        cursor: pointer;
+      }
     `,
   ];
 
@@ -175,6 +188,7 @@ export class SecurityPage extends LitElement {
     this.dialog = null;
     this.language = "en";
     this.screen = "phone";
+    this.edit = null;
     new QuietOrder(
       this,
       () => {
@@ -242,9 +256,16 @@ export class SecurityPage extends LitElement {
     </section>`;
   }
 
+  /** The button to the safety settings: they were open in the place of this page. */
+  override focus(options?: FocusOptions): void {
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLElement>(".settings")?.focus(options),
+    );
+  }
+
   protected override render(): TemplateResult {
     const t = messagesFor(this.language).pages;
-    const line = securityLineWords(this.language);
+    const line = t.security.line;
     const home = this.home;
     const model = this.model;
     const frozen = this.frozen;
@@ -255,6 +276,7 @@ export class SecurityPage extends LitElement {
     }
     const summary = securitySummary(model);
     const live = isLive(model);
+    const left = leftOut(model);
     const context: CardContext = {
       home,
       source: this.source,
@@ -284,7 +306,13 @@ export class SecurityPage extends LitElement {
       <div class="columns">${column(known.filter((name) => LEFT.includes(name)))}${column(
         known.filter((name) => !LEFT.includes(name)),
       )}</div>
-      ${hidden > 0 ? html`<p class="plain">${t.security.hiddenCalm(hidden)}</p>` : nothing}`;
+      ${hidden > 0 ? html`<p class="plain">${t.security.hiddenCalm(hidden)}</p>` : nothing}
+      ${left > 0 ? html`<p class="plain">${t.security.leftOut(left)}</p>` : nothing}
+      ${
+        this.edit === null
+          ? nothing
+          : html`<button type="button" class="settings" @click=${this.edit}>${t.security.settings}</button>`
+      }`;
   }
 }
 

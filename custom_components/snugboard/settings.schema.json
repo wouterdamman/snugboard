@@ -110,30 +110,25 @@
       "properties": {
         "deliberate": {
           "description": "Entity ids that always ask for a confirmation, such as a switch that opens a gate.",
-          "$ref": "#/$defs/entity_ids",
-          "x-not-used-yet": true
+          "$ref": "#/$defs/entity_ids"
         },
         "inside": {
           "description": "Doors and windows that are inside the house.",
-          "$ref": "#/$defs/entity_ids",
-          "x-not-used-yet": true
+          "$ref": "#/$defs/entity_ids"
         },
         "not_watched": {
           "description": "Sensors that are taken off the Security page.",
-          "$ref": "#/$defs/entity_ids",
-          "x-not-used-yet": true
+          "$ref": "#/$defs/entity_ids"
         },
         "expected": {
           "description": "Safety sensors that the house has. A missing one counts as not reporting.",
-          "$ref": "#/$defs/entity_ids",
-          "x-not-used-yet": true
+          "$ref": "#/$defs/entity_ids"
         },
         "silent_after_hours": {
           "description": "After how many hours without a change a card says how old its state is. 24 when missing.",
           "type": "integer",
           "minimum": 1,
-          "maximum": 168,
-          "x-not-used-yet": true
+          "maximum": 168
         }
       }
     },

@@ -8,7 +8,8 @@
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../../data/cache.ts";
 import { meaning } from "../../data/meaning.ts";
-import { isReliedOn, isWatched, warns } from "../../data/security.ts";
+import { isWatched } from "../../data/security.ts";
+import { isReliedOn, warns } from "../../data/security-page.ts";
 import type { Item } from "../../data/types.ts";
 import type { ActionData, HomeSnapshot, HomeSource } from "../../home/types.ts";
 import { formatRelative } from "../../i18n/format-relative.ts";
@@ -16,7 +17,7 @@ import { messagesFor } from "../../i18n/index.ts";
 import { type IconName, icon } from "../../icons/icons.ts";
 import { HISTORY_KINDS, sendHistory } from "../history-event.ts";
 import { type ActionOutcome, startAction } from "./action.ts";
-import { ageText } from "./age.ts";
+import { type AgeRule, ageText, oldAfter } from "./age.ts";
 import { cardStyles } from "./card-styles.ts";
 import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
 import { minuteTimer } from "./minute.ts";
@@ -410,13 +411,13 @@ export abstract class ItemCard extends LitElement {
     }
     const at = item.entity.state?.lastChanged;
     const now = this.now();
-    const live = calm ? ageText(item, now, this.language) : null;
+    const live = calm ? this.age(item) : null;
     // Without the time of Home Assistant there is no short age: then the whole sentence is there.
     const short =
       live !== null && now !== null && typeof at === "number"
         ? formatRelative(this.language, Math.min(at, now), now)
         : null;
-    this.ageNow = () => ageText(item, this.now(), this.language);
+    this.ageNow = () => this.age(item);
     this.ageDrawn = this.ageNow();
     // A number is the value and our word for it is the quiet part; for words it is the other way.
     const number = face.detail !== undefined && !isWords(face.detail);
@@ -449,13 +450,15 @@ export abstract class ItemCard extends LitElement {
     }${calm && (short !== null || live === null) ? nothing : this.renderMeta(item, face, notice)}`;
   }
 
+  private age(item: Item, rule?: AgeRule): string | null {
+    return ageText(item, this.now(), this.language, rule, oldAfter(this.home));
+  }
+
   /** The sentence of the age (or nothing), remembering how to work it out again after a minute. */
   private renderAgeOf(item: Item, face: Face): TemplateResult | typeof nothing {
     const rule = face.last === undefined ? undefined : "always";
-    const language = this.language;
     const hidden = this.isSilent(item) && item.report === "live";
-    const sentence = (): string | null =>
-      hidden ? null : ageText(item, this.now(), language, rule);
+    const sentence = (): string | null => (hidden ? null : this.age(item, rule));
     this.ageNow = sentence;
     this.ageDrawn = sentence();
     return this.ageDrawn === null ? nothing : html`<span class="sb-age">${this.ageDrawn}</span>`;

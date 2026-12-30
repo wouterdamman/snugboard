@@ -43,6 +43,19 @@ The ids are the area ids of Home Assistant. An id that does not exist is kept an
 
 An open dashboard shows a change within 30 seconds, or at once when it is opened again.
 
+## The safety settings
+
+An administrator finds them at the bottom of the page Security. They are for everybody, and only this screen can change them.
+
+- **Ask first:** a switch, button, script or blind that opens a door, gate or garage. Snugboard asks before it does something. It cannot see this by itself, so choose them. A scene or script does not say what it does: choose the scene or script too.
+- **Doors and windows inside**, and **Off the Security page:** what no longer has to say that it is open or stopped reporting. An alarm, such as smoke, gas, water or carbon monoxide, always shows.
+- **Must be there:** the sensors that this house has to have. Home Assistant can forget a sensor completely when its integration is gone. Then Snugboard still says that it does not report.
+- **When is a state old?** After 24 hours, or what you choose.
+
+A change that makes the house less safe shows what changes, and asks. Until the page has read these settings, everything asks first.
+
+These settings help against a wrong tap. They do not lock anything: somebody with access to Home Assistant can still use a switch there.
+
 ## The actions
 
 In Home Assistant, under Developer tools, Actions:

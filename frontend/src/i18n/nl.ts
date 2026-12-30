@@ -60,6 +60,9 @@ export const nl: Messages = {
     "valve.close_valve": "Sluiten",
     "siren.turn_on": "Sirene laten klinken",
     "siren.turn_off": "Sirene stilzetten",
+    turn_on: "Aanzetten",
+    turn_off: "Uitzetten",
+    other: "Aanpassen",
   },
   dialog: {
     cancel: "Annuleren",

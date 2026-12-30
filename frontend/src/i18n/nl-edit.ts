@@ -7,7 +7,10 @@ export const WORDS: EditWords = {
     user: "Je past je eigen dashboard aan.",
     house:
       "Je past het dashboard voor iedereen aan. Wat je voor jezelf hebt aangepast, staat nu niet op het scherm.",
+    safety: "Je past de veiligheidsinstellingen aan. Die gelden voor iedereen.",
   },
+  safety: "Veiligheid",
+  asking: "Er is nog niets opgeslagen. Lees de vraag op de pagina.",
   switchTo: { user: "Alleen voor mij", house: "Voor iedereen" },
   opening: "Instellingen lezen",
   cancel: "Annuleren",

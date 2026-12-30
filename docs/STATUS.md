@@ -10,7 +10,7 @@ Last updated: 2026-12-30
 |---|---|
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
-| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Settings can go into a file and back (2.7a), with two actions. Fable checks this step next |
+| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is on its way: the safety settings (2.5b) are built, and the pencil per room (2.5a) and setup (2.2) follow |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -38,7 +38,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Fable checked step 2: no high finding, and the medium one is [repaired](phases/phase-2.md#found-by-fable-in-step-2). The product owner starts step 3 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
+1. Step 3 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27): the pencil per room (2.5a), then setup (2.2). Fable checks step 3 together with step 4.
 
 ## Not proven yet
 
