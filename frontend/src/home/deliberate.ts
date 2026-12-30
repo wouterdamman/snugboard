@@ -1,5 +1,5 @@
 import { HomeSourceError } from "./errors.ts";
-import type { ActionData, ActionRequest, DeliberateIntent, Entity, Freshness } from "./types.ts";
+import type { ActionData, ActionRequest, Entity, Freshness } from "./types.ts";
 
 /** A `DeliberateIntent` older than this is refused. */
 export const DELIBERATE_MAX_AGE_MS = 15_000;
@@ -203,6 +203,8 @@ const RULES = {
 
 type RuleName = keyof typeof RULES;
 
+const CODE = { code: "code" } as const;
+
 /** `domain`, then `service`, then the keys of that pair with the name of their value rule. */
 const SERVICE_DATA_SOURCE: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, RuleName>>>>>
@@ -220,14 +222,14 @@ const SERVICE_DATA_SOURCE: Readonly<
     set_cover_position: { position: "percent" },
     set_cover_tilt_position: { tilt_position: "percent" },
   },
-  lock: { lock: { code: "code" }, unlock: { code: "code" }, open: { code: "code" } },
+  lock: { lock: CODE, unlock: CODE, open: CODE },
   alarm_control_panel: {
-    alarm_arm_home: { code: "code" },
-    alarm_arm_away: { code: "code" },
-    alarm_arm_night: { code: "code" },
-    alarm_arm_vacation: { code: "code" },
-    alarm_arm_custom_bypass: { code: "code" },
-    alarm_disarm: { code: "code" },
+    alarm_arm_home: CODE,
+    alarm_arm_away: CODE,
+    alarm_arm_night: CODE,
+    alarm_arm_vacation: CODE,
+    alarm_arm_custom_bypass: CODE,
+    alarm_disarm: CODE,
   },
   climate: {
     set_temperature: {
@@ -264,15 +266,6 @@ export const ALLOWED_SERVICE_DATA: ReadonlyMap<
     ),
   ]),
 );
-
-/** Every key of every pair. For tests, and for code that must know the names. */
-export const ALLOWED_DATA_KEYS: readonly string[] = (() => {
-  const keys = new Set<string>();
-  for (const services of ALLOWED_SERVICE_DATA.values()) {
-    for (const pair of services.values()) for (const key of pair.keys()) keys.add(key);
-  }
-  return [...keys].sort();
-})();
 
 /**
  * What is wrong with service data for one entity and service, or null. It must be a plain object:
@@ -351,34 +344,6 @@ function dataKey(data: ActionData | undefined): string {
   if (data === undefined) return "{}";
   const keys = Object.keys(data).sort();
   return JSON.stringify(keys.map((key) => [key, data[key]]));
-}
-
-let intentCounter = 0;
-
-/** A frozen copy of flat service data, arrays included. */
-function frozenCopy(data: ActionData): ActionData {
-  const copy: Record<string, ActionData[string]> = {};
-  for (const key of Object.keys(data)) {
-    const value = data[key];
-    copy[key] = Array.isArray(value) ? Object.freeze(value.slice()) : (value as ActionData[string]);
-  }
-  return Object.freeze(copy);
-}
-
-/** Made by the confirmation step of a card, once per confirmation. */
-export function createDeliberateIntent(
-  action: Pick<ActionRequest, "entityId" | "service" | "data">,
-  now: number,
-): DeliberateIntent {
-  intentCounter += 1;
-  return {
-    id: `${now}-${intentCounter}`,
-    entityId: action.entityId,
-    service: action.service,
-    // A copy, so that changing the data of the call afterwards cannot change what was confirmed.
-    ...(action.data === undefined ? {} : { data: frozenCopy(action.data) }),
-    confirmedAt: now,
-  };
 }
 
 /** Remembers which confirmations were used. One per source. */

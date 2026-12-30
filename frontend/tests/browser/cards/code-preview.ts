@@ -4,6 +4,7 @@
 // and attributes, in every property of the elements, in the events that were dispatched, in the
 // storage and in the address. The calls are kept as text on the page, and are the one place where
 // the canary may be found.
+import "../../words.ts";
 import { css, html, LitElement } from "lit";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";
 import { type CardContext, renderCard } from "../../../src/cards/card-for.ts";

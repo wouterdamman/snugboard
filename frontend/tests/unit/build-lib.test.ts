@@ -14,8 +14,12 @@ import {
   panelOptions,
   partFiles,
   shippedNames,
+  tightenPages,
   tightenStyles,
 } from "../../../scripts/build-lib.mjs";
+import { repoFiles } from "../../../scripts/test-layout.mjs";
+
+const root = join(import.meta.dirname, "../../..");
 
 // A tiny panel with one part on demand, built with the options of the real panel.
 const SOURCES: Record<string, string> = {
@@ -234,4 +238,43 @@ test("tight styles keep what separates: descendants, values and what is filled i
     tightenStyles(source),
     "css`\n@media (min-width: 2px){.a:not(.b) .c,.a > .d{margin:0 auto;--x:1px}}\n${more}\n.e{${rules}}\n`",
   );
+});
+
+test("tight pages lose the indentation of a page, also inside a page, and nothing else", () => {
+  const source = [
+    "// don't stop at ` or {",
+    "const pattern = /[`'\"/]{2}/;",
+    "const text = `keep",
+    "    this ${a ? `and",
+    '    this` : "}"}`;',
+    "const page = html`<p",
+    '    class="a"',
+    "  >${rows.map((row) => {",
+    "      return html`<b>",
+    "        ${row}",
+    "      </b>`;",
+    "    })}",
+    "  </p>`;",
+  ].join("\n");
+  const wanted = source
+    .replace('\n    class="a"\n  >', '\nclass="a"\n>')
+    .replace("<b>\n        ${row}\n      </b>", "<b>\n${row}\n</b>")
+    .replace("})}\n  </p>", "})}\n</p>");
+  assert.equal(tightenPages(source), wanted);
+  assert.throws(() => tightenPages("const a = html`<p>"), /could not be read/);
+});
+
+test("nothing of ours in a page keeps white space, or the shorter pages would look different", () => {
+  const files = repoFiles(root).filter(
+    (path) =>
+      /^frontend\/(?:src|demo)\/.*\.ts$/.test(path) &&
+      /from "lit"/.test(readFileSync(join(root, path), "utf8")),
+  );
+  assert.ok(files.length > 30);
+  for (const path of files)
+    assert.doesNotMatch(
+      readFileSync(join(root, path), "utf8"),
+      /white-space:\s*(?:pre|break)|<pre|<textarea/,
+      path,
+    );
 });

@@ -3,7 +3,8 @@
 // Run with `node --test`. Needs Node with type stripping (22.18 or newer).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDeliberateIntent, DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
+import { DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";
+import { createDeliberateIntent } from "../../../src/home/deliberate-intent.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
 import type {
   ActionRequest,

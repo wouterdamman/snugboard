@@ -168,9 +168,8 @@ test("the files of the code hold it nowhere: no state, no event, no log, no stor
 });
 
 test("the confirmation still holds with a code: it is for exactly that call", async () => {
-  const { assertDeliberate, createDeliberateIntent, createIntentLedger } = await import(
-    "../../../src/home/deliberate.ts"
-  );
+  const { assertDeliberate, createIntentLedger } = await import("../../../src/home/deliberate.ts");
+  const { createDeliberateIntent } = await import("../../../src/home/deliberate-intent.ts");
   const lock = entity("lock.front", "locked");
   const context = (ledger = createIntentLedger()) => ({
     now: 1_000,

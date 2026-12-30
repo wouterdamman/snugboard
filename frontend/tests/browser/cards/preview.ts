@@ -2,6 +2,7 @@
 // theme, one shared deliberate dialog, a card stand-in that opens it, the five shared notices,
 // names, and pictures through localUrl. The data comes from the demo source of the default house,
 // so a confirmation is judged by the real shared rules. Never part of the product.
+import "../../words.ts";
 import { css, html, LitElement, nothing } from "lit";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import { createDemoSource } from "../../../demo/source.ts";

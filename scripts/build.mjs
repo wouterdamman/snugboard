@@ -18,6 +18,7 @@ import {
   startOptions,
   staticImports,
   tightStyles,
+  WORD_ENTRIES,
 } from "./build-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -136,12 +137,17 @@ const preloads = [...already]
   .filter((path) => path !== entryOutput)
   .map((path) => `<link rel="modulepreload" href="/${path.split("/").pop()}" />\n`);
 // A page that opens on the Cards view (`?view=cards`) would ask for the card files only after the
-// entry has arrived. This small first script reads the address and asks for them right away, next
-// to the entry. Importing only fetches and reads a file; the page imports it again when it draws.
+// entry has arrived. This small first script reads the address and asks for them right away, with the
+// words of the language, next to the entry. Importing only fetches and reads a file; the page imports it again when it draws.
 // It gets a name like the other files, with a hash of its content, so the demo server knows it.
+const wordFiles = WORD_ENTRIES.rest.map(
+  (entry) => filesForPart(demo.metafile, "demo.js", entry).filter((f) => !cardFiles.includes(f))[0],
+);
 const firstText =
-  `if (new URLSearchParams(location.search).get("view") === "cards")\n` +
-  `  for (const name of ${JSON.stringify(cardFiles)}) import("./" + name).catch(() => undefined);\n`;
+  `const query = new URLSearchParams(location.search);\n` +
+  `const words = ${JSON.stringify(wordFiles)}[query.get("lang") === "nl" ? 1 : 0];\n` +
+  `if (query.get("view") === "cards")\n` +
+  `  for (const name of [words, ...${JSON.stringify(cardFiles)}]) import("./" + name).catch(() => undefined);\n`;
 const firstHash = createHash("sha256").update(firstText).digest("hex").slice(0, 8).toUpperCase();
 await writeFile(`${demoOut}/chunk-${firstHash}.js`, firstText);
 const first = `<script type="module" src="/chunk-${firstHash}.js"></script>\n`;

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lineOf, shareOf, summarize, usableBuckets } from "../../../src/cards/history/numbers.ts";
 import { bucketsOf, type Row } from "../../../src/home/ha/history.ts";
+import { parseDecimal } from "../../../src/home/text.ts";
 import type { HistoryBucket } from "../../../src/home/types.ts";
 
 const bucket = (from: number, to: number, mean: number, min = mean, max = mean, count = 1) =>
@@ -41,7 +42,7 @@ test("a longer period can never show a lower peak than a shorter one inside it",
     { start: end - 30 * 24 * HOUR, count: 180 },
   ];
   const summaries = periods.map(({ start, count }) =>
-    summarize(usableBuckets(bucketsOf(sorted, start, end, count, end)), start, end),
+    summarize(usableBuckets(bucketsOf(sorted, start, end, count, end, parseDecimal)), start, end),
   );
   for (const s of summaries) assert.ok(s);
   const [day, week, month] = summaries as NonNullable<(typeof summaries)[number]>[];
@@ -187,7 +188,7 @@ test("a steady value is a line, and only a time without a value is a hole", () =
     { at: 45, value: "unavailable" },
     { at: 72, value: "19" },
   ];
-  const blocks = bucketsOf(rows, 0, 100, 10, 90);
+  const blocks = bucketsOf(rows, 0, 100, 10, 90, parseDecimal);
   // Changed: the block in which it went silent (40 to 50) and the one in which it came back (70 to
   // 80) were left out whole. They are there for the part that was known (5 and 8 of 10).
   assert.deepEqual(
@@ -209,7 +210,7 @@ test("a steady value is a line, and only a time without a value is a hole", () =
 });
 
 test("a value from before the period still holds at its start", () => {
-  const blocks = bucketsOf([{ at: -50, value: "7" }], 0, 20, 2, 20);
+  const blocks = bucketsOf([{ at: -50, value: "7" }], 0, 20, 2, 20, parseDecimal);
   assert.deepEqual(
     blocks.map((b) => b.mean),
     [7, 7],

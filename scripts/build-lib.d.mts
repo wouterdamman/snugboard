@@ -15,6 +15,7 @@ export const PANEL_META: string;
 export const PANEL_DIR: string;
 export const REST_ENTRY: string;
 export const EDIT_ENTRY: string;
+export const WORD_ENTRIES: Record<"rest" | "edit", string[]>;
 export const PART_ENTRIES: Record<"rest" | "lamps" | "entries" | "climate" | "media", string>;
 export const PARTS_PLACEHOLDER: string;
 export const SHIPPED_NAME: RegExp;
@@ -30,6 +31,7 @@ export function partFiles(
 ): string;
 export function folderProblems(onDisk: string[], listed: string[]): string[];
 export function tightenStyles(source: string): string;
+export function tightenPages(source: string): string;
 export const tightStyles: import("esbuild").Plugin;
 export function panelOptions(
   where: { entry: string; outdir: string },

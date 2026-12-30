@@ -2,6 +2,7 @@
 // confirmation dialog, a source that records every call, an h1 above the page (the shell draws it
 // in the product, so axe sees a complete page), and a house that a test sets from outside
 // (`window.__security`). Invented ids and names only.
+import "../../words.ts";
 import { css, html, LitElement } from "lit";
 import "../../../src/cards/base/deliberate-dialog.ts";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";

@@ -10,7 +10,8 @@ import { meaning } from "../data/meaning.ts";
 import { ofKinds } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { type PageWords, pageWords } from "../i18n/pages.ts";
+import { messagesFor } from "../i18n/index.ts";
+import type { PageWords } from "../i18n/messages-pages.ts";
 import { cellCount } from "./cells.ts";
 import { floorHeading } from "./heading.ts";
 import { PageBase } from "./page-base.ts";
@@ -115,7 +116,7 @@ export class KindPage extends PageBase {
     const home = this.home;
     if (home === undefined || home.freshness === "loading")
       return html`<p>${renderNotice("loading", this.language)}</p>`;
-    const t = pageWords(this.language);
+    const t = messagesFor(this.language).pages.rooms;
     const model = modelOf(home);
     if (this.page === "lamps") {
       const rooms = this.rooms(model, LAMPS, t);

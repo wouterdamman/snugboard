@@ -7,7 +7,7 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import type { ItemKind } from "../../data/kinds.ts";
 import { baseStyles, focusStyles } from "../../design/styles.ts";
-import { createDeliberateIntent } from "../../home/deliberate.ts";
+import { createDeliberateIntent } from "../../home/deliberate-intent.ts";
 import type { ActionData, Entity, HomeSnapshot, HomeSource } from "../../home/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";

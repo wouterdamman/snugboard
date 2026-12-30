@@ -30,6 +30,7 @@ export interface OnDemand {
   cards: number;
   history: number;
 }
+export function wordBytes(meta: Meta, entries: string[]): number;
 export function onDemandBytes(meta: Meta, entryName: string): OnDemand;
 export const ON_DEMAND: RegExp[];
 export function firstLoad(meta: Meta, entryName: string): FirstLoad;

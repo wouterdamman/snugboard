@@ -14,9 +14,10 @@ import {
   PART_ENTRIES,
   REST_ENTRY,
   shippedNames,
+  WORD_ENTRIES,
 } from "./build-lib.mjs";
 import { bundleProblems } from "./bundle-check-lib.mjs";
-import { firstLoad, LIMITS, onDemandBytes, sizeProblems } from "./first-load-lib.mjs";
+import { firstLoad, LIMITS, onDemandBytes, sizeProblems, wordBytes } from "./first-load-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 if (!process.argv.includes("--no-build")) {
@@ -48,29 +49,36 @@ problems.push(...sizeProblems(panelBytes, load, fetched));
 const bytesOf = (names) =>
   names.reduce((sum, name) => sum + readFileSync(join(dir, name)).length, 0);
 const restFiles = filesForPart(panelMeta, PANEL_FILE, REST_ENTRY);
-const restBytes = bytesOf(restFiles);
-if (restBytes === 0 || restBytes > LIMITS.restFileBytes)
+const words = wordBytes(panelMeta, WORD_ENTRIES.rest);
+const restBytes = bytesOf(restFiles) + words;
+if (words === 0 || restBytes === words || restBytes > LIMITS.restFileBytes)
   problems.push(`the other pages are ${restBytes} bytes, the limit is ${LIMITS.restFileBytes}`);
-const allBytes = bytesOf([
-  ...new Set(
-    Object.values(PART_ENTRIES).flatMap((entry) => filesForPart(panelMeta, PANEL_FILE, entry)),
-  ),
-]);
+const allBytes =
+  words +
+  bytesOf([
+    ...new Set(
+      Object.values(PART_ENTRIES).flatMap((entry) => filesForPart(panelMeta, PANEL_FILE, entry)),
+    ),
+  ]);
 if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)
   problems.push(
     `the other pages with every card are ${allBytes} bytes, the limit is ${LIMITS.allFileBytes}`,
   );
-const editBytes = bytesOf(
-  filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter((name) => !restFiles.includes(name)),
-);
-if (editBytes === 0 || editBytes > LIMITS.editFileBytes)
+const editWords = wordBytes(panelMeta, WORD_ENTRIES.edit);
+const editBytes =
+  editWords +
+  bytesOf(
+    filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter((name) => !restFiles.includes(name)),
+  );
+if (editWords === 0 || editBytes === editWords || editBytes > LIMITS.editFileBytes)
   problems.push(`the edit mode is ${editBytes} bytes, the limit is ${LIMITS.editFileBytes}`);
 // Many small files cost a slow line more than a few bigger ones (frontend/src/app/shared.ts).
 if (panelLoad.files > LIMITS.firstFiles)
   problems.push(`the first load is ${panelLoad.files} files, the limit is ${LIMITS.firstFiles}`);
-if (restFiles.length > LIMITS.restFiles)
+// The words of the language are one more.
+if (restFiles.length + 1 > LIMITS.restFiles)
   problems.push(
-    `the other pages are ${restFiles.length} files, the limit is ${LIMITS.restFiles}: ` +
+    `the other pages are ${restFiles.length + 1} files, the limit is ${LIMITS.restFiles}: ` +
       "a file that they share is missing in frontend/src/app/shared.ts",
   );
 for (const p of problems) console.error(`check-bundle: ${p}`);

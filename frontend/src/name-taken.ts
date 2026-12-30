@@ -4,8 +4,7 @@
 // no panel. The colours are the system colours, which follow the scheme of the browser.
 
 /**
- * The two texts, here and not in `i18n/`: the panel is the first file that loads, and the words of
- * `i18n/first.ts` (tiles, notices) would add about 3 kB to it for a message that nearly nobody sees.
+ * The two texts, here and not in `i18n/`: this file stands on its own, whatever else went wrong.
  * Every other language gets English.
  */
 export const NAME_TAKEN_TEXT = {

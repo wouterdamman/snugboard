@@ -2,6 +2,7 @@
 // segmented choice and one row of buttons, with their settings written from outside through
 // `window.__controls`, and every event they send recorded. It stands in for a card: it never
 // sets `busy` by itself, so a test plays the card.
+import "../../words.ts";
 import { css, html, LitElement } from "lit";
 import { cardStyles } from "../../../src/cards/base/card-styles.ts";
 import { renderButtonRow, renderChoice } from "../../../src/cards/base/controls.ts";

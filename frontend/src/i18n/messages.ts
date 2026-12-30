@@ -4,6 +4,7 @@
 import type { DeliberateActionKey } from "../cards/base/deliberate-actions.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import type { StateWord } from "../data/state-words.ts";
+import type { PageMessages } from "./messages-pages.ts";
 
 export type Language = "en" | "nl";
 
@@ -345,4 +346,6 @@ export interface Messages extends FirstMessages {
   readonly relative: RelativeMessages;
   /** The words of the cards of 1.4 to 1.7. */
   readonly cards: CardMessages;
+  /** The words of the pages besides the home. */
+  readonly pages: PageMessages;
 }

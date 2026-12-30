@@ -3,7 +3,6 @@
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
 
 import {
-  ALLOWED_DATA_KEYS,
   assertActionShape,
   assertDeliberate,
   createIntentLedger,
@@ -24,6 +23,7 @@ import type {
   HomeSource,
 } from "../../../../src/home/types.ts";
 import type { HomeSourceHarness } from "../home-source-contract.ts";
+import { ALLOWED_DATA_KEYS } from "./data-keys.ts";
 
 export type Break =
   | "sync"

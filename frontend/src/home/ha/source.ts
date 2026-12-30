@@ -7,7 +7,7 @@
 import type { Hass } from "../../types.ts";
 import { assertActionShape, assertDeliberate, createIntentLedger } from "../deliberate.ts";
 import { HomeSourceError } from "../errors.ts";
-import { cleanName } from "../text.ts";
+import { cleanName, parseDecimal } from "../text.ts";
 import type {
   ActionRequest,
   Area,
@@ -23,7 +23,6 @@ import type {
   HomeSource,
 } from "../types.ts";
 import { createSettingsReader } from "./ask-settings.ts";
-import { bucketsOf, rowsOf, spansOf } from "./history.ts";
 import { browserPage, type PageVisibility } from "./page.ts";
 import {
   type EntityCache,
@@ -40,6 +39,7 @@ import {
   DEFAULT_BUCKETS,
   HISTORY_TIMEOUT_MS,
   MAX_BUCKETS,
+  MAX_STATE_LENGTH,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   PROOF_MAX_AGE_MS,
@@ -655,15 +655,19 @@ export function createHaSource(
         no_attributes: true,
       } as const;
       let answer: unknown;
+      let read: typeof import("./history.ts");
       try {
-        answer = await waitFor(send(message), HISTORY_TIMEOUT_MS, noAnswer, signal);
+        [answer, read] = await Promise.all([
+          waitFor(send(message), HISTORY_TIMEOUT_MS, noAnswer, signal),
+          import("./history.ts"),
+        ]);
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         throw isConnectionLost(error)
           ? new HomeSourceError("not_connected", "the connection was lost")
           : new HomeSourceError("rejected", saidBy(error));
       }
-      const rows = rowsOf(answer, entity.id);
+      const rows = read.rowsOf(answer, entity.id, MAX_STATE_LENGTH);
       // The future is judged by the clock of Home Assistant. Without it, the end that was asked for.
       const now = source.serverNow() ?? end;
       if (shape === "spans") {
@@ -672,7 +676,7 @@ export function createHaSource(
           entityId: entity.id,
           start,
           end,
-          spans: spansOf(rows, start, end, now),
+          spans: read.spansOf(rows, start, end, now),
         };
       }
       const unit = cleanName(entity.state?.attributes.get("unit_of_measurement"));
@@ -682,7 +686,7 @@ export function createHaSource(
         start,
         end,
         unit,
-        buckets: bucketsOf(rows, start, end, clampBuckets(request.buckets), now),
+        buckets: read.bucketsOf(rows, start, end, clampBuckets(request.buckets), now, parseDecimal),
       };
     },
 

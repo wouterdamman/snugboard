@@ -5,7 +5,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { renderNotice } from "../cards/base/notice.ts";
 import { modelOf } from "../data/cache.ts";
 import { type GroupName, SteadyGroups } from "../data/order.ts";
-import { pageWords } from "../i18n/pages.ts";
+import { messagesFor } from "../i18n/index.ts";
 import { PageBase } from "./page-base.ts";
 import { QuietOrder } from "./quiet-order.ts";
 
@@ -36,7 +36,7 @@ export class RoomPage extends PageBase {
     const home = this.home;
     if (home === undefined || home.freshness === "loading")
       return html`<p>${renderNotice("loading", this.language)}</p>`;
-    const t = pageWords(this.language);
+    const t = messagesFor(this.language).pages.rooms;
     const groups = this.steady.of(modelOf(home), this.areaId);
     if (groups.length === 0) return html`<p>${t.emptyRoom}</p>`;
     // One kind of thing needs no heading: the title of the page says enough.

@@ -11,5 +11,10 @@ if (files.length === 0) {
   );
   process.exit(1);
 }
-const result = spawnSync(process.execPath, ["--test", ...files], { cwd: root, stdio: "inherit" });
+// The words of both languages are in place before a test starts, as they are before a page is drawn.
+const words = "./frontend/tests/words.ts";
+const result = spawnSync(process.execPath, ["--import", words, "--test", ...files], {
+  cwd: root,
+  stdio: "inherit",
+});
 process.exit(result.status ?? 1);
