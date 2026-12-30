@@ -368,15 +368,13 @@ test("a group of the lamps of a room is not one more lamp, on the tile, in the c
   };
   await house(page, "", [lamp("one"), lamp("two"), group]);
   await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText("2 on");
-  await page.locator("snugboard-room-tile").evaluate((el) => {
+  // The shell reports every call. A stand-in for the source of the tile would not last: the page
+  // gives the tile its source again at each render.
+  await page.evaluate(() => {
     const calls: string[] = [];
     Object.assign(window, { __called: calls });
-    const element = el as unknown as { source: { call: (a: { entityId: string }) => unknown } };
-    element.source = Object.assign(Object.create(element.source), {
-      call: (action: { entityId: string }) => {
-        calls.push(action.entityId);
-        return Promise.resolve();
-      },
+    window.addEventListener("demo-call", (event) => {
+      calls.push((event as CustomEvent<{ entityId: string }>).detail.entityId);
     });
   });
   await page.locator("snugboard-room-tile .lamp").click();
