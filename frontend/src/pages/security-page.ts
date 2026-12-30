@@ -25,7 +25,8 @@ import {
 import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
-import { pageMessagesFor } from "../i18n/messages-pages.ts";
+import { messagesFor } from "../i18n/index.ts";
+import { securityLineWords } from "../i18n/security-line.ts";
 import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
 import type { ScreenType } from "../layout/screen.ts";
 import { cellStyles, renderCells, renderInOrder } from "./cells.ts";
@@ -242,13 +243,14 @@ export class SecurityPage extends LitElement {
   }
 
   protected override render(): TemplateResult {
-    const t = pageMessagesFor(this.language);
+    const t = messagesFor(this.language).pages;
+    const line = securityLineWords(this.language);
     const home = this.home;
     const model = this.model;
     const frozen = this.frozen;
     if (home === undefined || model === undefined || frozen === undefined) {
       return html`<p class="summary" role="status" data-state="loading" aria-busy="true">
-        ${firstIcon("loading")}<span>${t.homeSecurity.loading}</span>
+        ${firstIcon("loading")}<span>${line.loading}</span>
       </p>`;
     }
     const summary = securitySummary(model);
@@ -276,7 +278,7 @@ export class SecurityPage extends LitElement {
     };
     const known: readonly Section[] = ["attention", ...SECURITY_GROUPS];
     return html`<p class="summary" role="status" data-state=${summary.state}>
-        ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, t.homeSecurity)}</span>
+        ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, line)}</span>
       </p>
       ${summary.state === "none" ? html`<p class="plain">${t.security.empty}</p>` : nothing}
       <div class="columns">${column(known.filter((name) => LEFT.includes(name)))}${column(

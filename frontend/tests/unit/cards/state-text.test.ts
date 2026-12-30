@@ -3,7 +3,12 @@
 // and unknown text made readable only when that cannot change its meaning.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readable, stateText } from "../../../src/cards/base/state-text.ts";
+import {
+  APPROVAL_WORDS,
+  BY_ENGLISH_WORD,
+  readable,
+  stateText,
+} from "../../../src/cards/base/state-text.ts";
 import { buildHome } from "../../../src/data/model.ts";
 import { STATE_WORDS, stateWordOf } from "../../../src/data/state-words.ts";
 import type { Item } from "../../../src/data/types.ts";
@@ -287,4 +292,17 @@ test("a reported zero has no minus sign", () => {
   assert.equal(formatReported("nl", "-0.0"), "0,0");
   assert.equal(say("sensor.t", "-0", { unit_of_measurement: "%" }), "0 %");
   assert.equal(formatReported("en", "-0.5"), "-0.5", "a real minus stays");
+});
+
+test("the words that are written out in the code are the words of both languages", () => {
+  for (const { cards } of [en, nl]) {
+    const { common, motion, lock, battery, detector, alarm, states } = cards;
+    const calm = [common.closed, common.clear, motion.clear, lock.states.locked, battery.notLow];
+    const more = [detector.clear, ...Object.values(alarm.modes), states.closed, states.locked];
+    const last = [states.clear, states.noProblem, states.noHazard, states.upToDate];
+    for (const word of [...calm, ...more, ...last, states.normal, states.dry])
+      assert.ok(APPROVAL_WORDS.has(word.toLowerCase()), word);
+  }
+  const english = Object.entries(en.cards.states).map(([key, word]) => [word.toLowerCase(), key]);
+  assert.deepEqual([...BY_ENGLISH_WORD].sort(), english.sort());
 });

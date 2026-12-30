@@ -36,6 +36,7 @@ import type { EditHost, Editor } from "../edit/editor.ts";
 import type { HomeSnapshot, HomeSource, SettingsLayer } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
+import { loadWords, worst } from "../i18n/words.ts";
 import { type FirstIconName, firstIcon } from "../icons/first.ts";
 import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
@@ -121,6 +122,8 @@ export abstract class Shell extends LitElement {
   private dialogHere = false;
   /** The cards and every page but the home. */
   declare rest: LoadState;
+  /** The language that the rest of the files is for. The first screen has the words of both. */
+  private words: Language | null = null;
   /** A file that a person needed did not arrive. `retry` is null when only a reload can help. */
   declare private failed: { readonly retry: (() => void) | null } | null;
   /** The file of the history dialog is on its way after a tap: the page says so at once. */
@@ -236,7 +239,13 @@ export abstract class Shell extends LitElement {
   async startEditing(layer: SettingsLayer): Promise<void> {
     if (this.editor !== null) return;
     this.editedFrom = deepActiveElement();
-    const state = await loadPart(importEdit, (part) => typeof part.Editor === "function");
+    const language = this.languageNow();
+    const state = worst(
+      await Promise.all([
+        loadPart(importEdit, (part) => typeof part.Editor === "function"),
+        loadWords("edit", language),
+      ]),
+    );
     if (!this.arrived(state, () => void this.startEditing(layer))) return;
     const { Editor } = await importEdit();
     if (!this.isConnected || keptEditor() !== null) return;
@@ -260,16 +269,22 @@ export abstract class Shell extends LitElement {
     if (this.rest === "loading" || this.rest === "ready") return;
     this.rest = "loading";
     preloadFiles("rest");
-    const done = (state: PartResult) => {
-      this.rest = state;
-      if (state !== "ready") return;
+    const language = this.languageNow();
+    // It came after we said that it did not: draw the page after all.
+    const onLate = () => {
+      this.rest = "idle";
+      this.loadRest();
+    };
+    void Promise.all([
+      loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, { onLate }),
+      loadWords("pages", language, onLate),
+    ]).then((states) => {
+      if (this.words !== language) return;
+      this.rest = worst(states);
+      if (this.rest !== "ready") return;
       this.waitForCards();
       this.loadMore();
-    };
-    void loadPart(importRest, (part) => part.REST === true, PART_TIMEOUT_MS, {
-      // It came after we said that it did not: draw the page after all.
-      onLate: () => done("ready"),
-    }).then(done);
+    });
   }
 
   protected waitForCards(): void {
@@ -353,6 +368,14 @@ export abstract class Shell extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    const language = this.languageNow();
+    if (this.words !== language) {
+      // Also when the language changes while a page is open: its words are another file.
+      this.words = language;
+      this.rest = "idle";
+      this.ahead = false;
+      if (this.editor !== null) void loadWords("edit", language).then(() => this.requestUpdate());
+    }
     if (!this.needsRest()) return;
     // Opening a page is a new reason to try, also when an earlier try failed.
     if (this.rest === "idle" || (this.rest === "failed" && changed.has("address"))) this.loadRest();

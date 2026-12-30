@@ -2,29 +2,29 @@
 // every file that it imports directly, but not what it fetches on demand. The speed test says how
 // long that takes; this says it earlier and without the noise of a shared machine.
 
-import { PART_ENTRIES } from "./build-lib.mjs";
+import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 
 // Placeholders, Wouter decides: the sizes of 2026-12-29 plus about 5 %. Raise a limit only on purpose, in
 // the pull request that needs it, with the reason.
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (75.1 kB with decision 0025: the card for other things has a file of its own). */
-  restFileBytes: 79_400,
-  /** The same with the files of all the other cards (124.4 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). A page fetches only the ones that it shows. */
-  allFileBytes: 126_000,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). */
+  restFileBytes: 69_000,
+  /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. */
+  allFileBytes: 119_000,
   /** The edit mode, fetched when somebody starts to change the dashboard (8.4 kB with 2.3a). The pencil, the gear menu and the setup get files of their own. */
   editFileBytes: 9_500,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
-  /** The files that every page but the home asks for. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
-  restFiles: 2,
+  /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
+  restFiles: 3,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (76.5 kB with 1.10, for the same reasons). */
   productBytes: 78_500,
-  /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 126.2 kB with decision 0025; the base is not counted in the first load). */
-  cardFileBytes: 128_000,
-  /** The files that the history dialog fetches on its first tap (25.9 kB that day, with the honest averages, gaps and time zones). */
-  historyFileBytes: 27_200,
+  /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
+  cardFileBytes: 121_000,
+  /** The files that the history dialog fetches on its first tap (23.5 kB). */
+  historyFileBytes: 24_700,
 };
 
 /** The entries of the files that are fetched on demand (besides `PART_ENTRIES`), as esbuild names them in the metafile. */
@@ -37,10 +37,9 @@ export const ON_DEMAND_ENTRIES = {
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
-  /^frontend\/src\/i18n\/(?:index|en|nl|en-cards|nl-cards)\.ts$/,
+  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit))\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
-  /^frontend\/src\/i18n\/edit\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 
@@ -74,6 +73,15 @@ export function firstLoad(meta, entryName) {
     }
   }
   return { files: files.length, total, ...share, sources };
+}
+
+/** The bytes of the words of one language: the longest. Without such files, as in a test, none. */
+export function wordBytes(meta, entries) {
+  const outputs = Object.values(meta.outputs);
+  return Math.max(
+    0,
+    ...entries.map((entry) => outputs.find((output) => output.entryPoint === entry)?.bytes ?? 0),
+  );
 }
 
 /**
@@ -114,7 +122,7 @@ export function onDemandBytes(meta, entryName) {
   ];
   // The history button is on a card, so the files of the cards are there when it is tapped.
   const history = filesOf(ON_DEMAND_ENTRIES.history, new Set([...first, ...cards]));
-  return { cards: bytesOf(cards), history: bytesOf(history) };
+  return { cards: bytesOf(cards) + wordBytes(meta, WORD_ENTRIES.rest), history: bytesOf(history) };
 }
 
 /**

@@ -4,11 +4,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ALLOWED_DATA_KEYS,
   ALLOWED_SERVICE_DATA,
   assertActionShape,
   dataProblem,
 } from "../../../src/home/deliberate.ts";
+import { ALLOWED_DATA_KEYS } from "./support/data-keys.ts";
 
 /** Values that pass, and values that never do, per key and service. */
 interface Case {

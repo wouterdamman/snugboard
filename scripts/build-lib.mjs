@@ -19,6 +19,11 @@ export const PANEL_DIR = "custom_components/snugboard/frontend";
 export const REST_ENTRY = "frontend/src/app/rest.ts";
 /** The edit mode (contract 2.3a). Only who changes the dashboard downloads it. */
 export const EDIT_ENTRY = "frontend/src/app/edit.ts";
+/** The words that come with the rest of the pages, and with the edit mode: a file per language. */
+export const WORD_ENTRIES = {
+  rest: ["frontend/src/app/words-en.ts", "frontend/src/app/words-nl.ts"],
+  edit: ["frontend/src/i18n/en-edit.ts", "frontend/src/i18n/nl-edit.ts"],
+};
 /** The parts that a page asks for by name (`preloadFiles` in frontend/src/app/preload.ts). */
 export const PART_ENTRIES = {
   rest: REST_ENTRY,
@@ -153,12 +158,68 @@ export function tightenStyles(source) {
   );
 }
 
-/** `tightenStyles` for every file of our own, for both builds. */
+/** Where a part of the source ends that says nothing about templates: a text, a comment or a pattern. */
+const SKIP = [
+  /\/\/[^\n]*/y,
+  /\/\*[\s\S]*?\*\//y,
+  /"(?:[^"\\\n]|\\.)*"/y,
+  /'(?:[^'\\\n]|\\.)*'/y,
+  // A `/` is a pattern only after a sign that cannot end a value.
+  /(?<=[(,=:[!&|?{};]\s*)\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\//y,
+];
+
+/**
+ * Takes the indentation out of the pages (html`...` and svg`...`): esbuild leaves a template as it is. The line
+ * break stays, and a browser shows a line break with or without spaces as the same one space. Nothing
+ * of ours keeps white space (`white-space: pre`); a test looks for that.
+ * @param {string} source
+ */
+export function tightenPages(source) {
+  let out = "";
+  let at = 0;
+  // What we are in: a template (is it a page?), or code with the braces that are open in it.
+  const inside = [{ braces: 0 }];
+  while (at < source.length) {
+    const here = inside[inside.length - 1];
+    const sign = source[at];
+    let step = 1;
+    if ("page" in here) {
+      if (sign === "\\") step = 2;
+      else if (sign === "`") inside.pop();
+      else if (source.startsWith("${", at)) {
+        inside.push({ braces: 0 });
+        step = 2;
+      } else if (here.page && sign === "\n") {
+        out += sign;
+        at += /^\n[ \t]*/.exec(source.slice(at, at + 200))[0].length;
+        continue;
+      }
+    } else {
+      for (const pattern of SKIP) {
+        pattern.lastIndex = at;
+        const found = pattern.exec(source);
+        if (found !== null) step = Math.max(step, found[0].length);
+      }
+      if (step === 1) {
+        if (sign === "`") inside.push({ page: /\b(?:html|svg)$/.test(source.slice(0, at)) });
+        else if (sign === "{") here.braces += 1;
+        else if (sign === "}" && here.braces > 0) here.braces -= 1;
+        else if (sign === "}") inside.pop();
+      }
+    }
+    out += source.slice(at, at + step);
+    at += step;
+  }
+  if (inside.length !== 1) throw new Error("the templates of a file could not be read");
+  return out;
+}
+
+/** `tightenStyles` and `tightenPages` for every file of our own, for both builds. */
 export const tightStyles = {
   name: "tight-styles",
   setup(build) {
     build.onLoad({ filter: /[\\/]frontend[\\/](?:src|demo)[\\/].*\.ts$/ }, async ({ path }) => ({
-      contents: tightenStyles(await readFile(path, "utf8")),
+      contents: tightenPages(tightenStyles(await readFile(path, "utf8"))),
       loader: "ts",
     }));
   },

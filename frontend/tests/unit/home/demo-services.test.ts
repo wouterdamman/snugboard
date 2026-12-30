@@ -6,7 +6,7 @@ import { createManualClock } from "../../../demo/clock.ts";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import { ARM_MS, DEMO_CODE, LOCK_MS, MOVE_MS } from "../../../demo/services.ts";
 import { createDemoSource } from "../../../demo/source.ts";
-import { createDeliberateIntent } from "../../../src/home/deliberate.ts";
+import { createDeliberateIntent } from "../../../src/home/deliberate-intent.ts";
 import type { ActionData, HomeSnapshot } from "../../../src/home/types.ts";
 
 function setup() {

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
-import { createDeliberateIntent } from "../../../src/home/deliberate.ts";
+import { createDeliberateIntent } from "../../../src/home/deliberate-intent.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
 import { PING_INTERVAL_MS, PROOF_MAX_AGE_MS } from "../../../src/home/ha/settings.ts";
 import { createHaSource } from "../../../src/home/ha/source.ts";

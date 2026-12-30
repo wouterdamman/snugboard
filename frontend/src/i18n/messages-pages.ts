@@ -3,10 +3,6 @@
 // never as markup, and none is built from data of the house. Each page owns one key; the line on
 // the home has its own key and its own small files, because the first load must stay small.
 import type { SecurityGroup } from "../data/security.ts";
-import { enPages } from "./en-pages.ts";
-import { languageOf } from "./first.ts";
-import type { Language } from "./messages.ts";
-import { nlPages } from "./nl-pages.ts";
 
 /**
  * The line about security, on the home and on top of the security page. It never says that
@@ -37,13 +33,26 @@ export interface SecurityPageMessages {
   readonly hiddenCalm: (count: number) => string;
 }
 
-export interface PageMessages {
-  readonly security: SecurityPageMessages;
-  readonly homeSecurity: SecurityLineMessages;
+/** The words of the room, lamps and climate pages. */
+export interface PageWords {
+  readonly groups: Readonly<
+    Record<
+      "attention" | "lights" | "climate" | "covers" | "media" | "entries" | "devices" | "readings",
+      string
+    >
+  >;
+  readonly emptyRoom: string;
+  readonly noLamps: string;
+  readonly noClimate: string;
+  /** The lamps that are on, of the ones that are there. */
+  readonly on: (on: number, total: number) => string;
+  readonly silent: (count: number) => string;
+  readonly noRoom: string;
+  readonly thermostats: string;
+  readonly room: string;
 }
 
-const ALL: Readonly<Record<Language, PageMessages>> = { en: enPages, nl: nlPages };
-
-export function pageMessagesFor(language: unknown): PageMessages {
-  return ALL[languageOf(language)];
+export interface PageMessages {
+  readonly rooms: PageWords;
+  readonly security: SecurityPageMessages;
 }

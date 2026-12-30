@@ -31,7 +31,7 @@ test("the product has files to look at", () => {
 test("createDeliberateIntent is made in one file, and defined in one", () => {
   assert.deepEqual(filesWith(product, /\bcreateDeliberateIntent\b/), [
     "frontend/src/cards/base/deliberate-dialog.ts",
-    "frontend/src/home/deliberate.ts",
+    "frontend/src/home/deliberate-intent.ts",
   ]);
 });
 

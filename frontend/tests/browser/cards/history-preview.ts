@@ -2,6 +2,7 @@
 // theme, a few items, a button that opens the pop-up like a card does, and a source whose `history`
 // is in the hands of the test. Every request is recorded with its period and whether it was aborted,
 // and an answer is given when the test says so, also after an abort (a source may ignore it).
+import "../../words.ts";
 import { css, html, LitElement } from "lit";
 import "../../../src/cards/history/history-dialog.ts";
 import type { HistoryDialog } from "../../../src/cards/history/history-dialog.ts";

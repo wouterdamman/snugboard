@@ -1,6 +1,7 @@
 // The entry of the page that card tests mount one card on (not part of the product). It has the
 // theme, one confirmation dialog, a source that records every call, and a snapshot that a test sets
 // from outside (`window.__card`). Used through card-page.ts by the tests of every card.
+import "../../words.ts";
 import { css, html, LitElement } from "lit";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import type { DeliberateDialog } from "../../../src/cards/base/deliberate-dialog.ts";

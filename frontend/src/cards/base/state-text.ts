@@ -9,10 +9,9 @@
 //      sensor that says `closed` or `ok` must not read like our "Closed").
 // It never says good or bad, and never gives an unknown state an icon or tone of its own.
 import { domainKey } from "../../data/kinds.ts";
-import { STATE_WORDS, stateWordOf } from "../../data/state-words.ts";
+import { STATE_WORDS, type StateWord, stateWordOf } from "../../data/state-words.ts";
 import type { Item } from "../../data/types.ts";
 import { cleanName } from "../../home/text.ts";
-import { en } from "../../i18n/en.ts";
 import { formatDateTime } from "../../i18n/format.ts";
 import {
   formatDate,
@@ -25,7 +24,6 @@ import {
 } from "../../i18n/format-moment.ts";
 import { formatReported } from "../../i18n/format-reported.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { nl } from "../../i18n/nl.ts";
 
 /** At most this many characters of a state, and of a unit, are shown. Counted in whole characters. */
 export const STATE_LIMIT = 40;
@@ -106,46 +104,62 @@ function momentText(moment: Moment, raw: string, language: string): string | nul
   return moment.label === "lastEvent" ? t.lastEvent(text) : text;
 }
 
-/** Words that say "fine" in any language of ours, apart from the words that we write ourselves. */
-const FINE_WORDS = ["ok", "okay", "fine", "safe", "secure", "good", "all clear", "healthy"];
-
-let approvals: ReadonlySet<string> | null = null;
-
 /**
  * Every word of ours that says something is closed, locked, armed, clear or fine, in both languages,
- * in lower case. A text from a device that reads like one of these keeps its own look.
+ * in lower case, and a few that are not ours. A text from a device that reads like one of these
+ * keeps its own look. Written out, because only the words of one language are on the page; a test
+ * compares this list with the words.
  */
-function approvalWords(): ReadonlySet<string> {
-  if (approvals === null) {
-    const words = new Set<string>(FINE_WORDS);
-    for (const { cards } of [en, nl]) {
-      const found: string[] = [
-        cards.common.closed,
-        cards.common.clear,
-        cards.motion.clear,
-        cards.lock.states.locked,
-        cards.battery.notLow,
-        cards.detector.clear,
-        ...Object.values(cards.alarm.modes),
-        ...(
-          [
-            "closed",
-            "locked",
-            "clear",
-            "noProblem",
-            "noHazard",
-            "upToDate",
-            "normal",
-            "dry",
-          ] as const
-        ).map((key) => cards.states[key]),
-      ];
-      for (const word of found) words.add(word.toLowerCase());
-    }
-    approvals = words;
-  }
-  return approvals;
-}
+export const APPROVAL_WORDS: ReadonlySet<string> = new Set([
+  "ok",
+  "okay",
+  "fine",
+  "safe",
+  "secure",
+  "good",
+  "all clear",
+  "healthy",
+  "closed",
+  "clear",
+  "no motion",
+  "locked",
+  "not low",
+  "disarmed",
+  "armed, home",
+  "armed, away",
+  "armed, night",
+  "armed, vacation",
+  "armed, exceptions",
+  "pending",
+  "arming",
+  "disarming",
+  "triggered",
+  "no problem",
+  "no hazard",
+  "up to date",
+  "normal",
+  "dry",
+  "dicht",
+  "niets gemeld",
+  "geen beweging",
+  "vergrendeld",
+  "niet laag",
+  "uit",
+  "aan, thuis",
+  "aan, weg",
+  "aan, nacht",
+  "aan, vakantie",
+  "aan, uitzonderingen",
+  "wacht",
+  "gaat aan",
+  "gaat uit",
+  "afgegaan",
+  "geen probleem",
+  "geen gevaar",
+  "bijgewerkt",
+  "normaal",
+  "droog",
+]);
 
 const SNAKE = /^[a-z]+(?:_[a-z]+)*$/;
 
@@ -158,10 +172,31 @@ export function readable(raw: string): string | null {
   if (raw.length > STATE_LIMIT || !SNAKE.test(raw)) return null;
   const spaced = raw.replace(/_/g, " ");
   const text = spaced.charAt(0).toUpperCase() + spaced.slice(1);
-  return approvalWords().has(text.toLowerCase()) ? null : text;
+  return APPROVAL_WORDS.has(text.toLowerCase()) ? null : text;
 }
 
-let ownWords: ReadonlyMap<string, keyof typeof en.cards.states> | null = null;
+/** Our English words for a state that are not just its name in the code. A test compares them. */
+const OTHER_NAMES: { readonly [W in StateWord]?: string } = {
+  aboveHorizon: "above the horizon",
+  belowHorizon: "below the horizon",
+  lightningRainy: "thunder and rain",
+  pouring: "pouring rain",
+  rainy: "rain",
+  snowy: "snow",
+  snowyRainy: "sleet",
+  windyVariant: "windy and cloudy",
+  disconnected: "not connected",
+  glassBreak: "glass breaking",
+  lightDetected: "light",
+};
+
+/** The word that a state stands for, by our English word for it in lower case. */
+export const BY_ENGLISH_WORD: ReadonlyMap<string, StateWord> = new Map(
+  STATE_WORDS.map((word) => [
+    OTHER_NAMES[word] ?? word.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`),
+    word,
+  ]),
+);
 
 /**
  * Our word in the language of the page for a raw state that reads exactly like one of our English
@@ -169,12 +204,7 @@ let ownWords: ReadonlyMap<string, keyof typeof en.cards.states> | null = null;
  * Dutch page. Null for any other text: a word that is not ours stays as the device said it.
  */
 function ownWordFor(text: string, language: string): string | null {
-  if (ownWords === null) {
-    const words = new Map<string, keyof typeof en.cards.states>();
-    for (const key of STATE_WORDS) words.set(en.cards.states[key].toLowerCase(), key);
-    ownWords = words;
-  }
-  const key = ownWords.get(text.toLowerCase());
+  const key = BY_ENGLISH_WORD.get(text.toLowerCase());
   return key === undefined ? null : messagesFor(language).cards.states[key];
 }
 

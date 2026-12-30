@@ -10,6 +10,7 @@ import { needCardParts } from "../src/cards/card-parts.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import type { HomeSource, SettingsLayer } from "../src/home/types.ts";
 import type { Language } from "../src/i18n/messages.ts";
+import { loadWords, worst } from "../src/i18n/words.ts";
 import { ScreenController } from "../src/layout/screen-controller.ts";
 import {
   addressQuery,
@@ -122,8 +123,11 @@ export class DemoRoot extends Shell {
     // Lamps come first in this view. The other cards ask for their file when they are drawn, as on
     // every page, and what is left comes in an idle moment.
     needCardParts(["lamps"]);
-    void loadPart(importCards, (part) => typeof part.DemoCards === "function").then((state) => {
-      this.cardsView = state;
+    void Promise.all([
+      loadPart(importCards, (part) => typeof part.DemoCards === "function"),
+      loadWords("pages", this.languageNow()),
+    ]).then((states) => {
+      this.cardsView = worst(states);
       this.waitForCards();
     });
   }

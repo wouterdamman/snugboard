@@ -24,6 +24,7 @@ import {
   rowsOf,
 } from "../../../src/cards/history/spans.ts";
 import { bucketsOf, type Row } from "../../../src/home/ha/history.ts";
+import { parseDecimal } from "../../../src/home/text.ts";
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
@@ -40,7 +41,7 @@ test("23 hours at 10 and one hour at 30 with a report every minute: the average 
   for (let at = 23 * HOUR; at < end; at += MINUTE) rows.push({ at, value: "30" });
   // One bucket for the whole day, and 24 buckets of an hour: the same average.
   for (const count of [1, 24]) {
-    const buckets = usableBuckets(bucketsOf(rows, start, end, count, end));
+    const buckets = usableBuckets(bucketsOf(rows, start, end, count, end, parseDecimal));
     const average = summarize(buckets, start, end)?.average ?? Number.NaN;
     assert.ok(Math.abs(average - (23 * 10 + 30) / 24) < 1e-9, `${count} buckets: ${average}`);
   }
@@ -53,7 +54,7 @@ test("the average of a bucket is the average over time, with the real extremes",
     { at: 15 * MINUTE, value: "40" },
     { at: 30 * MINUTE, value: "20" },
   ];
-  const [bucket] = bucketsOf(rows, 0, HOUR, 1, HOUR);
+  const [bucket] = bucketsOf(rows, 0, HOUR, 1, HOUR, parseDecimal);
   assert.equal(bucket?.mean, 25);
   assert.deepEqual([bucket?.min, bucket?.max, bucket?.count, bucket?.known], [20, 40, 3, HOUR]);
 });
@@ -63,7 +64,7 @@ test("a value that held from before the bucket counts in its extremes, and a qui
     { at: -HOUR, value: "90" }, // holds until 10 minutes into the bucket
     { at: 10 * MINUTE, value: "20" },
   ];
-  const [bucket] = bucketsOf(rows, 0, HOUR, 1, HOUR);
+  const [bucket] = bucketsOf(rows, 0, HOUR, 1, HOUR, parseDecimal);
   assert.equal(bucket?.max, 90, "the 90 held for 10 minutes of this hour");
   assert.equal(bucket?.count, 1, "one row was reported inside it");
   assert.ok(Math.abs((bucket?.mean ?? 0) - (10 * 90 + 50 * 20) / 60) < 1e-9);
@@ -75,7 +76,7 @@ test("time with no value is no part of any bucket: before the first row, while u
     { at: 45, value: "unavailable" },
     { at: 72, value: "19" },
   ];
-  const blocks = bucketsOf(rows, 0, 100, 10, 90);
+  const blocks = bucketsOf(rows, 0, 100, 10, 90, parseDecimal);
   // The block where it went silent and the one where it came back are there for the part that was known.
   assert.deepEqual(
     blocks.map((b) => [b.from, b.known]),
@@ -142,7 +143,7 @@ test("a source that was silent from 02:00 to 05:00 makes the hole between its bu
     { at: 2 * HOUR, value: "unavailable" },
     { at: 5 * HOUR, value: "22" },
   ];
-  const buckets = usableBuckets(bucketsOf(rows, 0, 8 * HOUR, 8, 8 * HOUR));
+  const buckets = usableBuckets(bucketsOf(rows, 0, 8 * HOUR, 8, 8 * HOUR, parseDecimal));
   assert.deepEqual(holesOf(buckets, 8 * HOUR), [{ from: 2 * HOUR, to: 5 * HOUR }]);
   assert.equal(summarize(buckets, 0, 8 * HOUR)?.lineParts.length, 2, "the line breaks there too");
 });

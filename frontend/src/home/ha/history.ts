@@ -3,9 +3,10 @@
 // history.ts`): `s` is the state, `lu` the time of the last update and `lc` the time of the last
 // change, both in seconds, and `lc` wins when it is there. Everything in the answer is hostile: a
 // row that is not what it should be is left out, the others stay.
-import { parseDecimal } from "../text.ts";
+//
+// Fetched at the first history that somebody opens. It imports types only: anything that it shared
+// with the first load would become one more file of the first load.
 import type { Availability, HistoryBucket, HistorySpan } from "../types.ts";
-import { MAX_STATE_LENGTH } from "./settings.ts";
 
 export interface Row {
   /** Milliseconds since the epoch. */
@@ -13,8 +14,8 @@ export interface Row {
   readonly value: string;
 }
 
-/** The rows of one entity from the answer, in time order. Anything that is not a row is dropped. */
-export function rowsOf(answer: unknown, entityId: string): readonly Row[] {
+/** The rows of one entity from the answer, in time order. Anything that is not a row, or has a state longer than `limit`, is dropped. */
+export function rowsOf(answer: unknown, entityId: string, limit: number): readonly Row[] {
   if (typeof answer !== "object" || answer === null) return [];
   const list: unknown = (answer as Record<string, unknown>)[entityId];
   if (!Array.isArray(list)) return [];
@@ -25,7 +26,7 @@ export function rowsOf(answer: unknown, entityId: string): readonly Row[] {
     // floor-ok: `s` is the key of a history row of Home Assistant, not a browser API
     const text = record.s;
     const seconds = typeof record.lc === "number" && record.lc !== 0 ? record.lc : record.lu;
-    if (typeof text !== "string" || text.length > MAX_STATE_LENGTH) continue;
+    if (typeof text !== "string" || text.length > limit) continue;
     if (typeof seconds !== "number" || !Number.isFinite(seconds)) continue;
     rows.push({ at: Math.floor(seconds * 1000), value: text });
   }
@@ -91,6 +92,8 @@ export function bucketsOf(
   end: number,
   count: number,
   now: number,
+  /** The number that a state is, or null (`parseDecimal`). */
+  numberOf: (state: string) => number | null,
 ): HistoryBucket[] {
   const span = end - start;
   const stop = Math.min(end, now);
@@ -101,7 +104,7 @@ export function bucketsOf(
   )[] = [];
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r] as Row;
-    const value = parseDecimal(row.value);
+    const value = numberOf(row.value);
     // The value holds from its row (or the start) to the next row (or the end of what is known).
     const from = Math.max(start, row.at);
     const to = Math.min(stop, rows[r + 1]?.at ?? stop);

@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ALLOWED_DATA_KEYS,
   assertActionShape,
   assertDeliberate,
-  createDeliberateIntent,
   createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
   DELIBERATE_MAX_VISITED,
@@ -13,8 +11,10 @@ import {
   requiresDeliberateAction,
   stopsAtOnce,
 } from "../../../src/home/deliberate.ts";
+import { createDeliberateIntent } from "../../../src/home/deliberate-intent.ts";
 import { HomeSourceError } from "../../../src/home/errors.ts";
 import type { Entity } from "../../../src/home/types.ts";
+import { ALLOWED_DATA_KEYS } from "./support/data-keys.ts";
 
 function make(id: string, attributes: Record<string, unknown> = {}): Entity {
   return {

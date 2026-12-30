@@ -3,6 +3,7 @@
 import type { Messages } from "./messages.ts";
 import { nlCards } from "./nl-cards.ts";
 import { nlFirst } from "./nl-first.ts";
+import { nlPages } from "./nl-pages.ts";
 
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
@@ -80,4 +81,5 @@ export const nl: Messages = {
     spanDays: (count) => plural(count, "dag", "dagen"),
   },
   cards: nlCards,
+  pages: nlPages,
 };
