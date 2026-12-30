@@ -1,4 +1,4 @@
-"""Panel registration and the WebSocket settings commands (contract 0.1, sections 1, 4, 5)."""
+"""Panel registration and the WebSocket settings commands (contracts 0.1, section 1, and 2.1)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import hashlib
 import time
 import urllib.request
 from typing import Any
+
+import ha_harness as h
 
 DOMAIN = "snugboard"
 SETTINGS_PREFIX = "snugboard/settings/"
@@ -49,18 +51,16 @@ def test_running_version_is_the_requested_one(ha: Any) -> None:
 
 
 def test_non_admin_saves_own_layer_and_is_refused_on_the_house_layer(ha: Any) -> None:
-    saved = ha.owner_ws.send({"type": SETTINGS_PREFIX + "save_house", "settings": HOUSE})
+    saved = h.save_settings(ha.owner_ws, "house", HOUSE)
     assert saved["success"], saved
     guest_ws = ha.inst.ws(ha.guest.access_token)
     try:
-        own = guest_ws.send({"type": SETTINGS_PREFIX + "save_user", "settings": GUEST})
+        own = h.save_settings(guest_ws, "user", GUEST)
         assert own["success"], own
         layers = guest_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
         assert layers["user"] == GUEST
         assert layers["house"] == HOUSE
-        refused = guest_ws.send(
-            {"type": SETTINGS_PREFIX + "save_house", "settings": {"theme": "black"}}
-        )
+        refused = h.save_settings(guest_ws, "house", {"theme": "black"})
         assert not refused["success"]
         assert refused["error"]["code"] == "unauthorized"
         # The owner does not see the guest layer, the house layer is unchanged.
@@ -72,21 +72,15 @@ def test_non_admin_saves_own_layer_and_is_refused_on_the_house_layer(ha: Any) ->
 
 
 def test_a_message_cannot_name_another_user(ha: Any) -> None:
-    result = ha.owner_ws.send(
-        {"type": SETTINGS_PREFIX + "save_user", "settings": {}, "user_id": "someone-else"}
-    )
+    result = h.save_settings(ha.owner_ws, "user", {}, user_id="someone-else")
     assert not result["success"]
     assert result["error"]["code"] == "invalid_format"
 
 
 def test_invalid_settings_return_every_path_and_store_nothing(ha: Any) -> None:
     before = ha.owner_ws.send({"type": SETTINGS_PREFIX + "get"})["result"]
-    result = ha.owner_ws.send(
-        {
-            "type": SETTINGS_PREFIX + "save_house",
-            "settings": {"theme": "neon", "text_scale": 5, "extra": 1},
-        }
-    )
+    broken = {"theme": "neon", "text_scale": 5, "extra": 1}
+    result = h.save_settings(ha.owner_ws, "house", broken)
     assert not result["success"]
     assert result["error"]["code"] == "invalid_settings"
     paths = sorted(e["path"] for e in result["error"]["errors"])
@@ -105,7 +99,7 @@ def test_validate_stores_nothing(ha: Any) -> None:
 
 
 def test_settings_survive_a_reload_of_the_integration(ha: Any) -> None:
-    ha.owner_ws.send({"type": SETTINGS_PREFIX + "save_house", "settings": HOUSE})
+    h.save_settings(ha.owner_ws, "house", HOUSE)
     ha.inst.reload_entry(ha.owner.access_token, ha.entry_id)
     deadline = time.monotonic() + 60
     layers = None
@@ -119,3 +113,17 @@ def test_settings_survive_a_reload_of_the_integration(ha: Any) -> None:
     assert layers["house"] == HOUSE
     panels = ha.owner_ws.send({"type": "get_panels"})["result"]
     assert "snugboard" in panels
+
+
+def test_a_new_page_starts_with_the_order_of_the_house(ha: Any) -> None:
+    """Decision 0031: the registration of the panel follows a house save, without being announced.
+
+    This leans on how Home Assistant shares that object, so it runs on every supported version.
+    """
+    settings = {"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": True}}}
+    assert h.save_settings(ha.owner_ws, "house", settings)["success"]
+    config = ha.owner_ws.send({"type": "get_panels"})["result"]["snugboard"]["config"]
+    assert config["first"] == {"rooms_order": ["kitchen"], "hidden": ["attic"]}
+    assert h.save_settings(ha.owner_ws, "house", HOUSE)["success"]
+    config = ha.owner_ws.send({"type": "get_panels"})["result"]["snugboard"]["config"]
+    assert config["first"] == {}

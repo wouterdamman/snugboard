@@ -1,0 +1,105 @@
+"""The settings file: its shape, its migrations and how a damaged one is read (contract 2.1,
+section 5). Pure functions without Home Assistant, so every old version has a fixture in the tests.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any, Final
+
+from .const import SETTINGS_VERSION
+from .validation import check_settings
+
+type Section = dict[str, Any]
+type Layout = dict[str, Any]
+
+
+def empty_section() -> Section:
+    """A layer that nobody has changed."""
+    return {"revision": 0, "settings": {}}
+
+
+def empty_layout() -> Layout:
+    """A home without settings."""
+    return {"house": empty_section(), "safety": empty_section(), "users": {}}
+
+
+def _from_1(data: Any) -> Any:
+    """Version 1 had no revisions, no safety settings, and its own version inside the data."""
+
+    def section(settings: Any) -> Any:
+        return {"revision": 1, "settings": settings}
+
+    old = data if isinstance(data, Mapping) else {}
+    users = old.get("users") or {}
+    if isinstance(users, Mapping):
+        users = {user_id: section(settings) for user_id, settings in users.items()}
+    return {"house": section(old.get("house") or {}), "safety": empty_section(), "users": users}
+
+
+# From this version to the next one. A migration keeps what it does not understand: reading the
+# result finds what is damaged.
+MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {1: _from_1}
+
+
+def migrate(version: int, data: Any) -> Any:
+    """Bring data of an older version to this one."""
+    for step in range(version, SETTINGS_VERSION):
+        data = MIGRATIONS[step](data)
+    return data
+
+
+def _read_section(layer: str, raw: Any) -> Section | None:
+    """A good section as a plain copy, or None when it is damaged."""
+    if not isinstance(raw, Mapping):
+        return None
+    revision = raw.get("revision")
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+        return None
+    checked = check_settings(layer, raw.get("settings"))
+    if checked.errors:
+        return None
+    section: Section = {"revision": revision, "settings": checked.settings}
+    gone_since = raw.get("gone_since")
+    if layer == "user" and isinstance(gone_since, int | float) and not isinstance(gone_since, bool):
+        section["gone_since"] = gone_since
+    return section
+
+
+def read_layout(
+    raw: Any, backup: Layout | None = None, revision: int = 0
+) -> tuple[Layout, list[str]]:
+    """Read the data of the file. Never raises.
+
+    Returns the layout and the names of the damaged parts. A damaged part comes from `backup`, or is
+    empty: one bad layer never takes the others with it. It gets at least `revision`, because the
+    number in a backup is older than what somebody may have read already.
+    """
+    source: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
+    spare = backup or empty_layout()
+
+    def restored(section: Section) -> Section:
+        return {**section, "revision": max(section["revision"], revision)}
+
+    layout = empty_layout()
+    damaged: list[str] = []
+    for name in ("house", "safety"):
+        section = _read_section(name, source.get(name))
+        if section is None:
+            damaged.append(name)
+            section = restored(spare[name])
+        layout[name] = section
+    users = source.get("users")
+    if not isinstance(users, Mapping):
+        damaged.append("users")
+        layout["users"] = {key: restored(value) for key, value in spare["users"].items()}
+        return layout, damaged
+    for user_id, value in users.items():
+        section = _read_section("user", value)
+        if section is None:
+            damaged.append("user")
+            kept = spare["users"].get(user_id)
+            section = restored(kept) if kept else None
+        if section is not None:
+            layout["users"][str(user_id)] = section
+    return layout, damaged

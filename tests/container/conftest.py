@@ -35,7 +35,21 @@ automation:
           layer: house
           settings:
             theme: pastel
+          base_revision: 0
         continue_on_error: true
+# Started by a person: the access of that person counts (threat model, F1).
+script:
+  snugboard_test_save_house:
+    alias: Snugboard test save house
+    sequence:
+      - action: snugboard.get_settings
+        response_variable: current
+      - action: snugboard.save_settings
+        data:
+          layer: house
+          settings:
+            theme: white
+          base_revision: "{{ current.revisions.house }}"
 """
 
 # Invented entities for test_live_panel.py: the panel in a browser against this container. Plain

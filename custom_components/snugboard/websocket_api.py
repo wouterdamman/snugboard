@@ -1,4 +1,4 @@
-"""WebSocket commands of the Snugboard settings (contract 0.1, section 4).
+"""WebSocket commands of the Snugboard settings (contract 2.1, section 4).
 
 The user is always `connection.user`. No message field names a user, and every
 message schema rejects extra keys, so a `user_id` sent by a client is refused.
@@ -11,40 +11,20 @@ from typing import Any, Final
 import probatio
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 
-from .const import DOMAIN, SETTINGS_VERSION
-from .store import SettingsStore
-from .validation import LAYERS, SettingsError, validate_settings
+from .saving import async_save_settings, read_settings
+from .store import SaveError
+from .validation import LAYERS, check_settings
 
-ERR_INVALID_SETTINGS: Final = "invalid_settings"
-STORE_KEY: Final = "store"
+_SAVE: Final = {probatio.Required("settings"): dict, probatio.Required("base_revision"): int}
 
 
-def _get_store(hass: HomeAssistant) -> SettingsStore:
-    store = hass.data.get(DOMAIN, {}).get(STORE_KEY)
-    if store is None:
-        raise HomeAssistantError("Snugboard is not set up.")
-    return store
-
-
-def _snapshot(store: SettingsStore, user_id: str) -> dict[str, Any]:
-    house, user = store.get(user_id)
-    return {"version": SETTINGS_VERSION, "house": house, "user": user}
-
-
-def _send_invalid(
-    connection: websocket_api.ActiveConnection,
-    msg_id: int,
-    errors: list[SettingsError],
+def _refuse(
+    connection: websocket_api.ActiveConnection, msg: dict[str, Any], error: SaveError
 ) -> None:
-    """Refuse the settings. The error carries the full list of problems."""
-    response = websocket_api.error_message(
-        msg_id,
-        ERR_INVALID_SETTINGS,
-        "Settings are not valid. Nothing was stored.",
-    )
-    response["error"]["errors"] = errors
+    """Send the code, our own words, and what belongs to the code, such as the list of errors."""
+    response = websocket_api.error_message(msg["id"], error.code, error.message)
+    response["error"].update(error.more)
     connection.send_message(response)
 
 
@@ -54,36 +34,44 @@ async def _async_save(
     msg: dict[str, Any],
     layer: str,
 ) -> None:
-    """Validate, then store the layer of the calling user or the house."""
-    settings = msg["settings"]
-    errors = validate_settings(layer, settings)
-    if errors:
-        _send_invalid(connection, msg["id"], errors)
+    try:
+        answer = await async_save_settings(
+            hass,
+            connection.user,
+            layer,
+            msg["settings"],
+            msg["base_revision"],
+            source="websocket",
+            weaker=msg.get("weaker"),
+        )
+    except SaveError as error:
+        _refuse(connection, msg, error)
         return
-
-    store = _get_store(hass)
-    if layer == "house":
-        await store.async_save_house(settings)
-    else:
-        await store.async_save_user(connection.user.id, settings)
-    connection.send_result(msg["id"], {"version": SETTINGS_VERSION})
+    connection.send_result(msg["id"], answer)
 
 
-@websocket_api.websocket_command({probatio.Required("type"): "snugboard/settings/get"})
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "snugboard/settings/get",
+        probatio.Optional("known"): dict,
+    }
+)
 def ws_get(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Return the house layer and the layer of the calling user."""
-    connection.send_result(msg["id"], _snapshot(_get_store(hass), connection.user.id))
+    """Return everything the calling user can see, or only that nothing changed."""
+    try:
+        answer = read_settings(hass, connection.user, msg.get("known"))
+    except SaveError as error:
+        _refuse(connection, msg, error)
+        return
+    connection.send_result(msg["id"], answer)
 
 
 @websocket_api.websocket_command(
-    {
-        probatio.Required("type"): "snugboard/settings/save_user",
-        probatio.Required("settings"): dict,
-    }
+    {probatio.Required("type"): "snugboard/settings/save_user", **_SAVE}
 )
 @websocket_api.async_response
 async def ws_save_user(
@@ -96,10 +84,7 @@ async def ws_save_user(
 
 
 @websocket_api.websocket_command(
-    {
-        probatio.Required("type"): "snugboard/settings/save_house",
-        probatio.Required("settings"): dict,
-    }
+    {probatio.Required("type"): "snugboard/settings/save_house", **_SAVE}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -114,8 +99,26 @@ async def ws_save_house(
 
 @websocket_api.websocket_command(
     {
+        probatio.Required("type"): "snugboard/settings/save_safety",
+        **_SAVE,
+        probatio.Optional("weaker"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_safety(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Store the safety settings. Administrators only, and never through an action."""
+    await _async_save(hass, connection, msg, "safety")
+
+
+@websocket_api.websocket_command(
+    {
         probatio.Required("type"): "snugboard/settings/validate",
-        probatio.Required("layer"): str,
+        probatio.Required("layer"): probatio.In(LAYERS),
         probatio.Required("settings"): dict,
     }
 )
@@ -125,47 +128,21 @@ def ws_validate(
     msg: dict[str, Any],
 ) -> None:
     """Report the problems in the settings. Nothing is stored."""
-    layer = msg["layer"]
-    if layer not in LAYERS:
-        connection.send_error(
-            msg["id"],
-            websocket_api.ERR_INVALID_FORMAT,
-            "layer must be house or user.",
-        )
-        return
-    errors = validate_settings(layer, msg["settings"])
-    connection.send_result(msg["id"], {"valid": not errors, "errors": errors})
+    checked = check_settings(msg["layer"], msg["settings"])
+    connection.send_result(
+        msg["id"],
+        {
+            "valid": not checked.errors,
+            "errors": checked.errors,
+            "not_applied": checked.not_applied,
+        },
+    )
 
 
-@websocket_api.websocket_command({probatio.Required("type"): "snugboard/settings/subscribe"})
-def ws_subscribe(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """Send the house layer and the calling user's layer now and after each save."""
-    store = _get_store(hass)
-    user_id = connection.user.id
-    msg_id = msg["id"]
-
-    def send_snapshot() -> None:
-        connection.send_event(msg_id, _snapshot(store, user_id))
-
-    connection.subscriptions[msg_id] = store.async_subscribe(send_snapshot)
-    send_snapshot()
-    connection.send_result(msg_id)
-
-
-COMMANDS: Final = (
-    ws_get,
-    ws_save_user,
-    ws_save_house,
-    ws_validate,
-    ws_subscribe,
-)
+COMMANDS: Final = (ws_get, ws_save_user, ws_save_house, ws_save_safety, ws_validate)
 
 
 def async_register_commands(hass: HomeAssistant) -> None:
-    """Register the five commands. Call once per Home Assistant run."""
+    """Register the commands. Call once per Home Assistant run."""
     for command in COMMANDS:
         websocket_api.async_register_command(hass, command)

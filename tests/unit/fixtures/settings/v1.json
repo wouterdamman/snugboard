@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "snugboard.settings",
+  "data": {
+    "version": 1,
+    "house": { "theme": "grey" },
+    "users": { "user-a": { "text_scale": 120 }, "user-b": {} }
+  }
+}

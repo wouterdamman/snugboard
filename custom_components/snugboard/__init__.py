@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
+from homeassistant.auth import EVENT_USER_REMOVED
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers.event import async_track_time_interval
 
 from .const import (
     DOMAIN,
@@ -20,9 +24,10 @@ from .const import (
     STATIC_URL_PATH,
 )
 from .panel_files import PanelFileError, panel_module_url
+from .saving import STORE_KEY
 from .services import async_register_services, async_remove_services
 from .store import SettingsStore
-from .websocket_api import STORE_KEY, async_register_commands
+from .websocket_api import async_register_commands
 
 # hass.data key: static paths cannot be unregistered, so they are added once
 # per Home Assistant run and survive reloads of the entry.
@@ -49,10 +54,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         data[_STATIC_REGISTERED] = True
 
-    # Every setup loads the settings from disk, so a reload keeps what was saved.
+    # Every setup loads the settings from disk, so a reload keeps what was saved. A damaged file
+    # does not stop the setup: the store says what is wrong and goes on.
     store = SettingsStore(hass)
     await store.async_load()
     data[STORE_KEY] = store
+
+    async def forget_user(event: Event) -> None:
+        await store.async_remove_user(event.data["user_id"])
+
+    async def tidy(_now: datetime) -> None:
+        await store.async_tidy()
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_USER_REMOVED, forget_user))
+    entry.async_on_unload(async_track_time_interval(hass, tidy, timedelta(days=1)))
+    await store.async_tidy()
 
     if not data.get(_COMMANDS_REGISTERED):
         async_register_commands(hass)
@@ -74,6 +90,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         js_url=module_url.replace(MODULE_URL, START_URL),
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
+        # The order of the house for the first draw (decision 0031). The store changes this object
+        # after a save; nobody is told, because that would build every open panel again.
+        config={"first": store.first},
         require_admin=False,
         handle_safe_area=True,
     )
@@ -88,5 +107,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_remove_services(hass)
     store = data.pop(STORE_KEY, None)
     if store is not None:
-        store.async_close()
+        await store.async_close()
     return True

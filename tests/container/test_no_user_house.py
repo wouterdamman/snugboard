@@ -14,6 +14,7 @@ import time
 from typing import Any
 
 import ha_harness as h
+import pytest
 
 ADMIN_HOUSE = {"theme": "grey"}
 
@@ -27,7 +28,7 @@ def _last_triggered(ha: Any) -> str | None:
 
 
 def test_automation_without_a_user_cannot_write_the_house_layer(ha: Any) -> None:
-    saved = ha.owner_ws.send({"type": "snugboard/settings/save_house", "settings": ADMIN_HOUSE})
+    saved = h.save_settings(ha.owner_ws, "house", ADMIN_HOUSE)
     assert saved["success"], saved
 
     # Wait until the automation has run at least twice: last_triggered must change twice.
@@ -45,3 +46,20 @@ def test_automation_without_a_user_cannot_write_the_house_layer(ha: Any) -> None
     layers = ha.owner_ws.send({"type": "snugboard/settings/get"})["result"]
     assert layers["house"] == ADMIN_HOUSE
     assert "A call without a user" in ha.inst.logs()
+
+
+def _house(ha: Any) -> Any:
+    return ha.owner_ws.send({"type": "snugboard/settings/get"})["result"]["house"]
+
+
+def test_a_script_has_the_access_of_the_person_who_starts_it(ha: Any) -> None:
+    """F1: Home Assistant passes the user on, so a script opens no other way in."""
+    assert h.save_settings(ha.owner_ws, "house", ADMIN_HOUSE)["success"]
+    start = "/api/services/script/snugboard_test_save_house"
+    with pytest.raises(h.HttpError) as error:
+        ha.inst.rest("POST", start, body={}, token=ha.guest.access_token)
+    assert error.value.status == 400
+    assert "administrator" in error.value.body
+    assert _house(ha) == ADMIN_HOUSE
+    ha.inst.rest("POST", start, body={}, token=ha.owner.access_token)
+    assert _house(ha) == {"theme": "white"}

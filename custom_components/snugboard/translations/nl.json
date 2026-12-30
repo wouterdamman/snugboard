@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Snugboard",
+        "description": "Voeg Snugboard toe om het dashboard in de zijbalk te tonen."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Snugboard is al ingesteld."
+    }
+  },
+  "issues": {
+    "settings_damaged": {
+      "title": "De instellingen van Snugboard waren beschadigd",
+      "description": "Snugboard kon niet alle instellingen lezen. Het ging verder met de laatste goede kopie, of zonder het beschadigde deel. Het beschadigde bestand is bewaard in de map .storage als {file}. Kijk of het dashboard en de veiligheidsinstellingen zijn zoals je ze wilt."
+    },
+    "settings_newer": {
+      "title": "De instellingen van Snugboard zijn van een nieuwere versie",
+      "description": "Het bestand {file} in de map .storage is gemaakt door een nieuwere versie van Snugboard. Het is niet veranderd. Het dashboard toont de automatische indeling en er kan niets worden opgeslagen. Installeer de nieuwere versie weer om je instellingen terug te krijgen."
+    },
+    "settings_unreadable": {
+      "title": "De instellingen van Snugboard zijn niet te lezen",
+      "description": "Home Assistant kan het bestand {file} in de map .storage niet lezen of kopiëren. Het is niet veranderd. Er kan nu niets worden opgeslagen. Kijk of de schijf vol of kapot is en herstart Home Assistant."
+    },
+    "settings_migration": {
+      "title": "De instellingen van Snugboard konden niet worden bijgewerkt",
+      "description": "Het bestand {file} in de map .storage is van een oudere versie en kon niet worden omgezet. Het is niet veranderd. Het dashboard toont de automatische indeling en er kan niets worden opgeslagen. Installeer de oudere versie weer en meld dit."
+    }
+  }
+}

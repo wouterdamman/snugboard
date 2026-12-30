@@ -1,33 +1,104 @@
-"""Settings validation needs no Home Assistant, so it runs without a container."""
+"""The check of settings, the migrations and the reading of a damaged file (contract 2.1). None of
+them needs Home Assistant, so they run without a container."""
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
+import json
 import sys
+import types
 from pathlib import Path
+from typing import Any
 
-# Load the module by path: importing the package would import Home Assistant.
-_PATH = Path(__file__).resolve().parents[2] / "custom_components/snugboard/validation.py"
-_SPEC = importlib.util.spec_from_file_location("snugboard_validation", _PATH)
-assert _SPEC is not None
-assert _SPEC.loader is not None
-validation = importlib.util.module_from_spec(_SPEC)
-sys.modules["snugboard_validation"] = validation
-_SPEC.loader.exec_module(validation)
+import pytest
 
-validate_settings = validation.validate_settings
+ROOT = Path(__file__).resolve().parents[2]
+COMPONENT = ROOT / "custom_components/snugboard"
+FIXTURES = Path(__file__).parent / "fixtures/settings"
+
+# A package without its __init__.py, because that one imports Home Assistant.
+_package = types.ModuleType("snugboard_plain")
+_package.__path__ = [str(COMPONENT)]
+sys.modules["snugboard_plain"] = _package
+const: Any = importlib.import_module("snugboard_plain.const")
+layout: Any = importlib.import_module("snugboard_plain.layout")
+validation: Any = importlib.import_module("snugboard_plain.validation")
 
 
 def codes(settings: object, layer: str = "user") -> list[tuple[str, str]]:
-    return [(e["path"], e["code"]) for e in validate_settings(layer, settings)]
+    return [(e["path"], e["code"]) for e in validation.check_settings(layer, settings).errors]
 
 
-def test_empty_settings_are_valid() -> None:
-    assert validate_settings("house", {}) == []
+# One example with every key that exists. Kept next to the schema: a new key must be added here.
+EVERY_KEY: dict[str, Any] = {
+    "theme": "white",
+    "text_scale": 120,
+    "high_contrast": True,
+    "extra_labels": False,
+    "reduce_motion": True,
+    "rooms_order": ["kitchen", "hall"],
+    "rooms": {
+        "kitchen": {
+            "hidden": False,
+            "name": "Cooking",
+            "items_order": ["light.sink"],
+            "extra_items": ["sensor.outside"],
+            "in_use_by": [],
+        }
+    },
+    "items": {"light.sink": {"hidden": True, "name": "Sink"}},
+}
+EVERY_SAFETY_KEY: dict[str, Any] = {
+    "deliberate": ["switch.gate"],
+    "inside": ["binary_sensor.pantry"],
+    "not_watched": ["binary_sensor.shed"],
+    "expected": ["binary_sensor.smoke"],
+    "silent_after_hours": 24,
+}
 
 
-def test_valid_settings() -> None:
-    assert validate_settings("user", {"theme": "white", "text_scale": 120}) == []
+def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
+    house = validation.SCHEMA["$defs"]["house"]["properties"]
+    assert set(EVERY_KEY) == set(house)
+    room = house["rooms"]["additionalProperties"]["properties"]
+    assert set(EVERY_KEY["rooms"]["kitchen"]) == set(room)
+    assert set(EVERY_SAFETY_KEY) == set(validation.SCHEMA["$defs"]["safety"]["properties"])
+    for layer, settings in (
+        ("house", EVERY_KEY),
+        ("user", EVERY_KEY),
+        ("safety", EVERY_SAFETY_KEY),
+        ("house", {}),
+        ("safety", {}),
+    ):
+        checked = validation.check_settings(layer, settings)
+        assert checked.errors == []
+        assert checked.settings == settings
+
+
+def test_a_key_that_is_not_used_yet_is_said() -> None:
+    settings = {
+        "theme": "grey",
+        "rooms_order": ["a"],
+        "rooms": {"a": {"hidden": True, "name": "B"}},
+    }
+    checked = validation.check_settings("user", settings)
+    assert checked.not_applied == ["/theme", "/rooms/a/name"]
+
+
+def test_every_word_of_the_schema_is_checked_and_an_unknown_word_is_an_error() -> None:
+    def walk(node: Any, named: bool) -> None:
+        """`named`: the keys of this object are names, not words of JSON Schema."""
+        if not isinstance(node, dict):
+            return
+        if not named:
+            validation._resolve(node)
+        for key, inner in node.items():
+            walk(inner, not named and key in ("properties", "$defs"))
+
+    for layer in validation.SCHEMA["$defs"].values():
+        walk(layer, False)
+    with pytest.raises(ValueError, match="pattern"):
+        validation._resolve({"type": "string", "pattern": "^a$"})
 
 
 def test_settings_must_be_an_object() -> None:
@@ -35,27 +106,149 @@ def test_settings_must_be_an_object() -> None:
     assert codes("black") == [("", "wrong_type")]
 
 
-def test_unknown_key_names_its_path() -> None:
+def test_unknown_key_names_its_path_as_json_pointer() -> None:
     assert codes({"user_id": "x"}) == [("/user_id", "unknown_key")]
-
-
-def test_unknown_key_path_is_escaped_as_json_pointer() -> None:
     assert codes({"a/b": 1, "c~d": 1}) == [("/a~1b", "unknown_key"), ("/c~0d", "unknown_key")]
+    assert codes({"rooms": {"hall": {"icon": "x"}}}) == [("/rooms/hall/icon", "unknown_key")]
 
 
-def test_theme_must_be_one_of_the_themes() -> None:
+def test_safety_is_no_part_of_a_layer() -> None:
+    checked = validation.check_settings("house", {"deliberate": []})
+    assert checked.errors[0]["code"] == "unknown_key"
+    assert "safety setting" in checked.errors[0]["message"]
+    assert codes({"theme": "grey"}, "safety") == [("/theme", "unknown_key")]
+
+
+def test_wrong_values() -> None:
     assert codes({"theme": "neon"}) == [("/theme", "not_one_of")]
     assert codes({"theme": 3}) == [("/theme", "wrong_type")]
-
-
-def test_text_scale_range_and_type() -> None:
-    assert codes({"text_scale": 79}) == [("/text_scale", "out_of_range")]
-    assert codes({"text_scale": 201}) == [("/text_scale", "out_of_range")]
-    assert codes({"text_scale": 80}) == []
-    assert codes({"text_scale": 200}) == []
-    assert codes({"text_scale": True}) == [("/text_scale", "wrong_type")]
+    for scale, code in ((79, "out_of_range"), (201, "out_of_range"), (True, "wrong_type")):
+        assert codes({"text_scale": scale}) == [("/text_scale", code)]
     assert codes({"text_scale": 1.5}) == [("/text_scale", "wrong_type")]
-
-
-def test_every_problem_is_reported() -> None:
+    assert codes({"text_scale": 80}) == codes({"text_scale": 200}) == []
+    assert codes({"high_contrast": 1}) == [("/high_contrast", "wrong_type")]
+    assert codes({"rooms_order": "hall"}) == [("/rooms_order", "wrong_type")]
+    assert codes({"rooms_order": ["a", 1]}) == [("/rooms_order/1", "wrong_type")]
+    assert codes({"rooms_order": ["a", "b", "a"]}) == [("/rooms_order/2", "duplicate")]
+    assert codes({"rooms": {"a": {"name": ""}}}) == [("/rooms/a/name", "wrong_length")]
+    assert codes({"rooms": {"a": {"name": "   "}}}) == [("/rooms/a/name", "wrong_length")]
+    assert codes({"rooms": {"a": {"name": "x" * 81}}}) == [("/rooms/a/name", "wrong_length")]
+    assert codes({"rooms": {"": {}}}) == [("/rooms/", "wrong_length")]
     assert len(codes({"theme": "neon", "text_scale": 5, "x": 1})) == 3
+
+
+def nested(depth: int) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for _ in range(depth - 1):
+        out = {"a": out}
+    return out
+
+
+def test_the_limits_come_first_and_give_one_error() -> None:
+    assert codes(nested(validation.MAX_DEPTH + 1))[0][1] == "too_deep"
+    assert codes(nested(validation.MAX_DEPTH))[0][1] == "unknown_key"
+    assert codes(nested(100_000))[0][1] == "too_deep"
+    many = [f"area_{i}" for i in range(validation.MAX_ENTRIES)]
+    assert codes({"rooms_order": many}) == [("/rooms_order", "too_large")]
+    assert codes({"rooms_order": many[:-1]}) == []
+    assert codes({"theme": "x" * 257}) == [("/theme", "too_large")]
+    assert codes({"x" * 257: 1}) == [("", "too_large")]
+    big = {"rooms_order": [f"{i:0250}" for i in range(300)]}
+    assert codes(big) == [("", "too_large")]
+    assert codes({"text_scale": 10**400}) == [("/text_scale", "out_of_range")]
+
+
+def test_at_most_50_errors() -> None:
+    assert len(codes({f"k{i}": 1 for i in range(1500)})) == validation.MAX_ERRORS
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), object(), {1}, "\ud800", b"x"])
+def test_what_is_not_json_is_refused(value: Any) -> None:
+    assert codes({"theme": value}) == [("/theme", "wrong_type")]
+    assert codes({3: "x"}) == [("", "wrong_type")]
+    assert codes({"\ud800": 1}) == [("", "wrong_type")]
+
+
+@pytest.mark.parametrize(
+    "key", ["x\n/theme: fake", "a\u2028b", "\x1b[31m", "\u202egnp", "\x00", "z" * 200]
+)
+def test_a_hostile_key_never_makes_a_second_line(key: str) -> None:
+    (error,) = validation.check_settings("user", {key: 1}).errors
+    for text in (error["path"], error["message"]):
+        assert text.isprintable()
+        assert len(text) < 500
+
+
+def test_the_result_is_a_plain_copy() -> None:
+    class Text(str):
+        pass
+
+    order = [Text("hall")]
+    checked = validation.check_settings("user", {"rooms_order": order})
+    order.append(Text("attic"))
+    assert checked.settings == {"rooms_order": ["hall"]}
+    assert type(checked.settings["rooms_order"][0]) is str
+
+
+def test_what_makes_a_house_less_safe() -> None:
+    weaker = validation.weaker_safety
+    assert weaker({}, EVERY_SAFETY_KEY) == [
+        "inside/binary_sensor.pantry",
+        "not_watched/binary_sensor.shed",
+    ]
+    assert weaker(EVERY_SAFETY_KEY, {}) == [
+        "deliberate/switch.gate",
+        "expected/binary_sensor.smoke",
+    ]
+    assert weaker({}, {"deliberate": ["a"], "expected": ["b"], "silent_after_hours": 5}) == []
+    assert weaker({}, {"silent_after_hours": 25}) == ["silent_after_hours"]
+    # Taking away a stricter number is weaker too.
+    assert weaker({"silent_after_hours": 5}, {}) == ["silent_after_hours"]
+
+
+# The file --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version", range(1, const.SETTINGS_VERSION + 1))
+def test_every_version_that_existed_can_be_read(version: int) -> None:
+    """A new version needs a fixture of the one before it, or this test fails."""
+    envelope = json.loads((FIXTURES / f"v{version}.json").read_text(encoding="utf-8"))
+    assert envelope["version"] == version
+    result, damaged = layout.read_layout(layout.migrate(version, envelope["data"]))
+    assert damaged == []
+    assert result["house"]["settings"]["theme"] == "grey"
+    assert result["users"]["user-a"]["settings"]["text_scale"] == 120
+    assert set(layout.MIGRATIONS) == set(range(1, const.SETTINGS_VERSION))
+
+
+def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
+    good = {"revision": 2, "settings": {"theme": "grey"}}
+    spare: dict[str, Any] = {
+        "house": {"revision": 1, "settings": {"theme": "white"}},
+        "safety": {"revision": 1, "settings": {"deliberate": ["switch.gate"]}},
+        "users": {"b": {"revision": 1, "settings": {"theme": "black"}}},
+    }
+    raw = {"house": good, "safety": 5, "users": {"a": good, "b": {"revision": 1}, "c": "x"}}
+    result, damaged = layout.read_layout(raw, spare)
+    assert damaged == ["safety", "user", "user"]
+    assert result == {
+        "house": good,
+        "safety": spare["safety"],
+        "users": {"a": good, "b": spare["users"]["b"]},
+    }
+    assert layout.read_layout(raw)[0]["safety"] == {"revision": 0, "settings": {}}
+
+
+@pytest.mark.parametrize("raw", [None, 5, "x", [], {}, {"house": {}}, {"users": []}])
+def test_reading_never_raises(raw: Any) -> None:
+    result, damaged = layout.read_layout(raw)
+    assert damaged
+    assert result == layout.empty_layout()
+    assert layout.read_layout(layout.migrate(1, raw))[0]["safety"] == layout.empty_section()
+
+
+# What must agree -------------------------------------------------------------------------------
+
+
+def test_the_schema_names_the_version() -> None:
+    assert validation.SCHEMA["title"].endswith(f"version {const.SETTINGS_VERSION}")

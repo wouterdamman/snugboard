@@ -1,12 +1,18 @@
+get_settings:
+  name: Get settings
+  description: >-
+    Return the Snugboard settings that the calling user can see: the house layer, the own layer, the
+    safety settings, and the revision of each. A save needs that revision.
+
 validate_settings:
   name: Validate settings
   description: >-
-    Check Snugboard settings without storing them. Returns valid, and a list of
-    errors with path (JSON pointer), code and message.
+    Check Snugboard settings without storing them. Returns valid, a list of errors with path (JSON
+    pointer), code and message, and in not_applied the keys that the dashboard does not use yet.
   fields:
     layer:
       name: Layer
-      description: The layer the settings are for, house or user.
+      description: The layer the settings are for.
       required: true
       example: user
       selector:
@@ -14,20 +20,21 @@ validate_settings:
           options:
             - house
             - user
+            - safety
     settings:
       name: Settings
-      description: The settings object, for example theme and text_scale.
+      description: The whole layer, in the format of settings.schema.json.
       required: true
-      example: '{"theme": "white", "text_scale": 120}'
+      example: '{"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": true}}}'
       selector:
         object:
 
 save_settings:
   name: Save settings
   description: >-
-    Save Snugboard settings. The user layer is saved for the user who calls the
-    action. The house layer needs an administrator. Invalid settings raise an
-    error that lists every problem, and nothing is stored.
+    Replace one layer of the Snugboard settings. The user layer is saved for the user who calls the
+    action. The house layer needs an administrator. Keys that are left out go back to the layer
+    below. When something is wrong, or somebody else saved in the meantime, nothing is stored.
   fields:
     layer:
       name: Layer
@@ -41,8 +48,17 @@ save_settings:
             - user
     settings:
       name: Settings
-      description: The settings object, for example theme and text_scale.
+      description: The whole layer, in the format of settings.schema.json.
       required: true
-      example: '{"theme": "white", "text_scale": 120}'
+      example: '{"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": true}}}'
       selector:
         object:
+    base_revision:
+      name: Base revision
+      description: The revision of this layer that you started from. Get settings returns it.
+      required: true
+      example: 3
+      selector:
+        number:
+          min: 0
+          mode: box

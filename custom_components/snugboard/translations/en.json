@@ -9,5 +9,23 @@
     "abort": {
       "single_instance_allowed": "Snugboard is already set up."
     }
+  },
+  "issues": {
+    "settings_damaged": {
+      "title": "The settings of Snugboard were damaged",
+      "description": "Snugboard could not read all of its settings. It went on with the last good copy, or without the damaged part. The damaged file was kept in the folder .storage as {file}. Look whether the dashboard and the safety settings are as you want them."
+    },
+    "settings_newer": {
+      "title": "The settings of Snugboard are from a newer version",
+      "description": "The file {file} in the folder .storage was made by a newer version of Snugboard. It was not changed. The dashboard shows the automatic layout, and nothing can be saved. Install the newer version again to get your settings back."
+    },
+    "settings_unreadable": {
+      "title": "The settings of Snugboard cannot be read",
+      "description": "Home Assistant cannot read or copy the file {file} in the folder .storage. It was not changed. Nothing can be saved now. Look whether the disk is full or broken, and restart Home Assistant."
+    },
+    "settings_migration": {
+      "title": "The settings of Snugboard could not be updated",
+      "description": "The file {file} in the folder .storage is from an older version and could not be brought to this one. It was not changed. The dashboard shows the automatic layout, and nothing can be saved. Install the older version again, and report this."
+    }
   }
 }
