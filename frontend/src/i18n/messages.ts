@@ -326,6 +326,8 @@ export interface ShellMessages {
   readonly noRooms: string;
   readonly noRoomsHelp: string;
   readonly allHidden: string;
+  /** The pencil. */
+  readonly edit: string;
 }
 
 /** The words that the first screen needs. They are in the first load, so keep them few. */

@@ -114,7 +114,7 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 77.4 of 78.5 kB. The product owner allows 79.0 kB for the button of step 2, if shortening is not enough.
+- Our own code in the first load is 78.6 of 79.0 kB with the pencil. The product owner set that limit; the gear menu has to fit in it too.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
 - `frontend/src/edit/` has a limit of its own, 9.5 kB.

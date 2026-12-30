@@ -1,6 +1,5 @@
 import { type Address, HOME, parsePath, roomAddress } from "../src/app/address.ts";
 import type {
-  DemoEdit,
   DemoHouseId,
   DemoLanguage,
   DemoNetwork,
@@ -19,13 +18,12 @@ const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
 const VIEWS: readonly DemoView[] = ["tiles", "list", "cards"];
 const SCREENS: readonly DemoScreen[] = ["auto", "phone", "tablet", "desktop"];
 const SETTINGS: readonly DemoSettings[] = ["none", "example", "hidden"];
-const EDITS: readonly DemoEdit[] = ["off", "try"];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */
 export const BAR_KEYS = ["house", "network", "theme", "lang", "view", "screen"] as const;
 
 /** Choices that are only in the address. They stay in it when the page changes, unless they say nothing. */
-export const QUIET_KEYS = { settings: "none", edit: "off", saves: "work" } as const;
+export const QUIET_KEYS = { settings: "none", saves: "work" } as const;
 
 export const DEMO_HOUSES = HOUSES;
 export const DEMO_NETWORKS = NETWORKS;
@@ -54,7 +52,6 @@ export function parseDemoParams(search: string): DemoParams {
     view: pick(query.get("view"), VIEWS, "tiles"),
     screen: pick(query.get("screen"), SCREENS, "auto"),
     settings: pick(query.get("settings"), SETTINGS, "none"),
-    edit: pick(query.get("edit"), EDITS, "off"),
     saves: pick(query.get("saves"), SAVES, "work"),
   };
 }
@@ -75,7 +72,7 @@ export function parseAddress(search: string): Address {
 export function choicesQuery(params: DemoParams): URLSearchParams {
   const query = new URLSearchParams();
   for (const key of BAR_KEYS) query.set(key, params[key]);
-  for (const key of ["settings", "edit", "saves"] as const)
+  for (const key of ["settings", "saves"] as const)
     if (params[key] !== QUIET_KEYS[key]) query.set(key, params[key]);
   return query;
 }

@@ -61,3 +61,48 @@ export function withRoomHidden(layer: Layer, below: Layer, id: string, hidden: b
   const room = put(mapOf(own(rooms, id)), "hidden", hidden === under ? undefined : hidden);
   return put(layer, "rooms", put(rooms, id, room));
 }
+
+/** One thing that somebody else saved while a person was busy. */
+export interface OtherChange {
+  /** "other" is everything that has no words of its own. */
+  readonly what: "order" | "hidden" | "shown" | "other";
+  /** The room, when it is about one. */
+  readonly room?: string;
+  /** The person here changed the same thing, and that is what stays. */
+  readonly mine: boolean;
+}
+
+/**
+ * What is different in `theirs`, compared with the `base` that both started from. `below` is the layer
+ * under it: a room that the layer says nothing about any more is as it says there.
+ */
+export function otherChanges(base: Layer, mine: Layer, theirs: Layer, below: Layer): OtherChange[] {
+  const found: OtherChange[] = [];
+  let rest = false;
+  const looks = (path: readonly string[]) => {
+    const at = (from: Layer): unknown =>
+      path.reduce<unknown>((value, key) => own(mapOf(value), key), from);
+    const [was, is, other] = [at(base), at(mine), at(theirs)];
+    return { changed: !same(was, other), mine: !same(was, is) && !same(is, other), other };
+  };
+  const order = looks(["rooms_order"]);
+  if (order.changed) found.push({ what: "order", mine: order.mine });
+  const [wasRooms, theirRooms] = [mapOf(own(base, "rooms")), mapOf(own(theirs, "rooms"))];
+  for (const id of new Set([...Object.keys(wasRooms), ...Object.keys(theirRooms)])) {
+    const hidden = looks(["rooms", id, "hidden"]);
+    const under = own(mapOf(own(mapOf(own(below, "rooms")), id)), "hidden");
+    if (hidden.changed)
+      found.push({
+        what: (hidden.other ?? under) === true ? "hidden" : "shown",
+        room: id,
+        mine: hidden.mine,
+      });
+    const others = (from: Layer) => put(mapOf(own(from, id)), "hidden", undefined);
+    if (!same(others(wasRooms), others(theirRooms))) rest = true;
+  }
+  for (const key of new Set([...Object.keys(base), ...Object.keys(theirs)]))
+    if (key !== "rooms" && key !== "rooms_order" && !same(own(base, key), own(theirs, key)))
+      rest = true;
+  if (rest) found.push({ what: "other", mine: false });
+  return found;
+}

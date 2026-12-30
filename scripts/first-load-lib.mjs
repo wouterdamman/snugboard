@@ -13,14 +13,14 @@ export const LIMITS = {
   restFileBytes: 69_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. */
   allFileBytes: 119_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (8.4 kB with 2.3a). The pencil, the gear menu and the setup get files of their own. */
-  editFileBytes: 9_500,
+  /** The edit mode, fetched when somebody starts to change the dashboard (23.4 kB with the pencil on the home: the rooms with their buttons, dragging, and what somebody else changed; 7.6 kB before). The gear menu and the setup get files of their own. */
+  editFileBytes: 24_500,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
   restFiles: 3,
-  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (76.5 kB with 1.10, for the same reasons). */
-  productBytes: 78_500,
+  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (78.6 kB with the pencil of 2.4: its button, and the alarm line that can stand still while somebody edits). */
+  productBytes: 79_000,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
   cardFileBytes: 121_000,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */

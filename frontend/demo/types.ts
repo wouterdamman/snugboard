@@ -39,9 +39,6 @@ export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
 /** Settings to look at: none, a new order with a hidden room, or every room hidden. */
 export type DemoSettings = "none" | "example" | "hidden";
 
-/** `try`: simple buttons to try the edit mode with, until there is a pencil. */
-export type DemoEdit = "off" | "try";
-
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was
  * saved, too many saves, or a full disk. The next save works.
@@ -56,7 +53,6 @@ export interface DemoParams {
   readonly view: DemoView;
   readonly screen: DemoScreen;
   readonly settings: DemoSettings;
-  readonly edit: DemoEdit;
   readonly saves: DemoSaves;
 }
 

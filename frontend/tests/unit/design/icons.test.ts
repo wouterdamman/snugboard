@@ -3,8 +3,13 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { FALLBACK_ICON, ICON_NAMES, iconPath, isIconName } from "../../../src/icons/icons.ts";
+import { EDIT_ICON_PATHS } from "../../../src/icons/edit-paths.ts";
+import { FALLBACK_ICON, iconPath, isIconName } from "../../../src/icons/icons.ts";
 import { ICON_PATHS } from "../../../src/icons/paths.ts";
+
+/** Every path that ships, whichever file it comes with. */
+const ALL_PATHS = { ...ICON_PATHS, ...EDIT_ICON_PATHS };
+const ALL_NAMES = Object.keys(ALL_PATHS);
 
 const dir = fileURLToPath(new URL("../../../src/icons/", import.meta.url));
 const sources = JSON.parse(readFileSync(`${dir}SOURCES.json`, "utf8")) as {
@@ -16,9 +21,9 @@ const sources = JSON.parse(readFileSync(`${dir}SOURCES.json`, "utf8")) as {
 };
 
 test("sources list exactly the icons we ship, with the hash of each path", () => {
-  assert.deepEqual(sources.icons.map((i) => i.name).sort(), [...ICON_NAMES].sort());
+  assert.deepEqual(sources.icons.map((i) => i.name).sort(), [...ALL_NAMES].sort());
   for (const entry of sources.icons) {
-    const d = ICON_PATHS[entry.name as keyof typeof ICON_PATHS];
+    const d = ALL_PATHS[entry.name as keyof typeof ALL_PATHS];
     assert.equal(createHash("sha256").update(d).digest("hex"), entry.sha256, entry.name);
     assert.match(
       entry.upstream,
@@ -38,7 +43,7 @@ test("one pinned commit, one license, and the license text is present", () => {
 });
 
 test("paths are plain path data, nothing else", () => {
-  for (const [name, d] of Object.entries(ICON_PATHS)) {
+  for (const [name, d] of Object.entries(ALL_PATHS)) {
     assert.match(d, /^[MmLlHhVvCcSsQqTtAaZz0-9\s.,-]+$/, name);
   }
 });
@@ -63,6 +68,6 @@ test("every icon we ship is used by the code outside the icon list", () => {
     .filter((file) => file.endsWith(".ts") && !file.startsWith("icons/") && !file.includes("i18n/"))
     .map((file) => readFileSync(src + file, "utf8"))
     .join("\n");
-  const unused = ICON_NAMES.filter((name) => !code.includes(`"${name}"`));
+  const unused = ALL_NAMES.filter((name) => !code.includes(`"${name}"`));
   assert.deepEqual(unused, []);
 });

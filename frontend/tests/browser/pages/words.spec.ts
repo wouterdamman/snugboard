@@ -45,10 +45,10 @@ for (const lang of ["en", "nl"] as const) {
     await expect(cards(page).first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(seen).toEqual([lang]);
-    await page.goto(`/demo.html?house=default&lang=${lang}&edit=try`);
+    await page.goto(`/demo.html?house=default&lang=${lang}`);
     await page
       .getByRole("button", {
-        name: lang === "en" ? "Change my dashboard" : "Mijn dashboard aanpassen",
+        name: lang === "en" ? "Change the dashboard" : "Dashboard aanpassen",
       })
       .click();
     await expect(page.locator("snugboard-edit-bar")).toContainText(MARK[`${lang}Edit`]);

@@ -12,6 +12,7 @@ import "../cards/card-parts.ts";
 import "../cards/history-event.ts";
 import "../cards/lamps.ts";
 import "../cards/room-state.ts";
+import "../cards/room-tile.ts";
 import "../data/cache.ts";
 import "../data/meaning.ts";
 import "../data/number-attr.ts";
@@ -24,8 +25,10 @@ import "../i18n/format.ts";
 import "../i18n/security-line.ts";
 import "../i18n/words.ts";
 import "../icons/first.ts";
+import "../layout/frame.ts";
 import "../layout/grid.ts";
 import "../pages/heading.ts";
+import "../pages/home-page.ts";
 import "../pages/keep-place.ts";
 import "lit/directives/repeat.js";
 // Not in the first load.
