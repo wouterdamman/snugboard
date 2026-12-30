@@ -84,11 +84,17 @@ test("an action without words of ours is refused", () => {
   ]) {
     assert.equal(reason(house(), { entityId: "lock.front", service }), "action", service);
   }
-  assert.equal(
-    reason(house(), { entityId: "light.lamp", service: "turn_on" }),
-    "action",
-    "a lamp has no dialog",
-  );
+});
+
+test("something harmless by its kind has words too: an administrator can put it on the list", () => {
+  assert.equal(reason(house(), { entityId: "light.lamp", service: "turn_on" }), "ok");
+  assert.equal(deliberateActionKey("switch", "turn_off"), "turn_off");
+  assert.equal(deliberateActionKey("button", "press"), "other");
+  assert.equal(deliberateActionKey("constructor", "__proto__"), "other");
+  // What protects something keeps its own list: a word that says too little is no answer there.
+  for (const domain of ["lock", "alarm_control_panel", "cover", "valve", "siren", "group"]) {
+    assert.equal(deliberateActionKey(domain, "press"), null, domain);
+  }
 });
 
 test("data with a problem is refused, a position is fine", () => {
@@ -113,6 +119,7 @@ test("data with a problem is refused, a position is fine", () => {
 test("every confirmable action is a pair of a domain and a service, none is toggle or alarm_trigger", () => {
   assert.ok(DELIBERATE_ACTION_KEYS.length >= 18);
   for (const key of DELIBERATE_ACTION_KEYS) {
+    if (!key.includes(".")) continue; // for things that are harmless by their kind
     const [domain, service] = key.split(".") as [string, string];
     assert.equal(deliberateActionKey(domain, service), key);
     assert.notEqual(service, "toggle");
@@ -120,7 +127,7 @@ test("every confirmable action is a pair of a domain and a service, none is togg
   }
   assert.equal(deliberateActionKey("lock", "toggle"), null);
   assert.equal(deliberateActionKey("alarm_control_panel", "alarm_trigger"), null);
-  assert.equal(deliberateActionKey("lock.lock", ""), null);
+  assert.equal(deliberateActionKey("lock", ""), null);
 });
 
 test("it closes when the state or the freshness changes, and not when nothing about it did", () => {

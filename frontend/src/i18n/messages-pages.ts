@@ -4,14 +4,19 @@
 // the home has its own key and its own small files, because the first load must stay small.
 import type { SecurityGroup } from "../data/security.ts";
 
-/**
- * The line about security, on the home and on top of the security page. It never says that
- * something is safe or secure: calm is said only when every item is calm.
- */
-export interface SecurityLineMessages {
-  /** On the home, before the names of what gives an alarm, and of what is open, unlocked or active. */
+/** The line about security on the home. In the first load, so it has no other words. */
+export interface SecurityStripMessages {
+  /** Before the names of what gives an alarm, and of what is open, unlocked or active. */
   readonly alarmNames: string;
   readonly openNames: string;
+  readonly silent: (count: number) => string;
+}
+
+/**
+ * The line about security on top of the security page. It never says that something is safe or secure:
+ * calm is said only when every item is calm.
+ */
+export interface SecurityLineMessages {
   readonly loading: string;
   /** A house without such things. */
   readonly none: string;
@@ -25,6 +30,11 @@ export interface SecurityLineMessages {
 }
 
 export interface SecurityPageMessages {
+  readonly line: SecurityLineMessages;
+  /** What an administrator took off the page. */
+  readonly leftOut: (count: number) => string;
+  /** The button to the safety settings, for an administrator. */
+  readonly settings: string;
   readonly groups: Readonly<Record<SecurityGroup, string>>;
   readonly attention: string;
   /** Shown when the house has none of these things. */

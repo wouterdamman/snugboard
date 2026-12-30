@@ -2,7 +2,7 @@
 // `source.call`, so through the shared rules in `home/deliberate.ts`. The result is only how the
 // call went: it never carries a state. A card never draws the state it expects (threat T14); it
 // waits for Home Assistant to report it.
-import { needsConfirmation, stopsAtOnce } from "../../home/deliberate.ts";
+import { listedIn, needsConfirmation, stopsAtOnce } from "../../home/deliberate.ts";
 import type {
   ActionRequest,
   Entity,
@@ -141,7 +141,7 @@ export async function startAction(
   const freshness = freshnessNow(source, home);
   const atOnce = stopsAtOnce(action, entity, freshness);
   if (
-    needsConfirmation(action, entity, lookup, freshness) ||
+    needsConfirmation(action, entity, lookup, freshness, listedIn(home.settings)) ||
     (atOnce && alreadyStopped(source, entity))
   ) {
     if (!dialog) return "failed";

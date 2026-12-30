@@ -7,7 +7,10 @@ export const WORDS: EditWords = {
     user: "You are changing your own dashboard.",
     house:
       "You are changing the dashboard for everybody. What you changed for yourself is not on the screen now.",
+    safety: "You are changing the safety settings. They are for everybody.",
   },
+  safety: "Safety settings",
+  asking: "Nothing is saved yet. Read the question on the page.",
   switchTo: { user: "Only for me", house: "For everybody" },
   opening: "Reading the settings",
   cancel: "Cancel",

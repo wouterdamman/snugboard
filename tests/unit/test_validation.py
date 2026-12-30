@@ -239,6 +239,13 @@ def test_what_makes_a_house_less_safe() -> None:
     assert weaker({"silent_after_hours": 5}, {}) == ["silent_after_hours"]
 
 
+def test_what_makes_a_house_less_safe_is_the_same_rule_as_in_the_demo() -> None:
+    """The unit test of the demo reads the same cases (frontend/tests/unit/edit/safety.test.ts)."""
+    cases = json.loads((FIXTURES / "less-safe.json").read_text(encoding="utf-8"))
+    for case in cases:
+        assert validation.weaker_safety(case["old"], case["new"]) == case["weaker"]
+
+
 # The file --------------------------------------------------------------------------------------
 
 

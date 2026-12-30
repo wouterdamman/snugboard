@@ -19,6 +19,13 @@ export const PANEL_DIR = "custom_components/snugboard/frontend";
 export const REST_ENTRY = "frontend/src/app/rest.ts";
 /** The edit mode (contract 2.3a). Only who changes the dashboard downloads it. */
 export const EDIT_ENTRY = "frontend/src/app/edit.ts";
+/** Screens of the edit mode that are rarely opened: a file each, with words of its own. */
+export const EDIT_PAGES = {
+  safety: {
+    entry: "frontend/src/edit/safety-page.ts",
+    words: ["frontend/src/i18n/en-safety.ts", "frontend/src/i18n/nl-safety.ts"],
+  },
+};
 /** The words that come with the rest of the pages, and with the edit mode: a file per language. */
 export const WORD_ENTRIES = {
   rest: ["frontend/src/app/words-en.ts", "frontend/src/app/words-nl.ts"],

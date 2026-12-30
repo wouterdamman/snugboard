@@ -4,7 +4,7 @@ import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import { choicesQuery, parseDemoParams } from "../../../demo/params.ts";
 import { createDemoSettings } from "../../../demo/settings.ts";
 import type { DemoSettings } from "../../../demo/types.ts";
-import { mergeSettings } from "../../../src/data/settings.ts";
+import { mergeSettings, safetyOf } from "../../../src/data/settings.ts";
 
 test("defaults", () => {
   assert.deepEqual(parseDemoParams(""), {
@@ -61,7 +61,11 @@ test("the example settings fit the house: another order and one room less", () =
       () => Promise.resolve(),
       () => undefined,
     ).current();
-  assert.deepEqual(demoSettings("none"), mergeSettings());
+  assert.deepEqual(demoSettings("none"), { ...mergeSettings(), safety: safetyOf({}), admin: true });
+  assert.equal(demoSettings("unread").safety, null);
+  const { safety } = demoSettings("safety");
+  assert.equal(safety?.deliberate.size, 1);
+  assert.equal(safety?.oldAfterHours, 48);
   assert.equal(demoSettings("example").roomsOrder[0], last);
   assert.deepEqual([...demoSettings("example").hiddenRooms], [last]);
   assert.equal(demoSettings("hidden").hiddenRooms.size, house.areas.length);

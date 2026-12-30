@@ -3,7 +3,6 @@
 // An item is judged by its domain, its kind and its device class, never by a name (threat T02).
 // Every attribute is hostile input: a class can be any type, so it is compared trimmed and in lower
 // case, as kinds.ts does. Hidden and diagnostic items count too (T33).
-import type { SecurityLineMessages } from "../i18n/messages-pages.ts";
 import { domainKey, SAFETY_KINDS } from "./kinds.ts";
 import { meaning } from "./meaning.ts";
 import type { HomeModel, Item } from "./types.ts";
@@ -12,14 +11,6 @@ export type SecurityLevel = "alarm" | "open" | "silent" | "unsure" | "calm";
 
 /** The groups of the page, in the order the page shows them. */
 export type SecurityGroup = "locks" | "entries" | "doors" | "detectors" | "valves";
-export const SECURITY_GROUPS: readonly SecurityGroup[] = [
-  "locks",
-  "entries",
-  "doors",
-  "detectors",
-  "valves",
-];
-
 export interface SecuritySummary {
   readonly state: "loading" | "none" | "alarm" | "attention" | "unsure" | "calm";
   readonly alarm: readonly Item[];
@@ -50,18 +41,15 @@ function classOf(item: Item): string | null {
 }
 
 /**
- * Where an item of the house is decided to be inside. Placeholder until the settings of phase 2:
- * nobody has said that a door is inside, so every door and window is shown (contract, section 6).
- */
-export function isInside(_item: Item): boolean {
-  return false;
-}
-
-/**
  * The group of an item, or null when it does not belong on the page. The rule: things that keep
  * people out, things that warn, and everything of which we cannot tell that it is neither.
  */
 export function securityGroupOf(item: Item): SecurityGroup | null {
+  // Whatever it is: somebody said that it has to be there, and it does not report.
+  return naturalGroup(item) ?? (item.watch === "must" ? "detectors" : null);
+}
+
+function naturalGroup(item: Item): SecurityGroup | null {
   switch (item.kind) {
     case "lock":
     case "alarm_panel":
@@ -71,7 +59,7 @@ export function securityGroupOf(item: Item): SecurityGroup | null {
       return "entries";
     case "door":
     case "window":
-      return isInside(item) ? null : "doors";
+      return "doors";
     case "smoke":
     case "co":
     case "gas":
@@ -103,8 +91,16 @@ export function securityGroupOf(item: Item): SecurityGroup | null {
 }
 
 /**
- * Whether something watches over the house: everything the security page counts, and every safety
- * kind, because a door that is decided to be inside leaves the page and not this rule. The room tile
+ * Whether what it says counts. An administrator can say that a door is inside, or take a thing off the
+ * Security page (contract 2.5b). Then the page, its line on the home and the tile of the room say
+ * nothing about it, except an alarm: smoke, water or a siren always counts (threat T33).
+ */
+export const counts = (item: Item): boolean =>
+  item.watch !== "less" || securityLevel(item, true) === "alarm";
+
+/**
+ * Whether something watches over the house: everything the security page is about, also when somebody
+ * took it off. The room tile
  * and the cards ask this function and `securityLevel`; none of them has a list of its own.
  */
 export function isWatched(item: Item): boolean {
@@ -112,7 +108,7 @@ export function isWatched(item: Item): boolean {
 }
 
 /**
- * Whether the tile of its room speaks about a watched item. The one exception to the shared rule
+ * Whether the tile of its room speaks about a watched item: when it counts. The one exception to the shared rule
  * (decision 0028): a hidden binary sensor without a class that is unavailable. Somebody put it away,
  * and nothing says that it watches, so "Check sensor" would stay on the tile for good. The Security
  * page still counts it. An item with a class always speaks. So does one without any state: its class
@@ -120,21 +116,15 @@ export function isWatched(item: Item): boolean {
  */
 export function speaksOnTile(item: Item): boolean {
   const { hidden, state } = item.entity;
-  return !(
-    hidden &&
-    state?.availability === "unavailable" &&
-    domainKey(item.entity) === "binary_sensor" &&
-    !classOf(item)
+  return (
+    counts(item) &&
+    !(
+      hidden &&
+      state?.availability === "unavailable" &&
+      domainKey(item.entity) === "binary_sensor" &&
+      !classOf(item)
+    )
   );
-}
-
-/**
- * Whether a person relies on the calm state of this item. On old data that state is not known: a lock
- * that was locked an hour ago is a lock we know nothing about (threat T15). It is everything the
- * security page accepts, plus motion and batteries, so the cards and the page cannot disagree.
- */
-export function isReliedOn(item: Item): boolean {
-  return item.kind === "motion" || item.kind === "battery" || isWatched(item);
 }
 
 /** Calm only when Home Assistant says so; any word we did not expect needs a look. */
@@ -183,13 +173,6 @@ export function securityLevel(item: Item, live: boolean): SecurityLevel {
   return level === "calm" && !live ? "unsure" : level;
 }
 
-/** Whether the last known state of the item asks for attention, whatever the age of the data. */
-export function warns(item: Item): boolean {
-  if (securityGroupOf(item) === null) return false;
-  const level = securityLevel(item, true);
-  return level === "alarm" || level === "open";
-}
-
 interface Analysis {
   readonly items: readonly Item[];
   readonly summary: SecuritySummary;
@@ -207,7 +190,7 @@ function analyse(model: HomeModel): Analysis {
   if (analysis !== undefined) return analysis;
   const items: Item[] = [];
   model.items.forEach((item) => {
-    if (securityGroupOf(item) !== null) items.push(item);
+    if (securityGroupOf(item) !== null && counts(item)) items.push(item);
   });
   const live = isLive(model);
   const alarm: Item[] = [];
@@ -241,30 +224,4 @@ export function securityItems(model: HomeModel): readonly Item[] {
 /** Cached per model. */
 export function securitySummary(model: HomeModel): SecuritySummary {
   return analyse(model).summary;
-}
-
-/**
- * The line in words: what needs attention first, and never more than is known. Calm is said only
- * for state `calm`. The words come from the caller (`SecurityLineMessages`), so this file stays free of
- * language.
- */
-export function securityLine(summary: SecuritySummary, words: SecurityLineMessages): string {
-  switch (summary.state) {
-    case "loading":
-      return words.loading;
-    case "none":
-      return words.none;
-    case "calm":
-      return words.calm(summary.total);
-    case "unsure":
-      return words.unsure(summary.unsure.length);
-    default: {
-      const parts: string[] = [];
-      if (summary.alarm.length > 0) parts.push(words.alarm(summary.alarm.length));
-      if (summary.open.length > 0) parts.push(words.open(summary.open.length));
-      // floor-ok: silent is a field of our own summary and of our own words, not a browser API
-      if (summary.silent.length > 0) parts.push(words.silent(summary.silent.length));
-      return parts.join(" ");
-    }
-  }
 }
