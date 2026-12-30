@@ -54,7 +54,12 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           PARTS: ${{ strategy.job-total }}
-        run: pnpm test:browser "--shard=$PART/$PARTS"
+        # The speed test is left out by the title of its group and has a step of its own below.
+        run: pnpm test:browser "--shard=$PART/$PARTS" --grep-invert "the speed budget on a slowed-down browser"
+      # Alone on the machine. Next to another test the speed test also measured that test: the same
+      # code took 1,680 ms in one run and 2,024 ms in another.
+      - if: matrix.part == 1 && steps.changed.outputs.run == 'true'
+        run: pnpm test:browser speed.spec.ts --workers=1
       # 0.8: the demo house of this pull request, to look at with `pnpm demo:pr <number>`. It stays
       # inside this repository. Only for our own branches: a page from a stranger's fork would run
       # in the browser of whoever opens it.
