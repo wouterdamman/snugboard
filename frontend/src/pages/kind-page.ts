@@ -44,8 +44,8 @@ export class KindPage extends PageBase {
   }
 
   /** "2 of 5 on", counted as the room tile counts, and how many say nothing. */
-  private count(items: readonly Item[], t: PageWords): string {
-    const lamps = countedLights(items);
+  private count(items: readonly Item[], model: HomeModel, t: PageWords): string {
+    const lamps = countedLights(items, model);
     const on = lamps.filter((item) => meaning(item) === "on").length;
     const silent = lamps.filter((item) => meaning(item) === "unreported").length;
     if (silent === 0) return t.on(on, lamps.length);
@@ -61,7 +61,7 @@ export class KindPage extends PageBase {
       items: readonly Item[],
     ) => html`<div class="room" data-span=${cellCount(items)}><h3>
         <span dir="auto">${name}</span>${
-          lamps ? html`<span class="count">${this.count(items, t)}</span>` : nothing
+          lamps ? html`<span class="count">${this.count(items, model, t)}</span>` : nothing
         }
       </h3>
       ${this.cells(items)}</div>`;

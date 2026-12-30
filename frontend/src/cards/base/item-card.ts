@@ -30,7 +30,7 @@ export type Tone = "idle" | "active" | "attention" | "alarm";
 
 export interface Face {
   readonly icon: IconName;
-  /** Our own word for the state, from i18n. Never text of the house. */
+  /** The state. Our own word from i18n; only the fallback card puts cleaned text of the house here. */
   readonly word: string;
   readonly tone: Tone;
   /** A second, quieter text: "21.5\u00b0", "60%". A number or a cleaned text. */
@@ -57,7 +57,7 @@ export const MESSAGE_MS = 20_000;
 const SCREEN_ONLY = "sr-only";
 
 /** A number is large; words, and a sentence with a date in it, have the size of text. */
-const isWords = (detail: string) => detail.length > 12 || !/\d/.test(detail);
+export const isWords = (detail: string) => detail.length > 12 || !/\d/.test(detail);
 
 /** Where a tap was, for the confirmation: the control gets the focus back, and is not under the finger. */
 export function originOf(from: Event | DeliberateOrigin): DeliberateOrigin {

@@ -74,12 +74,53 @@ export function isBridgeGroup(entity: Entity): boolean {
 }
 
 /**
- * The lights of a list that count as lamps: every light and light group, but a bridge group only
- * when there is no other light (then it stands in for the lamps that the person hid). Each light
- * once. This is the one list for the counts ("2 of 5 on") and for the calls of a room.
+ * The lamps below a light group, groups inside it included. Null when that cannot be said: no lamp of
+ * the group is known, or it lists more than MAX_GROUP_MEMBERS ids in all, so a hostile house costs no
+ * more than that. An id that is not in the model (a lamp that is disabled or gone) is no lamp:
+ * nothing can switch it. A circle ends where it comes back.
  */
-export function countedLights(items: readonly Item[]): readonly Item[] {
-  const lights = items.filter((item) => item.kind === "light" || item.kind === "light_group");
-  const lamps = lights.filter((item) => !isBridgeGroup(item.entity));
-  return Array.from(new Set(lamps.length > 0 ? lamps : lights));
+function lampsBelow(model: HomeModel, group: Item): readonly Item[] | null {
+  const seen = new Set([group.id]);
+  const lamps: Item[] = [];
+  const open: Item[] = [group];
+  let looked = 0;
+  for (let next = open.pop(); next !== undefined; next = open.pop())
+    for (const id of next.members) {
+      looked += 1;
+      if (looked > MAX_GROUP_MEMBERS) return null;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const member = model.items.get(id);
+      if (member !== undefined) (member.members.length > 0 ? open : lamps).push(member);
+    }
+  return lamps.length === 0 ? null : lamps;
+}
+
+/**
+ * The lights of a list that count as lamps, each once (decision 0027). This is the one list for the
+ * counts ("2 of 5 on") and for the calls of a room.
+ * - A light group is left out only when every lamp below it counts already. One lamp that is hidden
+ *   or in another room keeps the group, which then stands in for it: no lamp may drop out.
+ * - The smallest group goes first, so of two groups over the same hidden lamps one stands in.
+ * - A bridge group counts only when there is no other light: its lamps cannot always be read.
+ */
+export function countedLights(items: readonly Item[], model: HomeModel): readonly Item[] {
+  const lights = Array.from(
+    new Set(items.filter((item) => item.kind === "light" || item.kind === "light_group")),
+  );
+  const own = lights.filter((item) => !isBridgeGroup(item.entity));
+  const lamps = own.length > 0 ? own : lights;
+  const counted = new Set(lamps.filter((item) => item.members.length === 0));
+  const covered = new Set(counted);
+  const groups = lamps
+    .filter((item) => !counted.has(item))
+    .map((group, at) => ({ group, at, below: lampsBelow(model, group) }));
+  // Array.prototype.sort is not stable before Chrome 70, so the index breaks every tie.
+  groups.sort((a, b) => (a.below?.length ?? 0) - (b.below?.length ?? 0) || a.at - b.at);
+  for (const { group, below } of groups) {
+    if (below?.every((lamp) => covered.has(lamp))) continue;
+    counted.add(group);
+    for (const lamp of below ?? []) covered.add(lamp);
+  }
+  return lamps.filter((item) => counted.has(item));
 }

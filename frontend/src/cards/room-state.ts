@@ -116,9 +116,10 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
       freshness: "loading",
     };
   }
-  const room = modelOf(home).rooms.get(areaId);
+  const model = modelOf(home);
+  const room = model.rooms.get(areaId);
   const items = room?.items ?? [];
-  const lights = countedLights(items);
+  const lights = countedLights(items, model);
   const lightsOn = lights.filter((i) => meaning(i) === "on");
   const callable = lights.filter(
     (i) => i.entity.state !== null && i.entity.state.availability !== "unavailable",

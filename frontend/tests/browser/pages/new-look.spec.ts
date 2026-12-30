@@ -310,6 +310,120 @@ for (const [kind, word, tone] of [
     await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText("Not known");
   });
 
+// Decision 0027: the state is the strong word, whole, and hostile text stays text.
+for (const lang of ["en", "nl"])
+  for (const width of [320, 390, 820])
+    test(`the sentence of a device is the strong word of its row and wraps whole, ${lang} at ${width} px`, async ({
+      page,
+    }) => {
+      const states: Readonly<Record<string, string>> = {
+        "sensor.washer": "Running, 42 min left",
+        "sensor.long": "Waiting for a person to take out the wash",
+        "sensor.endless": "Verdiepingsvloerverwarmingsverdeler12345",
+        "sensor.markup": "<img src=x onerror=window.__pwned=1>",
+      };
+      await page.setViewportSize({ width, height: 1000 });
+      await house(
+        page,
+        `&room=a&lang=${lang}`,
+        Object.entries(states).map(([id, state]) => ({ id, state, name: "Vaatwasser keuken" })),
+      );
+      for (const twice of [false, true]) {
+        if (twice) await double(page);
+        for (const [id, state] of Object.entries(states)) {
+          const row = page.locator(`snugboard-card[item-id="${id}"] .row`);
+          const value = row.locator(".value");
+          await expect(value).toHaveText(state.length > 40 ? `${state.slice(0, 40)}\u2026` : state);
+          await expect(row.locator(".quiet")).toHaveText(lang === "nl" ? "Meting" : "Measurement");
+          const found = await row.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const strong = el.querySelector(".value") as HTMLElement;
+            const quiet = el.querySelector(".quiet") as HTMLElement;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const out = Array.from(range.getClientRects()).filter(
+              (r) => r.right > box.right || r.left < box.left || r.bottom > box.bottom + 1,
+            );
+            return {
+              out: out.length,
+              strong: Number(getComputedStyle(strong).fontWeight),
+              quiet: Number(getComputedStyle(quiet).fontWeight),
+            };
+          });
+          expect(found.out, `${id}, double text: ${twice}`).toBe(0);
+          expect(found.strong).toBeGreaterThan(found.quiet);
+        }
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+      }
+      await expect(page.locator("snugboard-room-page img")).toHaveCount(0);
+      expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
+    });
+
+test("a group of the lamps of a room is not one more lamp, on the tile, in the calls and on Lamps", async ({
+  page,
+}) => {
+  const group: Thing = {
+    ...lamp("both"),
+    attributes: { entity_id: ["light.one", "light.two"], supported_color_modes: ["brightness"] },
+  };
+  await house(page, "", [lamp("one"), lamp("two"), group]);
+  await expect(page.locator("snugboard-room-tile .state-pill")).toHaveText("2 on");
+  await page.locator("snugboard-room-tile").evaluate((el) => {
+    const calls: string[] = [];
+    Object.assign(window, { __called: calls });
+    const element = el as unknown as { source: { call: (a: { entityId: string }) => unknown } };
+    element.source = Object.assign(Object.create(element.source), {
+      call: (action: { entityId: string }) => {
+        calls.push(action.entityId);
+        return Promise.resolve();
+      },
+    });
+  });
+  await page.locator("snugboard-room-tile .lamp").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __called: string[] }).__called))
+    .toEqual(["light.one", "light.two"]);
+  await house(page, "&page=lamps", [lamp("one"), lamp("two"), group]);
+  await expect(page.locator(".count")).toHaveText("2 of 2 on");
+  // The group keeps its own card.
+  await expect(page.locator('snugboard-card[item-id="light.both"]')).toHaveCount(1);
+});
+
+test("a room without a lamp has no lamp and no word on its tile, and stays in line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const window_ = (room: string, state: string): Thing => ({
+    id: `binary_sensor.window_${room}`,
+    state,
+    kind: "window",
+    room,
+  });
+  const things = [window_("a", "off"), lamp("one", "b", "off"), window_("c", "on")];
+  await house(page, "", things);
+  const [bare, lit, open] = await page.locator("snugboard-room-tile").all();
+  if (bare === undefined || lit === undefined || open === undefined) throw new Error("no tiles");
+  await expect(bare.locator(".state-pill, .pill-space, .lamp, .sb-icon")).toHaveCount(0);
+  await expect(bare.getByRole("button")).toHaveCount(1);
+  await expect(bare.getByRole("button")).toHaveAccessibleName(/^Room a No temperature$/);
+  await expect(lit.locator(".state-pill")).toHaveText("Off");
+  await expect(open.locator(".state-pill")).toHaveText("Open");
+  const boxes = await Promise.all([bare, lit].map((t) => t.locator(".tile").boundingBox()));
+  expect(boxes[0]?.height).toBe(boxes[1]?.height);
+  expect(boxes[0]?.y).toBe(boxes[1]?.y);
+  const names = await Promise.all([bare, lit].map((t) => t.locator(".name").boundingBox()));
+  expect(names[0]?.y).toBe(names[1]?.y);
+  // What it must not be mistaken for keeps its word.
+  const word = page.locator("snugboard-room-tile .state-pill");
+  await house(page, "", [things[0] as Thing], { freshness: "stale" });
+  await expect(word).toHaveText("Not known");
+  await house(page, "", [lamp("one", "a", "unavailable"), { id: "switch.a", state: "on" }]);
+  await expect(word).toHaveText("Unavailable");
+  await house(page, "", [{ id: "switch.a", state: "on" }], { freshness: "stale" });
+  await expect(word).toHaveCount(0);
+  await expect(page.locator("snugboard-room-tile .meta")).toContainText("Old data");
+});
+
 test("the first screen of a page is drawn in one turn, and a hidden page draws nothing", async ({
   page,
 }) => {
