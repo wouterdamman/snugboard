@@ -1,6 +1,7 @@
 // <snugboard-kind-page>: the lamps and the climate of the whole house, by floor and room (contract
 // 1.9, section 5). A room without such things is left out.
 import { css, html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { renderNotice } from "../cards/base/notice.ts";
 import { modelOf } from "../data/cache.ts";
 import { countedLights } from "../data/groups.ts";
@@ -13,9 +14,19 @@ import { type PageWords, pageWords } from "../i18n/pages.ts";
 import { cellCount } from "./cells.ts";
 import { floorHeading } from "./heading.ts";
 import { PageBase } from "./page-base.ts";
+import { KeepCells } from "./quiet-order.ts";
 
 const LAMPS: readonly ItemKind[] = ["light_group", "light"];
 const CLIMATE: readonly ItemKind[] = ["temperature", "humidity", "fan"];
+
+type Section = { readonly id: string; readonly shown: TemplateResult };
+
+const sections = (all: readonly Section[]): TemplateResult =>
+  html`${repeat(
+    all,
+    (section) => section.id,
+    (section) => section.shown,
+  )}`;
 
 export class KindPage extends PageBase {
   static override properties = { page: {} };
@@ -41,6 +52,7 @@ export class KindPage extends PageBase {
   constructor() {
     super();
     this.page = "lamps";
+    new KeepCells(this);
   }
 
   /** "2 of 5 on", counted as the room tile counts, and how many say nothing. */
@@ -54,7 +66,8 @@ export class KindPage extends PageBase {
     return silent === lamps.length ? quiet : `${t.on(on, lamps.length)}, ${quiet}`;
   }
 
-  private rooms(model: HomeModel, kinds: readonly ItemKind[], t: PageWords): TemplateResult[] {
+  /** By floor and room. Every room keeps its own elements when the order changes. */
+  private rooms(model: HomeModel, kinds: readonly ItemKind[], t: PageWords): Section[] {
     const lamps = this.page === "lamps";
     const block = (
       name: string,
@@ -66,23 +79,35 @@ export class KindPage extends PageBase {
       </h3>
       ${this.cells(items)}</div>`;
     const shell = firstMessagesFor(this.language).shell;
-    const out: TemplateResult[] = [];
+    const out: Section[] = [];
     for (const floor of model.floors) {
       const rooms = floor.roomIds
-        .map((id) => model.rooms.get(id))
-        .map((room) => ({ name: room?.name || t.room, items: ofKinds(room?.items ?? [], kinds) }))
+        .map((id) => ({ id, room: model.rooms.get(id) }))
+        .map(({ id, room }) => ({
+          id,
+          name: room?.name || t.room,
+          items: ofKinds(room?.items ?? [], kinds),
+        }))
         .filter((room) => room.items.length > 0);
       if (rooms.length === 0) continue;
-      out.push(html`<section>
+      out.push({
+        id: `floor ${floor.id}`,
+        shown: html`<section>
         <h2 dir="auto">${floorHeading(floor, model, shell)}</h2>
-        <snugboard-grid class="rooms" spans=${rooms.map((room) => cellCount(room.items)).join()}>${rooms.map(
+        <snugboard-grid class="rooms" spans=${rooms.map((room) => cellCount(room.items)).join()}>${repeat(
+          rooms,
+          (room) => room.id,
           (room) => block(room.name, room.items),
         )}</snugboard-grid>
-      </section>`);
+      </section>`,
+      });
     }
     const loose = ofKinds(model.unassigned, kinds);
     if (loose.length > 0)
-      out.push(html`<section><h2>${t.noRoom}</h2>${this.cells(loose)}</section>`);
+      out.push({
+        id: "loose",
+        shown: html`<section><h2>${t.noRoom}</h2>${this.cells(loose)}</section>`,
+      });
     return out;
   }
 
@@ -94,7 +119,7 @@ export class KindPage extends PageBase {
     const model = modelOf(home);
     if (this.page === "lamps") {
       const rooms = this.rooms(model, LAMPS, t);
-      return rooms.length === 0 ? html`<p>${t.noLamps}</p>` : html`${rooms}`;
+      return rooms.length === 0 ? html`<p>${t.noLamps}</p>` : sections(rooms);
     }
     const shown: Item[] = [];
     for (const floor of model.floors)
@@ -107,7 +132,7 @@ export class KindPage extends PageBase {
       thermostats.length === 0
         ? nothing
         : html`<section><h2>${t.thermostats}</h2>${this.cells(thermostats)}</section>`
-    }${rooms}`;
+    }${sections(rooms)}`;
   }
 }
 

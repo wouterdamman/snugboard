@@ -10,6 +10,8 @@ from typing import Any, Final
 from .const import SETTINGS_VERSION
 from .validation import check_settings
 
+MAX_REVISION: Final = 2**53
+
 type Section = dict[str, Any]
 type Layout = dict[str, Any]
 
@@ -54,7 +56,12 @@ def _read_section(layer: str, raw: Any) -> Section | None:
     if not isinstance(raw, Mapping):
         return None
     revision = raw.get("revision")
-    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+    # A larger number changes in a browser, and then nobody could save any more.
+    if (
+        isinstance(revision, bool)
+        or not isinstance(revision, int)
+        or not 0 <= revision < MAX_REVISION
+    ):
         return None
     checked = check_settings(layer, raw.get("settings"))
     if checked.errors:

@@ -7,8 +7,9 @@ makes a new one. Opening the file never raises, so a damaged one cannot stop the
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, override
 
@@ -30,6 +31,9 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 # More rooms than this do not go with the registration of the panel: they come one question later.
 MAX_FIRST: Final = 200
+# A damaged file is kept for 30 days. At a start it gets longer: Home Assistant may have been off
+# since then, and somebody must have a day to look at it.
+KEEP_DAMAGED_AT_START: Final = timedelta(days=60)
 
 
 class SaveError(Exception):
@@ -49,6 +53,12 @@ class _MigrationFailed(Exception):
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _moment() -> int:
+    """Milliseconds since 1970. A revision is at least this, so after an older file is put back no
+    number means something else than it did before (decision 0034)."""
+    return int(_now().timestamp() * 1000)
 
 
 class _File(Store[dict[str, Any]]):
@@ -91,6 +101,8 @@ class SettingsStore:
         self._layout: Layout = empty_layout()
         self._lock = asyncio.Lock()
         self._closed = False
+        # The file as we last read or wrote it (backups.signature).
+        self._seen: tuple[int, int, int] | None = None
         # Why nothing can be saved: "newer", "unreadable", "migration", or None when all is well.
         self.problem: str | None = None
         # What the first draw of the panel needs of the house. The registration of the panel holds
@@ -102,7 +114,9 @@ class SettingsStore:
     async def async_load(self) -> None:
         """Read the file. A missing file is a home without settings."""
         run = self._hass.async_add_executor_job
-        existed = await run(self._path.exists)
+        self._seen = await run(backups.signature, self._path)
+        existed = self._seen is not None
+        self.problem = None
         raw: Any = None
         lost = False
         # Home Assistant remembers which files there were when it started. Somebody who puts a file
@@ -125,10 +139,23 @@ class SettingsStore:
             # JSON, but not the envelope of Home Assistant. Not logged as it is: it may hold names.
             _LOGGER.warning("The settings file does not have the shape of a settings file")
             raw = []
-        if self.problem is None and (existed or raw is not None):
+        if self.problem is not None:
+            self._layout = empty_layout()
+        elif existed or raw is not None:
             await self._async_take(raw, lost)
         self._show_problem()
         self._fill_first()
+
+    async def _async_follow(self) -> None:
+        """Read the file again when somebody else changed it, for example put an older one back.
+
+        Without this the next save would write what we remember over it. A file that is gone is
+        written again: Snugboard is still there, so its settings are too.
+        """
+        now = await self._hass.async_add_executor_job(backups.signature, self._path)
+        if now is not None and now != self._seen:
+            _LOGGER.info("The settings file was changed by something else and is read again")
+            await self.async_load()
 
     async def _async_take(self, raw: Any, lost: bool) -> None:
         """Use what was read. What is damaged comes from the newest backup."""
@@ -138,8 +165,7 @@ class SettingsStore:
             self._layout = layout
             return
         spare = await run(backups.newest_backup, self._path)
-        # Seconds since 1970 are more than any number of saves, so a revision never comes back.
-        self._layout, _ = read_layout(raw, spare, int(_now().timestamp()))
+        self._layout, _ = read_layout(raw, spare, _moment())
         try:
             if lost:
                 # Home Assistant already put the file aside.
@@ -200,7 +226,7 @@ class SettingsStore:
         self.first.clear()
         if 0 < len(order) + len(rooms) <= MAX_FIRST:
             # The shape of a layer, so the panel reads it as it reads every layer.
-            self.first.update(rooms_order=order, rooms=rooms)
+            self.first.update(rooms_order=list(order), rooms=rooms)
 
     def _section(self, layer: str, user_id: str) -> Section:
         if layer != "user":
@@ -215,9 +241,10 @@ class SettingsStore:
         }
 
     def settings(self, user_id: str) -> dict[str, Any]:
-        """Everything that this user can see. Not a copy: never change it."""
+        """Everything that this user can see. A copy: the caller may do with it what it wants."""
         return {
-            name: self._section(name, user_id)["settings"] for name in ("house", "user", "safety")
+            name: copy.deepcopy(self._section(name, user_id)["settings"])
+            for name in ("house", "user", "safety")
         }
 
     # Writing
@@ -234,6 +261,7 @@ class SettingsStore:
         async with self._lock:
             if self._closed:
                 raise SaveError("write_failed", "Snugboard is being loaded again. Try again.")
+            await self._async_follow()
             if self.problem is not None:
                 raise SaveError("read_only", "The settings file cannot be used. See Repairs.")
             old = self._section(layer, user_id)
@@ -254,13 +282,14 @@ class SettingsStore:
                         "This makes the house less safe. Send the list back to confirm it.",
                         weaker=less,
                     )
-            section: Section = {"revision": revision + 1, "settings": settings}
+            revision = max(revision + 1, _moment())
+            section: Section = {"revision": revision, "settings": settings}
             if layer == "user":
                 users = {**self._layout["users"], user_id: section}
                 await self._async_write({**self._layout, "users": users})
             else:
                 await self._async_write({**self._layout, layer: section})
-            return revision + 1
+            return revision
 
     async def _async_write(self, layout: Layout) -> None:
         """Write, look whether it is really on disk, and only then use it."""
@@ -271,6 +300,7 @@ class SettingsStore:
         try:
             await self._file.async_save(layout)
             written = await run(backups.holds, self._path, layout)
+            self._seen = await run(backups.signature, self._path)
         except Exception:
             _LOGGER.exception("The settings could not be written")
             written = False
@@ -286,7 +316,10 @@ class SettingsStore:
     async def async_remove_user(self, user_id: str) -> None:
         """Forget the layer of a user who was removed."""
         async with self._lock:
-            if self._closed or self.problem is not None or user_id not in self._layout["users"]:
+            if self._closed:
+                return
+            await self._async_follow()
+            if self.problem is not None or user_id not in self._layout["users"]:
                 return
             users = {key: value for key, value in self._layout["users"].items() if key != user_id}
             try:
@@ -294,8 +327,8 @@ class SettingsStore:
             except SaveError:
                 _LOGGER.warning("The settings of a removed user are still on disk")
 
-    async def async_tidy(self) -> None:
-        """Remove old backups, and layers whose user has been unknown for 30 days.
+    async def async_tidy(self, *, start: bool = False) -> None:
+        """Remove old copies, and layers whose user has been unknown for 30 days.
 
         A user can be removed while we do not listen. Not at once: when Home Assistant's own list
         of users was lost and repaired, the same users come back.
@@ -303,7 +336,11 @@ class SettingsStore:
         known = {user.id for user in await self._hass.auth.async_get_users()}
         now = _now()
         async with self._lock:
-            if self._closed or self.problem is not None:
+            if self._closed:
+                return
+            await self._async_follow()
+            await self._async_tidy_damaged(now, start)
+            if self.problem is not None:
                 return
             users: dict[str, Section] = {}
             for user_id, section in self._layout["users"].items():
@@ -320,6 +357,19 @@ class SettingsStore:
                 await self._hass.async_add_executor_job(backups.tidy, self._path, now)
             except SaveError, OSError:
                 _LOGGER.warning("Old settings could not be removed yet")
+
+    async def _async_tidy_damaged(self, now: datetime, start: bool) -> None:
+        keep_for = KEEP_DAMAGED_AT_START if start else backups.KEEP_FOR
+        try:
+            left = await self._hass.async_add_executor_job(
+                backups.tidy_damaged, self._path, now, keep_for
+            )
+        except OSError:
+            _LOGGER.warning("An old damaged settings file could not be removed yet")
+            return
+        if not left:
+            # The notice names a file that is not there any more.
+            async_delete_issue(self._hass, DOMAIN, "settings_damaged")
 
     async def async_close(self) -> None:
         """Wait for a save that is going on, and refuse the next one: a new store takes over."""

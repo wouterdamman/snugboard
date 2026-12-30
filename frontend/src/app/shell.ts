@@ -41,6 +41,7 @@ import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import { homeStyles, renderHome } from "../pages/home-page.ts";
+import { deepActiveElement, KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { keepEditor, keptEditor } from "./kept-editor.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
@@ -81,13 +82,6 @@ type LoadState = "idle" | "loading" | PartResult;
 
 /** How long the pages wait for the cards they show. After that they are drawn with waiting cards. */
 const CARDS_WAIT_MS = 1000;
-
-/** The element that has the focus now, also inside shadow roots. For giving the focus back. */
-function deepActiveElement(): HTMLElement | null {
-  let active: Element | null = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active instanceof HTMLElement ? active : null;
-}
 
 export abstract class Shell extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -181,6 +175,15 @@ export abstract class Shell extends LitElement {
     this.failed = null;
     this.waitingForHistory = false;
     this.editor = null;
+    new KeepPlace(
+      this,
+      // The loading bars are tiles without a room.
+      'snugboard-room-tile:not([area-id=""])',
+      () => this.renderRoot.querySelector<HTMLElement>(".floors"),
+      () => {
+        if (this.focusNext === null) this.titleElement()?.focus({ preventScroll: true });
+      },
+    );
     this.addEventListener(HISTORY_EVENT, (event) => {
       const detail = historyDetail(event);
       if (detail !== null) void this.openHistory(detail, deepActiveElement());

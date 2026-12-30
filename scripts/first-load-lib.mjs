@@ -7,8 +7,8 @@ import { PART_ENTRIES } from "./build-lib.mjs";
 // Placeholders, Wouter decides: the sizes of 2026-12-29 plus about 5 %. Raise a limit only on purpose, in
 // the pull request that needs it, with the reason.
 export const LIMITS = {
-  /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. It holds the frame, the navigation, the home page and the state of every safety item. */
-  panelBytes: 115_700,
+  /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
+  panelBytes: 116_500,
   /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (75.1 kB with decision 0025: the card for other things has a file of its own). */
   restFileBytes: 79_400,
   /** The same with the files of all the other cards (124.4 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). A page fetches only the ones that it shows. */
@@ -20,7 +20,7 @@ export const LIMITS = {
   /** The files that every page but the home asks for. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
   restFiles: 2,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (76.5 kB with 1.10, for the same reasons). */
-  productBytes: 77_500,
+  productBytes: 78_500,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their words and icons: 126.2 kB with decision 0025; the base is not counted in the first load). */
   cardFileBytes: 128_000,
   /** The files that the history dialog fetches on its first tap (25.9 kB that day, with the honest averages, gaps and time zones). */

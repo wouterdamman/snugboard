@@ -1,7 +1,8 @@
 // The home: something calm on top that speaks only when a thing needs attention, then the rooms by
 // floor in the order of Home Assistant (contract 1.9, section 4). A template and not an element: it
 // is the first screen, and the shell draws it. Every room keeps its own tile when the order
-// changes (`repeat`), so a finger that is on its way and the focus never end up on another room. Every name is hostile input and goes in as text.
+// changes (`repeat`, and `keep-place.ts` for the finger and the focus). Every name is hostile input
+// and goes in as text.
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import "../cards/room-tile.ts";

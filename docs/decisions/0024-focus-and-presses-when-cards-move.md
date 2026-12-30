@@ -3,6 +3,7 @@
 - **Date:** 2026-12-29
 - **Status:** accepted
 - **Decided by:** the product owner, after the review of phase 1 by Fable. No vote: both points repair a fault
+- **Extended by:** [contract 2.3a](../contracts/2.3a-edit-base.md), section 4: the same on Home, Lamps and Climate, and the focus goes along with a thing that moves
 - **Adds to:** [0021](0021-order-on-a-page-left-open.md), which stays as it is apart from the point about the focus
 
 ## What was wrong

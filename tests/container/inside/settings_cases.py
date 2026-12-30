@@ -89,6 +89,16 @@ class Client:
         return error
 
 
+def async_fire(hass: HomeAssistant, later: timedelta) -> None:
+    """Run every timer that is due `later` from now, as the test helper of Home Assistant does."""
+    mock = hass.loop.time() + later.total_seconds()
+    for task in list(hass.loop._scheduled):
+        if not task.cancelled() and task.when() <= mock:
+            with patch("homeassistant.helpers.event.time_tracker_timestamp", return_value=mock):
+                task._run()
+            task.cancel()
+
+
 class Case(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp(prefix="snugboard-inside-"))
@@ -205,7 +215,8 @@ class Layers(Case):
     async def test_reset_is_saving_nothing_and_the_revision_goes_on(self) -> None:
         await self.admin.save("house", {"theme": "grey"})
         await self.guest.save("user", {"theme": "white"})
-        self.assertEqual((await self.guest.save("user", {}))["result"]["revision"], 2)
+        before = (await self.guest.get())["revisions"]["user"]
+        self.assertGreater((await self.guest.save("user", {}))["result"]["revision"], before)
         answer = await self.guest.get()
         self.assertEqual((answer["house"], answer["user"]), ({"theme": "grey"}, {}))
 
@@ -281,17 +292,18 @@ class CheckCommand(Case):
         guest = self.guest_user.id
         await self.guest.save("user", {"theme": "white"})
         read = await self.action("get_settings", {"user_id": guest}, self.admin_user)
-        self.assertEqual((read["user"], read["revisions"]["user"]), ({"theme": "white"}, 1))
+        self.assertEqual(read["user"], {"theme": "white"})
+        base = read["revisions"]["user"]
         self.assertTrue(read["may_save_house"])
         data = {
             "layer": "user",
             "user_id": guest,
-            "base_revision": 1,
+            "base_revision": base,
             "settings": {"theme": "white", "rooms_order": [CANARY]},
         }
         with self.assertLogs("custom_components.snugboard", "INFO") as logs:
             answer = await self.action("save_settings", data, self.admin_user)
-        self.assertEqual(answer["revision"], 2)
+        self.assertGreater(answer["revision"], base)
         self.assertEqual((await self.guest.get())["user"], data["settings"])
         self.assertEqual((await self.admin.get())["user"], {})
         line = "\n".join(logs.output)
@@ -471,9 +483,11 @@ class WhatMayBeSaved(Case):
 
     async def test_t23_a_burst_of_100_saves_is_slowed_down(self) -> None:
         answers = []
+        base = 0
         for i in range(100):
             text = {"text_scale": 80 + i}
-            answers.append(await self.guest.send("save_user", settings=text, base_revision=i))
+            answers.append(await self.guest.send("save_user", settings=text, base_revision=base))
+            base = answers[-1].get("result", {}).get("revision", base)
         codes = [a["error"]["code"] for a in answers if not a["success"]]
         self.assertEqual(sum(a["success"] for a in answers), saving.BURST)
         self.assertEqual(set(codes), {"too_fast"})
@@ -483,7 +497,7 @@ class WhatMayBeSaved(Case):
         self.assertEqual((await self.guest.refused("user", {}))["code"], "too_fast")
 
     async def test_t23_a_write_that_fails_is_told_and_changes_nothing(self) -> None:
-        await self.admin.save("house", {"theme": "grey"})
+        saved = (await self.admin.save("house", {"theme": "grey"}))["result"]["revision"]
         first = dict(self.panel_config["first"])
         with patch(
             "homeassistant.helpers.storage.write_utf8_file_atomic", side_effect=HomeAssistantError
@@ -495,25 +509,29 @@ class WhatMayBeSaved(Case):
             refused = await self.admin.refused("house", {"rooms_order": ["hall"]})
         self.assertEqual(refused["code"], "write_failed")
         answer = await self.admin.get()
-        self.assertEqual((answer["house"], answer["revisions"]["house"]), ({"theme": "grey"}, 1))
+        self.assertEqual(
+            (answer["house"], answer["revisions"]["house"]), ({"theme": "grey"}, saved)
+        )
         self.assertEqual(self.panel_config["first"], first)
         self.assertTrue((await self.admin.save("house", {"theme": "white"}))["success"])
 
     async def test_t46_two_writers_never_overwrite_each_other(self) -> None:
         old = (await self.admin.get())["revisions"]["house"]
         other = Client(self.hass, self.admin_user)
-        await other.save("house", {"theme": "grey"})
+        one = (await other.save("house", {"theme": "grey"}))["result"]["revision"]
         refused = await self.admin.refused("house", {"theme": "white"}, base_revision=old)
-        self.assertEqual((refused["code"], refused["revision"]), ("conflict", 1))
+        self.assertEqual((refused["code"], refused["revision"]), ("conflict", one))
         # At the same moment: one of them wins.
         both = await asyncio.gather(
-            other.send("save_house", settings={"theme": "white"}, base_revision=1),
-            self.admin.send("save_house", settings={"theme": "black"}, base_revision=1),
+            other.send("save_house", settings={"theme": "white"}, base_revision=one),
+            self.admin.send("save_house", settings={"theme": "black"}, base_revision=one),
         )
         self.assertEqual(sorted(a["success"] for a in both), [False, True])
         # Also after a restart: the revision is on disk.
+        now = (await self.admin.get())["revisions"]["house"]
+        self.assertGreater(now, one)
         await self.reload()
-        self.assertEqual((await self.admin.get())["revisions"]["house"], 2)
+        self.assertEqual((await self.admin.get())["revisions"]["house"], now)
         missing = await self.admin.send("save_house", settings={})
         self.assertEqual(missing["error"]["code"], "invalid_format")
 
@@ -543,17 +561,211 @@ class WhatMayBeSaved(Case):
 
     async def test_t24_the_log_says_who_and_never_what(self) -> None:
         with self.assertLogs(level=logging.DEBUG) as logs:
-            await self.admin.save("house", {"rooms": {CANARY: {"name": CANARY}}})
-            data = {"layer": "house", "settings": {"rooms_order": [CANARY]}, "base_revision": 1}
-            await self.action("save_settings", data, self.admin_user)
+            answer = await self.admin.save("house", {"rooms": {CANARY: {"name": CANARY}}})
+            one = answer["result"]["revision"]
+            data = {"layer": "house", "settings": {"rooms_order": [CANARY]}, "base_revision": one}
+            two = (await self.action("save_settings", data, self.admin_user))["revision"]
             await self.guest.save("user", {"rooms_order": [CANARY]})
             await self.admin.refused("house", {CANARY: 1})
         ours = [line for line in logs.output if "custom_components.snugboard" in line]
         self.assertEqual(len(ours), 2)
-        for line, source, revision in zip(ours, ("websocket", "action"), (1, 2), strict=True):
+        for line, source, revision in zip(ours, ("websocket", "action"), (one, two), strict=True):
             self.assertIn(f"user {self.admin_user.id} through {source}", line)
             self.assertIn(f"revision {revision}", line)
         self.assertNotIn(CANARY, "\n".join(ours))
+
+
+class FoundInThe2_1Check(Case):
+    """What the independent check of 2.1 found, by its number."""
+
+    async def test_m1_changing_an_answer_changes_nothing(self) -> None:
+        house = {"rooms_order": ["hall"], "rooms": {"attic": {"hidden": True}}}
+        await self.admin.save("house", house)
+        await self.admin.save("safety", {"deliberate": ["switch.gate"]})
+        for answer in (
+            await self.action("get_settings", {}, self.guest_user),
+            await self.guest.get(),
+        ):
+            answer["house"]["rooms_order"].append("planted")
+            answer["house"]["rooms"]["attic"]["hidden"] = False
+            answer["safety"]["deliberate"].clear()
+        self.panel_config["first"]["rooms_order"].append("planted")
+        await self.guest.save("user", {"theme": "grey"})
+        after = await self.admin.get()
+        self.assertEqual(
+            (after["house"], after["safety"]), (house, {"deliberate": ["switch.gate"]})
+        )
+        self.assertEqual(self.disk()["house"]["settings"], house)
+        self.assertEqual(self.disk()["safety"]["settings"], {"deliberate": ["switch.gate"]})
+
+    async def test_l2_a_removed_user_on_an_open_connection(self) -> None:
+        gone = await self._user("Gone", "system-admin")
+        client = Client(self.hass, gone)
+        await self.hass.auth.async_remove_user(gone)
+        for layer in ("house", "user", "safety"):
+            refused = await client.refused(layer, {}, base_revision=0)
+            self.assertEqual(refused["code"], "unauthorized")
+        self.assertFalse(self.path.exists())
+
+    async def test_l3_a_revision_never_comes_back_after_a_restore(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        kept = self.path.read_text()
+        await self.admin.save("house", {"theme": "white"})
+        known = (await self.guest.get())["revisions"]
+        await self.start_with(kept)
+        await self.admin.save("house", {"theme": "pastel"})
+        self.assertEqual((await self.guest.get(known=known))["house"], {"theme": "pastel"})
+        stale = await self.admin.refused("house", {"theme": "black"}, base_revision=known["house"])
+        self.assertEqual(stale["code"], "conflict")
+
+    async def test_l3_a_clock_that_is_set_back_still_goes_up(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        first = (await self.admin.get())["revisions"]["house"]
+        with patch.object(store_module, "_now", return_value=datetime(2020, 1, 1, tzinfo=UTC)):
+            await self.admin.save("house", {"theme": "white"})
+        self.assertEqual((await self.admin.get())["revisions"]["house"], first + 1)
+
+    async def test_l5_damaged_copies_go_after_30_days(self) -> None:
+        await self.start_with("[1]")
+        await self.start_with("no json")
+        store = self.hass.data["snugboard"]["store"]
+        self.assertEqual((len(self.files("damaged")), len(self.files("corrupt"))), (1, 1))
+        now = datetime.now(UTC)
+        with patch.object(store_module, "_now", return_value=now + timedelta(days=29)):
+            await store.async_tidy()
+        self.assertEqual((len(self.files("damaged")), len(self.files("corrupt"))), (1, 1))
+        self.assertIn("settings_damaged", self.issues())
+        # Home Assistant was off for a long time: there is still a moment to look.
+        with patch.object(store_module, "_now", return_value=now + timedelta(days=40)):
+            await self.reload()
+            self.assertEqual((len(self.files("damaged")), len(self.files("corrupt"))), (1, 1))
+            await self.hass.data["snugboard"]["store"].async_tidy()
+        self.assertEqual((self.files("damaged"), self.files("corrupt")), ([], []))
+        # The notice names a file that is gone.
+        self.assertNotIn("settings_damaged", self.issues())
+
+    async def test_l5_a_start_after_60_days_removes_them_too(self) -> None:
+        await self.start_with("[1]")
+        later = datetime.now(UTC) + timedelta(days=61)
+        with patch.object(store_module, "_now", return_value=later):
+            await self.reload()
+        self.assertEqual(self.files("damaged"), [])
+
+    async def test_l6_a_file_put_back_while_it_runs_is_not_overwritten(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        kept = self.path.read_bytes()
+        await self.admin.save("house", {"theme": "white"})
+        base = (await self.admin.get())["revisions"]["house"]
+        self.path.write_bytes(kept)
+        self.assertTrue((await self.guest.save("user", {"theme": "black"}))["success"])
+        self.assertEqual(self.disk()["house"]["settings"], {"theme": "grey"})
+        self.assertEqual((await self.admin.get())["house"], {"theme": "grey"})
+        stale = await self.admin.refused("house", {"theme": "pastel"}, base_revision=base)
+        self.assertEqual(stale["code"], "conflict")
+
+    async def test_l6_a_newer_or_damaged_file_put_back_while_it_runs(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        newer = json.dumps({"version": 3, "minor_version": 1, "key": FILE, "data": {}}).encode()
+        self.path.write_bytes(newer)
+        refused = await self.admin.refused("house", {"theme": "white"})
+        self.assertEqual(refused["code"], "read_only")
+        self.assertEqual(self.path.read_bytes(), newer)
+        self.assertIn("settings_newer", self.issues())
+        self.path.write_bytes(b"[1]")
+        await self.hass.data["snugboard"]["store"].async_tidy()
+        # Also when nobody saves: the file is not touched before there is a copy.
+        self.assertEqual([f.read_bytes() for f in self.files("damaged")], [b"[1]"])
+        self.assertNotIn("settings_newer", self.issues())
+        self.assertIsNone((await self.admin.get())["problem"])
+
+    async def test_l6_a_file_that_was_removed_is_written_again(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        self.path.unlink()
+        self.assertTrue((await self.guest.save("user", {"theme": "black"}))["success"])
+        self.assertEqual(self.disk()["house"]["settings"], {"theme": "grey"})
+
+    async def test_l8_a_base_revision_that_is_higher_is_a_conflict(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        now = (await self.admin.get())["revisions"]["house"]
+        refused = await self.admin.refused("house", {"theme": "white"}, base_revision=now + 1)
+        self.assertEqual((refused["code"], refused["revision"]), ("conflict", now))
+
+    async def test_l8_saving_the_same_again_changes_nothing(self) -> None:
+        first = (await self.admin.save("house", {"theme": "grey"}))["result"]["revision"]
+        before = self.path.stat().st_mtime_ns
+        again = (await self.admin.save("house", {"theme": "grey"}))["result"]["revision"]
+        self.assertEqual((again, self.path.stat().st_mtime_ns), (first, before))
+
+    async def test_l8_a_save_while_home_assistant_stops_is_refused(self) -> None:
+        with patch.object(HomeAssistant, "is_stopping", True):
+            refused = await self.admin.refused("house", {"theme": "grey"})
+        self.assertEqual(refused["code"], "write_failed")
+        self.assertEqual((await self.admin.get())["house"], {})
+
+    async def test_l8_first_holds_at_most_200_rooms(self) -> None:
+        for count, there in ((200, 200), (201, 0)):
+            rooms = [f"room_{i}" for i in range(count)]
+            await self.admin.save("house", {"rooms_order": rooms})
+            self.assertEqual(len(self.panel_config["first"].get("rooms_order", [])), there)
+
+    async def test_l8_without_a_copy_a_damaged_file_is_not_touched(self) -> None:
+        with patch.object(backups, "copy_aside", side_effect=OSError):
+            data = await self.start_with("[1]")
+        self.assertEqual((await self.admin.get())["problem"], "unreadable")
+        self.assertEqual((await self.admin.refused("house", {}))["code"], "read_only")
+        self.assertEqual(self.path.read_bytes(), data)
+
+    async def test_l8_the_30_days_of_an_unknown_user_go_on_after_a_restart(self) -> None:
+        await self.guest.save("user", {"theme": "grey"})
+        begin = datetime.now(UTC)
+        with patch.object(self.hass.auth, "async_get_users", AsyncMock(return_value=[])):
+            for days, left in ((0, 1), (20, 1), (31, 0)):
+                now = begin + timedelta(days=days)
+                with patch.object(store_module, "_now", return_value=now):
+                    await self.reload()
+                self.assertEqual(len(self.disk()["users"]), left, days)
+
+    async def test_l8_a_partly_damaged_backup_is_not_used(self) -> None:
+        await self.admin.save("house", {"theme": "grey"})
+        whole = json.loads(self.path.read_bytes())
+        for file in self.files("backup"):
+            file.unlink()
+        now = datetime.now(UTC)
+        good = backups.copy_aside(self.path, "backup", now - timedelta(days=2))
+        whole["data"]["house"]["settings"] = {"theme": "white"}
+        whole["data"]["safety"] = "broken"
+        backups.copy_aside(self.path, "backup", now).write_text(json.dumps(whole))
+        self.assertTrue(good.exists())
+        await self.start_with("no json")
+        self.assertEqual((await self.admin.get())["house"], {"theme": "grey"})
+
+    async def test_l8_it_tidies_every_day_until_it_is_unloaded(self) -> None:
+        store = self.hass.data["snugboard"]["store"]
+        with patch.object(store, "async_tidy", AsyncMock()) as tidy:
+            for days, calls in ((1, 1), (2, 2)):
+                async_fire(self.hass, timedelta(days=days, hours=1))
+                await self.hass.async_block_till_done()
+                self.assertEqual(tidy.await_count, calls)
+            await self.stop()
+            async_fire(self.hass, timedelta(days=9))
+            await self.hass.async_block_till_done()
+            self.assertEqual(tidy.await_count, 2)
+        await self.start()
+
+    async def test_l8_an_unloaded_store_takes_no_save(self) -> None:
+        store = self.hass.data["snugboard"]["store"]
+        await self.stop()
+        with self.assertRaises(store_module.SaveError) as caught:
+            await store.async_save("house", "", {"theme": "grey"}, 0)
+        self.assertEqual(caught.exception.code, "write_failed")
+        await self.start()
+
+    async def test_l8_an_inactive_user_reads_nothing_through_the_action(self) -> None:
+        off = await self._user("Off", "system-admin")
+        await self.hass.auth.async_update_user(off, is_active=False)
+        with self.assertRaises(ServiceValidationError) as caught:
+            await self.action("get_settings", {}, off)
+        self.assertTrue(str(caught.exception).startswith("unauthorized: "))
 
 
 class TheFile(Case):

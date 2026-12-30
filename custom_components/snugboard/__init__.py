@@ -68,7 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_USER_REMOVED, forget_user))
     entry.async_on_unload(async_track_time_interval(hass, tidy, timedelta(days=1)))
-    await store.async_tidy()
+    await store.async_tidy(start=True)
 
     if not data.get(_COMMANDS_REGISTERED):
         async_register_commands(hass)

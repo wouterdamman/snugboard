@@ -47,10 +47,43 @@ def copy_aside(path: Path, kind: str, now: datetime) -> Path:
 
 
 def tidy(path: Path, now: datetime) -> None:
-    """Remove old backups. They hold layers of people who may be gone. Damaged files stay."""
+    """Remove old backups. They hold layers of people who may be gone."""
     for index, (when, file) in enumerate(_copies(path, "backup")):
         if index >= KEEP or now - when > KEEP_FOR:
             file.unlink(missing_ok=True)
+
+
+def _damaged(path: Path) -> list[tuple[datetime, Path]]:
+    """The damaged files that were kept: our copies, and those that Home Assistant put aside."""
+    found = _copies(path, "damaged")
+    prefix = f"{path.name}.corrupt."
+    for file in path.parent.glob(f"{prefix}*"):
+        try:
+            when = datetime.fromisoformat(file.name.removeprefix(prefix))
+        except ValueError:
+            continue
+        found.append((when if when.tzinfo else when.replace(tzinfo=UTC), file))
+    return found
+
+
+def tidy_damaged(path: Path, now: datetime, keep_for: timedelta) -> bool:
+    """Remove damaged files that are too old. Returns whether there are any left."""
+    left = False
+    for when, file in _damaged(path):
+        if now - when > keep_for:
+            file.unlink(missing_ok=True)
+        else:
+            left = True
+    return left
+
+
+def signature(path: Path) -> tuple[int, int, int] | None:
+    """Changes when somebody else writes or replaces the file. None when it is not there."""
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_ino, found.st_size, found.st_mtime_ns
 
 
 def backup(path: Path, now: datetime, *, always: bool = False) -> None:

@@ -13,7 +13,7 @@
   "issues": {
     "settings_damaged": {
       "title": "The settings of Snugboard were damaged",
-      "description": "Snugboard could not read all of its settings. It went on with the last good copy, or without the damaged part. The damaged file was kept in the folder .storage as {file}. Look whether the dashboard and the safety settings are as you want them."
+      "description": "Snugboard could not read all of its settings. It went on with the last good copy, or without the damaged part. The damaged file is kept in the folder .storage as {file}, for 30 days. Look whether the dashboard and the safety settings are as you want them."
     },
     "settings_newer": {
       "title": "The settings of Snugboard are from a newer version",

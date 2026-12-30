@@ -8,6 +8,7 @@ limits come first, and no message repeats more than a short, escaped piece of wh
 from __future__ import annotations
 
 import json
+import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final, NamedTuple, TypedDict
@@ -25,6 +26,12 @@ SCHEMA_FILE: Final = Path(__file__).parent / "settings.schema.json"
 # Read once, when the integration is imported. Home Assistant does that outside its event loop.
 SCHEMA: Final[dict[str, Any]] = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
 
+# Joiners belong to names: families of emoji and some languages need them.
+_JOINERS: Final = "\u200c\u200d"
+_NO_JOINERS: Final = str.maketrans("", "", _JOINERS)
+# Letters by their category, but nobody sees them.
+_EMPTY_LETTERS: Final = "\u115f\u1160\u2800\u3164\uffa0"
+
 _NOT_CHECKED: Final = {"description", "x-id-of", "x-not-used-yet"}
 _CHECKED: Final = {
     "$ref",
@@ -39,6 +46,7 @@ _CHECKED: Final = {
     "propertyNames",
     "type",
     "uniqueItems",
+    "x-visible",
 }
 
 
@@ -74,6 +82,16 @@ def shown(text: str) -> str:
     cut = text[:MAX_SHOWN]
     safe = "".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in cut)
     return safe if len(text) <= MAX_SHOWN else safe + "..."
+
+
+def _hidden_in(text: str, allowed: str) -> str | None:
+    """The first character that nobody can see: control, line breaks, direction marks and such."""
+    for char in text:
+        category = unicodedata.category(char)
+        if char in allowed or not (category in ("Cc", "Cf", "Zl", "Zp") or char in _EMPTY_LETTERS):
+            continue
+        return char
+    return None
 
 
 def _join(path: str, key: str) -> str:
@@ -198,8 +216,17 @@ class _Checker:
             self.ids.append((path, rule["x-id-of"], value))
         low, high = rule.get("minLength", 0), rule.get("maxLength", MAX_TEXT)
         # Spaces alone are no name and no id.
-        if not low <= len(value) <= high or (low > 0 and not value.strip()):
+        if not low <= len(value) <= high or (low > 0 and not value.translate(_NO_JOINERS).strip()):
             self._add(path, "wrong_length", f"This must have {low} to {high} characters.")
+            return
+        if rule.get("x-visible"):
+            hidden = _hidden_in(value, "" if "x-id-of" in rule else _JOINERS)
+            if hidden is not None:
+                self._add(
+                    path,
+                    "not_visible",
+                    f"This has a character that nobody can see (U+{ord(hidden):04X}). Remove it.",
+                )
 
     def _list(self, value: list[Any], rule: Mapping[str, Any], path: str) -> None:
         seen: set[str] = set()

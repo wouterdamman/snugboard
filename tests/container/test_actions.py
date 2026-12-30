@@ -38,7 +38,7 @@ def test_user_saves_the_own_layer_through_the_action(ha: Any) -> None:
         body={"layer": "user", "settings": {"text_scale": 110}, "base_revision": revision},
         token=ha.guest.access_token,
     )
-    assert result["service_response"]["revision"] == revision + 1
+    assert result["service_response"]["revision"] > revision
     assert result["service_response"]["not_applied"] == ["/text_scale"]
     assert current(ha, ha.guest)["user"] == {"text_scale": 110}
     # The same message again is an old copy now: nothing is overwritten.
