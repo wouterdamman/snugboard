@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDemoParams } from "../../../demo/params.ts";
+import { createDefaultHouse } from "../../../demo/houses/default.ts";
+import { choicesQuery, parseDemoParams } from "../../../demo/params.ts";
+import { demoSettings } from "../../../demo/settings.ts";
 
 test("defaults", () => {
   assert.deepEqual(parseDemoParams(""), {
@@ -10,12 +12,15 @@ test("defaults", () => {
     lang: "en",
     view: "tiles",
     screen: "auto",
+    settings: "none",
   });
 });
 
 test("reads every parameter", () => {
   assert.deepEqual(
-    parseDemoParams("?house=huge&network=slow&theme=black&lang=nl&view=list&screen=tablet"),
+    parseDemoParams(
+      "?house=huge&network=slow&theme=black&lang=nl&view=list&screen=tablet&settings=example",
+    ),
     {
       house: "huge",
       network: "slow",
@@ -23,12 +28,29 @@ test("reads every parameter", () => {
       lang: "nl",
       view: "list",
       screen: "tablet",
+      settings: "example",
     },
   );
   assert.equal(parseDemoParams("?screen=phone").screen, "phone");
   assert.equal(parseDemoParams("?screen=desktop").screen, "desktop");
   assert.equal(parseDemoParams("?view=__proto__").view, "tiles");
   assert.equal(parseDemoParams("?house=hostile&network=dropping&theme=pastel").house, "hostile");
+});
+
+test("the settings stay in the address when another choice changes, and only when there are any", () => {
+  assert.ok(!choicesQuery(parseDemoParams("")).has("settings"));
+  const query = choicesQuery(parseDemoParams("?settings=example&theme=grey"));
+  assert.equal(query.get("settings"), "example");
+  assert.equal(query.get("theme"), "grey");
+});
+
+test("the example settings fit the house: another order and one room less", () => {
+  const house = createDefaultHouse();
+  const last = house.areas[house.areas.length - 1]?.id as string;
+  assert.equal(demoSettings(house, "none"), undefined);
+  assert.equal(demoSettings(house, "example")?.roomsOrder[0], last);
+  assert.deepEqual([...(demoSettings(house, "example")?.hiddenRooms ?? [])], [last]);
+  assert.equal(demoSettings(house, "hidden")?.hiddenRooms.size, house.areas.length);
 });
 
 test("unknown, repeated and hostile values fall back and never throw", () => {

@@ -1,82 +1,327 @@
-"""Persistent settings of Snugboard: one house layer and one layer per user.
+"""The settings on disk and in memory (contract 2.1, section 5).
 
-Layout on disk (contract section 5), inside the Home Assistant Store envelope:
-    { "version": 1, "house": {...}, "users": { "<user id>": {...} } }
-
-The user id always comes from the connection (`connection.user.id`) in the
-callers. This module never takes a user id from a message.
+Memory changes only after the file was written, and a layout is never changed in place: every save
+makes a new one. Opening the file never raises, so a damaged one cannot stop the integration.
 """
 
 from __future__ import annotations
 
-import copy
-from collections.abc import Callable
-from typing import Any
+import asyncio
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Final, override
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from homeassistant.exceptions import HomeAssistantError, UnsupportedStorageVersionError
+from homeassistant.helpers.issue_registry import (
+    IssueSeverity,
+    async_create_issue,
+    async_delete_issue,
+)
+from homeassistant.helpers.storage import Store, get_internal_store_manager
 
-from .const import STORAGE_KEY, STORAGE_VERSION
+from . import backups
+from .const import DOMAIN, SETTINGS_VERSION, STORAGE_KEY
+from .layout import Layout, Section, empty_layout, empty_section, migrate, read_layout
+from .validation import weaker_safety
+
+_LOGGER: Final = logging.getLogger(__name__)
+
+# More rooms than this do not go with the registration of the panel: they come one question later.
+MAX_FIRST: Final = 200
 
 
-def _empty() -> dict[str, Any]:
-    return {"version": STORAGE_VERSION, "house": {}, "users": {}}
+class SaveError(Exception):
+    """A save that was refused. Nothing was stored. `code` is part of the contract."""
+
+    def __init__(self, code: str, message: str, **more: Any) -> None:
+        """`more` goes into the answer, next to the code and the message."""
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.more = more
+
+
+class _MigrationFailed(Exception):
+    """The file is of an older version and could not be brought to this one."""
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class _File(Store[dict[str, Any]]):
+    """Home Assistant's store, with our migrations."""
+
+    @override
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: Any
+    ) -> dict[str, Any]:
+        if old_major_version >= SETTINGS_VERSION:
+            # Only the minor version differs, and we never write one: this file is not ours.
+            raise UnsupportedStorageVersionError(self.key, old_major_version, SETTINGS_VERSION)
+        if old_major_version < 1:
+            raise ValueError("no such version")
+        try:
+            await self.hass.async_add_executor_job(
+                lambda: backups.backup(Path(self.path), _now(), always=True)
+            )
+            migrated: dict[str, Any] = migrate(old_major_version, old_data)
+        except Exception as err:
+            raise _MigrationFailed from err
+        return migrated
 
 
 class SettingsStore:
-    """Holds the settings, writes them to disk and tells listeners about changes."""
+    """Holds the settings and writes them to disk. Who may do what is decided in saving.py."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Create the store. Call async_load before use."""
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self._data: dict[str, Any] = _empty()
-        self._listeners: list[Callable[[], None]] = []
-        # In memory only, counts saves since this store was loaded.
-        self.revision = 0
+        self._hass = hass
+        self._file = _File(
+            hass,
+            SETTINGS_VERSION,
+            STORAGE_KEY,
+            atomic_writes=True,
+            # A layout is never changed after it was made, so another thread may read it.
+            serialize_in_event_loop=False,
+        )
+        self._path = Path(self._file.path)
+        self._layout: Layout = empty_layout()
+        self._lock = asyncio.Lock()
+        self._closed = False
+        # Why nothing can be saved: "newer", "unreadable", "migration", or None when all is well.
+        self.problem: str | None = None
+        # What the first draw of the panel needs of the house. The registration of the panel holds
+        # this same object, so it is changed in place (decision 0031). Never safety settings.
+        self.first: dict[str, Any] = {}
+
+    # Reading
 
     async def async_load(self) -> None:
-        """Load the settings from disk. A missing file means empty layers."""
-        stored = await self._store.async_load()
-        if stored is None:
+        """Read the file. A missing file is a home without settings."""
+        run = self._hass.async_add_executor_job
+        existed = await run(self._path.exists)
+        raw: Any = None
+        lost = False
+        # Home Assistant remembers which files there were when it started. Somebody who puts a file
+        # back and loads Snugboard again must not get an empty one written over it.
+        get_internal_store_manager(self._hass).async_invalidate(STORAGE_KEY)
+        try:
+            raw = await self._file.async_load()
+            if raw is None and existed:
+                # Put aside by Home Assistant, or still there with nothing in it.
+                lost = not await run(self._path.exists)
+                raw = None if lost else []
+        except UnsupportedStorageVersionError:
+            self.problem = "newer"
+        except _MigrationFailed:
+            _LOGGER.exception("The settings file could not be migrated and was not changed")
+            self.problem = "migration"
+        except HomeAssistantError:
+            self.problem = "unreadable"
+        except Exception:
+            # JSON, but not the envelope of Home Assistant. Not logged as it is: it may hold names.
+            _LOGGER.warning("The settings file does not have the shape of a settings file")
+            raw = []
+        if self.problem is None and (existed or raw is not None):
+            await self._async_take(raw, lost)
+        self._show_problem()
+        self._fill_first()
+
+    async def _async_take(self, raw: Any, lost: bool) -> None:
+        """Use what was read. What is damaged comes from the newest backup."""
+        run = self._hass.async_add_executor_job
+        layout, damaged = read_layout(raw)
+        if not damaged:
+            self._layout = layout
             return
-        self._data = {
-            "version": STORAGE_VERSION,
-            "house": dict(stored.get("house") or {}),
-            "users": dict(stored.get("users") or {}),
+        spare = await run(backups.newest_backup, self._path)
+        # Seconds since 1970 are more than any number of saves, so a revision never comes back.
+        self._layout, _ = read_layout(raw, spare, int(_now().timestamp()))
+        try:
+            if lost:
+                # Home Assistant already put the file aside.
+                kept = await run(backups.newest_corrupt, self._path)
+            else:
+                kept = (await run(backups.copy_aside, self._path, "damaged", _now())).name
+        except OSError:
+            # Without a copy the file must not be written again.
+            _LOGGER.exception("The damaged settings file could not be copied")
+            self.problem = "unreadable"
+            return
+        _LOGGER.error(
+            "The settings file was damaged (%s). It was kept as %s, and a backup was %s",
+            ", ".join(sorted(set(damaged))),
+            kept,
+            "used" if spare else "not found",
+        )
+        async_create_issue(
+            self._hass,
+            DOMAIN,
+            "settings_damaged",
+            is_fixable=False,
+            # It stays after a restart, until the administrator has seen it.
+            is_persistent=True,
+            severity=IssueSeverity.ERROR,
+            translation_key="settings_damaged",
+            translation_placeholders={"file": kept},
+        )
+        try:
+            await self._async_write(self._layout)
+        except SaveError:
+            _LOGGER.warning("The repaired settings could not be written yet")
+
+    def _show_problem(self) -> None:
+        for name in ("newer", "unreadable", "migration"):
+            issue = f"settings_{name}"
+            if name != self.problem:
+                async_delete_issue(self._hass, DOMAIN, issue)
+                continue
+            async_create_issue(
+                self._hass,
+                DOMAIN,
+                issue,
+                is_fixable=False,
+                severity=IssueSeverity.ERROR,
+                translation_key=issue,
+                translation_placeholders={"file": self._path.name},
+            )
+
+    def _fill_first(self) -> None:
+        house = self._layout["house"]["settings"]
+        order = house.get("rooms_order", [])
+        rooms = {
+            area_id: {"hidden": True}
+            for area_id, room in house.get("rooms", {}).items()
+            if room.get("hidden")
+        }
+        self.first.clear()
+        if 0 < len(order) + len(rooms) <= MAX_FIRST:
+            # The shape of a layer, so the panel reads it as it reads every layer.
+            self.first.update(rooms_order=order, rooms=rooms)
+
+    def _section(self, layer: str, user_id: str) -> Section:
+        if layer != "user":
+            section: Section = self._layout[layer]
+            return section
+        return self._layout["users"].get(user_id) or empty_section()
+
+    def revisions(self, user_id: str) -> dict[str, int]:
+        """The revision of everything that this user can see."""
+        return {
+            name: self._section(name, user_id)["revision"] for name in ("house", "user", "safety")
         }
 
-    def get(self, user_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Return (house layer, layer of user_id). Empty dicts when not set."""
-        house = copy.deepcopy(self._data["house"])
-        user = copy.deepcopy(self._data["users"].get(user_id, {}))
-        return house, user
+    def settings(self, user_id: str) -> dict[str, Any]:
+        """Everything that this user can see. Not a copy: never change it."""
+        return {
+            name: self._section(name, user_id)["settings"] for name in ("house", "user", "safety")
+        }
 
-    async def async_save_user(self, user_id: str, settings: dict[str, Any]) -> None:
-        """Replace the layer of one user and write to disk."""
-        self._data["users"][user_id] = copy.deepcopy(settings)
-        await self._async_commit()
+    # Writing
 
-    async def async_save_house(self, settings: dict[str, Any]) -> None:
-        """Replace the house layer and write to disk. Callers check admin rights."""
-        self._data["house"] = copy.deepcopy(settings)
-        await self._async_commit()
+    async def async_save(
+        self,
+        layer: str,
+        user_id: str,
+        settings: dict[str, Any],
+        base_revision: int,
+        weaker: list[str] | None = None,
+    ) -> int:
+        """Replace one layer. `settings` was checked. Returns the revision. Raises SaveError."""
+        async with self._lock:
+            if self._closed:
+                raise SaveError("write_failed", "Snugboard is being loaded again. Try again.")
+            if self.problem is not None:
+                raise SaveError("read_only", "The settings file cannot be used. See Repairs.")
+            old = self._section(layer, user_id)
+            if old["revision"] != base_revision:
+                raise SaveError(
+                    "conflict",
+                    "The settings changed in the meantime. Read them again first.",
+                    revision=old["revision"],
+                )
+            revision: int = old["revision"]
+            if old["settings"] == settings:
+                return revision
+            if layer == "safety":
+                less = weaker_safety(old["settings"], settings)
+                if less and sorted(weaker or []) != less:
+                    raise SaveError(
+                        "needs_confirmation",
+                        "This makes the house less safe. Send the list back to confirm it.",
+                        weaker=less,
+                    )
+            section: Section = {"revision": revision + 1, "settings": settings}
+            if layer == "user":
+                users = {**self._layout["users"], user_id: section}
+                await self._async_write({**self._layout, "users": users})
+            else:
+                await self._async_write({**self._layout, layer: section})
+            return revision + 1
 
-    async def _async_commit(self) -> None:
-        self.revision += 1
-        await self._store.async_save(copy.deepcopy(self._data))
-        for listener in list(self._listeners):
-            listener()
+    async def _async_write(self, layout: Layout) -> None:
+        """Write, look whether it is really on disk, and only then use it."""
+        run = self._hass.async_add_executor_job
+        if self._hass.is_stopping:
+            # Home Assistant would write it later, when nobody can be told that it failed.
+            raise SaveError("write_failed", "Home Assistant is stopping.")
+        try:
+            await self._file.async_save(layout)
+            written = await run(backups.holds, self._path, layout)
+        except Exception:
+            _LOGGER.exception("The settings could not be written")
+            written = False
+        if not written:
+            raise SaveError("write_failed", "The settings could not be written to disk.")
+        self._layout = layout
+        self._fill_first()
+        try:
+            await run(backups.backup, self._path, _now())
+        except OSError:
+            _LOGGER.warning("The settings were saved, but no backup could be made")
 
-    def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
-        """Call listener after every save. Returns the function that unsubscribes."""
-        self._listeners.append(listener)
+    async def async_remove_user(self, user_id: str) -> None:
+        """Forget the layer of a user who was removed."""
+        async with self._lock:
+            if self._closed or self.problem is not None or user_id not in self._layout["users"]:
+                return
+            users = {key: value for key, value in self._layout["users"].items() if key != user_id}
+            try:
+                await self._async_write({**self._layout, "users": users})
+            except SaveError:
+                _LOGGER.warning("The settings of a removed user are still on disk")
 
-        def unsubscribe() -> None:
-            if listener in self._listeners:
-                self._listeners.remove(listener)
+    async def async_tidy(self) -> None:
+        """Remove old backups, and layers whose user has been unknown for 30 days.
 
-        return unsubscribe
+        A user can be removed while we do not listen. Not at once: when Home Assistant's own list
+        of users was lost and repaired, the same users come back.
+        """
+        known = {user.id for user in await self._hass.auth.async_get_users()}
+        now = _now()
+        async with self._lock:
+            if self._closed or self.problem is not None:
+                return
+            users: dict[str, Section] = {}
+            for user_id, section in self._layout["users"].items():
+                since = section.get("gone_since")
+                if user_id in known:
+                    users[user_id] = {k: v for k, v in section.items() if k != "gone_since"}
+                elif since is None or since > now.timestamp():
+                    users[user_id] = {**section, "gone_since": now.timestamp()}
+                elif now.timestamp() - since <= backups.KEEP_FOR.total_seconds():
+                    users[user_id] = section
+            try:
+                if users != self._layout["users"]:
+                    await self._async_write({**self._layout, "users": users})
+                await self._hass.async_add_executor_job(backups.tidy, self._path, now)
+            except SaveError, OSError:
+                _LOGGER.warning("Old settings could not be removed yet")
 
-    def async_close(self) -> None:
-        """Drop all listeners. Called when the integration unloads."""
-        self._listeners.clear()
+    async def async_close(self) -> None:
+        """Wait for a save that is going on, and refuse the next one: a new store takes over."""
+        async with self._lock:
+            self._closed = True

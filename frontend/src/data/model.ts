@@ -137,8 +137,19 @@ function floorGroups(snapshot: HomeSnapshot, rooms: ReadonlyMap<string, Room>): 
     }
     return a.index - b.index;
   });
+  // What people put first, then the rest as Home Assistant has it, without what they hid.
+  const shown = new Set<string>();
+  for (const id of snapshot.settings?.roomsOrder ?? []) if (rooms.has(id)) shown.add(id);
+  rooms.forEach((_, id) => {
+    shown.add(id);
+  });
+  snapshot.settings?.hiddenRooms.forEach((id) => {
+    shown.delete(id);
+  });
   const byFloor = new Map<string | null, string[]>();
-  rooms.forEach((room) => {
+  shown.forEach((id) => {
+    const room = rooms.get(id);
+    if (room === undefined) return;
     const list = byFloor.get(room.floorId);
     if (list === undefined) byFloor.set(room.floorId, [room.id]);
     else list.push(room.id);

@@ -36,6 +36,9 @@ export type DemoView = "tiles" | "list" | "cards";
 export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
 
 /** The address: `?house=huge&network=slow&theme=black&lang=nl&screen=tablet`. */
+/** Settings to look at: none, a new order with a hidden room, or every room hidden. */
+export type DemoSettings = "none" | "example" | "hidden";
+
 export interface DemoParams {
   readonly house: DemoHouseId;
   readonly network: DemoNetwork;
@@ -43,6 +46,7 @@ export interface DemoParams {
   readonly lang: DemoLanguage;
   readonly view: DemoView;
   readonly screen: DemoScreen;
+  readonly settings: DemoSettings;
 }
 
 /**

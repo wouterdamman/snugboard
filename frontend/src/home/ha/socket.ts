@@ -5,7 +5,11 @@ import type { Hass, WsMessage } from "../../types.ts";
 import { HomeSourceError } from "../errors.ts";
 
 /** The WebSocket message types the source may send. Add one only with a reason in the contract. */
-export const ALLOWED_WS_TYPES = ["ping", "history/history_during_period"] as const;
+export const ALLOWED_WS_TYPES = [
+  "ping",
+  "history/history_during_period",
+  "snugboard/settings/get",
+] as const;
 
 export function sendWs(hass: Hass, message: WsMessage): Promise<unknown> {
   // Read once: a getter could answer differently the second time.

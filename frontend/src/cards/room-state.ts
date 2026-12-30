@@ -3,9 +3,9 @@
 // it never builds markup or styles from them.
 
 import { modelOf } from "../data/cache.ts";
-import { numberAttr } from "../data/features.ts";
 import { countedLights } from "../data/groups.ts";
 import { meaning } from "../data/meaning.ts";
+import { numberAttr } from "../data/number-attr.ts";
 import { type SecurityLevel, securityLevel, speaksOnTile } from "../data/security.ts";
 import type { Item, RoomReading } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";

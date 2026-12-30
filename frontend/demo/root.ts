@@ -13,6 +13,7 @@ import type { Language } from "../src/i18n/messages.ts";
 import { ScreenController } from "../src/layout/screen-controller.ts";
 import {
   addressQuery,
+  choicesQuery,
   DEMO_HOUSES,
   DEMO_LANGUAGES,
   DEMO_NETWORKS,
@@ -151,10 +152,8 @@ export class DemoRoot extends Shell {
   private change(key: keyof DemoParams, value: string): void {
     const params = this.params;
     if (!params) return;
-    const next = new URLSearchParams();
-    for (const name of ["house", "network", "theme", "lang", "view", "screen"] as const) {
-      next.set(name, name === key ? value : params[name]);
-    }
+    const next = choicesQuery(params);
+    next.set(key, value);
     addressQuery(next, this.address);
     this.navigate(`?${next.toString()}`);
   }

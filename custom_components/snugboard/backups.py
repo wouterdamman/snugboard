@@ -1,0 +1,91 @@
+"""Copies of the settings file next to it in .storage/ (contract 2.1, section 5).
+
+Blocking functions without Home Assistant: the store runs them in the executor. The time of a copy
+is in its name, so a restored or copied folder does not change its age.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Final
+
+from .const import SETTINGS_VERSION
+from .layout import Layout, migrate, read_layout
+
+KEEP: Final = 3
+KEEP_FOR: Final = timedelta(days=30)
+_STAMP: Final = "%Y%m%dT%H%M%S%f"
+
+
+def _copies(path: Path, kind: str) -> list[tuple[datetime, Path]]:
+    """The copies of this kind, the newest first. A name that is not ours is left alone."""
+    found: list[tuple[datetime, Path]] = []
+    prefix = f"{path.name}.{kind}."
+    for file in path.parent.glob(f"{prefix}*"):
+        try:
+            when = datetime.strptime(file.name.removeprefix(prefix), _STAMP).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+        found.append((when, file))
+    return sorted(found, reverse=True)
+
+
+def copy_aside(path: Path, kind: str, now: datetime) -> Path:
+    """Copy the file as it is. Raises OSError when that is not possible."""
+    target = path.with_name(f"{path.name}.{kind}.{now.astimezone(UTC).strftime(_STAMP)}")
+    half = target.with_name(f"{target.name}.tmp")
+    try:
+        shutil.copyfile(path, half)
+        os.replace(half, target)
+    finally:
+        half.unlink(missing_ok=True)
+    return target
+
+
+def tidy(path: Path, now: datetime) -> None:
+    """Remove old backups. They hold layers of people who may be gone. Damaged files stay."""
+    for index, (when, file) in enumerate(_copies(path, "backup")):
+        if index >= KEEP or now - when > KEEP_FOR:
+            file.unlink(missing_ok=True)
+
+
+def backup(path: Path, now: datetime, *, always: bool = False) -> None:
+    """Make a backup when there is none of this day yet, or always."""
+    copies = _copies(path, "backup")
+    if always or not copies or copies[0][0].date() != now.astimezone(UTC).date():
+        copy_aside(path, "backup", now)
+    tidy(path, now)
+
+
+def newest_backup(path: Path) -> Layout | None:
+    """The newest backup that is completely good, in the layout of this version."""
+    for _, file in _copies(path, "backup"):
+        try:
+            envelope: Any = json.loads(file.read_bytes())
+            version = envelope["version"]
+            if not 1 <= version <= SETTINGS_VERSION:
+                continue
+            layout, damaged = read_layout(migrate(version, envelope["data"]))
+        except OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError:
+            continue
+        if not damaged:
+            return layout
+    return None
+
+
+def holds(path: Path, layout: Layout) -> bool:
+    """Whether the file has exactly this layout. Home Assistant only logs a write that failed."""
+    try:
+        return bool(json.loads(path.read_bytes())["data"] == layout)
+    except OSError, ValueError, KeyError, TypeError:
+        return False
+
+
+def newest_corrupt(path: Path) -> str:
+    """The name of the file that Home Assistant put aside because it was no JSON."""
+    names = sorted(file.name for file in path.parent.glob(f"{path.name}.corrupt.*"))
+    return names[-1] if names else path.name

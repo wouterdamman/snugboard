@@ -324,6 +324,7 @@ export interface ShellMessages {
   readonly rooms: string;
   readonly noRooms: string;
   readonly noRoomsHelp: string;
+  readonly allHidden: string;
 }
 
 /** The words that the first screen needs. They are in the first load, so keep them few. */

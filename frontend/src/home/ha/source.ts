@@ -22,6 +22,7 @@ import type {
   HomeSnapshot,
   HomeSource,
 } from "../types.ts";
+import { createSettingsReader } from "./ask-settings.ts";
 import { bucketsOf, rowsOf, spansOf } from "./history.ts";
 import { browserPage, type PageVisibility } from "./page.ts";
 import {
@@ -102,7 +103,12 @@ function isoOf(time: number): string {
   }
 }
 
-export function createHaSource(clock: Clock, page: PageVisibility = browserPage): HaSource {
+/** `first`: the settings that the registration of the panel holds, for the first draw. */
+export function createHaSource(
+  clock: Clock,
+  page: PageVisibility = browserPage,
+  first?: unknown,
+): HaSource {
   let hass: Hass | undefined;
   let disposed = false;
 
@@ -190,7 +196,20 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
       areas: new Map(loaded ? areas : []),
       devices: new Map(loaded ? devices : []),
       entities: new Map(loaded ? entities : []),
+      settings: reader.current(),
     };
+  }
+
+  const reader = createSettingsReader(
+    first,
+    (message) => waitFor(send(message), PING_TIMEOUT_MS, noAnswer),
+    () => {
+      if (!disposed) changed();
+    },
+  );
+  /** Asks whether the settings changed, with every check of the connection. */
+  function askSettings(): void {
+    if (linked === true) reader.ask();
   }
 
   let latest: HomeSnapshot = build();
@@ -328,6 +347,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     if (page.visible()) {
       look();
       void askTime();
+      askSettings();
     }
   }
 
@@ -490,6 +510,7 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
     arm();
     look();
     void askTime();
+    askSettings();
   };
   const stopWatching = page.onChange(onVisible);
   arm();
@@ -527,8 +548,11 @@ export function createHaSource(clock: Clock, page: PageVisibility = browserPage)
         moved = true;
       }
       if (moved || signature() !== before) changed();
-      // After connecting and after every reconnect: the time of Home Assistant.
-      if (linked === true && wasLinked !== true) void askTime(true);
+      // After connecting and after every reconnect: the time of Home Assistant, and the settings.
+      if (linked === true && wasLinked !== true) {
+        void askTime(true);
+        askSettings();
+      }
     },
 
     async call(request: ActionRequest): Promise<void> {

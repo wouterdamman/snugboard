@@ -80,6 +80,17 @@ export interface Entity {
 }
 
 /**
+ * What people changed, the house and the user together (contract 2.1). Made by `mergeSettings` only.
+ * Ids that this home does not have are in it too: they are ignored.
+ */
+export interface HomeSettings {
+  /** Area ids that come first on their floor, in this order. The rest follows as it was. */
+  readonly roomsOrder: readonly string[];
+  /** Area ids that Home, Lamps and Climate leave out. Security never does. */
+  readonly hiddenRooms: ReadonlySet<string>;
+}
+
+/**
  * Everything the cards see. Immutable: never change it. Disabled entities are
  * not in it, because Home Assistant does not send them. Groups are entities
  * whose state has an attribute `entity_id` with a list of member ids.
@@ -110,6 +121,8 @@ export interface HomeSnapshot {
   readonly areas: ReadonlyMap<string, Area>;
   readonly devices: ReadonlyMap<string, Device>;
   readonly entities: ReadonlyMap<string, Entity>;
+  /** Missing: nobody changed anything. */
+  readonly settings?: HomeSettings;
 }
 
 /** Service data for an action. Built by our own cards, never by the house. */

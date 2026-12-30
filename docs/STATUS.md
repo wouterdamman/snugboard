@@ -10,7 +10,7 @@ Last updated: 2026-12-30
 |---|---|
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
-| 2. Edit mode | Started on 2026-12-30 with 2.1 |
+| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built and waits for Fable's check: [what settings can do now](settings.md). There is no screen to edit yet |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -31,6 +31,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
+- **Six choices for phase 2**, each with advice, in the [plan](phases/phase-2.md#choices-for-wouter): the first three are needed before the pencil is built.
 - **The topics of the repository** on GitHub, a setting. HACS asks for them, and for brand pictures; its check is not a required one.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
@@ -38,7 +39,8 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Sub-phase 2.1: the settings layers. The rest of phase 2 follows it.
+1. Fable checks 2.1.
+2. The product owner decides on the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
 
 ## Not proven yet
 

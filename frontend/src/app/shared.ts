@@ -14,6 +14,7 @@ import "../cards/lamps.ts";
 import "../cards/room-state.ts";
 import "../data/cache.ts";
 import "../data/meaning.ts";
+import "../data/number-attr.ts";
 import "../data/security.ts";
 import "../design/styles.ts";
 import "../home/deliberate.ts";

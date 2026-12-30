@@ -204,6 +204,18 @@ class HaInstance:
 
         wait_for(up, timeout=timeout, interval=3, what=f"HTTP on {self.base_url} after a restart")
 
+    def run_inside(self, script: Path, *args: str) -> tuple[int, str]:
+        """Run a Python file with the Python of the container. Returns the exit code and output."""
+        result = subprocess.run(
+            [CONTAINER_CLI, "exec", "-i", self.name, "python3", "-", *args],
+            input=script.read_text(encoding="utf-8"),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=300,
+        )
+        return result.returncode, result.stdout + result.stderr
+
     def read_storage(self, name: str) -> str | None:
         """Read /config/.storage/<name> inside the container (root owns it). None if absent."""
         if "/" in name or name.startswith("."):
@@ -531,6 +543,13 @@ def onboard(inst: HaInstance) -> Session:
         token=session.access_token,
     )
     return session
+
+
+def save_settings(ws: WsClient, layer: str, settings: dict[str, Any], **more: Any) -> Any:
+    """Save a layer on top of what is there now. Returns the whole answer, also a refusal."""
+    current = ws.send({"type": "snugboard/settings/get"})["result"]
+    message = {"base_revision": current["revisions"][layer], **more, "settings": settings}
+    return ws.send({"type": f"snugboard/settings/save_{layer}", **message})
 
 
 def create_non_admin_user(ws: WsClient) -> str:

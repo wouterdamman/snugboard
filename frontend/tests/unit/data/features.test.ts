@@ -29,9 +29,9 @@ function item(id: string, attributes: Record<string, unknown>, state = "on"): It
 }
 
 test("the flag values are those of Home Assistant 2026.11.0 and 2026.12.3", () => {
-  assert.deepEqual(Object.values(COVER_FEATURES), [1, 2, 4, 8, 16, 32, 64, 128]);
-  assert.deepEqual(Object.values(CLIMATE_FEATURES), [1, 2, 16, 128, 256]);
-  assert.deepEqual(Object.values(MEDIA_FEATURES), [1, 4, 8, 16, 32, 128, 256, 1024, 4096, 16384]);
+  assert.deepEqual(Object.values(COVER_FEATURES), [1, 2, 4, 8, 16, 32, 128]);
+  assert.deepEqual(Object.values(CLIMATE_FEATURES), [1, 2, 16]);
+  assert.deepEqual(Object.values(MEDIA_FEATURES), [1, 4, 8, 16, 32, 128, 256, 16384]);
   assert.deepEqual(Object.values(FAN_FEATURES), [1, 2, 16, 32]);
   assert.deepEqual(Object.values(VACUUM_FEATURES), [4, 8, 16, 512, 8192]);
   assert.deepEqual(Object.values(ALARM_FEATURES), [1, 2, 4, 16, 32]);
@@ -76,7 +76,6 @@ test("listAttr keeps clean texts, drops the rest and caps the length", () => {
   const a = item("climate.a", { l: ["a", 1, null, "\u200b", "b\u202e"], many, notList: "a" });
   assert.deepEqual(listAttr(a, "l"), ["a", "b"]);
   assert.equal(listAttr(a, "many").length, 50);
-  assert.equal(listAttr(a, "many", 3).length, 3);
   assert.deepEqual(listAttr(a, "notList"), []);
 });
 

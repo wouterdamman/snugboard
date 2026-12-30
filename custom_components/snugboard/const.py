@@ -15,8 +15,8 @@ MODULE_URL = f"{STATIC_URL_PATH}/{PANEL_FILE_NAME}"
 START_URL = f"{STATIC_URL_PATH}/snugboard-start.js"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
-# Settings store (contract section 5). The key is also the file name in .storage/.
+# Settings store (contract 2.1, section 5). The key is also the file name in .storage/.
 STORAGE_KEY = f"{DOMAIN}.settings"
-STORAGE_VERSION = 1
-# Version of the settings format (contract section 4), starts at 1.
-SETTINGS_VERSION = 1
+# One number for the format of the settings, the file and the answers. Every change of the format,
+# also a new key, raises it and adds a migration in layout.py.
+SETTINGS_VERSION = 2

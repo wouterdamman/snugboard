@@ -9,8 +9,9 @@ import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
 import { createHugeHouse } from "./houses/huge.ts";
 import { addPageStyle, renderHome } from "./page.ts";
-import { addressQuery, parseAddress, parseDemoParams } from "./params.ts";
+import { addressQuery, BAR_KEYS, choicesQuery, parseAddress, parseDemoParams } from "./params.ts";
 import { DemoRoot } from "./root.ts";
+import { demoSettings } from "./settings.ts";
 import { createDemoSource } from "./source.ts";
 import { demoStrings } from "./strings.ts";
 import type { DemoHouse, DemoHouseId } from "./types.ts";
@@ -37,12 +38,10 @@ let stop: (() => void) | null = null;
 /** The page that is drawn now, so that the back button can change only the room. */
 let current: { readonly search: string; readonly page: DemoRoot } | null = null;
 
-const KEYS = ["house", "network", "theme", "lang", "view", "screen"] as const;
-
 function sameChoices(a: string, b: string): boolean {
   const left = parseDemoParams(a);
   const right = parseDemoParams(b);
-  return KEYS.every((key) => left[key] === right[key]);
+  return [...BAR_KEYS, "settings" as const].every((key) => left[key] === right[key]);
 }
 
 /** Fetches the file of a house, then draws the page again. Says so while it waits or fails. */
@@ -80,7 +79,12 @@ function draw(root: HTMLElement, search: string): void {
     return;
   }
   const house = create();
-  const source = createDemoSource(house, params.network, systemClock);
+  const source = createDemoSource(
+    house,
+    params.network,
+    systemClock,
+    demoSettings(house, params.settings),
+  );
   // floor-ok: dispose is our own DemoSource method, not the browser one
   stop = () => source.dispose();
   document.documentElement.lang = params.lang;
@@ -103,8 +107,7 @@ function draw(root: HTMLElement, search: string): void {
   };
   // Opening another page is a new history entry; the houses and the connection stay as they are.
   page.pushAddress = (open) => {
-    const next = new URLSearchParams();
-    for (const key of KEYS) next.set(key, params[key]);
+    const next = choicesQuery(params);
     addressQuery(next, open);
     const address = `?${next.toString()}`;
     history.pushState(null, "", address);

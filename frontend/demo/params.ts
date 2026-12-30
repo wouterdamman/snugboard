@@ -5,6 +5,7 @@ import type {
   DemoNetwork,
   DemoParams,
   DemoScreen,
+  DemoSettings,
   DemoTheme,
   DemoView,
 } from "./types.ts";
@@ -15,6 +16,9 @@ const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];
 const VIEWS: readonly DemoView[] = ["tiles", "list", "cards"];
 const SCREENS: readonly DemoScreen[] = ["auto", "phone", "tablet", "desktop"];
+const SETTINGS: readonly DemoSettings[] = ["none", "example", "hidden"];
+/** The choices of the bar. The settings are only in the address: the pencil of phase 2 replaces them. */
+export const BAR_KEYS = ["house", "network", "theme", "lang", "view", "screen"] as const;
 
 export const DEMO_HOUSES = HOUSES;
 export const DEMO_NETWORKS = NETWORKS;
@@ -42,6 +46,7 @@ export function parseDemoParams(search: string): DemoParams {
     lang: pick(query.get("lang"), LANGUAGES, "en"),
     view: pick(query.get("view"), VIEWS, "tiles"),
     screen: pick(query.get("screen"), SCREENS, "auto"),
+    settings: pick(query.get("settings"), SETTINGS, "none"),
   };
 }
 
@@ -55,6 +60,14 @@ export function parseAddress(search: string): Address {
   if (room !== null) return roomAddress(room);
   const page = query.get("page");
   return page === null ? HOME : parsePath(`/${page}`);
+}
+
+/** Writes every choice into a new query. */
+export function choicesQuery(params: DemoParams): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const key of BAR_KEYS) query.set(key, params[key]);
+  if (params.settings !== "none") query.set("settings", params.settings);
+  return query;
 }
 
 /** Writes the open page into a query. */

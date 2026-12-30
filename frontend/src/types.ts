@@ -48,6 +48,8 @@ export interface Route {
 
 export interface PanelInfo {
   readonly url_path?: string;
+  /** What the integration gave to the registration: the order of the house for the first draw. */
+  readonly config?: { readonly first?: unknown };
 }
 
 export interface PanelInput {

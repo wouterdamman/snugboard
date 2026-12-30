@@ -34,6 +34,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT"]
 [tool.ruff.lint.per-file-ignores]
 # Tests may use assert, and the harness runs the container tool and plain HTTP to 127.0.0.1.
 "tests/**" = ["S101", "S603", "S607", "S310", "S105", "S106"]
+# Runs with the Python inside the Home Assistant image, which has unittest and no pytest.
+"tests/container/inside/**" = ["S101", "S105", "S106", "PT", "E402"]
 
 [tool.mypy]
 # Home Assistant is not installed here (decision 0011: tests run against a container),

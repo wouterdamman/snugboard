@@ -1,4 +1,4 @@
-"""The actions for AI agents (contract 0.1, section 6). The caller uses its own access."""
+"""The actions for AI agents (contract 2.1, section 4). The caller uses its own access."""
 
 from __future__ import annotations
 
@@ -7,8 +7,15 @@ from typing import Any
 import ha_harness as h
 import pytest
 
+URL_GET = "/api/services/snugboard/get_settings?return_response"
 URL_VALIDATE = "/api/services/snugboard/validate_settings?return_response"
 URL_SAVE = "/api/services/snugboard/save_settings?return_response"
+
+
+def current(ha: Any, session: Any) -> Any:
+    """What the action gives this user: the layers and the revisions."""
+    result = ha.inst.rest("POST", URL_GET, body={}, token=session.access_token)
+    return result["service_response"]
 
 
 def test_validate_returns_the_error_list(ha: Any) -> None:
@@ -24,19 +31,26 @@ def test_validate_returns_the_error_list(ha: Any) -> None:
 
 
 def test_user_saves_the_own_layer_through_the_action(ha: Any) -> None:
+    revision = current(ha, ha.guest)["revisions"]["user"]
     result = ha.inst.rest(
         "POST",
         URL_SAVE,
-        body={"layer": "user", "settings": {"theme": "white"}},
+        body={"layer": "user", "settings": {"text_scale": 110}, "base_revision": revision},
         token=ha.guest.access_token,
     )
-    assert result["service_response"] == {"version": 1}
-    guest_ws = ha.inst.ws(ha.guest.access_token)
-    try:
-        layers = guest_ws.send({"type": "snugboard/settings/get"})["result"]
-    finally:
-        guest_ws.close()
-    assert layers["user"] == {"theme": "white"}
+    assert result["service_response"]["revision"] == revision + 1
+    assert result["service_response"]["not_applied"] == ["/text_scale"]
+    assert current(ha, ha.guest)["user"] == {"text_scale": 110}
+    # The same message again is an old copy now: nothing is overwritten.
+    with pytest.raises(h.HttpError) as error:
+        ha.inst.rest(
+            "POST",
+            URL_SAVE,
+            body={"layer": "user", "settings": {}, "base_revision": revision},
+            token=ha.guest.access_token,
+        )
+    assert error.value.status == 400
+    assert "conflict" in error.value.body
 
 
 def test_non_admin_is_refused_on_the_house_layer(ha: Any) -> None:
@@ -44,7 +58,7 @@ def test_non_admin_is_refused_on_the_house_layer(ha: Any) -> None:
         ha.inst.rest(
             "POST",
             URL_SAVE,
-            body={"layer": "house", "settings": {"theme": "black"}},
+            body={"layer": "house", "settings": {"theme": "black"}, "base_revision": 0},
             token=ha.guest.access_token,
         )
     # 400, not 401: Home Assistant counts a 401 as a failed login (fact F11).
@@ -60,16 +74,14 @@ def test_refused_house_writes_do_not_ban_the_address(ha: Any) -> None:
             ha.inst.rest(
                 "POST",
                 URL_SAVE,
-                body={"layer": "house", "settings": {"theme": "black"}},
+                body={"layer": "house", "settings": {"theme": "black"}, "base_revision": 0},
                 token=ha.guest.access_token,
             )
         assert error.value.status == 400
     guest_ws = ha.inst.ws(ha.guest.access_token)
     try:
         for _ in range(6):
-            refused = guest_ws.send(
-                {"type": "snugboard/settings/save_house", "settings": {"theme": "black"}}
-            )
+            refused = h.save_settings(guest_ws, "house", {"theme": "black"})
             assert refused["error"]["code"] == "unauthorized"
     finally:
         guest_ws.close()
@@ -91,7 +103,11 @@ def test_invalid_settings_name_every_path_and_reason(ha: Any) -> None:
         ha.inst.rest(
             "POST",
             URL_SAVE,
-            body={"layer": "user", "settings": {"theme": "neon", "text_scale": 5}},
+            body={
+                "layer": "user",
+                "settings": {"theme": "neon", "text_scale": 5},
+                "base_revision": 0,
+            },
             token=ha.owner.access_token,
         )
     assert error.value.status == 400
@@ -104,7 +120,7 @@ def test_an_unknown_field_is_refused(ha: Any) -> None:
         ha.inst.rest(
             "POST",
             URL_SAVE,
-            body={"layer": "user", "settings": {}, "user_id": "someone-else"},
+            body={"layer": "user", "settings": {}, "base_revision": 0, "user_id": "someone-else"},
             token=ha.owner.access_token,
         )
     assert error.value.status == 400

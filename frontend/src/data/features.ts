@@ -3,9 +3,12 @@
 // limits, means "absent". A card offers a control only when this file says the device has it.
 //
 // The flags are the same in Home Assistant 2026.11.0 and 2026.12.3 (`const.py` of each component,
-// checked by the product owner, 2026-12-29).
+// checked by the product owner, 2026-12-29). Only the flags that a card uses are here.
 import { cleanName } from "../home/text.ts";
+import { attributeOf, type NumberLimits, numberAttr } from "./number-attr.ts";
 import type { Item } from "./types.ts";
+
+export { type NumberLimits, numberAttr } from "./number-attr.ts";
 
 export const COVER_FEATURES = {
   open: 1,
@@ -14,7 +17,6 @@ export const COVER_FEATURES = {
   stop: 8,
   openTilt: 16,
   closeTilt: 32,
-  stopTilt: 64,
   setTiltPosition: 128,
 } as const;
 
@@ -22,8 +24,6 @@ export const CLIMATE_FEATURES = {
   targetTemperature: 1,
   targetTemperatureRange: 2,
   presetMode: 16,
-  turnOff: 128,
-  turnOn: 256,
 } as const;
 
 export const MEDIA_FEATURES = {
@@ -34,8 +34,6 @@ export const MEDIA_FEATURES = {
   nextTrack: 32,
   turnOn: 128,
   turnOff: 256,
-  volumeStep: 1024,
-  stop: 4096,
   play: 16384,
 } as const;
 
@@ -71,26 +69,6 @@ const MAX_FEATURES = 0x7fffffff;
 /** The longest list that is read, and the longest text in it. */
 export const MAX_LIST_ITEMS = 50;
 
-function attributeOf(item: Item, key: string): unknown {
-  return item.entity.state?.attributes.get(key);
-}
-
-export interface NumberLimits {
-  readonly min: number;
-  readonly max: number;
-  /** Only whole numbers pass. */
-  readonly whole?: boolean;
-}
-
-/** The number of an attribute, or null: not a number, not finite, outside the limits. */
-export function numberAttr(item: Item, key: string, limits: NumberLimits): number | null {
-  const value = attributeOf(item, key);
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  if (value < limits.min || value > limits.max) return null;
-  if (limits.whole === true && !Number.isInteger(value)) return null;
-  return value;
-}
-
 /** The text of an attribute, cleaned like a name, or null when it is not text or empty. */
 export function textAttr(item: Item, key: string): string | null {
   return cleanName(attributeOf(item, key));
@@ -103,11 +81,11 @@ export function flagAttr(item: Item, key: string): boolean | null {
 }
 
 /** A list of cleaned texts, at most MAX_LIST_ITEMS, without the ones that are not text. */
-export function listAttr(item: Item, key: string, max: number = MAX_LIST_ITEMS): readonly string[] {
+export function listAttr(item: Item, key: string): readonly string[] {
   const value = attributeOf(item, key);
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
-  for (const entry of value.slice(0, Math.max(0, Math.min(max, MAX_LIST_ITEMS)))) {
+  for (const entry of value.slice(0, MAX_LIST_ITEMS)) {
     const text = cleanName(entry);
     if (text !== null) out.push(text);
   }

@@ -89,6 +89,8 @@ export interface FakeHass {
   pingAnswer: () => Promise<void>;
   /** What the next history message answers with, by default a series made from the entity id. */
   historyAnswer: ((message: WsMessage) => Promise<unknown>) | null;
+  /** What the next question for the settings answers with. By default the integration is not there. */
+  settingsAnswer: ((message: WsMessage) => Promise<unknown>) | null;
   /** Every request of `fetchWithAuth`: the path and what the source asked for. */
   readonly fetches: { readonly path: string; readonly init: RequestInit | undefined }[];
   /** How far the time of Home Assistant is ahead of the time of the test. */
@@ -206,6 +208,7 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     },
     pingAnswer: () => Promise.resolve(),
     historyAnswer: null,
+    settingsAnswer: null,
     fetches: [],
     serverSkew: 0,
     dateHeader: () => new Date(Math.floor(fake.serverTime() / 1000) * 1000).toUTCString(),
@@ -244,6 +247,9 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
       return fake.historyAnswer === null
         ? Promise.resolve(historyRows(message))
         : fake.historyAnswer(message);
+    }
+    if (message.type === "snugboard/settings/get" && fake.settingsAnswer !== null) {
+      return fake.settingsAnswer(message);
     }
     return Promise.reject({ code: "unknown_command", message: "Unknown command." });
   };

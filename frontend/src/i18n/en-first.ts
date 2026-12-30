@@ -64,6 +64,7 @@ export const enFirst: FirstMessages = {
     toHome: "Go to the rooms",
     otherRooms: "Other rooms",
     rooms: "Rooms",
+    allHidden: "Every room is hidden.",
     noRooms: "There are no rooms yet.",
     noRoomsHelp:
       "Make them in Home Assistant, under Settings, Areas. They appear here by themselves.",

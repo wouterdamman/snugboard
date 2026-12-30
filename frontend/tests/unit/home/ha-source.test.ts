@@ -110,14 +110,21 @@ test("the login is never read: not auth, not connection, not at any step", async
   assert.deepEqual(h.fake.touched, []);
 });
 
-test("every WebSocket message goes through the allow list: ping and history only", async () => {
-  assert.deepEqual([...ALLOWED_WS_TYPES], ["ping", "history/history_during_period"]);
+test("every WebSocket message goes through the allow list: ping, history and settings only", async () => {
+  assert.deepEqual(
+    [...ALLOWED_WS_TYPES],
+    ["ping", "history/history_during_period", "snugboard/settings/get"],
+  );
   const h = await live();
   await h.source.history({ entityId: LAMP, start: NOW - HOUR, end: NOW, shape: "spans" });
   h.clock.advance(PING_INTERVAL_MS);
   await flush();
   const types = new Set(h.fake.messages.map((message) => message.type));
-  assert.deepEqual([...types].sort(), ["history/history_during_period", "ping"]);
+  assert.deepEqual([...types].sort(), [
+    "history/history_during_period",
+    "ping",
+    "snugboard/settings/get",
+  ]);
   h.source.dispose();
 });
 
@@ -692,6 +699,7 @@ test("dispose stops the checks", async () => {
 test("a source that was disposed refuses a call and a history request, and sends nothing", async () => {
   const h = await live();
   h.source.dispose();
+  const before = h.fake.messages.length;
   await assert.rejects(
     h.source.call({ entityId: LAMP, service: "turn_on" }),
     (error) => error instanceof HomeSourceError && error.code === "not_connected",
@@ -700,8 +708,9 @@ test("a source that was disposed refuses a call and a history request, and sends
     h.source.history(spansRequest),
     (error) => error instanceof HomeSourceError && error.code === "not_connected",
   );
+  h.clock.advance(PING_INTERVAL_MS * 2);
   assert.equal(h.fake.calls.length, 0);
-  assert.equal(h.fake.messages.length, 0);
+  assert.equal(h.fake.messages.length, before);
 });
 
 // ---------------------------------------------------------------------------

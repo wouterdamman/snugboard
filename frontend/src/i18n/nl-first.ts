@@ -66,6 +66,7 @@ export const nlFirst: FirstMessages = {
     toHome: "Naar de kamers",
     otherRooms: "Overige kamers",
     rooms: "Kamers",
+    allHidden: "Alle kamers zijn verborgen.",
     noRooms: "Er zijn nog geen kamers.",
     noRoomsHelp:
       "Maak ze in Home Assistant, bij Instellingen, Ruimtes. Ze verschijnen hier vanzelf.",
