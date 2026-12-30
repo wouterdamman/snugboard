@@ -1,0 +1,10 @@
+{
+  "snugboard_settings": 3,
+  "left_out": ["accessibility"],
+  "settings": {
+    "theme": "grey",
+    "accent": "#3b82f6",
+    "rooms_order": ["kitchen"],
+    "rooms": { "attic": { "hidden": true, "name": "Loft" } }
+  }
+}

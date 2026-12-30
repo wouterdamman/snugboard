@@ -293,6 +293,11 @@
       "name": "hidden",
       "upstream": "symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_24px.svg",
       "sha256": "1a87df9ed719a7aac34622bc5bbd29c4f424454129935d58a575f386f2bf2dd4"
+    },
+    {
+      "name": "gear",
+      "upstream": "symbols/web/settings/materialsymbolsoutlined/settings_24px.svg",
+      "sha256": "17e7a754e088c18e0395e1d05f76b070dd9214d010713f59ce813feefd379994"
     }
   ]
 }

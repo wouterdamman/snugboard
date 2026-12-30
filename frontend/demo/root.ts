@@ -128,7 +128,7 @@ export class DemoRoot extends Shell {
     super.willUpdate(changed);
     if (this.showsCards && this.cardsView === "idle") this.loadCards();
     // The address is the choice. The demo does not store it.
-    this.screen.setChoice(this.params?.screen ?? "auto");
+    if (changed.has("params")) this.screen.setChoice(this.params?.screen ?? "auto");
   }
 
   static override styles = [

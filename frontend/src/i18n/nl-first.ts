@@ -66,6 +66,7 @@ export const nlFirst: FirstMessages = {
     toHome: "Naar de kamers",
     otherRooms: "Overige kamers",
     rooms: "Kamers",
+    look: "Instellingen",
     edit: "Dashboard aanpassen",
     allHidden: "Alle kamers zijn verborgen.",
     noRooms: "Er zijn nog geen kamers.",

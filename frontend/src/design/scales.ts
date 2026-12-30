@@ -1,9 +1,10 @@
 // The scales of the design system (contract 0.6, section 1). The same in every theme.
 // Numbers are CSS pixels unless the name says otherwise. System fonts only (decision 0008).
+import { breakpoint, ring, widest } from "./first-scales.ts";
 import type { Scales } from "./tokens.ts";
 
 export const scales = {
-  space: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32 },
+  space: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: widest },
   radius: { card: 20, control: 14, inner: 10, round: "50%" },
   height: {
     control: 52,
@@ -28,7 +29,7 @@ export const scales = {
   },
   fontWeight: { light: 300, regular: 400, strong: 600 },
   tracking: { number: -0.02, label: 0.04 },
-  line: { hairline: 1, strong: 2, "ring-width": 2, "ring-offset": 2 },
+  line: { hairline: 1, strong: 2, ...ring },
   iconSize: { small: 16, medium: 20, large: 24 },
-  breakpoint: { tablet: 600, desktop: 1024 },
+  breakpoint,
 } satisfies Scales;

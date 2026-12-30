@@ -12,11 +12,11 @@
 // - Floor of decision 0008: flex and grid without `gap`, no `inset`, `env()` with a line before it.
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { scales } from "../design/scales.ts";
+import { ring } from "../design/first-scales.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { ScreenType } from "./screen.ts";
 
-const RING = scales.line["ring-width"] + scales.line["ring-offset"];
+const RING = ring["ring-width"] + ring["ring-offset"];
 
 /** The nearest element that scrolls, going up through shadow roots; the page otherwise. */
 export function scrollerOf(start: Element): Element {

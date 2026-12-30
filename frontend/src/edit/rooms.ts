@@ -9,11 +9,7 @@ import { type Layer, same, withRoomsOrder } from "./layers.ts";
 /** The home with every room in its place, also the hidden ones: a person must be able to find them. */
 export function withHiddenRooms(home: HomeSnapshot): HomeModel {
   return modelOf(
-    withSettings(home, {
-      ...home.settings,
-      roomsOrder: home.settings?.roomsOrder ?? [],
-      hiddenRooms: new Set(),
-    }),
+    withSettings(home, { ...(home.settings ?? mergeSettings()), hiddenRooms: new Set() }),
   );
 }
 

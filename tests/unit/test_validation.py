@@ -23,6 +23,7 @@ _package.__path__ = [str(COMPONENT)]
 sys.modules["snugboard_plain"] = _package
 const: Any = importlib.import_module("snugboard_plain.const")
 layout: Any = importlib.import_module("snugboard_plain.layout")
+exchange: Any = importlib.import_module("snugboard_plain.exchange")
 validation: Any = importlib.import_module("snugboard_plain.validation")
 
 
@@ -33,6 +34,7 @@ def codes(settings: object, layer: str = "user") -> list[tuple[str, str]]:
 # One example with every key that exists. Kept next to the schema: a new key must be added here.
 EVERY_KEY: dict[str, Any] = {
     "theme": "white",
+    "accent": "#3B82f6",
     "text_scale": 120,
     "high_contrast": True,
     "extra_labels": False,
@@ -79,11 +81,13 @@ def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
 def test_a_key_that_is_not_used_yet_is_said() -> None:
     settings = {
         "theme": "grey",
+        "accent": "theme",
+        "text_scale": 120,
         "rooms_order": ["a"],
         "rooms": {"a": {"hidden": True, "name": "B"}},
     }
     checked = validation.check_settings("user", settings)
-    assert checked.not_applied == ["/theme", "/rooms/a/name"]
+    assert checked.not_applied == ["/rooms/a/name"]
 
 
 def test_every_word_of_the_schema_is_checked_and_an_unknown_word_is_an_error() -> None:
@@ -136,6 +140,34 @@ def test_wrong_values() -> None:
     assert codes({"rooms": {"a": {"name": "x" * 81}}}) == [("/rooms/a/name", "wrong_length")]
     assert codes({"rooms": {"": {}}}) == [("/rooms/", "wrong_length")]
     assert len(codes({"theme": "neon", "text_scale": 5, "x": 1})) == 3
+
+
+@pytest.mark.parametrize("colour", ["theme", "#3b82f6", "#ABCDEF"])
+def test_a_colour_is_six_digits_or_the_one_of_the_theme(colour: str) -> None:
+    assert codes({"accent": colour}) == []
+
+
+@pytest.mark.parametrize(
+    "colour",
+    [
+        "red",
+        "device",
+        "#fff",
+        "#12345g",
+        "3b82f6",
+        "#3b82f6;",
+        "#3b82f\n",
+        "url(x)",
+        "#\uff11\uff12\uff13\uff14\uff15\uff16",
+        "",
+        5,
+        None,
+    ],
+)
+def test_nothing_else_reaches_the_styles_of_the_page(colour: Any) -> None:
+    [(path, code)] = codes({"accent": colour})
+    assert path == "/accent"
+    assert code in ("not_a_colour", "wrong_length", "wrong_type")
 
 
 def nested(depth: int) -> dict[str, Any]:
@@ -222,6 +254,42 @@ def test_every_version_that_existed_can_be_read(version: int) -> None:
     assert set(layout.MIGRATIONS) == set(range(1, const.SETTINGS_VERSION))
 
 
+@pytest.mark.parametrize("version", range(3, const.SETTINGS_VERSION + 1))
+def test_a_file_that_somebody_kept_can_always_be_read(version: int) -> None:
+    """Version 3 is the first with files. A new version needs a file of the one before it here, and
+    a way to read it in exchange.py."""
+    file = json.loads((FIXTURES / f"file-v{version}.json").read_text(encoding="utf-8"))
+    assert file[exchange.MARK] == version
+    settings, left_out = exchange.from_file(file)
+    checked = validation.check_settings("user", settings)
+    assert checked.errors == []
+    assert checked.settings["theme"] == "grey"
+    assert left_out == ["accessibility"]
+
+
+def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
+    whole = exchange.to_file(EVERY_KEY, names=True, accessibility=True)
+    assert (whole["settings"], whole["left_out"]) == (EVERY_KEY, [])
+    assert exchange.names_in(EVERY_KEY) == 2
+    bare = exchange.to_file(EVERY_KEY, names=False, accessibility=False)
+    assert bare["left_out"] == ["accessibility", "names"]
+    assert '"name"' not in json.dumps(bare)
+    assert not set(exchange.ACCESSIBILITY_KEYS) & set(bare["settings"])
+    # What was left out comes back from what is there.
+    assert exchange.keep_left_out(bare["settings"], bare["left_out"], EVERY_KEY) == EVERY_KEY
+    # The settings that were given did not change.
+    assert EVERY_KEY["rooms"]["kitchen"]["name"] == "Cooking"
+
+
+def test_a_file_that_does_not_say_what_it_left_out_takes_nothing_away() -> None:
+    settings, left_out = exchange.from_file({"snugboard_settings": 3, "settings": {}})
+    now = {"text_scale": 160, "rooms": {"hall": {"name": "Entry", "hidden": True}}}
+    assert exchange.keep_left_out(settings, left_out, now) == {
+        "text_scale": 160,
+        "rooms": {"hall": {"name": "Entry"}},
+    }
+
+
 def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
     good = {"revision": 2, "settings": {"theme": "grey"}}
     spare: dict[str, Any] = {
@@ -271,7 +339,14 @@ def test_every_theme_of_the_demo_can_be_stored() -> None:
     assert themes
     for theme in themes:
         assert codes({"theme": theme}) == []
+    assert codes({"theme": "device"}) == []
     assert codes({"theme": "no-such-theme"}) != []
+
+
+def test_the_panel_checks_a_colour_as_the_integration_does() -> None:
+    source = (ROOT / "frontend/src/design/look.ts").read_text()
+    assert "/^#[0-9a-f]{6}$/i" in source
+    assert "#[0-9a-fA-F]{6}" in validation._COLOUR.pattern
 
 
 def test_every_id_in_the_format_is_found_with_what_it_is_an_id_of() -> None:

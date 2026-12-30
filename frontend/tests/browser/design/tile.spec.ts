@@ -343,6 +343,9 @@ for (const language of ["en", "nl"]) {
                 if (!el) return undefined;
                 const range = document.createRange();
                 range.selectNodeContents(el);
+                // Its word is for a screen reader and takes no place.
+                const word = el.querySelector(".sign");
+                if (word) range.setStartAfter(word);
                 return range.getBoundingClientRect();
               };
               const hit = (a?: DOMRect, b?: DOMRect) =>
@@ -1016,7 +1019,7 @@ test("no answer is not a failure, the button is free again in time, and the mess
   expect(facts.status).toBe(`No answer from ${calls} of ${calls} lights, they may have switched`);
   await page.clock.runFor(21_000);
   await expect.poll(async () => (await lampFacts(page, "on")).status).toBe("");
-  expect((await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
+  expect((await lampFacts(page, "on")).meta).toMatch(/^Humidity \d+%$/);
 });
 
 test("a failure message does not stay for ever", async ({ page, baseURL }) => {
@@ -1029,7 +1032,7 @@ test("a failure message does not stay for ever", async ({ page, baseURL }) => {
   await page.clock.runFor(19_000);
   expect((await lampFacts(page, "on")).meta).toBe("Could not switch");
   await page.clock.runFor(2_000);
-  await expect.poll(async () => (await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
+  await expect.poll(async () => (await lampFacts(page, "on")).meta).toMatch(/^Humidity \d+%$/);
 });
 
 test("when the tile gets another room, the old room gets no more calls", async ({

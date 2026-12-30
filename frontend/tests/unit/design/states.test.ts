@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cueSignature, STATE_CUES, STATE_NAMES } from "../../../src/design/states.ts";
+import { cueSignature, STATE_CUES, STATE_NAMES } from "../../../src/design/state-cues.ts";
+import { STATE_ICONS } from "../../../src/design/states.ts";
 import { ICON_NAMES } from "../../../src/icons/icons.ts";
 
 test("the seven states of 0.6.3 and empty are all there", () => {
@@ -55,4 +56,10 @@ test("icons named by states exist in our own list", () => {
     const icon = STATE_CUES[name].icon;
     if (icon !== null) assert.ok(ICON_NAMES.includes(icon), `${name}: ${icon}`);
   }
+});
+
+test("the tile draws the icons of the table", () => {
+  for (const [name, icon] of Object.entries(STATE_ICONS))
+    assert.equal(STATE_CUES[name as keyof typeof STATE_ICONS].icon, icon);
+  assert.equal(Object.keys(STATE_ICONS).length, STATE_NAMES.length - 1);
 });

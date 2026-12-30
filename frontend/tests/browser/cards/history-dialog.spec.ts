@@ -2,6 +2,7 @@
 // when it aborts, that a late answer of an old request is never drawn, each state, each period,
 // numbers and spans, gaps, the focus and the keyboard, axe in four themes, 200 % text, the tree of
 // a screen reader and hostile text. The same specs run at phone, tablet and desktop size.
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 import {
   fitsSheet,
@@ -525,14 +526,7 @@ test("with text at 200 % nothing is cut, in both languages", async ({ page, base
     );
     await history.open("light.kitchen");
     await fitsSheet(page);
-    await page.evaluate(() => {
-      const host = document.querySelector("snugboard-history-preview") as HTMLElement;
-      const style = getComputedStyle(host);
-      for (const name of ["label", "meta", "body", "row-title", "number-small", "page-title"]) {
-        const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-        if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-      }
-    });
+    await doubleText(page, "snugboard-history-preview");
     await fitsSheet(page);
     await history.reply(withPeak(history.clock));
     await history.dialog

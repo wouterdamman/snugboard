@@ -1,5 +1,6 @@
 // The security page (contract 1.9, section 6): what it says in each state, in both languages, that
 // nothing jumps while a person looks (except an alarm), and that hostile text stays text.
+import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
 import { CALM_HOUSE, openSecurity, THEMES, type ThingSpec } from "./security-page.ts";
 
@@ -458,13 +459,6 @@ test("320 px wide and text twice as large: nothing is cut and nothing scrolls si
   const security = await openSecurity(page, baseURL, MIXED);
   await security.drawAll();
   await security.fits();
-  await page.evaluate(() => {
-    const host = document.querySelector("snugboard-security-preview") as HTMLElement;
-    const style = getComputedStyle(host);
-    for (const name of ["label", "meta", "body", "row-title", "number-small"]) {
-      const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-      if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-    }
-  });
+  await doubleText(page, "snugboard-security-preview");
   await security.fits();
 });

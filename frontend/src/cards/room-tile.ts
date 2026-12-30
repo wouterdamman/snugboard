@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { STATE_CUES, stateStyles } from "../design/states.ts";
+import { STATE_ICONS, stateStyles } from "../design/states.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { formatNumber } from "../i18n/format.ts";
@@ -10,6 +10,9 @@ import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
+
+/** The word of a sign that has none: for a screen reader, or for everybody with extra labels. */
+const wordOfSign = (word: string) => html`<span class="sr-only sign">${word}</span>`;
 
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
@@ -338,6 +341,14 @@ export class RoomTile extends LitElement {
         clip: rect(0, 0, 0, 0);
         white-space: nowrap;
       }
+      /* The words of a sign that has none. With extra labels everybody sees them. */
+      .sign {
+        position: var(--sb-word-place, absolute);
+        width: var(--sb-word-size, var(--sb-line-hairline));
+        height: var(--sb-word-size, var(--sb-line-hairline));
+        margin-right: var(--sb-space-2);
+        font-size: var(--sb-font-size-meta);
+      }
     `,
   ];
 
@@ -431,14 +442,13 @@ export class RoomTile extends LitElement {
     const outcome = this.outcome(summary, true);
     if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
     if (summary.humidity === null) return nothing;
-    return html`<span class="sr-only">${t.humidity}</span>
-      <span class="meta">${firstIcon("humidity")} ${Math.round(summary.humidity)}%</span>`;
+    return html`<span class="meta">${wordOfSign(t.humidity)}${firstIcon("humidity")} ${Math.round(summary.humidity)}%</span>`;
   }
 
   protected override render(): TemplateResult {
     const summary = summariseRoom(this.home, this.areaId);
     const t = stringsFor(this.language);
-    const cue = STATE_CUES[summary.state];
+    const bars = summary.state === "loading";
     const lamp = this.lampMode(summary);
     // Nothing is off in a room without a lamp: such a tile has no word and no lamp (decision 0027).
     const word = summary.state === "off" && lamp === "none" ? "" : wordOf(summary, t);
@@ -464,7 +474,7 @@ export class RoomTile extends LitElement {
     const meta = this.meta(summary);
     const metaOrSpace =
       meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
-    const pillContent = html`${cue.icon ? firstIcon(cue.icon) : nothing}${word}`;
+    const pillContent = html`${firstIcon(STATE_ICONS[summary.state])}${word}`;
     // The dot is for a sensor only: a lamp or music does not say that somebody is there.
     const dot = summary.motion ? html`<span class="dot" aria-hidden="true"></span>` : nothing;
     const pill =
@@ -480,14 +490,14 @@ export class RoomTile extends LitElement {
         aria-busy=${summary.state === "loading" ? "true" : "false"}
         @click=${() => this.onOpen(summary)}
       >
-        ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
+        ${bars ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
-        ${summary.motion ? html`<span class="sr-only">${t.inUse}</span>` : nothing}
-        ${summary.playing ? html`<span class="sr-only">${t.playing}</span>` : nothing}
-        ${!cue.skeleton && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
+        ${summary.motion ? wordOfSign(t.inUse) : nothing}
+        ${summary.playing ? wordOfSign(t.playing) : nothing}
+        ${!bars && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">
           ${
-            cue.skeleton
+            bars
               ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
               : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
           }
@@ -497,7 +507,7 @@ export class RoomTile extends LitElement {
       </button>
       <span class="top">
         ${
-          cue.skeleton
+          bars
             ? html`<span class="ghost-bar" aria-hidden="true"></span>`
             : html`<span class="temp ghost" aria-hidden="true">${this.temperature(summary)}</span>`
         }

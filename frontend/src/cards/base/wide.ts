@@ -40,7 +40,11 @@ export class WideController implements ReactiveController {
 
   private measure(): void {
     const style = getComputedStyle(this.host);
-    const size = Number.parseFloat(style.getPropertyValue("--sb-font-size-body"));
+    // The size and how much larger a person wants it: `calc(15px * 1.2)`.
+    const size = (style.getPropertyValue("--sb-font-size-body").match(/[\d.]+/g) ?? [0]).reduce(
+      (product: number, part) => product * Number(part),
+      1,
+    );
     const em = size > 0 ? size : Number.parseFloat(style.fontSize);
     const wide = this.host.getBoundingClientRect().width >= WIDE_MIN_EM * (em > 0 ? em : 16);
     if (wide) this.host.dataset.wide = "";

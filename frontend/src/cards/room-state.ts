@@ -8,7 +8,7 @@ import { meaning } from "../data/meaning.ts";
 import { numberAttr } from "../data/number-attr.ts";
 import { type SecurityLevel, securityLevel, speaksOnTile } from "../data/security.ts";
 import type { Item, RoomReading } from "../data/types.ts";
-import type { StateName } from "../design/states.ts";
+import type { StateName } from "../design/state-cues.ts";
 import { cleanName, parseDecimal } from "../home/text.ts";
 import type { Entity, HomeSnapshot } from "../home/types.ts";
 

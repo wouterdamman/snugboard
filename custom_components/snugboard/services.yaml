@@ -82,3 +82,74 @@ save_settings:
       example: 0123456789abcdef0123456789abcdef
       selector:
         text:
+
+export_settings:
+  name: Export settings
+  description: >-
+    Return one layer of the Snugboard settings as a file, to keep or to take to another home. It never
+    has the safety settings and never says who made it. name_count says how many names the layer has.
+  fields:
+    layer:
+      name: Layer
+      description: The house layer, or the own layer of the user who calls the action.
+      required: true
+      example: user
+      selector:
+        select:
+          options:
+            - house
+            - user
+    names:
+      name: With names
+      description: >-
+        Keep the names that somebody gave to rooms and things, for a copy that stays at home. Without it
+        only the ids stay, and an id can hold a name too.
+      required: false
+      default: false
+      selector:
+        boolean:
+    accessibility:
+      name: With what makes it easier to read
+      description: >-
+        Keep the size of the text, stronger contrast, extra labels and less movement. They can say
+        something about a person.
+      required: false
+      default: false
+      selector:
+        boolean:
+
+import_settings:
+  name: Import settings
+  description: >-
+    Look at a file of Export settings, or put it in the place of one layer. The answer has warnings
+    about rooms and things that do not exist here. What the file left out stays as it is. The file is
+    checked as every save is.
+  fields:
+    layer:
+      name: Layer
+      description: The layer to fill, house (administrators only) or user.
+      required: true
+      example: user
+      selector:
+        select:
+          options:
+            - house
+            - user
+    file:
+      name: File
+      description: What Export settings returned as file.
+      required: true
+      example: '{"snugboard_settings": 3, "left_out": ["accessibility"], "settings": {"theme": "grey"}}'
+      selector:
+        object:
+    base_revision:
+      name: Base revision
+      description: >-
+        The revision of this layer that you started from. Without it nothing is stored, and the answer
+        says what the layer would be.
+      required: false
+      example: 3
+      selector:
+        number:
+          min: 0
+          mode: box

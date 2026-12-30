@@ -13,7 +13,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 ## Rules
 
 - Names say what a colour is for, never what it looks like.
-- Accent only for what is on, running or needs attention.
+- Accent only for what is on or running. A person can choose another accent. What needs a look is orange and an alarm is red, whatever the accent ([0037](decisions/0037-a-colour-of-your-own.md)).
 - Alarm, signals and warnings always come with a word, never colour alone.
 - A state differs by more than colour: shape, text, icon or border style.
 - Focus is one shared plain `:focus` ring. Only `:focus:not(:focus-visible)` removes it.
@@ -46,6 +46,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 | `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(188, 89, 8, 0.12)` | `rgba(194, 79, 101, 0.14)` |
 | `accent-text` | `#ff8a1f` | `#ffa756` | `#a14c06` | `#a83b50` |
 | `on-accent` | `#000000` | `#000000` | `#ffffff` | `#ffffff` |
+| `attention` | `#ff8a1f` | `#ff8a1f` | `#b34700` | `#b34700` |
 | `alarm` | `#ff4d4d` | `#ff7d7d` | `#d70015` | `#c62828` |
 | `signal-ok` | `#30d158` | `#30d158` | `#1a7f37` | `#1a7d36` |
 | `signal-caution` | `#ffd60a` | `#ffd60a` | `#8a6500` | `#8a6500` |
@@ -84,6 +85,9 @@ Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pa
 | `text-muted` | `surface-page` | 5.0 | 5.6 | 4.6 | 4.5 | 4.5 |
 | `text-muted` | `surface-card` | 4.5 | 4.5 | 5.1 | 5.0 | 4.5 |
 | `text-muted` | `surface-sheet` | 4.7 | 5.1 | 4.6 | 4.5 | 4.5 |
+| `attention` | `surface-page` | 8.9 | 5.9 | 4.9 | 4.8 | 4.5 |
+| `attention` | `surface-card` | 8.1 | 4.8 | 5.5 | 5.2 | 4.5 |
+| `attention` | `surface-sheet` | 8.3 | 5.4 | 4.9 | 4.8 | 4.5 |
 | `alarm` | `surface-page` | 6.4 | 5.6 | 4.8 | 4.9 | 4.5 |
 | `alarm` | `surface-card` | 5.8 | 4.5 | 5.3 | 5.4 | 4.5 |
 | `alarm` | `surface-sheet` | 6.0 | 5.1 | 4.8 | 4.9 | 4.5 |
@@ -281,6 +285,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **The edit bar** stands in the place of the navigation while a person changes the dashboard: for whom it is at the left, Cancel and Done at the right, a problem in strong text under it ([contract 2.3a](contracts/2.3a-edit-base.md)).
 - **Changing the home** ([contract 2.4](contracts/2.4-pencil.md)). Every room is a picture of its tile with a row of buttons under it: two arrows and Hide. A hidden room has a dashed line in the colour of muted text. A room that somebody holds has the accent colour around it and a shadow. The rooms shake 0.4 degrees, for less than three seconds, and not when less movement is asked.
 - **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again, but not while a control inside it has the focus. Just after cards changed places, a press does nothing for 0.8 seconds.
+- **How it looks** ([contract 2.3b](contracts/2.3b-gear-menu.md)). The gear opens one page of choices with two real rooms on top as an example. Every choice is a button with its word; the chosen one has a border and a tick. What a choice brings along, such as the colour picker, stands under it. The round buttons next to the title are 12 px apart.
 - **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
 
 ## Motion
@@ -362,6 +367,7 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `pencil` | `symbols/web/edit/materialsymbolsoutlined/edit_24px.svg` |
 | `visible` | `symbols/web/visibility/materialsymbolsoutlined/visibility_24px.svg` |
 | `hidden` | `symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_24px.svg` |
+| `gear` | `symbols/web/settings/materialsymbolsoutlined/settings_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -378,7 +384,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | A hold is 500 ms and may move 10 px | `HOLD_MS`, `HOLD_MOVE_PX` in `cards/base/tap-hold.ts` | Change the numbers |
 | A picture whose file name has anything but plain letters, digits and `. _ ~ - /` is not shown (the icon shows instead), also when the name is fine for Home Assistant | `PATH` in `cards/base/url.ts` | Widen the pattern; the url tests must still pass |
 | Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
-| Breakpoints 600 and 1024 px | `breakpoint` in `scales.ts` | Change the numbers |
+| Breakpoints 600 and 1024 px | `breakpoint` in `first-scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
 | Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
 | System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
@@ -417,7 +423,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
 | When a file of our own code does not arrive: "Part of the page could not be loaded.", with "Try again" and "Reload the page" | `load` in `i18n/en-first.ts` and `nl-first.ts`, `cards/load-failure.ts` | Change the words, or reload by itself |
 | The words of the edit bar, and that it takes the place of the navigation | `i18n/en-edit.ts` and `nl-edit.ts`, `edit/edit-bar.ts` | Change the words |
-| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 24.5 kB for the edit mode, 119 kB for the pages with every card, 79 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 39 kB for the edit mode, 119 kB for the pages with every card, 79 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security.ts` | Change the words; the rule itself is a safety rule |
@@ -455,6 +461,9 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The line on the home names at most three things | `NAMES` in `pages/home-page.ts` | Change the number |
 | A part of the page that does not arrive counts as failed after 15 seconds | `PART_TIMEOUT_MS` in `app/load-part.ts` | Change the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
+| Five ready-made schemes, Ember, Harbour, Paper, Meadow and Blossom (Gloed, Haven, Papier, Weide, Bloesem): a background with a colour | `SCHEMES` in `design/schemes.ts`, names in `i18n/en-edit.ts` and `nl-edit.ts` | Change, add or remove a line. Nobody's page changes: a scheme is not stored |
+| What needs a look is orange in every theme, also in pastel, where it was pink ([0037](decisions/0037-a-colour-of-your-own.md)) | `attention` in `colors.ts` | Give it another value per theme; the check needs 4.5 on every plain surface |
+| A colour within 16 degrees of red is not accepted in the gear menu | `NEAR` in `edit/near-alarm.ts` | Change the number |
 
 ## Decision log
 

@@ -39,7 +39,7 @@ def test_user_saves_the_own_layer_through_the_action(ha: Any) -> None:
         token=ha.guest.access_token,
     )
     assert result["service_response"]["revision"] > revision
-    assert result["service_response"]["not_applied"] == ["/text_scale"]
+    assert result["service_response"]["not_applied"] == []
     assert current(ha, ha.guest)["user"] == {"text_scale": 110}
     # The same message again is an old copy now: nothing is overwritten.
     with pytest.raises(h.HttpError) as error:

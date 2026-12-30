@@ -29,8 +29,8 @@ export function createSettingsReader(
   let asked = 0;
 
   /** What the pages would draw, as text, so that an answer without news draws nothing. */
-  const textOf = ({ roomsOrder, hiddenRooms }: HomeSettings) =>
-    JSON.stringify([roomsOrder, Array.from(hiddenRooms)]);
+  const textOf = ({ roomsOrder, hiddenRooms, look }: HomeSettings) =>
+    JSON.stringify([roomsOrder, Array.from(hiddenRooms), look]);
 
   function take(answer: unknown): void {
     if (!isRaw(answer) || answer.version !== SETTINGS_VERSION || answer.unchanged === true) return;

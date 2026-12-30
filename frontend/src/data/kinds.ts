@@ -56,25 +56,20 @@ export const SAFETY_KINDS: readonly ItemKind[] = [
 
 const TEMPERATURE_UNITS = ["\u00b0C", "\u00b0F", "K"];
 
+/** Words that are their own kind. Written as one text: it is the first load of the page. */
+const same = (words: string): [string, ItemKind][] =>
+  words.split(" ").map((word) => [word, word as ItemKind]);
+
 /** The domains that have one kind each, whatever their attributes say. */
 const DOMAIN_KINDS: ReadonlyMap<string, ItemKind> = new Map([
-  ["switch", "switch"],
-  ["climate", "climate"],
+  ...same("switch climate camera lock fan vacuum valve siren"),
   ["media_player", "media"],
-  ["camera", "camera"],
-  ["lock", "lock"],
   ["alarm_control_panel", "alarm_panel"],
-  ["fan", "fan"],
-  ["vacuum", "vacuum"],
-  ["valve", "valve"],
-  ["siren", "siren"],
 ]);
 
 const COVER_KINDS: ReadonlyMap<string, ItemKind> = new Map([
+  ...same("gate door window"),
   ["garage", "garage_door"],
-  ["gate", "gate"],
-  ["door", "door"],
-  ["window", "window"],
 ]);
 
 /**
@@ -82,19 +77,12 @@ const COVER_KINDS: ReadonlyMap<string, ItemKind> = new Map([
  * `battery` means low when it is on. Everything not listed is "other".
  */
 const BINARY_KINDS: ReadonlyMap<string, ItemKind> = new Map([
-  ["door", "door"],
+  ...same("door garage_door window motion smoke gas heat battery"),
   ["opening", "door"],
-  ["garage_door", "garage_door"],
-  ["window", "window"],
-  ["motion", "motion"],
   ["occupancy", "motion"],
   ["presence", "motion"],
-  ["smoke", "smoke"],
   ["carbon_monoxide", "co"],
-  ["gas", "gas"],
-  ["heat", "heat"],
   ["moisture", "water_leak"],
-  ["battery", "battery"],
 ]);
 
 /** Sensors. `moisture` and `carbon_monoxide` are measurements here, not alarms, so "other". */
@@ -189,17 +177,8 @@ export const NOT_A_ROOM_DOMAINS: ReadonlySet<string> = new Set([
  * that was not used yet (hardening 1.10). By domain only; never a sensor, a lock, a detector or
  * anything that the security page watches. `unavailable` still means that it does not report.
  */
-export const UNUSED_DOMAINS: ReadonlySet<string> = new Set([
-  "button",
-  "input_button",
-  "scene",
-  "event",
-  "tts",
-  "stt",
-  "conversation",
-  "notify",
-  "ai_task",
-  "wake_word",
-  "tag",
-  "image",
-]);
+export const UNUSED_DOMAINS: ReadonlySet<string> = new Set(
+  "button input_button scene event tts stt conversation notify ai_task wake_word tag image".split(
+    " ",
+  ),
+);

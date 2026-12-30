@@ -53,13 +53,13 @@ export type Meaning =
 /** Maps, never plain objects: a state such as `__proto__` must not find anything. */
 type Words = ReadonlyMap<string, Meaning>;
 
-/** The states are the words themselves. */
-function same(...states: Meaning[]): Words {
-  return new Map(states.map((state) => [state, state]));
+/** The states are the words themselves. Written as one text: it is the first load of the page. */
+function same(states: string): Words {
+  return new Map(states.split(" ").map((state) => [state, state as Meaning]));
 }
 
-const ON_OFF = same("on", "off");
-const COVER = same("open", "closed", "opening", "closing");
+const ON_OFF = same("on off");
+const COVER = same("open closed opening closing");
 const OPEN_CLOSED: Words = new Map([
   ["on", "open"],
   ["off", "closed"],
@@ -74,23 +74,14 @@ const LOW_OK: Words = new Map([
   ["off", "ok"],
 ]);
 
-const LOCK = same("locked", "unlocked", "locking", "unlocking", "jammed", "open", "opening");
+const LOCK = same("locked unlocked locking unlocking jammed open opening");
 const ALARM = same(
-  "disarmed",
-  "armed_home",
-  "armed_away",
-  "armed_night",
-  "armed_vacation",
-  "armed_custom_bypass",
-  "pending",
-  "arming",
-  "disarming",
-  "triggered",
+  "disarmed armed_home armed_away armed_night armed_vacation armed_custom_bypass pending arming disarming triggered",
 );
-const CLIMATE = same("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only");
-const MEDIA = same("off", "on", "idle", "playing", "paused", "buffering");
-const CAMERA = same("idle", "recording", "streaming");
-const VACUUM = same("cleaning", "docked", "idle", "paused", "returning", "error");
+const CLIMATE = same("off heat cool heat_cool auto dry fan_only");
+const MEDIA = same("off on idle playing paused buffering");
+const CAMERA = same("idle recording streaming");
+const VACUUM = same("cleaning docked idle paused returning error");
 
 const BY_DOMAIN: ReadonlyMap<string, Words> = new Map([
   ["light", ON_OFF],

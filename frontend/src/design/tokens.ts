@@ -27,12 +27,13 @@ export const COLOR_TOKENS = [
   "text-soft", // strong secondary text, such as a row label
   "text-secondary", // small text that informs
   "text-muted", // section labels (never on a control)
-  // Accent: only for what is on, running or needs attention
+  // Accent: only for what is on or running. A person can choose another one (contract 2.3b)
   "accent", // fills, outlines and dots
   "accent-soft", // translucent tint of the accent behind a marker
   "accent-text", // the accent used as text
   "on-accent", // text and icons on a filled accent
-  // Alarm and signals. Always shown together with a word, never colour alone
+  // What needs a look, and an alarm. The same whatever accent a person chooses. Always shown together with a word, never colour alone
+  "attention",
   "alarm",
   "signal-ok",
   "signal-caution",
@@ -88,7 +89,7 @@ function rules(
 
 export const CONTRAST_RULES: readonly ContrastRule[] = [
   ...rules(["text-primary", "text-soft", "text-secondary", "accent-text"], TEXT_SURFACES, "text"),
-  ...rules(["text-muted", "alarm"], PLAIN_SURFACES, "text"),
+  ...rules(["text-muted", "attention", "alarm"], PLAIN_SURFACES, "text"),
   ...rules(
     ["signal-ok", "signal-caution", "signal-warning", "signal-severe"],
     PLAIN_SURFACES,

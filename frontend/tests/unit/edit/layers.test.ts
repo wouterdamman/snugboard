@@ -9,6 +9,7 @@ import {
   same,
   withRoomHidden,
   withRoomsOrder,
+  withSetting,
 } from "../../../src/edit/layers.ts";
 
 const parse = (text: string) => JSON.parse(text) as Layer;
@@ -130,12 +131,34 @@ test("a layer that says nothing about a room any more: the layer below says what
 });
 
 test("what has no words of its own is said once, and hostile keys are plain data", () => {
-  const theirs = parse(
-    '{"theme":"white","new_thing":1,"rooms":{"__proto__":{"hidden":true},"a":{"name":"X"}}}',
-  );
+  const theirs = parse('{"new_thing":1,"rooms":{"__proto__":{"hidden":true},"a":{"name":"X"}}}');
   assert.deepEqual(otherChanges({}, {}, theirs, {}), [
     { what: "hidden", room: "__proto__", mine: false },
     { what: "other", mine: false },
   ]);
   assert.equal(({} as { hidden?: unknown }).hidden, undefined);
+});
+
+test("a change of how it looks is one thing, and mine when both chose something for the same key", () => {
+  const base = { theme: "white" };
+  const theirs = { theme: "grey", accent: "#112233", text_scale: 120 };
+  assert.deepEqual(otherChanges(base, base, theirs, {}), [{ what: "look", mine: false }]);
+  assert.deepEqual(otherChanges(base, { ...base, accent: "#445566" }, theirs, {}), [
+    { what: "look", mine: true },
+  ]);
+  assert.deepEqual(rebase(base, { ...base, accent: "#445566" }, theirs), {
+    ...theirs,
+    accent: "#445566",
+  });
+});
+
+test("a setting of the look is stored only when the layer below says something else", () => {
+  const dark = { theme: "grey" };
+  assert.deepEqual(withSetting({}, {}, "theme", "white", "device"), { theme: "white" });
+  assert.deepEqual(withSetting({ theme: "white" }, {}, "theme", "device", "device"), {});
+  assert.deepEqual(withSetting({ theme: "white" }, dark, "theme", "grey", "device"), {});
+  // Back to the device over a choice of the house has to be said.
+  assert.deepEqual(withSetting({}, dark, "theme", "device", "device"), { theme: "device" });
+  const house = { reduce_motion: true };
+  assert.deepEqual(withSetting({}, house, "reduce_motion", false, false), { reduce_motion: false });
 });

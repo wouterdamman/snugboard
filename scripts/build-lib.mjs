@@ -151,10 +151,15 @@ export function tightenStyles(source) {
     style
       .replace(/\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\//g, "")
       .replace(/\s*\n\s*/g, "\n")
+      // After what is filled in, the break stays: nobody knows how that ends.
+      .replace(/(?<!\$\{[^{}\n]*)\}\n/g, "}")
       .replace(/([;{,])\n/g, "$1")
-      .replace(/;?\n?\}(?=\n|\}|`)/g, "}")
+      .replace(/, /g, ",")
+      .replace(/([ (,])0\.(?=\d)/g, "$1.")
+      .replace(/#([\da-f])\1([\da-f])\2([\da-f])\3(?![\da-f])/g, "#$1$2$3")
+      .replace(/;?\n?\}(?=\n|\}|`|[^`\n]*\{)/g, "}")
       .replace(/ \{/g, "{")
-      .replace(/(^|[;{\n])([-\w]+): /g, "$1$2:"),
+      .replace(/(^|[;{}\n])([-\w]+): /g, "$1$2:"),
   );
 }
 

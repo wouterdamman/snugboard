@@ -5,10 +5,12 @@
 //   const card = await openCard(page, baseURL, { id: "switch.a", state: "on" });
 //   await card.press("Turn off");
 //   expect(await card.calls()).toEqual([{ entityId: "switch.a", service: "turn_off" }]);
+
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { build } from "esbuild";
+import { doubleText } from "../double-text.ts";
 import { expect } from "../fixtures.ts";
 import type { Answer, EntitySpec, ShowOptions } from "./card-preview.ts";
 
@@ -139,14 +141,7 @@ export async function openCard(
       await checkFit(page);
     },
     async doubleText() {
-      await page.evaluate(() => {
-        const host = document.querySelector("snugboard-card-preview") as HTMLElement;
-        const style = getComputedStyle(host);
-        for (const name of ["label", "meta", "body", "row-title", "number-small"]) {
-          const value = Number.parseFloat(style.getPropertyValue(`--sb-font-size-${name}`));
-          if (value > 0) host.style.setProperty(`--sb-font-size-${name}`, `${value * 2}px`);
-        }
-      });
+      await doubleText(page, "snugboard-card-preview");
       await settle(page);
       await checkFit(page);
     },
