@@ -435,6 +435,34 @@ def test_numeric_history_has_believable_buckets_from_the_real_recorder(
     assert max(b["max"] for b in buckets) == pytest.approx(23.0)
 
 
+# Settings (contract 2.1) ------------------------------------------------------------------------
+
+
+def test_an_open_panel_follows_a_save_of_somebody_else(ha: Any, panel: lp.PanelDriver) -> None:
+    """Saved over another connection. The panel asks again within 30 seconds (decision 0031)
+    and nobody loads the page again. After a reload of the integration Home Assistant takes the
+    panel away for a moment; that case (M5) is in inside/settings_cases.py."""
+    panel.wait_freshness("live", timeout=30)
+    before = panel.report()
+
+    def shows(order: list[str]) -> None:
+        h.wait_for(
+            lambda: panel.snapshot([])["roomsOrder"] == order,
+            timeout=60,
+            interval=1,
+            what=f"the panel with the order {order}",
+        )
+
+    assert h.save_settings(ha.owner_ws, "house", {"rooms_order": ["live_kitchen"]})["success"]
+    shows(["live_kitchen"])
+    assert h.save_settings(ha.owner_ws, "user", {"rooms_order": ["live_hall"]})["success"]
+    shows(["live_hall", "live_kitchen"])
+    for layer in ("user", "house"):
+        assert h.save_settings(ha.owner_ws, layer, {})["success"]
+    shows([])
+    assert panel.report()["loads"] == before["loads"]
+
+
 # Point 3 ------------------------------------------------------------------------------------------
 
 

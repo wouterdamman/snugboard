@@ -1,0 +1,163 @@
+// The settings on the pages (docs/contracts/2.1-settings.md, section 6): the order and the hidden
+// rooms, first in the demo and then in the real panel with a stand-in for Home Assistant.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { openDemo, problems } from "../demo-page.ts";
+import { expect, test } from "../fixtures.ts";
+
+const rooms = (page: Page) =>
+  page
+    .locator("snugboard-room-tile")
+    .evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("area-id")));
+const title = (page: Page) => page.locator(".page-title");
+const nav = (page: Page, name: string) => page.locator(`.nav-item[data-page="${name}"]`);
+
+const AS_IT_WAS = [
+  "living-room",
+  "kitchen",
+  "hall",
+  "bedroom-1",
+  "bedroom-2",
+  "bathroom",
+  "garden",
+  "garage",
+];
+
+test("without settings the rooms are in the order of Home Assistant", async ({ page }) => {
+  await openDemo(page, "?house=default");
+  await expect.poll(() => rooms(page)).toEqual(AS_IT_WAS);
+});
+
+test("a new order and a hidden room show on every page, and stay while a person goes around", async ({
+  page,
+}) => {
+  const seen = await openDemo(page, "?house=default&settings=example");
+  await expect
+    .poll(() => rooms(page))
+    .toEqual(["hall", "kitchen", "living-room", "bathroom", "bedroom-2", "bedroom-1", "garage"]);
+  // The floor of the hidden room has no other rooms, so its heading is gone too.
+  await expect(page.locator(".floors h2")).toHaveText([
+    "Ground floor",
+    "First floor",
+    "Other rooms",
+  ]);
+  await nav(page, "lamps").click();
+  await expect(title(page)).toHaveText("Lamps");
+  const names = page.locator("snugboard-kind-page h3 span[dir]");
+  await expect(names.first()).toHaveText("Hall");
+  await expect(names.filter({ hasText: "Garden" })).toHaveCount(0);
+  await expect(page).toHaveURL(/settings=example/);
+  await page.goBack();
+  await expect(title(page)).toHaveText("Home");
+  expect((await rooms(page))[0]).toBe("hall");
+  expect(await problems(page, seen, false)).toEqual([]);
+});
+
+test("a hidden room keeps its own address, and security stays as it is", async ({ page }) => {
+  const count = async (search: string) => {
+    await openDemo(page, `?house=default&page=security${search}`);
+    await expect(page.locator("snugboard-security-page snugboard-card").first()).toBeVisible();
+    // Cards further down come in idle moments.
+    await expect(page.locator("snugboard-lazy-cell[aria-busy]")).toHaveCount(0);
+    return page.locator("snugboard-security-page snugboard-card").count();
+  };
+  const before = await count("");
+  expect(before).toBeGreaterThan(0);
+  expect(await count("&settings=hidden")).toBe(before);
+  await openDemo(page, "?house=default&settings=hidden&room=garden");
+  await expect(title(page)).toHaveText("Garden");
+});
+
+for (const [lang, words] of [
+  ["en", "Every room is hidden."],
+  ["nl", "Alle kamers zijn verborgen."],
+] as const) {
+  test(`when every room is hidden the home says so (${lang})`, async ({ page }) => {
+    await openDemo(page, `?house=default&settings=hidden&lang=${lang}`);
+    await expect(page.locator(".no-rooms")).toHaveText([words]);
+    expect(await rooms(page)).toEqual([]);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
+}
+
+test.describe("the real panel", () => {
+  /** Home Assistant sets everything before it puts the panel on the page (ha-panel-custom.ts). */
+  const STAND_IN = `
+    window.asked = [];
+    window.answers = [];
+    const areas = {};
+    for (const id of ["a", "b", "c"]) areas[id] = { area_id: id, name: "Room " + id };
+    const hass = {
+      connected: true, language: "en", states: {}, entities: {}, devices: {}, areas, floors: {},
+      callWS: (message) => {
+        if (message.type !== "snugboard/settings/get") return Promise.resolve();
+        window.asked.push(message);
+        return new Promise((resolve) => window.answers.push(resolve));
+      },
+    };
+    window.open = (first) => {
+      const panel = document.createElement("snugboard-panel");
+      panel.hass = hass;
+      panel.route = { prefix: "/snugboard", path: "" };
+      panel.panel = { config: { first } };
+      document.querySelector("snugboard-panel").replaceWith(panel);
+    };
+    window.answer = (house, user) => window.answers.pop()({
+      version: 2, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
+      house, user, safety: {}, may_save_house: true, problem: null,
+    });
+  `;
+  type StandIn = {
+    asked: unknown[];
+    open(first: unknown): void;
+    answer(house: unknown, user: unknown): void;
+  };
+
+  async function openPanel(page: Page, first: unknown): Promise<string[]> {
+    const failed: string[] = [];
+    page.on("pageerror", (error) => failed.push(error.message));
+    await page.goto("/");
+    await page.waitForFunction(() => customElements.get("snugboard-panel") !== undefined);
+    await page.addScriptTag({ content: STAND_IN });
+    await page.evaluate((value) => (window as never as StandIn).open(value), first);
+    return failed;
+  }
+  const answer = (page: Page, house: unknown, user: unknown = {}) =>
+    page.evaluate(([h, u]) => (window as never as StandIn).answer(h, u), [house, user]);
+
+  test("the first draw has the order of the house, the answer brings the layer of the user", async ({
+    page,
+  }) => {
+    const failed = await openPanel(page, { rooms_order: ["c"], rooms: { b: { hidden: true } } });
+    // Nothing has answered yet: the first tiles do not wait.
+    await expect.poll(() => rooms(page)).toEqual(["c", "a"]);
+    await answer(
+      page,
+      { rooms_order: ["c"], rooms: { b: { hidden: true } } },
+      { rooms_order: ["a"] },
+    );
+    await expect.poll(() => rooms(page)).toEqual(["a", "c"]);
+    // Seen again after another app: it asks, says what it knows, and follows.
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect
+      .poll(() => page.evaluate(() => (window as never as StandIn).asked))
+      .toEqual([
+        { type: "snugboard/settings/get" },
+        { type: "snugboard/settings/get", known: { house: 1, user: 0, safety: 0 } },
+      ]);
+    await answer(page, {}, {});
+    await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+    expect(failed).toEqual([]);
+  });
+
+  for (const first of [undefined, null, "x", 7, [], { rooms: "x", rooms_order: { a: 1 } }]) {
+    test(`a strange registration (${JSON.stringify(first)}) is a home without settings`, async ({
+      page,
+    }) => {
+      const failed = await openPanel(page, first);
+      await expect.poll(() => rooms(page)).toEqual(["a", "b", "c"]);
+      expect(failed).toEqual([]);
+    });
+  }
+});

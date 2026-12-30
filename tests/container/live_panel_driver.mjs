@@ -155,6 +155,7 @@ function summarize({ ids }) {
     serverNow: window.__snugboardLiveTest.element.source.serverNow(),
     browserNow: Date.now(),
     entityCount: home.entities.size,
+    roomsOrder: home.settings ? Array.from(home.settings.roomsOrder) : null,
     entities: Object.fromEntries(
       ids.map((id) => {
         const entity = home.entities.get(id);
