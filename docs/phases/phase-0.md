@@ -1,6 +1,6 @@
 # Phase 0: Foundation
 
-Status: approved by Wouter on 2026-12-28. Wave 1 is starting.
+Status: finished. The plan was approved by Wouter on 2026-12-28. The product owner passed the gate provisionally ([0012](../decisions/0012-night-run-without-waiting.md)); Wouter never judged it separately. He approved the look ([0013](../decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1 on 2026-12-30, so nothing waits for this gate any more.
 
 Based on [PROJECT.md](../PROJECT.md), section 6, and the [plan review](../reviews/2026-12-28-plan-review.md). If this file and PROJECT.md differ, PROJECT.md wins.
 
@@ -212,3 +212,32 @@ Fable gets this file and the repository, not the leads' conclusions. The report 
 Question for Wouter: **Does the demo look like my dashboard?**
 
 Phase 1 starts only after Fable's report and Wouter's explicit approval.
+
+## What was done
+
+Fable reviewed e259f9c. The repairs were merged in #70 and #71, and Fable checked 0ec7ecb again: no open security issue. Tests and reproductions are on the branch `review/phase-0`. The results of wave 1 are in decisions [0005 to 0011](../decisions/) and the [contract](../contracts/0.1-interfaces.md).
+
+### Finished in wave 2
+
+- 0.3 Threat model: [threat model](../security/threat-model.md). An independent reviewer attacked it and all 37 findings are processed. Eight risks wait for Wouter.
+- 0.4 Pipeline: checks, browser tests, container tests, the release package, scans for secrets, dependencies, workflows, licences and lock files, hassfest, and a monthly run on the Home Assistant beta. The HACS validation could not run while the repository was private. It runs now and fails on two points: the repository has no topics, and the brand pictures are missing. It is not a required check. Topics are a setting of the repository, so they wait for Wouter.
+- 0.5 Demo house: five houses, four networks and the demo page (`pnpm demo`). A tap on a room tile opens the room page, and a separate lamp button switches the lights.
+- 0.6 Design system: the [design guide](../design-guide.md) and a sample room tile.
+
+### Finished in wave 3
+
+- 0.7 Installation route: [the guide](../install-private.md), the script `scripts/install-private.py`, and a rehearsal in a throwaway Home Assistant (check `Containers / rehearsal`): install, upgrade, roll back and remove, with the existing dashboards unchanged after every step. Nobody has followed the guide without help yet; that is part of Fable's review. Nothing was installed in the real home.
+- 0.8 Integration: one colour of the tile changed on a branch (#65, closed), all checks were green, and `pnpm demo:pr 65` opened the demo house that CI built.
+
+### Repairs after Fable's review
+
+- Room tile and speed (#70): the lamp button when a light fails, answers slowly or the data is old, the names for screen readers, numbers from Home Assistant, the check for a deliberate step, and a slowed-down speed test on every pull request.
+- Installation and checks: the [guide](../install-private.md) works from an empty folder and names a checksum that exists for every commit on `main`, the rehearsal waits until Home Assistant has fully started and saved its own dashboards, and a change to a document that a test reads runs that test.
+- For later: the findings about the settings are in [phase 2](phase-2.md), two points before going public in [phase 4](phase-4.md).
+
+### Repairs after Fable's second check
+
+- The word "Check sensor" is readable in full at every tile width from 150 px up, in both languages and all themes (N1).
+- The lamp button: no call to a light that is unavailable, at most 20 seconds busy, no more calls for the old room when the tile gets another one, "No answer" in place of "failed" when nobody knows, and a message that goes away (N2, N3, N6).
+- Service data must be a plain object with valid values (N4).
+- The install script: no empty folder after an interruption, and it says so when `custom_components` is empty after a removal (N5, N7).

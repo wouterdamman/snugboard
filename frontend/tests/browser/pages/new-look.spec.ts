@@ -415,6 +415,7 @@ test("a room without a lamp has no lamp and no word on its tile, and stays in li
   const word = page.locator("snugboard-room-tile .state-pill");
   await house(page, "", [things[0] as Thing], { freshness: "stale" });
   await expect(word).toHaveText("Not known");
+  await expect(page.locator("snugboard-room-tile .lamp")).toHaveCount(0);
   await house(page, "", [lamp("one", "a", "unavailable"), { id: "switch.a", state: "on" }]);
   await expect(word).toHaveText("Unavailable");
   await house(page, "", [{ id: "switch.a", state: "on" }], { freshness: "stale" });

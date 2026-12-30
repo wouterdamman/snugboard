@@ -303,10 +303,10 @@ test("an unavailable binary sensor with a class that is not watched changes noth
   assert.equal(summary.state, "off");
 });
 
-// Decision 0026: the Security page counts it, so the tile does too.
-test("a hidden binary sensor that is unavailable and has no class counts as well", () => {
+// Decision 0028: somebody put it away, so only the Security page speaks about it.
+test("a hidden binary sensor that is unavailable and has no class changes nothing", () => {
   const summary = roomWith(lamp(), entity("binary_sensor.s", "unavailable", {}, { hidden: true }));
-  assert.equal(summary.attention, "sensor");
+  assert.deepEqual([summary.state, summary.attention], ["off", null]);
 });
 
 test("a binary sensor that is unknown, or live, without a class changes nothing", () => {
