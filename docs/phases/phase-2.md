@@ -117,7 +117,7 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 - Our own code in the first load is 79.0 of 79.0 kB with the pencil and the gear menu. The product owner set that limit. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 39 kB with the pencil and the gear menu. Only who edits downloads it.
+- `frontend/src/edit/` has a limit of its own, 41 kB with the pencil, the gear menu and our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)), and almost full. Only who edits downloads it.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1

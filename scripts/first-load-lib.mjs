@@ -13,8 +13,8 @@ export const LIMITS = {
   restFileBytes: 69_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. */
   allFileBytes: 119_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words). Only who edits downloads it. */
-  editFileBytes: 39_000,
+  /** The edit mode, fetched when somebody starts to change the dashboard (41.0 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes and words; our own colour picker, in place of the one of the browser, is 6.5 kB of it, decision 0038). Only who edits downloads it. */
+  editFileBytes: 41_000,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */

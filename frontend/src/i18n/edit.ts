@@ -7,6 +7,37 @@ import type { SettingsLayer } from "../home/types.ts";
 import type { ScreenChoice } from "../layout/screen.ts";
 import { wordsOf } from "./words.ts";
 
+/** Around the colour circle, and grey (`namesOf` in edit/tint.ts). */
+export type ColorNames = readonly [
+  red: string,
+  orange: string,
+  amber: string,
+  yellow: string,
+  lime: string,
+  green: string,
+  teal: string,
+  lightBlue: string,
+  blue: string,
+  purple: string,
+  pink: string,
+  grey: string,
+];
+
+/** The colour picker of the gear menu. */
+export interface PickerWords {
+  readonly names: ColorNames;
+  readonly strengths: readonly [soft: string, medium: string, strong: string];
+  /** The names of the two sliders. */
+  readonly color: string;
+  readonly strength: string;
+  /** What the stripes on the slider are. */
+  readonly striped: string;
+  /** What we did to the colour, so that it can be read. */
+  readonly adjusted: string;
+  readonly code: string;
+  readonly codeWrong: string;
+}
+
 export interface EditWords {
   /** The name of the bar, for a screen reader. */
   readonly bar: string;
@@ -61,6 +92,7 @@ export interface EditWords {
     readonly accentOfTheme: string;
     readonly accentOwn: string;
     readonly accentPick: string;
+    readonly picker: PickerWords;
     /** The colour is so near the one of an alarm that it is not used. */
     readonly accentAlarm: string;
     readonly text: string;

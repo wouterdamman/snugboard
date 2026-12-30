@@ -15,12 +15,7 @@ const cancel = (page: Page) => bar(page).locator(".cancel").click();
 const choice = (page: Page, name: string) =>
   menu(page)
     .getByRole("radio", { name, exact: true })
-    .or(menu(page).getByRole("checkbox", { name, exact: true }))
-    .or(
-      menu(page)
-        .locator('input[type="color"]')
-        .and(menu(page).getByLabel(name, { exact: true })),
-    );
+    .or(menu(page).getByRole("checkbox", { name, exact: true }));
 /** A colour as the browser draws it. */
 const drawn = (page: Page, token: string) =>
   shell(page).evaluate((host, name) => {
@@ -81,33 +76,10 @@ test("a ready-made scheme fills in the background and the colour, and both can c
   await choice(page, "Harbour").click();
   await expect(choice(page, "Grey")).toBeChecked();
   await expect(choice(page, "Your own")).toBeChecked();
-  await expect(choice(page, "Choose a colour")).toHaveValue("#4fb3e8");
+  await expect(choice(page, "Light blue")).toBeChecked();
   await choice(page, "Black").click();
   await expect(choice(page, "Harbour")).not.toBeChecked();
   expect(await drawn(page, "--sb-accent")).toBe("rgb(79, 179, 232)");
-});
-
-test("a colour of your own: only what is on changes, and red is refused with words", async ({
-  page,
-}) => {
-  await open(page);
-  const before = [await drawn(page, "--sb-attention"), await drawn(page, "--sb-alarm")];
-  await choice(page, "Your own").click();
-  const picker = choice(page, "Choose a colour");
-  await expect(picker).toHaveValue("#ff8a1f");
-  await picker.fill("#4fb3e8");
-  await expect.poll(() => drawn(page, "--sb-accent")).toBe("rgb(79, 179, 232)");
-  expect([await drawn(page, "--sb-attention"), await drawn(page, "--sb-alarm")]).toEqual(before);
-  await picker.fill("#ff0000");
-  await expect(status(page)).toContainText("Red means alarm here");
-  await expect(picker).toHaveValue("#4fb3e8");
-  expect(await drawn(page, "--sb-accent")).toBe("rgb(79, 179, 232)");
-  // Too dark for a black page: it is used, but lighter.
-  await picker.fill("#000060");
-  await expect.poll(() => drawn(page, "--sb-accent")).not.toBe("rgb(79, 179, 232)");
-  expect(await drawn(page, "--sb-accent")).not.toBe("rgb(0, 0, 96)");
-  await choice(page, "Of the background").click();
-  await expect.poll(() => drawn(page, "--sb-accent")).toBe("rgb(255, 138, 31)");
 });
 
 test("larger text: twice the size is the end, and nothing falls off the side", async ({ page }) => {
@@ -237,10 +209,11 @@ for (const lang of ["en", "nl"])
         .locator(`input[name="theme"]`)
         .nth(["black", "grey", "white", "pastel"].indexOf(theme) + 1)
         .click();
+      await menu(page).locator("summary").click();
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations.map((violation) => violation.id)).toEqual([]);
       const small = await menu(page)
-        .locator("button, input")
+        .locator("button, input, summary")
         .evaluateAll((all) =>
           all
             .map((one) => one.getBoundingClientRect())

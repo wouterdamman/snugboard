@@ -42,9 +42,9 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 | `text-soft` | `#bdbdbd` | `#d1d1d6` | `#3a3a3c` | `#4a4452` |
 | `text-secondary` | `#8f8f8f` | `#bababd` | `#68686d` | `#686073` |
 | `text-muted` | `#7c7c7c` | `#a4a4a8` | `#6d6d73` | `#72697c` |
-| `accent` | `#ff8a1f` | `#ff8a1f` | `#bc5908` | `#c24f65` |
-| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(188, 89, 8, 0.12)` | `rgba(194, 79, 101, 0.14)` |
-| `accent-text` | `#ff8a1f` | `#ffa756` | `#a14c06` | `#a83b50` |
+| `accent` | `#ff8a1f` | `#ff8a1f` | `#bc5908` | `#b84f86` |
+| `accent-soft` | `rgba(255, 138, 31, 0.14)` | `rgba(255, 138, 31, 0.16)` | `rgba(188, 89, 8, 0.12)` | `rgba(184, 79, 134, 0.14)` |
+| `accent-text` | `#ff8a1f` | `#ffa756` | `#a14c06` | `#97416e` |
 | `on-accent` | `#000000` | `#000000` | `#ffffff` | `#ffffff` |
 | `attention` | `#ff8a1f` | `#ff8a1f` | `#b34700` | `#b34700` |
 | `alarm` | `#ff4d4d` | `#ff7d7d` | `#d70015` | `#c62828` |
@@ -78,10 +78,10 @@ Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pa
 | `text-secondary` | `surface-card` | 5.9 | 5.8 | 5.5 | 5.7 | 4.5 |
 | `text-secondary` | `surface-control` | 5.3 | 4.5 | 4.5 | 4.8 | 4.5 |
 | `text-secondary` | `surface-sheet` | 6.1 | 6.6 | 4.9 | 5.2 | 4.5 |
-| `accent-text` | `surface-page` | 8.9 | 7.2 | 5.2 | 5.4 | 4.5 |
-| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.9 | 5.9 | 4.5 |
-| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 5.0 | 4.5 |
-| `accent-text` | `surface-sheet` | 8.3 | 6.6 | 5.2 | 5.4 | 4.5 |
+| `accent-text` | `surface-page` | 8.9 | 7.2 | 5.2 | 5.5 | 4.5 |
+| `accent-text` | `surface-card` | 8.1 | 5.8 | 5.9 | 6.1 | 4.5 |
+| `accent-text` | `surface-control` | 7.3 | 4.5 | 4.8 | 5.1 | 4.5 |
+| `accent-text` | `surface-sheet` | 8.3 | 6.6 | 5.2 | 5.5 | 4.5 |
 | `text-muted` | `surface-page` | 5.0 | 5.6 | 4.6 | 4.5 | 4.5 |
 | `text-muted` | `surface-card` | 4.5 | 4.5 | 5.1 | 5.0 | 4.5 |
 | `text-muted` | `surface-sheet` | 4.7 | 5.1 | 4.6 | 4.5 | 4.5 |
@@ -105,13 +105,13 @@ Text needs 4.5; large text and graphic objects need 3.0. Every pair must also pa
 | `signal-severe` | `surface-sheet` | 6.0 | 5.1 | 5.5 | 5.4 | 4.5 |
 | `text-primary` | `surface-selected` | 13.8 | 6.6 | 12.4 | 9.6 | 4.5 |
 | `text-soft` | `surface-selected` | 8.0 | 4.7 | 7.4 | 6.5 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 5.0 | 4.9 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.5 | 4.5 | 4.5 | 4.5 |
-| `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.5 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-card` | 6.6 | 4.5 | 5.0 | 5.1 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-page` | 7.6 | 5.5 | 4.5 | 4.7 | 4.5 |
+| `accent-text` | `accent-soft` over `surface-sheet` | 6.9 | 5.0 | 4.5 | 4.7 | 4.5 |
 | `text-primary` | `accent-soft` over `surface-card` | 14.3 | 8.0 | 16.1 | 11.2 | 4.5 |
-| `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.5 | 4.5 |
+| `on-accent` | `accent` | 8.9 | 8.9 | 4.5 | 4.6 | 4.5 |
 | `accent` | `surface-page` | 8.9 | 5.9 | 4.1 | 4.0 | 3.0 |
-| `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.3 | 3.0 |
+| `accent` | `surface-card` | 8.1 | 4.8 | 4.5 | 4.4 | 3.0 |
 | `accent` | `surface-control` | 7.3 | 3.7 | 3.7 | 3.7 | 3.0 |
 | `accent` | `surface-sheet` | 8.3 | 5.4 | 4.1 | 4.0 | 3.0 |
 | `focus` | `surface-page` | 19.2 | 12.7 | 16.9 | 12.2 | 3.0 |
@@ -286,6 +286,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **Changing the home** ([contract 2.4](contracts/2.4-pencil.md)). Every room is a picture of its tile with a row of buttons under it: two arrows and Hide. A hidden room has a dashed line in the colour of muted text. A room that somebody holds has the accent colour around it and a shadow. The rooms shake 0.4 degrees, for less than three seconds, and not when less movement is asked.
 - **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again, but not while a control inside it has the focus. Just after cards changed places, a press does nothing for 0.8 seconds.
 - **How it looks** ([contract 2.3b](contracts/2.3b-gear-menu.md)). The gear opens one page of choices with two real rooms on top as an example. Every choice is a button with its word; the chosen one has a border and a tick. What a choice brings along, such as the colour picker, stands under it. The round buttons next to the title are 12 px apart.
+- **The colour picker** ([0038](decisions/0038-our-own-colour-picker.md)). Ten ready colours as circles of 44 px, in two rows of five; the chosen one has a ring and a tick. Two sliders with a track of 24 px and a round thumb with a white and a black ring, in a target of 44 px. The part for red has stripes in the colours of the page and the text. Every colour is drawn as the background really gets it. The field for a code is folded.
 - **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
 
 ## Motion
@@ -423,7 +424,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
 | When a file of our own code does not arrive: "Part of the page could not be loaded.", with "Try again" and "Reload the page" | `load` in `i18n/en-first.ts` and `nl-first.ts`, `cards/load-failure.ts` | Change the words, or reload by itself |
 | The words of the edit bar, and that it takes the place of the navigation | `i18n/en-edit.ts` and `nl-edit.ts`, `edit/edit-bar.ts` | Change the words |
-| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 39 kB for the edit mode, 119 kB for the pages with every card, 79 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 41 kB for the edit mode, 119 kB for the pages with every card, 79 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security.ts` | Change the words; the rule itself is a safety rule |
@@ -461,14 +462,15 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The line on the home names at most three things | `NAMES` in `pages/home-page.ts` | Change the number |
 | A part of the page that does not arrive counts as failed after 15 seconds | `PART_TIMEOUT_MS` in `app/load-part.ts` | Change the number |
 | Contrast margin of 0.05 | `CONTRAST_MARGIN` in `contrast.ts` | Set it to 0; WCAG itself needs no margin |
-| Five ready-made schemes, Ember, Harbour, Paper, Meadow and Blossom (Gloed, Haven, Papier, Weide, Bloesem): a background with a colour | `SCHEMES` in `design/schemes.ts`, names in `i18n/en-edit.ts` and `nl-edit.ts` | Change, add or remove a line. Nobody's page changes: a scheme is not stored |
 | What needs a look is orange in every theme, also in pastel, where it was pink ([0037](decisions/0037-a-colour-of-your-own.md)) | `attention` in `colors.ts` | Give it another value per theme; the check needs 4.5 on every plain surface |
-| A colour within 16 degrees of red is not accepted in the gear menu | `NEAR` in `edit/near-alarm.ts` | Change the number |
+| A colour within 21 degrees of red is not accepted in the gear menu | `NEAR` in `edit/near-alarm.ts` | Change the number; a test measures the distance to the alarm colours |
+| The ten ready colours of the colour picker | `READY` in `design/schemes.ts` | Change a colour; a test keeps them away from red and from each other |
 
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D21 | 2026-12-30 | The five ready-made schemes and their names stay (Ember, Harbour, Paper, Meadow, Blossom), the pink of Blossom and of the pastel background is more purple, and the colour picker is our own ([0038](decisions/0038-our-own-colour-picker.md)) | The old pink had the hue of the alarm red, and the picker of the browser was ugly and different on every device | A picker of our own is more code to keep | Wouter; the form by the phase owner |
 | D20 | 2026-12-30 | An open door gives the label "Open" and no ring, a cover without a class keeps warning, and a hidden sensor without a class that is unavailable is not on the room tile ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)) | The ring means only that a room is in use, and what somebody put away must not ask for attention for good | A hidden smoke detector without a class can stop without a word on its tile; the Security page still says it | Wouter |
 | D19 | 2026-12-30 | A light group does not count when all its lamps count already, a state is stronger than the kind of thing, and a room without a lamp says no "Off" ([0027](decisions/0027-lamps-states-and-rooms-without-a-lamp.md)) | Two lamps were three, "Measurement" was louder than "Running", and nothing was off | A tile without a word can look unfinished; a group with a lamp elsewhere still counts | Wouter agreed to the repair; the form by the phase owner |
 | D18 | 2026-12-29 | The Security page, the room tile and the rows judge what watches over the house by one rule, and on old data every tile without a warning is quiet ([0026](decisions/0026-one-rule-for-what-watches.md)) | Broken glass was a grey row and its room said "Off" | More rooms speak: an unlocked lock, and a blind without a class that is open | Product owner, after the check of Fable |
