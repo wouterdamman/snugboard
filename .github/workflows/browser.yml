@@ -56,8 +56,8 @@ jobs:
           PARTS: ${{ strategy.job-total }}
         # The speed test is left out by the title of its group and has a step of its own below.
         run: pnpm test:browser "--shard=$PART/$PARTS" --grep-invert "the speed budget on a slowed-down browser"
-      # Alone on the machine. Next to another test the speed test also measured that test: the same
-      # code took 1,680 ms in one run and 2,024 ms in another.
+      # Alone on the machine: a test next to it made the Cards view of the huge house 55 to 125 ms
+      # slower (six pairs on three machines). A slow machine can still make every page slower.
       - if: matrix.part == 1 && steps.changed.outputs.run == 'true'
         run: pnpm test:browser speed.spec.ts --workers=1
       # 0.8: the demo house of this pull request, to look at with `pnpm demo:pr <number>`. It stays

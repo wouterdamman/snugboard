@@ -44,5 +44,21 @@ test("the parts are 1 to n, and every one asks for its share of n", () => {
     list.map((_, i) => i + 1),
   );
   assert.match(parts, /PARTS: \$\{\{ strategy\.job-total \}\}/);
-  assert.match(parts, /run: pnpm test:browser "--shard=\$PART\/\$PARTS"$/m);
+  assert.match(
+    parts,
+    /run: pnpm test:browser "--shard=\$PART\/\$PARTS" --grep-invert "the speed budget on a slowed-down browser"$/m,
+  );
+});
+
+test("the speed test is left out of the parts by its own title, and runs once, alone", () => {
+  const spec = readFileSync(new URL("../browser/speed.spec.ts", import.meta.url), "utf8");
+  // One group holds every test of the file, so leaving out the group leaves out nothing else.
+  assert.equal(
+    spec.match(/^test\.describe\("the speed budget on a slowed-down browser"/gm)?.length,
+    1,
+  );
+  assert.equal(spec.match(/^test\(/gm), null);
+  const alone =
+    /^ {6}- if: matrix\.part == 1 && steps\.changed\.outputs\.run == 'true'\n {8}run: pnpm test:browser speed\.spec\.ts --workers=1$/gm;
+  assert.equal(parts.match(alone)?.length, 1);
 });
