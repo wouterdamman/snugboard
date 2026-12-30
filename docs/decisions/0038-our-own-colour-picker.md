@@ -16,7 +16,7 @@ A colour of your own ([0037](0037-a-colour-of-your-own.md)) was chosen with the 
 - **The sliders are range inputs of the browser** with our own look. The keyboard and a screen reader work as everywhere, and the value is said in words, such as "Light blue, strong". A finger chooses when it moves sideways or is lifted. A finger that scrolls the page chooses nothing.
 - **Red is everything within 21 degrees of it** on the colour circle, unless it is greyish or brown. It was 16. Snugboard keeps the hue when it makes a colour lighter or darker, so the rule for the chosen colour also holds for the drawn one. A test measures the colour that is drawn: nothing that is allowed comes closer than 20 (CIE76) to the alarm colour, on any background.
 - **Blossom is `#b84f86`**, as is the accent of the pastel background: one value. It was `#c24f65`.
-- **The edit mode may be 44.5 kB** together with the packages of step 3; for the picker alone it went from 39 to 41 kB. The picker with its words is about 6.5 kB. A shorter table for the pictures of the schemes and shared styles gave back 3.1 kB. The first load did not grow.
+- **The edit mode went from 39 to 41 kB** for the picker. Since 2.2 the gear menu with the picker is a file of its own, 17 kB at most. The picker with its words is about 6.5 kB. A shorter table for the pictures of the schemes and shared styles gave back 3.1 kB. The first load did not grow.
 
 ## Other options
 

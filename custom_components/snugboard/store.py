@@ -39,6 +39,7 @@ LOOK_KEYS: Final = (
     "high_contrast",
     "extra_labels",
     "reduce_motion",
+    "language",
 )
 # A damaged file is kept for 30 days. At a start it gets longer: Home Assistant may have been off
 # since then, and somebody must have a day to look at it.

@@ -10,6 +10,8 @@ Snugboard builds itself from the rooms in Home Assistant. Settings only hold wha
 | **Yours** | you | only you, on top of the house |
 | **Safety** | administrators, not through an action | everybody. Nobody can override it |
 
+**The first time** Snugboard offers a few short questions, above the navigation on Home: what opens a door and how it starts for everybody (administrators), and what is easy for you. You can skip them, and find them again behind the gear.
+
 Leave something out and it is as the layer below has it. Save an empty layer to start again.
 
 Everybody who signs in can read the settings of the house. An administrator of Home Assistant can read every layer, because it is in a file on the server. That includes choices such as larger text. **Hiding only tidies the screen.** It does not stop anyone from seeing or using a thing.
@@ -22,6 +24,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
   "accent": "#4fb3e8",
   "text_scale": 120,
   "reduce_motion": true,
+  "language": "nl",
   "rooms_order": ["kitchen", "hall"],
   "rooms": {
     "attic": { "hidden": true },
@@ -43,6 +46,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `accent`: the colour of what is on, as `#rrggbb`, or `theme` for the one that belongs to the theme. Snugboard makes it lighter or darker where nobody could read it. What needs a look stays orange, an alarm stays red.
 - `text_scale`: the size of the text in percent, 80 to 200.
 - `high_contrast`, `extra_labels` (words next to signs), `reduce_motion`: `true` or `false`.
+- `language`: `en`, `nl`, or `home_assistant` for the language that each person chose in their profile, which is what you get without this key.
+- `setup_done`: `true` when the questions of the setup were answered or skipped, for this layer only. Leave it as you read it: without it the questions are offered again. It is never in a file.
 
 - `rooms_order`: these rooms come first on their floor, in this order. The other rooms follow as they were. Your list goes on top of the list of the house.
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.

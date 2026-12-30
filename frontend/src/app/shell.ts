@@ -30,9 +30,9 @@ import { securityItems, securitySummary } from "../data/security.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
-import type { EditHost, Editor, EditView } from "../edit/editor.ts";
+import type { Editor, EditView } from "../edit/editor.ts";
 import type { HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
-import { firstMessagesFor } from "../i18n/first.ts";
+import { firstMessagesFor, languageOf } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
 import { loadWords, worst } from "../i18n/words.ts";
 import { type FirstIconName, firstIcon } from "../icons/first.ts";
@@ -40,10 +40,9 @@ import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import { homeStyles, renderHome } from "../pages/home-page.ts";
-import { deepActiveElement, KeepPlace } from "../pages/keep-place.ts";
+import { KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
-import type { hearHistory as hears } from "./hear-history.ts";
-import { keepEditor, keptEditor } from "./kept-editor.ts";
+import { keptEditor } from "./kept-editor.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
 import { preloadFiles } from "./preload.ts";
 import type { renderRest } from "./rest.ts";
@@ -132,31 +131,14 @@ export abstract class Shell extends LitElement {
   declare waitingForHistory: boolean;
   /** Somebody is changing the dashboard (contract 2.3a). */
   declare protected editor: Editor | null;
-  /** What had the focus when the editing started: it gets it back. */
-  private editedFrom: HTMLElement | null = null;
-  private readonly editHost: EditHost = {
+  private readonly editHost = {
+    page: this,
     source: () => this.sourceNow(),
     redraw: () => {
-      const editor = keptEditor();
-      const closed = editor?.phase === "closed";
-      if (closed) keepEditor(null);
       this.editor = keptEditor();
       this.requestUpdate();
-      if (closed) {
-        const back = this.editedFrom;
-        this.editedFrom = null;
-        // The button was away in the meantime: it is a new one now.
-        void this.updateComplete.then(() =>
-          (back?.isConnected
-            ? back
-            : (this.shadowRoot?.querySelector<HTMLElement>(`.${editor.view}`) ??
-              this.titleElement())
-          )?.focus({ preventScroll: true }),
-        );
-      }
     },
   };
-  private hearing = false;
   /** The rest of the files was asked for without a tap. */
   private ahead = false;
   /** The pages do not wait for their cards any more. */
@@ -169,7 +151,11 @@ export abstract class Shell extends LitElement {
 
   protected abstract readonly screen: ScreenController;
   protected abstract sourceNow(): HomeSource | undefined;
-  protected abstract languageNow(): Language;
+  /** The language when the settings name none: of the profile in Home Assistant, or of the demo. */
+  protected abstract profileLanguage(): unknown;
+  protected languageNow(): Language {
+    return languageOf(this.shownHome()?.settings?.look.language ?? this.profileLanguage());
+  }
   /** Puts a page in the address of the browser, as a new history entry. */
   protected abstract writeAddress(address: Address): void;
   /** What stands above the page. The demo has its choices there. */
@@ -243,23 +229,14 @@ export abstract class Shell extends LitElement {
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
   async startEditing(layer: SettingsPart, view: EditView = "pencil"): Promise<void> {
     if (this.editor !== null) return;
-    this.editedFrom = deepActiveElement();
-    const language = this.languageNow();
     const state = worst(
       await Promise.all([
-        loadPart(importEdit, (part) => typeof part.Editor === "function"),
-        loadWords("edit", language),
+        loadPart(importEdit, (part) => typeof part.startEditor === "function"),
+        loadWords("edit", this.languageNow()),
       ]),
     );
-    if (!this.arrived(state, () => void this.startEditing(layer, view))) return;
-    const { Editor } = await importEdit();
-    if (!this.isConnected || keptEditor() !== null) return;
-    const editor = new Editor(layer, this.editHost, view, this.address);
-    keepEditor(editor);
-    void editor.open();
-    // The button goes away, and what can be changed comes after the title.
-    await this.updateComplete;
-    if (this.editedFrom?.isConnected !== true) this.focusTitle();
+    if (this.arrived(state, () => void this.startEditing(layer, view)))
+      void (await importEdit()).startEditor(this.editHost, layer, view, this.address);
   }
 
   /** There is something to change, and a way to save it. */
@@ -309,7 +286,7 @@ export abstract class Shell extends LitElement {
         importRest,
         (part) => {
           this.pages = part.renderRest;
-          if (part.REST === true) this.hear(part.hearHistory);
+          if (part.REST === true) part.hearHistory(this);
           return part.REST === true;
         },
         PART_TIMEOUT_MS,
@@ -378,7 +355,7 @@ export abstract class Shell extends LitElement {
   }
 
   /** Whether a file is here. If not, the page says so and offers what can help. */
-  private arrived(state: PartResult, retry: () => void): boolean {
+  arrived(state: PartResult, retry: () => void): boolean {
     this.failed = state === "ready" ? null : { retry: state === "broken" ? null : retry };
     return state === "ready";
   }
@@ -388,18 +365,6 @@ export abstract class Shell extends LitElement {
       void this.loadDialog();
     });
     return this.dialogHere;
-  }
-
-  /** From the first file with cards on: only a card asks for a history. */
-  protected hear(hearHistory: typeof hears): void {
-    if (this.hearing) return;
-    this.hearing = true;
-    hearHistory(this, {
-      busy: (on) => {
-        this.waitingForHistory = on;
-      },
-      arrived: (state, retry) => this.arrived(state, retry),
-    });
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -607,14 +572,6 @@ export abstract class Shell extends LitElement {
         position: static;
         margin-left: var(--sb-space-2);
       }
-      .unseen {
-        position: absolute;
-        width: var(--sb-line-hairline);
-        height: var(--sb-line-hairline);
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-      }
     `,
   ];
 
@@ -636,7 +593,7 @@ export abstract class Shell extends LitElement {
           @click=${() => this.go({ page })}
         >${firstIcon(icon)}<span class="word">${t[page]}</span>${
           page === "security" && sign !== null
-            ? html`<span class="nav-sign" data-state=${sign}>${firstIcon(sign)}<span class="unseen">, ${t.attention}</span></span>`
+            ? html`<span class="nav-sign" data-state=${sign}>${firstIcon(sign)}<span class="sr-only">, ${t.attention}</span></span>`
             : nothing
         }</button>`,
       )}
@@ -700,6 +657,25 @@ export abstract class Shell extends LitElement {
     return html`<div role="status">${
       shown === null ? nothing : html`<p class="page-notice">${renderNotice(shown, language)}</p>`
     }</div>`;
+  }
+
+  /**
+   * The questions of the setup, while nobody answered them. Above the navigation, so that no room moves.
+   * Its file comes only for who sees it, and without it nothing is missing.
+   */
+  private invite(): TemplateResult | typeof nothing {
+    const { home } = this;
+    const setup = home?.settings?.setup;
+    if (!setup || home?.freshness !== "live" || this.address.page !== "home" || !this.canSave())
+      return nothing;
+    void import("./invite.ts").catch(() => undefined);
+    return html`<snugboard-invite
+      slot="nav"
+      language=${this.languageNow()}
+      layer=${setup}
+      .route=${this.sourceNow()?.settings}
+      .start=${() => this.startEditing(setup, "setup")}
+    ></snugboard-invite>`;
   }
 
   /** The page itself, without its title. */
@@ -785,7 +761,7 @@ export abstract class Shell extends LitElement {
         }
         ${
           this.editor === null
-            ? this.navigation(t)
+            ? html`${this.invite()}${this.navigation(t)}`
             : html`<snugboard-edit-bar
                 slot="nav"
                 .editor=${this.editor}

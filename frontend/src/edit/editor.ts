@@ -3,6 +3,7 @@
 // shows it: Home Assistant can build that again at any moment (decision 0031), and then the new
 // element takes over with `attach`.
 import { type Address, HOME } from "../app/address.ts";
+import { keepEditor, keptEditor } from "../app/kept-editor.ts";
 import { mergeSettings, SETTINGS_VERSION, withSettings } from "../data/settings.ts";
 import type {
   HomeSettings,
@@ -13,7 +14,16 @@ import type {
 } from "../home/types.ts";
 import { editWords } from "../i18n/edit.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { isLayer, type Layer, type OtherChange, otherChanges, rebase, same } from "./layers.ts";
+import { deepActiveElement } from "../pages/keep-place.ts";
+import {
+  isLayer,
+  type Layer,
+  type OtherChange,
+  otherChanges,
+  put,
+  rebase,
+  same,
+} from "./layers.ts";
 
 export type EditProblem =
   /** Somebody else saved first. The draft is now on top of that, and the person looks again. */
@@ -56,6 +66,8 @@ export interface EditHost {
   source(): HomeSource | undefined;
   /** Something of the editor is different: draw again. */
   redraw(): void;
+  /** The element itself, to give the focus back. A test has none. */
+  readonly page?: HTMLElement;
 }
 
 /** What the integration said the last time. */
@@ -69,7 +81,10 @@ interface Known {
 }
 
 /** What a person changes: the things of a page, how the dashboard looks, or what protects the house. */
-export type EditView = "pencil" | "gear" | "safety";
+export type EditView = "pencil" | "gear" | "safety" | "setup";
+
+/** Whether the questions of the setup were answered or skipped (decision 0040). In a layer, per layer. */
+export const SETUP_DONE = "setup_done";
 
 export class Editor {
   phase: EditPhase = "opening";
@@ -88,7 +103,7 @@ export class Editor {
   private draft: Layer = {};
   private merged: HomeSettings | null = null;
   /** Kept here, so that a panel that is built again shows the same screen. */
-  readonly view: EditView;
+  view: EditView;
   /** The page that it was opened on. */
   readonly address: Address;
   /** What makes the house less safe, as the integration says it: "deliberate/switch.gate". */
@@ -97,6 +112,11 @@ export class Editor {
   said: string | null = null;
   /** What somebody else saved in between, after a conflict. */
   theirs: readonly OtherChange[] = [];
+  /** The parts of the setup that are still to come, after this one. */
+  private next: readonly SettingsPart[] = [];
+  private total = 1;
+  /** What had the focus when it started. */
+  from: HTMLElement | null = null;
   private shown: { readonly from: HomeSnapshot; readonly to: HomeSnapshot } | null = null;
 
   /** There is no default layer: whoever starts the editor says whose dashboard it is about. */
@@ -110,11 +130,12 @@ export class Editor {
     this.host = host;
     this.view = view;
     this.address = address;
+    if (view === "setup") this.setup(layer);
   }
 
   /** The title of the page while it is open. Null: the page keeps its own. */
   title(language: unknown): string | null {
-    if (this.view === "safety") return editWords(language).safety;
+    if (this.view === "safety" || this.view === "setup") return editWords(language)[this.view];
     return this.view === "gear" ? firstMessagesFor(language).shell.look : null;
   }
 
@@ -197,9 +218,37 @@ export class Editor {
     return this.shown.to;
   }
 
+  /** The questions of the setup: about the house, and then about the person. `open` reads and starts. */
+  setup(layer: SettingsPart): void {
+    this.view = "setup";
+    this.layer = layer;
+    this.next = layer === "safety" ? ["house", "user"] : [];
+    this.total = this.next.length + 1;
+  }
+
+  /** The place of this question, and how many there are. */
+  get place(): readonly [number, number] {
+    return [this.total - this.next.length, this.total];
+  }
+
+  /** The next question without an answer to this one. When something is wrong it is over. */
+  async skip(): Promise<void> {
+    if (this.phase === "saving") return;
+    if (this.phase === "opening" || this.problem !== null) {
+      this.next = [];
+      return this.close();
+    }
+    this.phase = "editing";
+    this.setDraft(this.base);
+    await this.done();
+  }
+
   /** Saves, and closes when it is certain that it was saved. */
   async done(): Promise<void> {
     if (this.phase !== "editing") return;
+    // The safety settings do not say it: they are no place for it, and skipping is no answer.
+    if (this.view === "setup" && this.layer !== "safety")
+      this.setDraft(put(this.draft, SETUP_DONE, true));
     if (!this.dirty) return this.close();
     await this.save([]);
   }
@@ -245,7 +294,30 @@ export class Editor {
   }
 
   private close(): void {
+    const [layer, ...rest] = this.next;
+    if (layer !== undefined) {
+      this.next = rest;
+      this.layer = layer;
+      this.said = null;
+      void this.open();
+      return;
+    }
+    keepEditor(null);
     this.step("closed");
+    void this.focusBack();
+  }
+
+  /** The button that started it was away in the meantime: often it is a new one now. */
+  private async focusBack(): Promise<void> {
+    const { page } = this.host;
+    await (page as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete;
+    // The setup can be done again behind the gear.
+    const button = `.${this.view === "setup" ? "gear" : this.view}`;
+    const back = this.from?.isConnected
+      ? this.from
+      : (page?.shadowRoot?.querySelector<HTMLElement>(button) ??
+        page?.shadowRoot?.querySelector<HTMLElement>(".page-title"));
+    back?.focus({ preventScroll: true });
   }
 
   private setDraft(draft: Layer): void {
@@ -344,4 +416,23 @@ function problemOf(error: unknown): EditProblem {
   const from = isLayer(error) && isLayer(error.error) ? error.error : error;
   const code = isLayer(from) ? from.code : undefined;
   return PROBLEMS.get(code) ?? "failed";
+}
+
+/** Opens the editor on a page. The first load has only the call. */
+export async function startEditor(
+  host: EditHost & { readonly page: HTMLElement },
+  layer: SettingsPart,
+  view: EditView,
+  address: Address,
+): Promise<void> {
+  const { page } = host;
+  if (!page.isConnected || keptEditor() !== null) return;
+  const editor = new Editor(layer, host, view, address);
+  editor.from = deepActiveElement();
+  keepEditor(editor);
+  void editor.open();
+  // The button goes away, and what can be changed comes after the title.
+  await (page as { updateComplete?: Promise<unknown> }).updateComplete;
+  if (editor.from?.isConnected !== true)
+    page.shadowRoot?.querySelector<HTMLElement>(".page-title")?.focus({ preventScroll: true });
 }

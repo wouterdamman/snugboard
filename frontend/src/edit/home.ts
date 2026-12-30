@@ -165,14 +165,6 @@ export class EditHome extends LitElement implements DragOwner {
         border-color: var(--sb-text-muted);
         border-style: dashed;
       }
-      .unseen {
-        position: absolute;
-        width: var(--sb-line-hairline);
-        height: var(--sb-line-hairline);
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-      }
       @media (prefers-reduced-motion: no-preference) {
         .room {
           transition: transform var(--sb-duration-normal) var(--sb-easing-standard);
@@ -312,7 +304,7 @@ export class EditHome extends LitElement implements DragOwner {
         ${
           hidden
             ? html`<div class="away">${renderName(name, unnamed)}<span>${t.hidden}</span></div>`
-            : html`<span class="unseen">${name}</span>
+            : html`<span class="sr-only">${name}</span>
               <snugboard-still-tile
                 .home=${this.home}
                 area-id=${room.id}

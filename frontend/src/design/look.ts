@@ -10,6 +10,8 @@ export interface Look {
   readonly accent: string | null;
   /** 1 is the normal size. */
   readonly textScale: number;
+  /** Null: the language that the person chose in Home Assistant. */
+  readonly language: string | null;
   /** The keys of the settings that are on out of `WISHES`, for the styles (generated/theme-css.ts). */
   readonly wishes: string;
 }
@@ -29,7 +31,7 @@ export const GROUNDS: ReadonlyMap<unknown, readonly [string, string, string]> = 
 const WISHES = ["high_contrast", "extra_labels", "reduce_motion"];
 
 /** The keys of the settings that the look is made of. */
-export const LOOK_KEYS = ["theme", "accent", "text_scale", ...WISHES];
+export const LOOK_KEYS = ["theme", "accent", "text_scale", "language", ...WISHES];
 
 /** `get` gives the value of a key of the settings, merged. */
 export function lookOf(get: (key: string) => unknown): Look {
@@ -38,6 +40,7 @@ export function lookOf(get: (key: string) => unknown): Look {
     theme: GROUNDS.has(theme) ? (theme as string) : null,
     accent: /^#[0-9a-f]{6}$/i.test(accent as string) ? `${accent}` : null,
     textScale: typeof scale === "number" ? Math.min(Math.max(scale, 80), 200) / 100 : 1,
+    language: ["en", "nl"].find((name) => name === get("language")) ?? null,
     wishes: WISHES.filter((key) => get(key) === true).join(" "),
   };
 }

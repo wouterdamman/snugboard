@@ -1,7 +1,7 @@
 // The settings of the demo: a pretend integration that keeps them in memory (contracts 2.1 and 2.3a),
 // with the rules of the real one that a person can notice: revisions, a refused old copy, and saves
 // that go wrong. Reload the page and it starts again. Merged by the same code as the panel's.
-import { mergeSettings, SETTINGS_VERSION, safetyOf } from "../src/data/settings.ts";
+import { mergeSettings, SETTINGS_VERSION, safetyOf, setupOf } from "../src/data/settings.ts";
 import type { HomeSettings, SettingsRoute } from "../src/home/types.ts";
 import type { DemoHouse, DemoSaves, DemoSettings } from "./types.ts";
 
@@ -121,6 +121,8 @@ export function createDemoSettings(
     ...mergeSettings(all, user),
     safety: knows ? safetyOf(safety) : null,
     admin: true,
+    // Only "new" is a home where nobody answered the questions of the setup yet.
+    setup: wanted === "new" ? setupOf(all, user, true) : null,
   });
   let current = merged(layers.house, {}, layers.safety);
   /** Each way of failing happens once, so that trying again can be tried too. */

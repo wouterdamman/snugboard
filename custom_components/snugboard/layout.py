@@ -44,9 +44,18 @@ def _from_2(data: Any) -> Any:
     return data
 
 
+def _from_3(data: Any) -> Any:
+    """Version 4 adds the language and whether the setup was done. Everything old stays good."""
+    return data
+
+
 # From this version to the next one. A migration keeps what it does not understand: reading the
 # result finds what is damaged.
-MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {1: _from_1, 2: _from_2}
+MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
+    1: _from_1,
+    2: _from_2,
+    3: _from_3,
+}
 
 
 def migrate(version: int, data: Any) -> Any:

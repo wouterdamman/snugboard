@@ -10,18 +10,25 @@ import type { HomeSnapshot } from "../home/types.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { RoomWords } from "../i18n/room.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
+import type { SetupWords } from "../i18n/setup.ts";
 import { worst } from "../i18n/words.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import type { Editor } from "./editor.ts";
 import "./home.ts";
-import "./look.ts";
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const PAGES = {
+  // Its words are the ones of the edit mode.
+  gear: { file: () => import("./look.ts"), en: null, nl: null },
   safety: {
     file: () => import("./safety-page.ts"),
     en: () => import("../i18n/en-safety.ts"),
     nl: () => import("../i18n/nl-safety.ts"),
+  },
+  setup: {
+    file: () => import("./setup-page.ts"),
+    en: () => import("../i18n/en-setup.ts"),
+    nl: () => import("../i18n/nl-setup.ts"),
   },
   room: {
     file: () => import("./room-page.ts"),
@@ -30,7 +37,12 @@ const PAGES = {
   },
 } as const;
 type Page = keyof typeof PAGES;
-const TAGS = { safety: "snugboard-edit-safety", room: "snugboard-edit-room" } as const;
+const TAGS = {
+  gear: "snugboard-edit-look",
+  safety: "snugboard-edit-safety",
+  setup: "snugboard-edit-setup",
+  room: "snugboard-edit-room",
+} as const;
 
 export class EditPage extends LitElement {
   static override properties = {
@@ -48,6 +60,8 @@ export class EditPage extends LitElement {
   private words: unknown;
   private file: PartResult | "loading" = "loading";
   private wanted = "";
+  /** The page that `words` are for. */
+  private shown: Page | null = null;
 
   constructor() {
     super();
@@ -66,18 +80,22 @@ export class EditPage extends LitElement {
     this.wanted = wanted;
     this.file = "loading";
     let words: unknown;
+    const importWords = PAGES[page][language];
     void Promise.all([
       loadPart(
         PAGES[page].file as () => Promise<object>,
         () => customElements.get(TAGS[page]) !== undefined,
       ),
-      loadPart(PAGES[page][language] as () => Promise<{ WORDS: unknown }>, ({ WORDS }) => {
-        words = WORDS;
-        return typeof WORDS === "object" && WORDS !== null;
-      }),
+      importWords === null
+        ? ("ready" as const)
+        : loadPart(importWords as () => Promise<{ WORDS: unknown }>, ({ WORDS }) => {
+            words = WORDS;
+            return typeof WORDS === "object" && WORDS !== null;
+          }),
     ]).then((results) => {
       if (this.wanted !== wanted) return;
       this.words = words;
+      this.shown = page;
       this.file = worst(results);
       this.requestUpdate();
     });
@@ -92,7 +110,9 @@ export class EditPage extends LitElement {
         this.requestUpdate();
       });
     if (this.file === "broken") return renderLoadFailure(language, null);
-    if (this.file === "loading") return html`<p>${renderNotice("loading", language)}</p>`;
+    // Another language: the page stays, with the focus in it, until its words are here.
+    if (this.file === "loading" && this.shown !== page)
+      return html`<p>${renderNotice("loading", language)}</p>`;
     return made(this.words as never);
   }
 
@@ -101,7 +121,7 @@ export class EditPage extends LitElement {
     if (editor === null) return nothing;
     const page = editor.address;
     const { view } = editor;
-    if (view === "safety")
+    if (view === "safety" || (view === "setup" && editor.layer === "safety"))
       return this.page(
         "safety",
         (words: SafetyWords) => html`<snugboard-edit-safety
@@ -110,6 +130,16 @@ export class EditPage extends LitElement {
           .words=${words}
           language=${this.language}
         ></snugboard-edit-safety>`,
+      );
+    if (view === "setup")
+      return this.page(
+        "setup",
+        (words: SetupWords) => html`<snugboard-edit-setup
+          .editor=${editor}
+          .home=${this.home}
+          .words=${words}
+          language=${this.language}
+        ></snugboard-edit-setup>`,
       );
     if (page.page === "room" || page.page === "loose")
       return this.page(
@@ -123,12 +153,15 @@ export class EditPage extends LitElement {
         ></snugboard-edit-room>`,
       );
     return editor.view === "gear"
-      ? html`<snugboard-edit-look
-          .editor=${editor}
-          .home=${home}
-          .device=${device}
-          language=${language}
-        ></snugboard-edit-look>`
+      ? this.page(
+          "gear",
+          () => html`<snugboard-edit-look
+            .editor=${editor}
+            .home=${home}
+            .device=${device}
+            language=${language}
+          ></snugboard-edit-look>`,
+        )
       : html`<snugboard-edit-home
           .editor=${editor}
           .home=${home}

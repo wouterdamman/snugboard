@@ -464,7 +464,7 @@ class Exchange(Case):
         ]
         files += [
             {**good, "snugboard_settings": version}
-            for version in (None, "3", True, 3.0, 0, -1, VERSION - 1, VERSION + 1, 10**300)
+            for version in (None, "3", True, 3.0, 0, -1, 2, VERSION + 1, 10**300)
         ]
         for file in files:
             text = await self.refused_file(file)

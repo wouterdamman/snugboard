@@ -1,0 +1,193 @@
+// The questions of the setup (docs/contracts/2.2-setup.md), in the demo with a home that nobody set up yet.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../fixtures.ts";
+
+const NEW = "/demo.html?house=default&settings=new&lang=en";
+const invite = (page: Page) => page.locator("snugboard-invite");
+const further = (page: Page) => page.locator("snugboard-edit-bar .main");
+const skip = (page: Page) => page.locator("snugboard-edit-bar .cancel");
+const step = (page: Page) => page.locator("#step");
+const axe = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
+
+async function begin(page: Page, address = NEW): Promise<void> {
+  await page.goto(address);
+  await invite(page).locator(".start").click();
+  await expect(step(page)).toBeFocused();
+}
+
+test("the three questions, with ordinary buttons, and the home follows", async ({ page }) => {
+  await page.goto(NEW);
+  await expect(invite(page)).toBeVisible();
+  await axe(page);
+  await invite(page).getByRole("button", { name: "Start" }).click();
+  await expect(step(page)).toHaveText("Question 1 of 3 Does a switch or button open a door?");
+  await expect(step(page)).toBeFocused();
+  await axe(page);
+  await page.getByRole("checkbox", { name: /Kitchen plug/ }).check();
+  await further(page).click();
+
+  await expect(step(page)).toHaveText("Question 2 of 3 How does it start for everybody?");
+  await expect(step(page)).toBeFocused();
+  await axe(page);
+  await page.getByRole("radio", { name: "Grey" }).check();
+  await expect(page.locator("snugboard-demo-root")).toHaveAttribute("data-theme", "grey");
+  await page.getByRole("checkbox", { name: "Hall" }).uncheck();
+  await further(page).click();
+
+  await expect(step(page)).toHaveText("Question 3 of 3 What is easy for you?");
+  await expect(step(page)).toBeFocused();
+  await axe(page);
+  await page.getByRole("button", { name: "Larger text" }).click();
+  await expect(further(page)).toHaveText("Done");
+  await further(page).click();
+
+  await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+  await expect(page.locator('snugboard-room-tile[area-id="hall"]')).toHaveCount(0);
+  await expect(invite(page)).toHaveCount(0);
+  // The questions are behind the gear from now on.
+  await expect(page.locator(".round.gear")).toBeFocused();
+  // The plug asks now.
+  await page.locator('.nav-item[data-page="security"]').click();
+  await page
+    .locator("snugboard-security-page")
+    .getByRole("button", { name: /Safety/ })
+    .click();
+  await expect(page.locator('[data-part="deliberate"] .count')).toHaveText("1 chosen");
+});
+
+test("not now: the questions go away, nothing else changes, and they are behind the gear", async ({
+  page,
+}) => {
+  await page.goto(NEW);
+  const rooms = await page.locator("snugboard-room-tile").count();
+  await invite(page).getByRole("button", { name: "Not now" }).click();
+  await expect(invite(page)).toHaveCount(0);
+  await expect(page.locator(".page-title")).toBeFocused();
+  await expect(page.locator("snugboard-room-tile")).toHaveCount(rooms);
+  await page.locator(".round.gear").click();
+  await page.getByRole("button", { name: "Show the questions" }).click();
+  await expect(step(page)).toHaveText(/^Question 1 of 3/);
+  await expect(step(page)).toBeFocused();
+  for (const place of [2, 3]) {
+    await skip(page).click();
+    await expect(step(page)).toHaveText(new RegExp(`^Question ${place} of 3`));
+  }
+  await skip(page).click();
+  await expect(page.locator(".round.gear")).toBeFocused();
+  // Skipped is not "no doors": nothing says that it was answered.
+  await page.locator('.nav-item[data-page="security"]').click();
+  await page
+    .locator("snugboard-security-page")
+    .getByRole("button", { name: /Safety/ })
+    .click();
+  await expect(page.locator('[data-part="deliberate"] .count')).toHaveText("None chosen");
+});
+
+test("starting again behind the gear does not bring the questions back", async ({ page }) => {
+  await page.goto(NEW);
+  await invite(page).getByRole("button", { name: "Not now" }).click();
+  await expect(invite(page)).toHaveCount(0);
+  await page.locator(".round.gear").click();
+  const reset = page.locator("snugboard-edit-look .reset");
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("radio", { name: "White" }).check();
+  // With a draft that is not kept yet the questions wait.
+  await expect(page.locator("snugboard-edit-look .questions")).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await reset.click();
+  await further(page).click();
+  await expect(page.locator(".round.gear")).toBeFocused();
+  await expect(invite(page)).toHaveCount(0);
+});
+
+test("the invitation moves no room, is only on Home, and a home that is set up has none", async ({
+  page,
+}) => {
+  await page.goto("/demo.html?house=default&lang=en");
+  const box = await page.locator("snugboard-room-tile").first().boundingBox();
+  await expect(invite(page)).toHaveCount(0);
+  await page.goto(NEW);
+  await expect(invite(page).locator(".start")).toBeVisible();
+  expect(await page.locator("snugboard-room-tile").first().boundingBox()).toEqual(box);
+  await page.locator('.nav-item[data-page="lamps"]').click();
+  await expect(page.locator("snugboard-kind-page")).toBeVisible();
+  await expect(invite(page)).toHaveCount(0);
+  await page.goto(`${NEW}&network=offline`);
+  await expect(page.locator(".page-title")).toBeVisible();
+  await expect(invite(page)).toHaveCount(0);
+});
+
+test("not now that cannot be kept says so, and the home works", async ({ page }) => {
+  await page.goto(`${NEW}&saves=disk`);
+  await invite(page).getByRole("button", { name: "Not now" }).click();
+  await expect(invite(page).getByRole("status")).toHaveText("That did not work. Try again later.");
+  await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+});
+
+test("taking a door opener off in the setup asks first, as on the page of the safety settings", async ({
+  page,
+}) => {
+  await begin(page);
+  const plug = page.getByRole("checkbox", { name: /Kitchen plug/ });
+  await plug.check();
+  await further(page).click();
+  await expect(step(page)).toHaveText(/^Question 2/);
+  for (const _question of [2, 3]) await skip(page).click();
+  await page.locator(".round.gear").click();
+  await page.getByRole("button", { name: "Show the questions" }).click();
+  await expect(plug).toBeChecked();
+  await plug.uncheck();
+  await further(page).click();
+  await expect(page.locator("#question")).toBeFocused();
+  await page.locator(".question .no").click();
+  await expect(plug).not.toBeChecked();
+  await expect(step(page)).toBeFocused();
+  // Skip takes the change back.
+  await skip(page).click();
+  await expect(step(page)).toHaveText(/^Question 2/);
+});
+
+test("another language shows at once, the choice keeps the focus, and it can go back", async ({
+  page,
+}) => {
+  await begin(page);
+  await skip(page).click();
+  await page.locator('input[name="language"]').nth(2).check();
+  await expect(step(page)).toHaveText("Vraag 2 van 3 Hoe begint het voor iedereen?");
+  await expect(page.getByRole("radio", { name: "Nederlands" })).toBeFocused();
+  await expect(page.locator("snugboard-frame")).toHaveAttribute("lang", "nl");
+  await expect(further(page)).toHaveText("Volgende");
+  await axe(page);
+  await page.getByRole("radio", { name: "Zoals in je profiel van Home Assistant" }).check();
+  await expect(step(page)).toHaveText("Question 2 of 3 How does it start for everybody?");
+  await page.getByRole("radio", { name: "Nederlands" }).check();
+  await further(page).click();
+  await skip(page).click();
+  await expect(page.locator(".page-title")).toHaveText("Thuis");
+});
+
+test("a room with a hostile name is text, and double text fits", async ({ page }) => {
+  await page.goto("/demo.html?house=hostile&settings=new&lang=en");
+  await invite(page).locator(".start").click();
+  await expect(step(page)).toHaveText(/^Question 1/);
+  await skip(page).click();
+  await expect(step(page)).toHaveText(/^Question 2/);
+  await expect(page.locator("snugboard-edit-setup img, snugboard-edit-setup script")).toHaveCount(
+    0,
+  );
+  const wide = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  expect(await wide()).toBeLessThanOrEqual(0);
+  await skip(page).click();
+  await expect(step(page)).toHaveText(/^Question 3/);
+  for (let press = 0; press < 10; press += 1)
+    await page.getByRole("button", { name: "Larger text" }).click();
+  await expect(page.locator("snugboard-edit-setup .size")).toHaveText("200%");
+  expect(await wide()).toBeLessThanOrEqual(0);
+});

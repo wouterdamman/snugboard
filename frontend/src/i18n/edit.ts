@@ -5,6 +5,7 @@ import type { ThemeName } from "../design/tokens.ts";
 import type { EditProblem } from "../edit/editor.ts";
 import type { SettingsLayer, SettingsPart } from "../home/types.ts";
 import type { ScreenChoice } from "../layout/screen.ts";
+import type { Language } from "./messages.ts";
 import { wordsOf } from "./words.ts";
 
 /** Around the colour circle, and grey (`namesOf` in edit/tint.ts). */
@@ -45,6 +46,13 @@ export interface EditWords {
   readonly layer: Readonly<Record<SettingsPart, string>>;
   /** The title of the page with the safety settings. Its other words are a file of their own. */
   readonly safety: string;
+  /** The title of the page with the questions of the setup (contract 2.2). */
+  readonly setup: string;
+  /** In the setup: this question without an answer, and the way to the next one. */
+  readonly skip: string;
+  readonly further: string;
+  /** Above a question. */
+  readonly step: (place: number, total: number) => string;
   /** The question about a change that makes the house less safe is on the page. */
   readonly asking: string;
   /** The button that makes the change for the other: the key is for whom it will be. */
@@ -99,6 +107,13 @@ export interface EditWords {
     readonly picker: PickerWords;
     /** The colour is so near the one of an alarm that it is not used. */
     readonly accentAlarm: string;
+    readonly language: string;
+    /** The languages have their own name in every language. */
+    readonly languages: Readonly<Record<"home_assistant" | Language, string>>;
+    /** The questions of the setup, once more. */
+    readonly questions: string;
+    readonly questionsNote: string;
+    readonly questionsDo: string;
     readonly text: string;
     readonly smaller: string;
     readonly larger: string;
