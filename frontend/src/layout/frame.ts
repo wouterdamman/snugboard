@@ -3,6 +3,8 @@
 // navigation, `nav-label`. The frame holds no words and no data.
 //
 // - One `main` landmark. A region without content takes no room and gives no landmark.
+// - While somebody changes the dashboard its bar takes the place of the navigation (contract 2.3a).
+//   It leads nowhere, so with `bar` set the region is a plain group.
 // - The navigation sits at the bottom of every screen, a desktop too (decision 0025).
 // - The order of the elements is the order on the screen, so the order of focus is too.
 // - The navigation at the bottom floats over the page while it scrolls, so a control that gets
@@ -34,11 +36,13 @@ export class SnugboardFrame extends LitElement {
   static override properties = {
     screen: { reflect: true },
     navLabel: { attribute: "nav-label" },
+    bar: { type: Boolean },
   };
 
   declare screen: ScreenType;
   /** The name of the navigation landmark, in the language of the page. */
   declare navLabel: string | undefined;
+  declare bar: boolean;
 
   private readonly onFocus = (event: Event): void => {
     // A focus that moves inside one shadow tree is not seen outside that tree. So the frame also
@@ -54,6 +58,7 @@ export class SnugboardFrame extends LitElement {
   constructor() {
     super();
     this.screen = "phone";
+    this.bar = false;
     this.addEventListener("focusin", this.onFocus);
   }
 
@@ -144,13 +149,14 @@ export class SnugboardFrame extends LitElement {
   }
 
   private navigation(): TemplateResult {
-    return html`<nav
+    return html`<div
       class="nav"
+      role=${ifDefined(this.bar ? undefined : "navigation")}
       ?hidden=${!this.filled("nav")}
-      aria-label=${ifDefined(this.navLabel)}
+      aria-label=${ifDefined(this.bar ? undefined : this.navLabel)}
     >
       <slot name="nav" @slotchange=${this.redraw}></slot>
-    </nav>`;
+    </div>`;
   }
 
   private page(): TemplateResult {

@@ -28,6 +28,27 @@ export function isOurAddress(pathname: string): boolean {
 const ADDRESS_EVENTS = ["location-changed", "popstate"] as const;
 
 /**
+ * Relative units and keywords: there are no design tokens here, and no fixed sizes either. The older
+ * name of a colour first: a browser that does not know the newer one keeps it.
+ */
+const STYLES = [
+  ["position", "fixed"],
+  ["top", "0"],
+  ["left", "0"],
+  ["right", "0"],
+  ["z-index", "2147483647"],
+  ["box-sizing", "border-box"],
+  ["padding", "2ch"],
+  ["font", "medium/1.4 system-ui, sans-serif"],
+  ["border-bottom", "medium solid"],
+  ["background", "Window"],
+  ["background", "Canvas"],
+  ["color", "WindowText"],
+  ["color", "CanvasText"],
+  ["color-scheme", "light dark"],
+] as const;
+
+/**
  * Puts the alert on the page and keeps it shown while the address is ours. Never throws: it runs in
  * the catch block of the registration, and the registration's own error must still come out.
  */
@@ -38,22 +59,7 @@ export function showNameTaken(doc: Document, win: Window): void {
     alert.setAttribute("data-snugboard", "name-taken");
     alert.textContent = nameTakenText(doc.documentElement.lang);
     const style = alert.style;
-    style.setProperty("position", "fixed");
-    style.setProperty("top", "0");
-    style.setProperty("left", "0");
-    style.setProperty("right", "0");
-    style.setProperty("z-index", "2147483647");
-    style.setProperty("box-sizing", "border-box");
-    // Relative units and keywords: there are no design tokens here, and no fixed sizes either.
-    style.setProperty("padding", "2ch");
-    style.setProperty("font", "medium/1.4 system-ui, sans-serif");
-    style.setProperty("border-bottom", "medium solid");
-    // The older name first: a browser that does not know the newer one keeps it.
-    style.setProperty("background", "Window");
-    style.setProperty("background", "Canvas");
-    style.setProperty("color", "WindowText");
-    style.setProperty("color", "CanvasText");
-    style.setProperty("color-scheme", "light dark");
+    for (const [name, value] of STYLES) style.setProperty(name, value);
     const sync = (): void => {
       style.setProperty("display", isOurAddress(win.location.pathname) ? "block" : "none");
     };

@@ -9,6 +9,8 @@ export const ALLOWED_WS_TYPES = [
   "ping",
   "history/history_during_period",
   "snugboard/settings/get",
+  "snugboard/settings/save_house",
+  "snugboard/settings/save_user",
 ] as const;
 
 export function sendWs(hass: Hass, message: WsMessage): Promise<unknown> {

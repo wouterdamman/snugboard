@@ -14,6 +14,7 @@ export function startOptions(where: { entry: string; outdir: string }): object;
 export const PANEL_META: string;
 export const PANEL_DIR: string;
 export const REST_ENTRY: string;
+export const EDIT_ENTRY: string;
 export const PART_ENTRIES: Record<"rest" | "lamps" | "entries" | "climate" | "media", string>;
 export const PARTS_PLACEHOLDER: string;
 export const SHIPPED_NAME: RegExp;

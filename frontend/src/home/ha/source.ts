@@ -609,6 +609,17 @@ export function createHaSource(
 
     connection: connectionOf,
 
+    settings: {
+      async send(command, data) {
+        // Home Assistant would queue it while the connection is down, and nobody would know.
+        requireConnection();
+        const type = `snugboard/settings/${command}`;
+        return waitFor(send({ ...data, type }), CALL_TIMEOUT_MS, noAnswer);
+      },
+      // floor-ok: use is our own method, not a browser one
+      use: reader.use,
+    },
+
     freshness() {
       judgeAge();
       return freshness;

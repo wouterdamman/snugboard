@@ -10,7 +10,7 @@ Last updated: 2026-12-30
 |---|---|
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
-| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built and waits for Fable's check: [what settings can do now](settings.md). There is no screen to edit yet |
+| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built and waits for Fable's check: [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). The panel has no button to edit yet; the demo shows the base at `demo.html?edit=try` |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -27,7 +27,7 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of phase 1** that are easy to undo, in the same list: the words and the 0.8 second wait of the confirmation dialog, and "Check sensor" as the Dutch text too.
 - **New choices of the cards** (1.4), in the same list: the room tile asks for attention for an open garage door or gate, "Old data" has an icon there, and a card that does not report shows no control and how long it has been silent.
 - **The new form of the cards**: thermostat and media player take two columns ([0017](decisions/0017-thermostat-and-media-cards.md), vote 3-0). "Last changed" stands only on doors, windows, garage doors, gates, motion and locks, and after a day on detectors, the alarm panel, temperature and humidity. On old data a calm lock, door or detector says "Not known" with the last known state under it, and the room tile does the same: that is a safety rule, the words are a placeholder.
-- **The size limits** are placeholders. The first load of the panel may be 113.5 kB, our own code in the first load of the demo 77.5 kB, and a page after it 81.5 kB, or 126 kB with every card. The last one was raised for the new look ([0025](decisions/0025-the-new-look.md)).
+- **The size limits** are placeholders. The first load of the panel may be 115.7 kB, our own code in the first load of the demo 77.5 kB, and a page after it 79.4 kB, or 126 kB with every card. The last one was raised for the new look ([0025](decisions/0025-the-new-look.md)).
 - **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
@@ -39,7 +39,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 ## Next
 
 1. Fable checks 2.1.
-2. The product owner decides on the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
+2. The product owner starts step 2 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27).
 
 ## Not proven yet
 

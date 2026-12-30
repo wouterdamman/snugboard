@@ -113,7 +113,13 @@ test("the login is never read: not auth, not connection, not at any step", async
 test("every WebSocket message goes through the allow list: ping, history and settings only", async () => {
   assert.deepEqual(
     [...ALLOWED_WS_TYPES],
-    ["ping", "history/history_during_period", "snugboard/settings/get"],
+    [
+      "ping",
+      "history/history_during_period",
+      "snugboard/settings/get",
+      "snugboard/settings/save_house",
+      "snugboard/settings/save_user",
+    ],
   );
   const h = await live();
   await h.source.history({ entityId: LAMP, start: NOW - HOUR, end: NOW, shape: "spans" });
