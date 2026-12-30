@@ -4,6 +4,7 @@
 - **Status:** accepted
 - **Decided by:** the product owner, after the check of the new look by Fable. No vote: it repairs faults
 - **Adds to:** [0019](0019-what-the-security-page-shows.md), [0023](0023-floors-and-more-sensors.md) and [0025](0025-the-new-look.md), which stay as they are
+- **Changed in one part by:** [0028](0028-choices-at-the-gate-of-phase-1.md): a hidden sensor without a class that is unavailable no longer speaks on the room tile
 
 ## What was wrong
 

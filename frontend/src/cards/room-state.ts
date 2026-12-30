@@ -6,7 +6,7 @@ import { modelOf } from "../data/cache.ts";
 import { numberAttr } from "../data/features.ts";
 import { countedLights } from "../data/groups.ts";
 import { meaning } from "../data/meaning.ts";
-import { type SecurityLevel, securityLevel } from "../data/security.ts";
+import { type SecurityLevel, securityLevel, speaksOnTile } from "../data/security.ts";
 import type { Item, RoomReading } from "../data/types.ts";
 import type { StateName } from "../design/states.ts";
 import { cleanName, parseDecimal } from "../home/text.ts";
@@ -147,10 +147,13 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
   const live = items.filter(reports);
   // What watches over the house is judged over every item of the room, hidden or not: a hidden smoke
   // detector that goes off must still raise the alarm. How bad each one is comes from the rule of the
-  // security page, so the tile, the page and the cards cannot disagree.
-  const watched = (room?.safety ?? []).map((i) => ({ item: i, level: securityLevel(i, fresh) }));
+  // security page, so the tile, the page and the cards cannot disagree. `speaksOnTile` has the one
+  // exception.
+  const watched = (room?.safety ?? [])
+    .filter(speaksOnTile)
+    .map((i) => ({ item: i, level: securityLevel(i, fresh) }));
   const some = (level: SecurityLevel) => watched.some((w) => w.level === level);
-  if (room === undefined || (items.length === 0 && room.safety.length === 0)) state = "empty";
+  if (room === undefined || (items.length === 0 && watched.length === 0)) state = "empty";
   else if (some("alarm")) state = "alarm";
   else if (live.length === 0 && watched.every((w) => w.level === "silent")) state = "unavailable";
   else if (some("silent")) {

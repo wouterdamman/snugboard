@@ -20,8 +20,9 @@ import {
   securityLevel,
   securitySummary,
 } from "../../../src/data/security.ts";
+import type { Entity } from "../../../src/home/types.ts";
 import { en } from "../../../src/i18n/en.ts";
-import { area, entity, snapshotOf } from "../data/support/snapshots.ts";
+import { area, type EntityOptions, entity, snapshotOf } from "../data/support/snapshots.ts";
 
 /** The cards of what the page counts. Another card there is a failure: add it, then it is walked. */
 const CARDS: Partial<Record<CardTag, new () => ItemCard>> = {
@@ -144,12 +145,80 @@ test("on old data they agree too: a warning stays, and a calm state is not known
 });
 
 test("a hidden thing counts on the tile as it does on the Security page", () => {
-  for (const { what, level, tile } of walk(true, true))
-    assert.equal(
-      tile.state,
-      level === "alarm" ? "alarm" : level === "calm" ? "off" : "attention",
-      what,
-    );
+  // The one exception (decision 0028), spelled out here and not asked from the code.
+  const quiet = "binary_sensor.thing no class unavailable";
+  for (const live of [true, false]) {
+    const seen = walk(live, true);
+    assert.equal(seen.filter(({ what }) => what === quiet).length, 1);
+    for (const { what, level, tile } of seen) {
+      const calm = level === "unsure" ? "unavailable" : "off";
+      const loud = level === "alarm" ? "alarm" : "attention";
+      const want = what === quiet || level === "calm" || level === "unsure" ? calm : loud;
+      assert.equal(tile.state, want, `${what}, live: ${live}`);
+    }
+  }
+});
+
+/** What the tile says about one binary sensor, next to a lamp that is off or alone in the room. */
+function tileWith(
+  attributes: Readonly<Record<string, unknown>>,
+  options: EntityOptions,
+  live = true,
+  alone = false,
+): string {
+  const thing = entity("binary_sensor.thing", "unavailable", attributes, {
+    areaId: "a",
+    ...options,
+  });
+  const lamp = entity("light.lamp", "off", {}, { areaId: "a" });
+  const home = snapshotOf({
+    areas: [area("a")],
+    entities: alone ? [thing] : [thing, lamp],
+    freshness: live ? "live" : "stale",
+  });
+  assert.equal(securitySummary(modelOf(home)).silent.length, 1, "the Security page counts it");
+  const { state, attention } = summariseRoom(home, "a");
+  return attention === null ? state : `${state} ${attention}`;
+}
+
+test("a hidden sensor without a class that is unavailable is not on the tile, all others are", () => {
+  for (const live of [true, false]) {
+    for (const none of [{}, { device_class: "" }, { device_class: " " }, { device_class: 7 }]) {
+      const what = `${JSON.stringify(none)}, live: ${live}`;
+      assert.equal(tileWith(none, { hidden: true }, live), "off", what);
+      assert.equal(tileWith(none, { hidden: false }, live), "attention sensor", what);
+      // A diagnostic sensor that is not hidden still speaks.
+      assert.equal(tileWith(none, { category: "diagnostic" }, live), "attention sensor", what);
+    }
+    for (const device_class of "smoke carbon_monoxide gas heat moisture door window tamper safety glass_break vibration lock".split(
+      " ",
+    ))
+      for (const hidden of [true, false])
+        assert.equal(
+          tileWith({ device_class }, { hidden }, live),
+          "attention sensor",
+          `${device_class}, hidden: ${hidden}, live: ${live}`,
+        );
+    // Without any state its class is not known either: it can be a smoke detector.
+    assert.equal(tileWith({}, { hidden: true, noState: true }, live), "attention sensor");
+  }
+});
+
+test("a room with nothing but such a hidden sensor is empty, not unavailable", () => {
+  assert.equal(tileWith({}, { hidden: true }, true, true), "empty");
+  assert.equal(tileWith({ device_class: "smoke" }, { hidden: true }, true, true), "unavailable");
+});
+
+test("a room without a lamp says Not known on old data when something there is watched", () => {
+  const room = (freshness: "live" | "stale", ...things: Entity[]) =>
+    summariseRoom(snapshotOf({ areas: [area("a")], entities: things, freshness }), "a");
+  const door = entity("binary_sensor.thing", "off", { device_class: "door" }, { areaId: "a" });
+  const speaker = entity("media_player.thing", "idle", {}, { areaId: "a" });
+  const old = room("stale", door);
+  assert.deepEqual([old.state, old.notKnown, old.lightIds.length], ["unavailable", true, 0]);
+  assert.deepEqual([room("live", door).state, room("live", door).notKnown], ["off", false]);
+  // Nothing there is watched, so there is nothing that is not known.
+  assert.deepEqual([room("stale", speaker).state, room("stale", speaker).notKnown], ["off", false]);
 });
 
 test("the tile says Open only for what is open; a lock and a vibration need a look", () => {

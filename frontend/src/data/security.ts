@@ -112,6 +112,23 @@ export function isWatched(item: Item): boolean {
 }
 
 /**
+ * Whether the tile of its room speaks about a watched item. The one exception to the shared rule
+ * (decision 0028): a hidden binary sensor without a class that is unavailable. Somebody put it away,
+ * and nothing says that it watches, so "Check sensor" would stay on the tile for good. The Security
+ * page still counts it. An item with a class always speaks. So does one without any state: its class
+ * is part of the state, so it can be a smoke detector.
+ */
+export function speaksOnTile(item: Item): boolean {
+  const { hidden, state } = item.entity;
+  return !(
+    hidden &&
+    state?.availability === "unavailable" &&
+    domainKey(item.entity) === "binary_sensor" &&
+    !classOf(item)
+  );
+}
+
+/**
  * Whether a person relies on the calm state of this item. On old data that state is not known: a lock
  * that was locked an hour ago is a lock we know nothing about (threat T15). It is everything the
  * security page accepts, plus motion and batteries, so the cards and the page cannot disagree.

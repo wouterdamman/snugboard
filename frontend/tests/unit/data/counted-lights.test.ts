@@ -104,6 +104,20 @@ test("a member that is no light keeps the group, and groups in a circle end", ()
   assert.deepEqual(counted(lamp("a"), group("x", ["y", "a"]), group("y", ["x"])), ["a"]);
 });
 
+test("groups in a circle that also hold lamps give each lamp once", () => {
+  const circle = (b: EntityOptions) =>
+    counted(lamp("a"), lamp("b", b), group("x", ["y", "a"]), group("y", ["x", "b"]));
+  assert.deepEqual(circle({}), ["a", "b"]);
+  // One hidden lamp: exactly one of the two groups stands in for it.
+  assert.deepEqual(circle({ hidden: true }), ["a", "x"]);
+  // A circle below the group that is asked about does not come back to that group itself.
+  const below = [
+    group("x", ["y", "a"], { hidden: true }),
+    group("y", ["x", "b"], { hidden: true }),
+  ];
+  assert.deepEqual(counted(lamp("a"), lamp("b"), ...below, group("top", ["x"])), ["a", "b"]);
+});
+
 test("a group that lists more than one walk looks at stays, and a deep one is followed", () => {
   const chain = (end: EntityOptions) => {
     const all = [lamp("a"), lamp("end", end)];
