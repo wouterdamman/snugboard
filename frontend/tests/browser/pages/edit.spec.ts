@@ -1,14 +1,20 @@
-// The base of the edit mode (docs/contracts/2.3a-edit-base.md): first in the demo, with the simple
-// buttons of `?edit=try`, then in the real panel with a stand-in for Home Assistant.
+// The base of the edit mode (docs/contracts/2.3a-edit-base.md): and the pencil on the home (2.4-pencil.md): first
+// in the demo, with the buttons, then in the real panel with a stand-in for Home Assistant.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { openDemo, problems } from "../demo-page.ts";
 import { expect, test } from "../fixtures.ts";
 
+/** The rooms on the home, also while somebody changes it: then the hidden ones are there too. */
 const rooms = (page: Page) =>
   page
-    .locator("snugboard-room-tile")
-    .evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("area-id")));
+    .locator("snugboard-room-tile, snugboard-edit-home .room")
+    .evaluateAll((tiles) =>
+      tiles.map((tile) => tile.getAttribute("area-id") ?? tile.getAttribute("data-room")),
+    );
+const button = (page: Page, room: string, name: "earlier" | "later" | "hide") =>
+  page.locator(`snugboard-edit-home [data-room="${room}"] .${name}`);
+const pencil = (page: Page) => page.getByRole("button", { name: /^(Change the d|D)ashboard/ });
 const bar = (page: Page) => page.locator("snugboard-edit-bar");
 const cancel = (page: Page) => bar(page).locator(".cancel");
 const main = (page: Page) => bar(page).locator(".main");
@@ -24,23 +30,15 @@ const AS_IT_WAS = [
   "garden",
   "garage",
 ];
-/** The order turned around. The floors stay where they are. */
-const TURNED = [
-  "hall",
-  "kitchen",
-  "living-room",
-  "bathroom",
-  "bedroom-2",
-  "bedroom-1",
-  "garden",
-  "garage",
-];
+/** After one press on the arrow of the living room. */
+const MOVED = ["kitchen", "living-room", ...AS_IT_WAS.slice(2)];
+const without = (order: string[], room: string) => order.filter((id) => id !== room);
 
-async function edit(page: Page, search = "", start = ".start-user") {
-  const seen = await openDemo(page, `?house=default&edit=try${search}`);
+async function edit(page: Page, search = "") {
+  const seen = await openDemo(page, `?house=default${search}`);
   await expect.poll(() => rooms(page)).toEqual(AS_IT_WAS);
-  await page.locator(start).click();
-  await expect(page.locator(".turn")).toBeVisible();
+  await pencil(page).click();
+  await expect(button(page, "kitchen", "hide")).not.toHaveAttribute("aria-disabled", "true");
   return seen;
 }
 
@@ -52,9 +50,7 @@ const focused = (page: Page) =>
     return at?.textContent?.trim();
   });
 
-test("without the trial there is no way in, and the edit file is not downloaded", async ({
-  page,
-}) => {
+test("who does not press the pencil does not download the edit mode", async ({ page }) => {
   const files: string[] = [];
   page.on("response", async (response) => {
     if (response.url().endsWith(".js")) files.push(await response.text());
@@ -64,15 +60,14 @@ test("without the trial there is no way in, and the edit file is not downloaded"
   await expect(bar(page)).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   expect(files.length).toBeGreaterThan(3);
-  expect(files.filter((text) => text.includes("just changed somewhere else"))).toEqual([]);
+  expect(files.filter((text) => text.includes("Just changed on another"))).toEqual([]);
 });
 
 test("a change shows at once, and cancel takes it back", async ({ page }) => {
   const seen = await edit(page);
-  await page.locator(".turn").click();
-  await expect.poll(() => rooms(page)).toEqual(TURNED);
-  await page.locator(".hide").click();
-  await expect.poll(() => rooms(page)).toEqual(TURNED.slice(1));
+  await button(page, "living-room", "later").click();
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
+  await button(page, "garden", "hide").click();
   await cancel(page).click();
   await expect(bar(page)).toHaveCount(0);
   await expect.poll(() => rooms(page)).toEqual(AS_IT_WAS);
@@ -82,41 +77,56 @@ test("a change shows at once, and cancel takes it back", async ({ page }) => {
 
 test("done saves it, and the next time it starts from there", async ({ page }) => {
   await edit(page);
-  await page.locator(".turn").click();
+  await button(page, "living-room", "later").click();
+  await button(page, "garden", "hide").click();
   await main(page).click();
   await expect(bar(page)).toHaveCount(0);
-  expect(await rooms(page)).toEqual(TURNED);
-  await page.locator(".start-user").click();
-  await page.locator(".hide").click();
-  await expect.poll(() => rooms(page)).toEqual(TURNED.slice(1));
-  await cancel(page).click();
-  await expect.poll(() => rooms(page)).toEqual(TURNED);
+  expect(await rooms(page)).toEqual(without(MOVED, "garden"));
+  // A hidden room is still there for who changes the home, and can come back.
+  await pencil(page).click();
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
+  await expect(page.locator('[data-room="garden"]')).toContainText("Hidden");
+  await page.getByRole("button", { name: "Show Garden" }).click();
+  await main(page).click();
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
 });
 
 test("the bar always says for whom it is, also after a switch", async ({ page }) => {
   await edit(page);
-  await expect(status(page)).toHaveText("You are changing your own dashboard.");
-  await page.locator(".turn").click();
-  await page.locator(".other").click();
-  await expect(status(page)).toHaveText("You are changing the dashboard for everybody.");
-  await expect.poll(() => rooms(page)).toEqual(TURNED);
+  await expect(status(page)).toContainText("You are changing your own dashboard.");
+  await button(page, "living-room", "later").click();
+  await bar(page).getByRole("button", { name: "For everybody" }).click();
+  await expect(status(page)).toContainText("You are changing the dashboard for everybody.");
+  await expect(status(page)).toContainText("What you changed for yourself is not on the screen");
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
   await main(page).click();
   await expect(bar(page)).toHaveCount(0);
-  await expect.poll(() => rooms(page)).toEqual(TURNED);
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
 });
 
-test("somebody else was first: both changes are there, and the person looks before it is saved", async ({
+test("somebody else was first: the bar says what they changed, and the person looks before it is saved", async ({
   page,
 }) => {
-  await edit(page, "&saves=conflict", ".start-house");
-  await page.locator(".hide").click();
+  await edit(page, "&saves=conflict");
+  await button(page, "living-room", "hide").click();
   await main(page).click();
-  await expect(status(page)).toContainText("just changed somewhere else");
-  // The other person put the garage first. It is alone on its floor, so the order stays.
-  expect(await rooms(page)).toEqual(AS_IT_WAS.slice(1));
+  await expect(status(page)).toContainText(
+    "Just changed on another screen: the order of the rooms. Your changes are on top",
+  );
   await main(page).click();
   await expect(bar(page)).toHaveCount(0);
-  expect(await rooms(page)).toEqual(AS_IT_WAS.slice(1));
+  // The other person put the garage first. It is alone on its floor, so the order stays.
+  expect(await rooms(page)).toEqual(without(AS_IT_WAS, "living-room"));
+});
+
+test("both changed the order: the bar says that yours is used", async ({ page }) => {
+  await edit(page, "&saves=conflict");
+  await button(page, "living-room", "later").click();
+  await main(page).click();
+  await expect(status(page)).toContainText("the order of the rooms (yours is used).");
+  await main(page).click();
+  await expect(bar(page)).toHaveCount(0);
+  expect(await rooms(page)).toEqual(MOVED);
 });
 
 for (const [saves, words] of [
@@ -125,37 +135,58 @@ for (const [saves, words] of [
 ] as const) {
   test(`a save that goes wrong (${saves}) loses nothing`, async ({ page }) => {
     await edit(page, `&saves=${saves}`);
-    await page.locator(".turn").click();
+    await button(page, "living-room", "later").click();
     await main(page).click();
     await expect(status(page)).toContainText(words);
-    expect(await rooms(page)).toEqual(TURNED);
+    expect(await rooms(page)).toEqual(MOVED);
     await main(page).click();
     await expect(bar(page)).toHaveCount(0);
-    expect(await rooms(page)).toEqual(TURNED);
+    expect(await rooms(page)).toEqual(MOVED);
   });
 }
 
-test("with the keyboard alone, and the focus goes on where the person was", async ({ page }) => {
-  await edit(page);
-  await page.locator(".turn").focus();
+test("with the keyboard alone: the focus stays with the room, and goes back to the pencil", async ({
+  page,
+}) => {
+  await openDemo(page, "?house=default");
+  await expect.poll(() => rooms(page)).toEqual(AS_IT_WAS);
+  await pencil(page).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => rooms(page)).toEqual(TURNED);
-  await cancel(page).focus();
+  await expect(button(page, "kitchen", "hide")).not.toHaveAttribute("aria-disabled", "true");
+  // From the title, the first thing is the first room.
+  expect(await focused(page)).toBe("Home");
   await page.keyboard.press("Tab");
-  expect(await focused(page)).toBe("Done");
+  await expect(button(page, "living-room", "earlier")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rooms(page)).toEqual(MOVED);
+  await expect(button(page, "living-room", "later")).toBeFocused();
+  await expect(status(page)).toContainText("Living room is now 2 of 3 on Ground floor.");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toContainText("Living room is now 3 of 3 on Ground floor.");
+  // At the end the button stays, does nothing, and keeps the focus.
+  await expect(button(page, "living-room", "later")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(button(page, "living-room", "later")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toContainText("Living room is hidden. That only tidies the screen");
+  await expect(button(page, "living-room", "hide")).toBeFocused();
+  await expect(button(page, "living-room", "hide")).toHaveAccessibleName("Show Living room");
+  await main(page).focus();
   await page.keyboard.press("Enter");
   await expect(bar(page)).toHaveCount(0);
-  // The button that started it is drawn again, so the title takes the focus.
-  await expect.poll(() => focused(page)).toBe("Home");
+  await expect(pencil(page)).toBeFocused();
+  expect(await rooms(page)).toEqual(["kitchen", "hall", ...AS_IT_WAS.slice(3)]);
 });
 
 for (const lang of ["en", "nl"]) {
   for (const theme of ["black", "white"]) {
-    test(`the bar with a message has no accessibility problems (${lang}, ${theme})`, async ({
+    test(`the rooms and the bar with a message have no accessibility problems (${lang}, ${theme})`, async ({
       page,
     }) => {
       await edit(page, `&saves=conflict&lang=${lang}&theme=${theme}`);
-      await page.locator(".hide").click();
+      await button(page, "living-room", "hide").click();
       await main(page).click();
       await expect(status(page).locator(".problem")).toBeVisible();
       const results = await new AxeBuilder({ page }).analyze();
@@ -347,9 +378,11 @@ test.describe("the real panel", () => {
       const root = w.panel().shadowRoot as ShadowRoot;
       const tiles = () => Array.from(root.querySelectorAll("snugboard-room-tile"));
       const before = new Map(tiles().map((tile) => [tile.getAttribute("area-id"), tile]));
-      await w.panel().startEditing("user");
-      while (w.panel().editor?.phase !== "editing") await new Promise((go) => setTimeout(go, 5));
-      w.panel().editor?.change(() => ({ rooms_order: ["c", "b", "a"] }));
+      w.layers = { ...w.layers, user: { rooms_order: ["c", "b", "a"] } };
+      w.revisions.user += 1;
+      document.dispatchEvent(new Event("visibilitychange"));
+      while (tiles()[0]?.getAttribute("area-id") !== "c")
+        await new Promise((go) => setTimeout(go, 5));
       await new Promise((go) => requestAnimationFrame(() => setTimeout(go, 0)));
       return tiles().map((tile) => [
         tile.getAttribute("area-id"),

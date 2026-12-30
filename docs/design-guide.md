@@ -279,6 +279,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
 - **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
 - **The edit bar** stands in the place of the navigation while a person changes the dashboard: for whom it is at the left, Cancel and Done at the right, a problem in strong text under it ([contract 2.3a](contracts/2.3a-edit-base.md)).
+- **Changing the home** ([contract 2.4](contracts/2.4-pencil.md)). Every room is a picture of its tile with a row of buttons under it: two arrows and Hide. A hidden room has a dashed line in the colour of muted text. A room that somebody holds has the accent colour around it and a shadow. The rooms shake 0.4 degrees, for less than three seconds, and not when less movement is asked.
 - **Nothing jumps.** A page puts its things in order when it opens. Only an alarm, or a thing that is added or removed, changes the order after that. When nobody has touched the page for five minutes it puts them in order again, but not while a control inside it has the focus. Just after cards changed places, a press does nothing for 0.8 seconds.
 - **No word claims safe or secure.** The Security page says how many things report and that nothing needs attention, and only when that is known of every one of them.
 
@@ -358,6 +359,9 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `menu` | `symbols/web/menu/materialsymbolsoutlined/menu_24px.svg` |
 | `back` | `symbols/web/arrow_back/materialsymbolsoutlined/arrow_back_24px.svg` |
 | `forward` | `symbols/web/chevron_right/materialsymbolsoutlined/chevron_right_24px.svg` |
+| `pencil` | `symbols/web/edit/materialsymbolsoutlined/edit_24px.svg` |
+| `visible` | `symbols/web/visibility/materialsymbolsoutlined/visibility_24px.svg` |
+| `hidden` | `symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -413,7 +417,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The demo view "Cards" lists at most 60 cards per kind and leaves out hidden and settings entities, except safety kinds | `MAX_PER_KIND` and `shown` in `demo/cards-view.ts` | Change the number or the rule |
 | When a file of our own code does not arrive: "Part of the page could not be loaded.", with "Try again" and "Reload the page" | `load` in `i18n/en-first.ts` and `nl-first.ts`, `cards/load-failure.ts` | Change the words, or reload by itself |
 | The words of the edit bar, and that it takes the place of the navigation | `i18n/en-edit.ts` and `nl-edit.ts`, `edit/edit-bar.ts` | Change the words |
-| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 9.5 kB for the edit mode, 119 kB for the pages with every card, 78.5 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 69 kB for a page after it, 24.5 kB for the edit mode, 119 kB for the pages with every card, 79 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security.ts` | Change the words; the rule itself is a safety rule |

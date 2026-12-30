@@ -1,19 +1,27 @@
 // <snugboard-edit-bar>: takes the place of the navigation while somebody changes the dashboard. It
 // says for whom the change is and what went wrong, and has the two ways out: Cancel and Done.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { modelOf } from "../data/cache.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
-import { editWords } from "../i18n/edit.ts";
+import type { HomeSnapshot } from "../home/types.ts";
+import { type EditWords, editWords } from "../i18n/edit.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Editor } from "./editor.ts";
+
+/** So many things of somebody else are named; the rest is a number. */
+const SHOWN = 3;
 
 export class EditBar extends LitElement {
   static override properties = {
     // The same object with something else in it: the shell draws only when it changed.
     editor: { attribute: false, hasChanged: () => true },
+    home: { attribute: false },
     language: {},
   };
 
   declare editor: Editor | null;
+  /** For the names of rooms that somebody else changed. */
+  declare home: HomeSnapshot | undefined;
   declare language: string;
 
   /** A test replaces it. */
@@ -65,6 +73,10 @@ export class EditBar extends LitElement {
         font-size: var(--sb-font-size-body);
         cursor: pointer;
       }
+      /* Not one of the two ways out. */
+      .switch {
+        background: none;
+      }
       .main:not([aria-disabled]) {
         background: var(--sb-accent);
         color: var(--sb-on-accent);
@@ -97,6 +109,39 @@ export class EditBar extends LitElement {
     return button(t.done, () => void editor.done());
   }
 
+  /** The line under it: what went wrong, else what just happened, else how it works. */
+  private news(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
+    const { phase, problem } = editor;
+    if (problem !== null)
+      return html`<p class="problem">${problem === "conflict" ? `${this.others(editor, t)} ` : ""}${t.problems[problem]}</p>`;
+    if (phase !== "editing") return nothing;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    return html`<p>${editor.said ?? (touch ? t.home.hold : t.home.drag)}</p>`;
+  }
+
+  /** What somebody else saved in between, in a sentence. Names are data: text only. */
+  private others(editor: Editor, t: EditWords): string {
+    const words = t.others;
+    const rooms = this.home === undefined ? undefined : modelOf(this.home).rooms;
+    const parts = editor.theirs.map(({ what, room, mine }) => {
+      const name = rooms?.get(room ?? "")?.name || firstMessagesFor(this.language).tile.unnamed;
+      const text = what === "hidden" || what === "shown" ? words[what](name) : words[what];
+      return mine ? `${text} ${words.mine}` : text;
+    });
+    const more = parts.length - SHOWN;
+    if (more > 0) parts.splice(SHOWN, more, words.more(more));
+    return `${words.before} ${parts.join(", ")}${words.after}`;
+  }
+
+  /** The same changes for the house, or only for the person. Administrators only. */
+  private other(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
+    if (!editor.mayEditHouse || editor.phase !== "editing") return nothing;
+    const to = editor.layer === "user" ? "house" : "user";
+    return html`<button type="button" class="switch" @click=${() => editor.setLayer(to)}>
+      ${t.switchTo[to]}
+    </button>`;
+  }
+
   protected override render(): TemplateResult | typeof nothing {
     const editor = this.editor;
     if (editor === null) return nothing;
@@ -104,10 +149,11 @@ export class EditBar extends LitElement {
     const { phase, problem } = editor;
     const reading = phase === "opening" && problem === null;
     return html`<div class="row" role="region" aria-label=${t.bar}>
-      <div class="status" role="status">
+      <div class="status" role="status" aria-atomic="false">
         <p>${reading ? t.opening : t.layer[editor.layer]}</p>
-        ${problem === null ? nothing : html`<p class="problem">${t.problems[problem]}</p>`}
+        ${this.news(editor, t)}
       </div>
+      ${this.other(editor, t)}
       <button
         type="button"
         class="cancel"

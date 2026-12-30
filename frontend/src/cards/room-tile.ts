@@ -346,7 +346,7 @@ export class RoomTile extends LitElement {
     return summary.state === "loading" || this.home?.areas.has(this.areaId) !== true;
   }
 
-  private onOpen(summary: RoomSummary): void {
+  protected onOpen(summary: RoomSummary): void {
     if (this.cannotOpen(summary)) return;
     sendNavigate(this, { page: "room", areaId: this.areaId });
   }
@@ -367,7 +367,7 @@ export class RoomTile extends LitElement {
     );
   }
 
-  private async onLamp(): Promise<void> {
+  protected async onLamp(): Promise<void> {
     const source = this.source;
     const summary = summariseRoom(this.home, this.areaId);
     if (this.busy || this.lampBlocked(summary) || source === undefined) return;

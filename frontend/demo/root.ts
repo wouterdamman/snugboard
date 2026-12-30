@@ -1,14 +1,14 @@
 // The page of the demo: the same shell as the real panel (src/app/shell.ts), with a demo source, a bar
 // with choices on top, and the address of the page in the query. Every name comes from the house and
 // is hostile input: it goes in through Lit text bindings only, never as markup.
-import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { css, html, type PropertyValues, type TemplateResult } from "lit";
 import type { Address } from "../src/app/address.ts";
 import { loadPart, type PartResult } from "../src/app/load-part.ts";
 import { Shell } from "../src/app/shell.ts";
 import { renderNotice } from "../src/cards/base/notice.ts";
 import { needCardParts } from "../src/cards/card-parts.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
-import type { HomeSource, SettingsLayer } from "../src/home/types.ts";
+import type { HomeSource } from "../src/home/types.ts";
 import type { Language } from "../src/i18n/messages.ts";
 import { loadWords, worst } from "../src/i18n/words.ts";
 import { ScreenController } from "../src/layout/screen-controller.ts";
@@ -36,7 +36,6 @@ function preloadCardFiles(): void {
 }
 
 const importCards = () => import("./cards-view.ts");
-const importTryEdit = () => import("./try-edit.ts");
 
 export class DemoRoot extends Shell {
   static override properties = {
@@ -105,16 +104,9 @@ export class DemoRoot extends Shell {
     return this.params?.view === "cards" && this.address.page === "home";
   }
 
-  /** The buttons that take the place of the pencil, when the address asks for them. */
-  private tryEdit(): TemplateResult | typeof nothing {
-    if (this.params?.edit !== "try" || this.address.page !== "home") return nothing;
-    void loadPart(importTryEdit, (part) => typeof part.TryEdit === "function");
-    return html`<snugboard-demo-try-edit
-      .home=${this.home}
-      .editor=${this.editor}
-      .begin=${(layer: SettingsLayer) => void this.startEditing(layer)}
-      language=${this.languageNow()}
-    ></snugboard-demo-try-edit>`;
+  /** The view with every card has no rooms to change. */
+  protected override canEdit(): boolean {
+    return !this.showsCards && super.canEdit();
   }
 
   private loadCards(): void {
@@ -219,7 +211,6 @@ export class DemoRoot extends Shell {
     return html`<div slot="header">
       <p class="demo-name">${t.title}</p>
       ${this.bar(t)}
-      ${this.tryEdit()}
     </div>`;
   }
 

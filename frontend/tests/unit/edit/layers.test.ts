@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   type Layer,
+  otherChanges,
   put,
   rebase,
   same,
@@ -99,5 +100,42 @@ test("ids with the name of something of JavaScript are plain data", () => {
     );
     assert.equal(JSON.stringify(put({ [id]: 1 }, id, undefined)), "{}");
   }
+  assert.equal(({} as { hidden?: unknown }).hidden, undefined);
+});
+
+test("what somebody else changed: named per thing, and whether mine replaces it", () => {
+  const base = { rooms_order: ["a", "b"], rooms: { a: { hidden: true } } };
+  const theirs = { rooms_order: ["b", "a"], rooms: { c: { hidden: true } } };
+  assert.deepEqual(otherChanges(base, base, theirs, {}), [
+    { what: "order", mine: false },
+    { what: "shown", room: "a", mine: false },
+    { what: "hidden", room: "c", mine: false },
+  ]);
+  const mine = { rooms_order: ["a"], rooms: { a: { hidden: true }, c: { hidden: false } } };
+  assert.deepEqual(otherChanges(base, mine, theirs, {}), [
+    { what: "order", mine: true },
+    { what: "shown", room: "a", mine: false },
+    { what: "hidden", room: "c", mine: true },
+  ]);
+  // Both did the same: nobody loses anything.
+  assert.deepEqual(otherChanges(base, theirs, theirs, {})[0], { what: "order", mine: false });
+  assert.deepEqual(otherChanges(base, mine, base, {}), []);
+});
+
+test("a layer that says nothing about a room any more: the layer below says what it is", () => {
+  const below = { rooms: { a: { hidden: true } } };
+  assert.deepEqual(otherChanges({ rooms: { a: { hidden: false } } }, {}, {}, below), [
+    { what: "hidden", room: "a", mine: false },
+  ]);
+});
+
+test("what has no words of its own is said once, and hostile keys are plain data", () => {
+  const theirs = parse(
+    '{"theme":"white","new_thing":1,"rooms":{"__proto__":{"hidden":true},"a":{"name":"X"}}}',
+  );
+  assert.deepEqual(otherChanges({}, {}, theirs, {}), [
+    { what: "hidden", room: "__proto__", mine: false },
+    { what: "other", mine: false },
+  ]);
   assert.equal(({} as { hidden?: unknown }).hidden, undefined);
 });

@@ -4,7 +4,7 @@
 // element takes over with `attach`.
 import { mergeSettings, SETTINGS_VERSION, withSettings } from "../data/settings.ts";
 import type { HomeSettings, HomeSnapshot, HomeSource, SettingsLayer } from "../home/types.ts";
-import { isLayer, type Layer, rebase, same } from "./layers.ts";
+import { isLayer, type Layer, type OtherChange, otherChanges, rebase, same } from "./layers.ts";
 
 export type EditProblem =
   /** Somebody else saved first. The draft is now on top of that, and the person looks again. */
@@ -66,6 +66,10 @@ export class Editor {
   private base: Layer = {};
   private draft: Layer = {};
   private merged: HomeSettings | null = null;
+  /** What the person just did, in words, for the bar. Whoever changes the draft says it. */
+  said: string | null = null;
+  /** What somebody else saved in between, after a conflict. */
+  theirs: readonly OtherChange[] = [];
   private shown: { readonly from: HomeSnapshot; readonly to: HomeSnapshot } | null = null;
 
   /** There is no default layer: whoever starts the editor says whose dashboard it is about. */
@@ -115,12 +119,29 @@ export class Editor {
     this.host.redraw();
   }
 
+  /** Says what just happened: on the screen, and to a screen reader. */
+  say(said: string): void {
+    this.said = said;
+    this.host.redraw();
+  }
+
+  /** Whether a room is hidden, as the page will be. */
+  isHidden(roomId: string): boolean {
+    return this.settingsNow().hiddenRooms.has(roomId);
+  }
+
+  private settingsNow(): HomeSettings {
+    this.merged ??= mergeSettings(this.below, this.draft);
+    return this.merged;
+  }
+
   /** The same changes, for somebody else: from "for me" to "for everybody" and back. */
   setLayer(layer: SettingsLayer): void {
     if (this.phase !== "editing" || layer === this.layer) return;
     if (layer === "house" && !this.known.mayEditHouse) return;
     const next = this.known[layer];
     this.layer = layer;
+    this.said = null;
     this.setDraft(rebase(this.base, this.draft, next));
     this.base = next;
     this.host.redraw();
@@ -130,8 +151,7 @@ export class Editor {
   preview(home: HomeSnapshot): HomeSnapshot {
     if (this.phase === "opening") return home;
     if (this.shown?.from !== home) {
-      this.merged ??= mergeSettings(this.below, this.draft);
-      this.shown = { from: home, to: withSettings(home, this.merged) };
+      this.shown = { from: home, to: withSettings(home, this.settingsNow()) };
     }
     return this.shown.to;
   }
@@ -226,6 +246,7 @@ export class Editor {
       return;
     }
     this.known = known;
+    this.theirs = otherChanges(this.base, this.draft, theirs, this.below);
     this.setDraft(rebase(this.base, this.draft, theirs));
     this.base = theirs;
     this.step("editing", "conflict");

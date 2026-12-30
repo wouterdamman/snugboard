@@ -52,28 +52,34 @@ function named(label: string, items: readonly Item[]): string {
 }
 
 /** The calm line on top: nothing at all when nothing needs attention, else what does. */
-function strip(input: HomePageInput, model: HomeModel): TemplateResult {
+export function securityStrip(
+  model: HomeModel,
+  language: Language,
+  /** Null: the line says it and leads nowhere. */
+  go: HomePageInput["go"] | null,
+): TemplateResult {
   const s = securitySummary(model);
-  const t = securityLineWords(input.language);
+  const t = securityLineWords(language);
   const rest: string[] = [];
   if (s.open.length > 0) rest.push(named(t.openNames, s.open));
   // floor-ok: silent is our own list, not a browser API
   if (s.silent.length > 0) rest.push(t.silent(s.silent.length));
-  const speaks = s.alarm.length + rest.length > 0;
   // One live region that is always there, so a screen reader hears it when it starts to speak.
+  if (s.alarm.length + rest.length === 0) return html`<div role="status"></div>`;
+  const line = html`${firstIcon(s.state === "alarm" ? "alarm" : "attention")}<span class="strip-text"
+      >${s.alarm.length > 0 ? html`<strong>${named(t.alarmNames, s.alarm)}</strong>` : nothing}${rest.map(
+        (text) => html`<span>${text}</span>`,
+      )}</span
+    >`;
   return html`<div role="status">${
-    speaks
-      ? html`<button
+    go === null
+      ? html`<div class="strip" data-state=${s.state}>${line}</div>`
+      : html`<button
           type="button"
           class="strip"
           data-state=${s.state}
-          @click=${() => input.go({ page: "security" })}
-        >${firstIcon(s.state === "alarm" ? "alarm" : "attention")}<span class="strip-text"
-            >${s.alarm.length > 0 ? html`<strong>${named(t.alarmNames, s.alarm)}</strong>` : nothing}${rest.map(
-              (line) => html`<span>${line}</span>`,
-            )}</span
-          >${firstIcon("forward")}</button>`
-      : nothing
+          @click=${() => go({ page: "security" })}
+        >${line}${firstIcon("forward")}</button>`
   }</div>`;
 }
 
@@ -88,7 +94,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const model = modelOf(home);
   const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
   const loose = model.unassigned.length;
-  return html`${strip(input, model)}
+  return html`${securityStrip(model, input.language, input.go)}
     ${
       floors.length === 0
         ? model.rooms.size > 0

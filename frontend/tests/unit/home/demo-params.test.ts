@@ -14,7 +14,6 @@ test("defaults", () => {
     view: "tiles",
     screen: "auto",
     settings: "none",
-    edit: "off",
     saves: "work",
   });
 });
@@ -22,7 +21,7 @@ test("defaults", () => {
 test("reads every parameter", () => {
   assert.deepEqual(
     parseDemoParams(
-      "?house=huge&network=slow&theme=black&lang=nl&view=list&screen=tablet&settings=example&edit=try&saves=conflict",
+      "?house=huge&network=slow&theme=black&lang=nl&view=list&screen=tablet&settings=example&saves=conflict",
     ),
     {
       house: "huge",
@@ -32,7 +31,6 @@ test("reads every parameter", () => {
       view: "list",
       screen: "tablet",
       settings: "example",
-      edit: "try",
       saves: "conflict",
     },
   );
@@ -44,9 +42,8 @@ test("reads every parameter", () => {
 
 test("the settings stay in the address when another choice changes, and only when there are any", () => {
   assert.ok(!choicesQuery(parseDemoParams("")).has("settings"));
-  assert.ok(!choicesQuery(parseDemoParams("?edit=x&saves=x")).has("edit"));
-  const query = choicesQuery(parseDemoParams("?settings=example&theme=grey&edit=try&saves=disk"));
-  assert.equal(query.get("edit"), "try");
+  assert.ok(!choicesQuery(parseDemoParams("?saves=x")).has("saves"));
+  const query = choicesQuery(parseDemoParams("?settings=example&theme=grey&saves=disk"));
   assert.equal(query.get("saves"), "disk");
   assert.equal(query.get("settings"), "example");
   assert.equal(query.get("theme"), "grey");

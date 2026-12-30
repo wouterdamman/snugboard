@@ -96,7 +96,7 @@ test("rooms are grouped by floor and the page root alone owns the theme", async 
   expect(result).toEqual({ attribute: "grey", card: "#3a3a3d", tileOwnsTheme: false });
 });
 
-test("Tab visits the choices, the line on top, every tile followed by its lamp, and the navigation", async ({
+test("Tab visits the choices, the pencil, the line on top, every tile followed by its lamp, and the navigation", async ({
   page,
 }) => {
   await openDemo(page, "?house=default");
@@ -128,7 +128,10 @@ test("Tab visits the choices, the line on top, every tile followed by its lamp, 
     order.push(now.id);
   }
   expect(order).toEqual(["house", "network", "theme", "lang", "view", "screen"]);
-  // The line on top. The navigation is at the bottom, so after the page (decision 0025).
+  // The pencil next to the title, then the line on top. The navigation is at the bottom, so after
+  // the page (decision 0025).
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Change the dashboard" })).toBeFocused();
   await page.keyboard.press("Tab");
   expect((await active()).ring).toBe("solid");
   // The controls of the tiles in the order of the page: the tile, then its lamp when it has one.

@@ -135,16 +135,21 @@ export abstract class Shell extends LitElement {
   private readonly editHost: EditHost = {
     source: () => this.sourceNow(),
     redraw: () => {
-      if (keptEditor()?.phase === "closed") {
-        keepEditor(null);
-        const back = this.editedFrom;
-        this.editedFrom = null;
-        void this.updateComplete.then(() =>
-          (back?.isConnected ? back : this.titleElement())?.focus({ preventScroll: true }),
-        );
-      }
+      const closed = keptEditor()?.phase === "closed";
+      if (closed) keepEditor(null);
       this.editor = keptEditor();
       this.requestUpdate();
+      if (closed) {
+        const back = this.editedFrom;
+        this.editedFrom = null;
+        // The pencil was away in the meantime: it is a new one now.
+        void this.updateComplete.then(() =>
+          (back?.isConnected
+            ? back
+            : (this.shadowRoot?.querySelector<HTMLElement>(".pencil") ?? this.titleElement())
+          )?.focus({ preventScroll: true }),
+        );
+      }
     },
   };
   private historyFileHere = false;
@@ -252,6 +257,16 @@ export abstract class Shell extends LitElement {
     const editor = new Editor(layer, this.editHost);
     keepEditor(editor);
     void editor.open();
+    // The pencil goes away, and the rooms come after the title.
+    await this.updateComplete;
+    if (this.editedFrom?.isConnected !== true) this.titleElement()?.focus({ preventScroll: true });
+  }
+
+  /** There is something to change, and a way to save it. */
+  protected canEdit(): boolean {
+    const rooms = this.home?.areas.size ?? 0;
+    // floor-ok: settings is our own HomeSource, not the browser one
+    return this.editor === null && rooms > 0 && this.sourceNow()?.settings !== undefined;
   }
 
   private titleElement(): HTMLElement | null | undefined {
@@ -488,10 +503,13 @@ export abstract class Shell extends LitElement {
         justify-content: center;
         width: var(--sb-height-tap-min);
         height: var(--sb-height-tap-min);
-        margin: 0 var(--sb-space-3) 0 0;
+        margin: 0;
         padding: 0;
         border-radius: var(--sb-radius-round);
         --sb-icon-size: var(--sb-icon-size-large);
+      }
+      .round + .page-title {
+        margin-left: var(--sb-space-3);
       }
       .page-notice {
         margin: 0 0 var(--sb-space-3);
@@ -635,6 +653,16 @@ export abstract class Shell extends LitElement {
           : nothing
       }
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
+      ${
+        this.address.page === "home" && this.canEdit()
+          ? html`<button
+            type="button"
+            class="round pencil"
+            aria-label=${t.edit}
+            @click=${() => this.startEditing("user")}
+          >${firstIcon("pencil")}</button>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -653,6 +681,13 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     const t = firstMessagesFor(language).shell;
     if (address.page === "home") {
+      if (this.editor !== null)
+        return html`<snugboard-edit-home
+          .home=${this.home}
+          .editor=${this.editor}
+          language=${language}
+          screen=${this.screen.screen}
+        ></snugboard-edit-home>`;
       return renderHome({
         home: this.shownHome(),
         source: this.sourceNow(),
@@ -755,6 +790,7 @@ export abstract class Shell extends LitElement {
             : html`<snugboard-edit-bar
                 slot="nav"
                 .editor=${this.editor}
+                .home=${this.home}
                 language=${language}
               ></snugboard-edit-bar>`
         }
