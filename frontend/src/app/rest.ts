@@ -14,6 +14,8 @@ import "../pages/room-page.ts";
 import type { Address } from "./address.ts";
 import "./shared.ts";
 
+export { hearHistory } from "./hear-history.ts";
+
 /** Says that this is our file, and that it arrived whole (contract 1.9, section 7). */
 export const REST = true;
 

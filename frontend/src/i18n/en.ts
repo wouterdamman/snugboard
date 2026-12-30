@@ -65,6 +65,7 @@ export const en: Messages = {
   },
   dialog: {
     cancel: "Cancel",
+    nameThere: (name) => `In Home Assistant: ${name}`,
     note: "This extra step only prevents a wrong tap.",
     position: (percent) => `Position: ${percent}`,
     tilt: (percent) => `Tilt: ${percent}`,

@@ -25,8 +25,12 @@ import {
 import { formatReported } from "../../i18n/format-reported.ts";
 import { messagesFor } from "../../i18n/index.ts";
 
-/** At most this many characters of a state, and of a unit, are shown. Counted in whole characters. */
-export const STATE_LIMIT = 40;
+/**
+ * At most this many characters of a state are shown, counted in whole characters. A state of Home
+ * Assistant is never longer, so a message can be read to its end.
+ */
+export const STATE_LIMIT = 255;
+/** The same for a unit. */
 export const UNIT_LIMIT = 12;
 
 /** The first `limit` characters of a text, never cutting inside a character. */
@@ -231,9 +235,9 @@ export function stateText(item: Item, language: string): string {
     const number = formatReported(language, raw);
     if (number !== null) return withUnit(number);
   }
-  const clean = cleanName(raw);
+  const clean = cleanName(raw, STATE_LIMIT);
   if (clean === null) return "";
   const spoken = readable(raw);
   const text = spoken === null ? clean : (ownWordFor(spoken, language) ?? spoken);
-  return withUnit(clip(text, STATE_LIMIT));
+  return withUnit(text);
 }

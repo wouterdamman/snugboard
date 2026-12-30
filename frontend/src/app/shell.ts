@@ -23,8 +23,6 @@ import {
   preloadCardPartsWith,
   retryCardParts,
 } from "../cards/card-parts.ts";
-import type { HistoryDialog } from "../cards/history/history-dialog.ts";
-import { HISTORY_EVENT, type HistoryDetail, historyDetail } from "../cards/history-event.ts";
 import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
@@ -44,6 +42,7 @@ import type { ScreenController } from "../layout/screen-controller.ts";
 import { homeStyles, renderHome } from "../pages/home-page.ts";
 import { deepActiveElement, KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
+import type { hearHistory as hears } from "./hear-history.ts";
 import { keepEditor, keptEditor } from "./kept-editor.ts";
 import { loadPart, PART_TIMEOUT_MS, type PartResult } from "./load-part.ts";
 import { preloadFiles } from "./preload.ts";
@@ -62,7 +61,6 @@ function climateItems(model: HomeModel): readonly Item[] {
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const importRest = () => import("./rest.ts");
 const importDialog = () => import("./dialog.ts");
-const importHistory = () => import("./history.ts");
 const importEdit = () => import("./edit.ts");
 
 preloadCardPartsWith(preloadFiles);
@@ -158,7 +156,7 @@ export abstract class Shell extends LitElement {
       }
     },
   };
-  private historyFileHere = false;
+  private hearing = false;
   /** The rest of the files was asked for without a tap. */
   private ahead = false;
   /** The pages do not wait for their cards any more. */
@@ -198,10 +196,6 @@ export abstract class Shell extends LitElement {
         if (this.focusNext === null) this.focusTitle();
       },
     );
-    this.addEventListener(HISTORY_EVENT, (event) => {
-      const detail = historyDetail(event);
-      if (detail !== null) void this.openHistory(detail, deepActiveElement());
-    });
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
       if (detail === null) return;
@@ -315,6 +309,7 @@ export abstract class Shell extends LitElement {
         importRest,
         (part) => {
           this.pages = part.renderRest;
+          if (part.REST === true) this.hear(part.hearHistory);
           return part.REST === true;
         },
         PART_TIMEOUT_MS,
@@ -395,19 +390,16 @@ export abstract class Shell extends LitElement {
     return this.dialogHere;
   }
 
-  /** The history dialog is a file of its own, fetched at the first history event. */
-  private async openHistory(detail: HistoryDetail, from: HTMLElement | null): Promise<void> {
-    // The first tap fetches the file of the dialog. On a slow line that takes seconds, and a tap
-    // that shows nothing looks broken, so the page shows a busy state in the next frame.
-    if (!this.historyFileHere) this.waitingForHistory = true;
-    this.failed = null;
-    const state = await loadPart(importHistory, (part) => typeof part.HistoryDialog === "function");
-    this.waitingForHistory = false;
-    if (!this.arrived(state, () => void this.openHistory(detail, from))) return;
-    this.historyFileHere = true;
-    this.shadowRoot
-      ?.querySelector<HistoryDialog>("snugboard-history-dialog")
-      ?.open(detail.entityId, from);
+  /** From the first file with cards on: only a card asks for a history. */
+  protected hear(hearHistory: typeof hears): void {
+    if (this.hearing) return;
+    this.hearing = true;
+    hearHistory(this, {
+      busy: (on) => {
+        this.waitingForHistory = on;
+      },
+      arrived: (state, retry) => this.arrived(state, retry),
+    });
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -665,6 +657,13 @@ export abstract class Shell extends LitElement {
     return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
   }
 
+  /** Whether the room of the address exists. Null while nobody knows. */
+  private known(): boolean | null {
+    const { address, home } = this;
+    if (home === undefined || home.freshness === "loading") return null;
+    return address.page !== "room" || home.areas.has(address.areaId);
+  }
+
   private top(t: ShellMessages): TemplateResult {
     const inside = this.address.page === "room" || this.address.page === "loose";
     return html`<div class="top">
@@ -672,11 +671,14 @@ export abstract class Shell extends LitElement {
       ${inside ? this.round("back", t.back, () => this.go(HOME)) : nothing}
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
       ${
-        this.address.page === "home" && this.canEdit()
-          ? [
-              this.round("pencil", t.edit, () => this.startEditing("user")),
-              this.round("gear", t.look, () => this.startEditing("user", "gear")),
-            ]
+        // The rooms, or the things of one page. Without rooms there is still a look to choose.
+        (this.address.page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
+          ? this.round("pencil", t.edit, () => this.startEditing("user"))
+          : nothing
+      }
+      ${
+        this.address.page === "home" && this.known() && this.canSave()
+          ? this.round("gear", t.look, () => this.startEditing("user", "gear"))
           : nothing
       }
     </div>`;
@@ -721,11 +723,7 @@ export abstract class Shell extends LitElement {
         go: (next) => this.go(next),
       });
     const home = this.shownHome();
-    const known = home !== undefined && home.freshness !== "loading";
-    const lost =
-      address.page === "unknown" ||
-      (address.page === "room" && known && !modelOf(home).rooms.has(address.areaId));
-    if (lost) {
+    if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
     }
     return this.withRest(

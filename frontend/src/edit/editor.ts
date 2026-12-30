@@ -170,7 +170,8 @@ export class Editor {
     return this.settingsNow().hiddenRooms.has(roomId);
   }
 
-  private settingsNow(): HomeSettings {
+  /** The settings as the page will have them. */
+  settingsNow(): HomeSettings {
     this.merged ??= mergeSettings(this.below, this.draft);
     return this.merged;
   }

@@ -25,6 +25,10 @@ export const EDIT_PAGES = {
     entry: "frontend/src/edit/safety-page.ts",
     words: ["frontend/src/i18n/en-safety.ts", "frontend/src/i18n/nl-safety.ts"],
   },
+  room: {
+    entry: "frontend/src/edit/room-page.ts",
+    words: ["frontend/src/i18n/en-room.ts", "frontend/src/i18n/nl-room.ts"],
+  },
 };
 /** The words that come with the rest of the pages, and with the edit mode: a file per language. */
 export const WORD_ENTRIES = {

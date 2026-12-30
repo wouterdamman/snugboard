@@ -7,7 +7,7 @@ import { modelOf } from "../data/cache.ts";
 import { countedLights } from "../data/groups.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
-import { ofKinds } from "../data/order.ts";
+import { inOwnOrder, ofKinds, orderOf } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { messagesFor } from "../i18n/index.ts";
@@ -87,7 +87,7 @@ export class KindPage extends PageBase {
         .map(({ id, room }) => ({
           id,
           name: room?.name || t.room,
-          items: ofKinds(room?.items ?? [], kinds),
+          items: inOwnOrder(ofKinds(room?.items ?? [], kinds), orderOf(model, id)),
         }))
         .filter((room) => room.items.length > 0);
       if (rooms.length === 0) continue;

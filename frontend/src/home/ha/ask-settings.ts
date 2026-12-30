@@ -28,20 +28,17 @@ export function createSettingsReader(
   // The safety settings are not in the registration: until the answer is here nobody knows them.
   let settings: HomeSettings = { ...mergeSettings(first, readOwnLook(user)), safety: null };
   let safetyText: string | undefined;
+  /** The last answer as text, so that one without news draws nothing. */
+  let last: string | undefined;
   /** The revisions of the last answer, given back so that the next one can say "unchanged". */
   let known: unknown;
   /** Only the answer to the last question counts: an older one may be older news. */
   let asked = 0;
 
-  /** What the pages would draw, as text, so that an answer without news draws nothing. */
-  const textOf = ({ roomsOrder, hiddenRooms, look, admin }: HomeSettings) =>
-    JSON.stringify([roomsOrder, Array.from(hiddenRooms), look, admin, safetyText]);
-
   function take(answer: unknown): void {
     if (!isRaw(answer) || answer.version !== SETTINGS_VERSION || answer.unchanged === true) return;
     known = answer.revisions;
     keepOwnLook(user, answer.user);
-    const before = textOf(settings);
     let { safety, admin } = settings;
     if ("may_save_house" in answer) admin = answer.may_save_house === true;
     // With a problem the integration does not know them either: that is not an empty list.
@@ -51,9 +48,10 @@ export function createSettingsReader(
       if (text !== safetyText) safety = safetyOf(answer.safety);
       safetyText = text;
     }
-    const next = { ...mergeSettings(answer.house, answer.user), safety, admin };
-    if (textOf(next) === before) return;
-    settings = next;
+    const text = JSON.stringify([answer.house, answer.user, safetyText, admin]);
+    if (text === last) return;
+    last = text;
+    settings = { ...mergeSettings(answer.house, answer.user), safety, admin };
     changed();
   }
 

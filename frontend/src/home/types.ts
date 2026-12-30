@@ -89,11 +89,27 @@ export interface HomeSettings {
   readonly roomsOrder: readonly string[];
   /** Area ids that Home, Lamps and Climate leave out. Security never does. */
   readonly hiddenRooms: ReadonlySet<string>;
+  /** What the pencil of a room changed, by area id (contract 2.5a). */
+  readonly rooms: ReadonlyMap<string, RoomSettings>;
+  /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
+  readonly hiddenItems: ReadonlySet<string>;
+  /** Own names, by entity id. Not cleaned: hostile, like every name. */
+  readonly itemNames: ReadonlyMap<string, string>;
   readonly look: Look;
   /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
   readonly safety?: Safety | null | undefined;
   /** The person may change the house and the safety settings. The server decides again at a save. */
   readonly admin?: boolean | undefined;
+}
+
+export interface RoomSettings {
+  readonly name?: string | undefined;
+  /** Entity ids that come first in their group, in this order. */
+  readonly order: readonly string[];
+  /** Entity ids from elsewhere that the page of the room shows too. */
+  readonly extra: readonly string[];
+  /** Only these make the room light up. Missing: whatever is in the room. */
+  readonly inUseBy?: readonly string[] | undefined;
 }
 
 /**

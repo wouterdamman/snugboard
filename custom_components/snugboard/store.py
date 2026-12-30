@@ -228,9 +228,9 @@ class SettingsStore:
         house = self._layout["house"]["settings"]
         order = house.get("rooms_order", [])
         rooms = {
-            area_id: {"hidden": True}
+            area_id: seen
             for area_id, room in house.get("rooms", {}).items()
-            if room.get("hidden")
+            if (seen := {key: room[key] for key in ("hidden", "name") if room.get(key)})
         }
         self.first.clear()
         if 0 < len(order) + len(rooms) <= MAX_FIRST:

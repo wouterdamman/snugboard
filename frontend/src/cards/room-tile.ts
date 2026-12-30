@@ -425,7 +425,8 @@ export class RoomTile extends LitElement {
   }
 
   private temperature(summary: RoomSummary): string {
-    if (summary.temperature === null) return "\u2013";
+    // A dash for a sensor that says nothing. A room without one has nothing to say.
+    if (summary.temperature === null) return summary.thermometer ? "\u2013" : "";
     return `${formatNumber(this.language, summary.temperature, 1)}${summary.kelvin ? "\u00a0K" : "\u00b0"}`;
   }
 
@@ -494,7 +495,7 @@ export class RoomTile extends LitElement {
         ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
         ${summary.motion ? wordOfSign(t.inUse) : nothing}
         ${summary.playing ? wordOfSign(t.playing) : nothing}
-        ${!bars && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
+        ${!bars && summary.thermometer && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">
           ${
             bars

@@ -68,15 +68,54 @@ export function ofKinds(items: readonly Item[], kinds: readonly string[]): Item[
   return out;
 }
 
+/** These first, in this order; the rest as it was (decision 0030). */
+export function inOwnOrder(items: readonly Item[], order: readonly string[]): readonly Item[] {
+  if (order.length === 0) return items;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const first = new Set<Item>();
+  for (const id of order) {
+    const item = byId.get(id);
+    if (item !== undefined) first.add(item);
+  }
+  return [...Array.from(first), ...items.filter((item) => !first.has(item))];
+}
+
+const settingsOf = (model: HomeModel, areaId: string | null) =>
+  areaId === null ? undefined : model.snapshot.settings?.rooms.get(areaId);
+
+/** The ids that somebody put first in a room. */
+export const orderOf = (model: HomeModel, areaId: string | null): readonly string[] =>
+  settingsOf(model, areaId)?.order ?? [];
+
+/**
+ * What the page of a room shows from elsewhere (contract 2.5a). It stays in its own room as well, and
+ * what is hidden is hidden here too.
+ */
+export function extrasOf(model: HomeModel, areaId: string | null): readonly Item[] {
+  const hidden = model.snapshot.settings?.hiddenItems;
+  return Array.from(new Set(settingsOf(model, areaId)?.extra ?? []))
+    .map((id) => model.items.get(id))
+    .filter(
+      (item): item is Item =>
+        item !== undefined && item.roomId !== areaId && hidden?.has(item.id) !== true,
+    );
+}
+
 /**
  * The things of a room, or with null the things without a room, in groups. A hidden or diagnostic
- * safety item is there only when it needs attention.
+ * safety item is there only when it needs attention. `calm`: nothing goes to "Needs attention", for who
+ * changes the order.
  */
-export function groupsOf(model: HomeModel, areaId: string | null): readonly Group[] {
+export function groupsOf(model: HomeModel, areaId: string | null, calm = false): readonly Group[] {
   const room = areaId === null ? undefined : model.rooms.get(areaId);
   if (areaId !== null && room === undefined) return [];
-  const visible = room?.items ?? model.unassigned;
-  const watched = new Set(securityItems(model).filter((item) => item.roomId === areaId));
+  const extras = extrasOf(model, areaId);
+  const visible = [...(room?.items ?? model.unassigned), ...extras];
+  const watched = new Set(
+    calm
+      ? []
+      : securityItems(model).filter((item) => item.roomId === areaId || extras.includes(item)),
+  );
   // Old data is said on top of the page. It does not make every calm thing "need attention".
   const at = (level: SecurityLevel) =>
     Array.from(new Set([...visible, ...watched])).filter(
@@ -92,9 +131,12 @@ export function groupsOf(model: HomeModel, areaId: string | null): readonly Grou
     if (list) list.push(item);
     else lists.set(name, [item]);
   }
-  return GROUPS.map((name) => ({ name, items: lists.get(name) ?? [] })).filter(
-    (group) => group.items.length > 0,
-  );
+  const order = orderOf(model, areaId);
+  return GROUPS.map((name) => {
+    const items = lists.get(name) ?? [];
+    // What needs attention has the worst first, whatever somebody chose.
+    return { name, items: name === "attention" ? items : inOwnOrder(items, order) };
+  }).filter((group) => group.items.length > 0);
 }
 
 /**
@@ -118,7 +160,12 @@ export class SteadyGroups {
     const alarms = (fresh.find((group) => group.name === "attention")?.items ?? [])
       .filter((item) => securityLevel(item, true) === "alarm")
       .map((item) => item.id);
-    const key = JSON.stringify([areaId, Array.from(all.keys()).sort(), alarms.sort()]);
+    const key = JSON.stringify([
+      areaId,
+      orderOf(model, areaId),
+      Array.from(all.keys()).sort(),
+      alarms.sort(),
+    ]);
     if (key !== this.key) {
       this.key = key;
       this.places = fresh.map(({ name, items }) => ({ name, ids: items.map((item) => item.id) }));

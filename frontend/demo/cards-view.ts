@@ -3,6 +3,9 @@
 // only gives the cards what they need. A name is hostile input and goes in as text only.
 import { css, html, LitElement, type TemplateResult } from "lit";
 import "../src/app/shared.ts";
+
+export { hearHistory } from "../src/app/hear-history.ts";
+
 import type { DeliberateDialog } from "../src/cards/base/deliberate-dialog.ts";
 import { noticeStyles, renderNotice } from "../src/cards/base/notice.ts";
 import { renderCard, spanOf } from "../src/cards/card-for.ts";

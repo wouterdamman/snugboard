@@ -104,13 +104,13 @@ test("hostile state text is cleaned and cut, never cut inside a character", () =
     "a b",
   );
   const long = stateText(
-    modelOf(cardOf(FallbackCard, note("\u{1F600}".repeat(100))).home as never).items.get(
+    modelOf(cardOf(FallbackCard, note("\u{1F600}".repeat(300))).home as never).items.get(
       "input_text.note",
     ) as never,
     "en",
   );
   assert.ok(!/\ud83d$/.test(long), "no lone surrogate");
-  assert.ok(Array.from(long).length <= 41);
+  assert.equal(Array.from(long).length, 255, "a state of Home Assistant can be read to its end");
   assert.equal(faceOf(FallbackCard, note("\u202e\u200b")).detail, "");
 });
 

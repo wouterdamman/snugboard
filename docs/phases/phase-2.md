@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 and 2 of the plan below are built and checked. Step 3 is on its way: 2.5b, the safety settings, is built.
+Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 and 2 of the plan below are built and checked. Step 3 is on its way: 2.5b, the safety settings, and 2.5a, the pencil of a room, are built.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -100,7 +100,7 @@ New screens live in `frontend/src/edit/`, a file on demand that nobody downloads
 | **2.3a** Base ([contract](../contracts/2.3a-edit-base.md)) | Saving from the panel: read, draft, save with the revision, ask again at once, and clear words for `conflict`, `read_only` and a panel that is too old (T32). The draft lives outside the page element, because Home Assistant can build that again (0031). Loading the edit file on demand. The things of a page keep their element when the order changes, so a finger or the keyboard stays on the same room | `home/ha/ask-settings.ts`, `socket.ts`, `edit/editor.ts`, `edit/layers.ts`, `edit/edit-bar.ts`, `app/edit.ts`, `pages/home-page.ts` (the list of tiles), words `i18n/edit.ts` |
 | **2.3b** Gear menu ([contract](../contracts/2.3b-gear-menu.md)) | Themes, ready-made colour schemes, one accent colour of your own on which text stays readable, text size, contrast, extra labels, less movement, screen type, reset per layer, and the state of the settings file (`problem`) | `edit/gear*.ts`, `design/` (scheme from settings), `app/shell.ts` (the button and the theme) |
 | **2.4** Pencil on Home | Shaking tiles that stand still when less movement is asked, drag, buttons as an alternative, hide and show with the words of T13, Done and Cancel. It changes your own dashboard; an administrator can choose "for everybody" before Done | `edit/home*.ts`, `edit/drag.ts` |
-| **2.5a** Pencil per room | Order, names, hidden things, things from elsewhere, and what makes a room light up | `edit/room*.ts`, `data/model.ts`, `data/room-reading.ts`, `cards/room-state.ts` |
+| **2.5a** Pencil per room ([contract](../contracts/2.5a-room.md)) | Order, names, hidden things, things from elsewhere, and what makes a room light up | `edit/room*.ts`, `data/model.ts`, `data/room-reading.ts`, `cards/room-state.ts` |
 | **2.5b** Safety ([contract](../contracts/2.5b-safety.md)) | Which doors are inside, sensors off the Security page, things that always ask first, sensors that must exist, after how long a state is old. A change that makes the house less safe shows the list and asks | `edit/safety*.ts`, `data/security.ts`, `home/deliberate.ts`, `home/ha/source.ts`, `demo/source.ts` |
 | **2.2** Setup | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both are screens of Snugboard, can be skipped and done again | `edit/setup*.ts`, `config_flow.py` (asks nothing) |
 | **2.6a** Check command | `validate` warns about an id that does not exist, and an administrator can write the layer of another user (T50) | `services.py`, `saving.py`, `services.yaml`, tests |
@@ -130,18 +130,18 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 78.8 of 79.3 kB: with 2.5b the words and rules that only the Security page needs moved out of it. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79.2 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, and with 2.5a the code that opens the history of a card. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 40 kB with the pencil and the gear menu. Only who edits downloads it. A screen that is rarely opened is a file of its own on top: the safety settings may be 17 kB (`editPageBytes`).
+- `frontend/src/edit/` has a limit of its own, 42 kB with the pencil and the gear menu. Only who edits downloads it. A screen that is rarely opened is a file of its own on top: the safety settings may be 17 kB and the pencil of a room 22 kB (`editPageBytes`). A page after the first load may be 71 kB, 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1
 
 - **Sensors on the Security page** (done in 2.5b): let a person take one off, for example a vibration sensor on a washing machine ([0023](../decisions/0023-floors-and-more-sensors.md)), and say which doors are inside.
-- **A long state text:** a state of more than 40 characters is cut, and it can be read in full nowhere.
-- **The dash for a room without a sensor** on its tile.
-- **A home without areas** has only the page of things without a room.
+- **A long state text** (done in 2.5a): a state of more than 40 characters was cut, and could be read in full nowhere.
+- **The dash for a room without a sensor** on its tile (done in 2.5a).
+- **A home without areas** has only the page of things without a room. It has the gear and a pencil on that page since 2.5a.
 - **Safety sensors that are gone** (done in 2.5b): an entity without a registry entry (for example YAML without `unique_id`) disappears from Home Assistant completely when its integration is gone, so the data has no trace of it and a room can look fine without its smoke detector. Let the settings remember which safety sensors a house has, so that a missing one shows as not reporting (contract 1.2, section 5, "The room tile and text that is not a state").
 
 ## Security acceptance points

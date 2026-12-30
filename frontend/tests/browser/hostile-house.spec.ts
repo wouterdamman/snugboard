@@ -173,7 +173,8 @@ const tileFacts = (page: Page) =>
       const range = document.createRange();
       const rectOf = (selector: string) => {
         const element = root.querySelector(selector);
-        if (!element) return null;
+        // Without a text there is nothing to be outside: a room without a thermometer.
+        if (!element?.textContent) return null;
         range.selectNodeContents(element);
         return range.getBoundingClientRect();
       };

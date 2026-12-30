@@ -55,6 +55,8 @@ export interface TileMessages {
 
 export interface DialogMessages {
   readonly cancel: string;
+  /** Under a name that somebody gave here: a name must not hide what the thing is. */
+  readonly nameThere: (name: string) => string;
   /** Says what the step is for. Never claims that it secures or protects anything (threat T06). */
   readonly note: string;
   /** The value of a call with a position, as a line of its own. The number is already formatted. */

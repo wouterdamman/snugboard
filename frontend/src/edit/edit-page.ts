@@ -8,6 +8,7 @@ import { renderNotice } from "../cards/base/notice.ts";
 import { renderLoadFailure } from "../cards/load-failure.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import type { Language } from "../i18n/messages.ts";
+import type { RoomWords } from "../i18n/room.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
 import { worst } from "../i18n/words.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
@@ -16,11 +17,20 @@ import "./home.ts";
 import "./look.ts";
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
-const SAFETY = () => import("./safety-page.ts");
-const SAFETY_WORDS = {
-  en: () => import("../i18n/en-safety.ts"),
-  nl: () => import("../i18n/nl-safety.ts"),
-};
+const PAGES = {
+  safety: {
+    file: () => import("./safety-page.ts"),
+    en: () => import("../i18n/en-safety.ts"),
+    nl: () => import("../i18n/nl-safety.ts"),
+  },
+  room: {
+    file: () => import("./room-page.ts"),
+    en: () => import("../i18n/en-room.ts"),
+    nl: () => import("../i18n/nl-room.ts"),
+  },
+} as const;
+type Page = keyof typeof PAGES;
+const TAGS = { safety: "snugboard-edit-safety", room: "snugboard-edit-room" } as const;
 
 export class EditPage extends LitElement {
   static override properties = {
@@ -35,9 +45,9 @@ export class EditPage extends LitElement {
   declare editor: Editor | null;
   declare device: ScreenController | undefined;
   declare language: Language;
-  private words: Partial<Record<Language, SafetyWords>> = {};
-  private file: PartResult | "loading" | "idle" = "idle";
-  private fileFor: Language | null = null;
+  private words: unknown;
+  private file: PartResult | "loading" = "loading";
+  private wanted = "";
 
   constructor() {
     super();
@@ -50,46 +60,68 @@ export class EditPage extends LitElement {
     return this;
   }
 
-  /** Fetches the safety page and its words, once per language. */
-  private fetchSafety(language: Language): void {
+  /** Fetches a page and its words, once per language. */
+  private fetchPage(page: Page, language: Language): void {
+    const wanted = `${page} ${language}`;
+    this.wanted = wanted;
     this.file = "loading";
-    this.fileFor = language;
+    let words: unknown;
     void Promise.all([
-      loadPart(SAFETY, (part) => typeof part.EditSafety === "function"),
-      loadPart(SAFETY_WORDS[language], ({ WORDS }) => {
-        this.words[language] = WORDS;
+      loadPart(
+        PAGES[page].file as () => Promise<object>,
+        () => customElements.get(TAGS[page]) !== undefined,
+      ),
+      loadPart(PAGES[page][language] as () => Promise<{ WORDS: unknown }>, ({ WORDS }) => {
+        words = WORDS;
         return typeof WORDS === "object" && WORDS !== null;
       }),
     ]).then((results) => {
-      if (this.fileFor !== language) return;
+      if (this.wanted !== wanted) return;
+      this.words = words;
       this.file = worst(results);
       this.requestUpdate();
     });
   }
 
-  private safety(editor: Editor): TemplateResult {
+  private page(page: Page, made: (words: never) => TemplateResult): TemplateResult {
     const { language } = this;
-    if (this.fileFor !== language) this.fetchSafety(language);
+    if (this.wanted !== `${page} ${language}`) this.fetchPage(page, language);
     if (this.file === "failed")
       return renderLoadFailure(language, () => {
-        this.fetchSafety(language);
+        this.fetchPage(page, language);
         this.requestUpdate();
       });
     if (this.file === "broken") return renderLoadFailure(language, null);
-    // While it reads, the bar says so.
-    if (this.file !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
-    return html`<snugboard-edit-safety
-      .editor=${editor}
-      .home=${this.home}
-      .words=${this.words[language]}
-      language=${language}
-    ></snugboard-edit-safety>`;
+    if (this.file === "loading") return html`<p>${renderNotice("loading", language)}</p>`;
+    return made(this.words as never);
   }
 
   protected override render(): TemplateResult | typeof nothing {
     const { home, editor, device, language } = this;
     if (editor === null) return nothing;
-    if (editor.view === "safety") return this.safety(editor);
+    const page = editor.address;
+    const { view } = editor;
+    if (view === "safety")
+      return this.page(
+        "safety",
+        (words: SafetyWords) => html`<snugboard-edit-safety
+          .editor=${editor}
+          .home=${this.home}
+          .words=${words}
+          language=${this.language}
+        ></snugboard-edit-safety>`,
+      );
+    if (page.page === "room" || page.page === "loose")
+      return this.page(
+        "room",
+        (words: RoomWords) => html`<snugboard-edit-room
+          .editor=${editor}
+          .home=${this.home}
+          .areaId=${page.page === "room" ? page.areaId : null}
+          .words=${words}
+          language=${this.language}
+        ></snugboard-edit-room>`,
+      );
     return editor.view === "gear"
       ? html`<snugboard-edit-look
           .editor=${editor}
