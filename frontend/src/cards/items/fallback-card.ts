@@ -11,7 +11,7 @@ import { meaning } from "../../data/meaning.ts";
 import { isWatched, securityLevel } from "../../data/security.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { type Face, ItemCard } from "../base/item-card.ts";
+import { type Face, ItemCard, isWords } from "../base/item-card.ts";
 import { KIND_ICONS } from "../base/kind-icons.ts";
 import { NOTICE_ICONS } from "../base/notice.ts";
 import { stateText } from "../base/state-text.ts";
@@ -62,6 +62,10 @@ export class FallbackCard extends ItemCard {
       const sign = tone === "idle" ? KIND_ICONS[item.kind] : tone;
       return { icon: sign, word: state, tone, detail: word, known: state };
     }
+    // The state is what a person looks for, so it is the strong word and our word for the kind the small
+    // one (decision 0027). A number is strong as the detail already.
+    if (state !== "" && isWords(state))
+      return { icon: KIND_ICONS[item.kind], word: state, tone: "idle", detail: word, known: state };
     return {
       icon: KIND_ICONS[item.kind],
       word,

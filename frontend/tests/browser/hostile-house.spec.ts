@@ -179,10 +179,9 @@ const tileFacts = (page: Page) =>
       };
       /** True when the first character of the last text of the element is left of its last one. */
       const leftToRight = (selector: string) => {
-        const walker = document.createTreeWalker(
-          root.querySelector(selector) as Node,
-          NodeFilter.SHOW_TEXT,
-        );
+        const element = root.querySelector(selector);
+        if (element === null) return null;
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
         let text: Text | null = null;
         while (walker.nextNode()) {
           if ((walker.currentNode.textContent ?? "").trim().length > 1)
@@ -198,14 +197,16 @@ const tileFacts = (page: Page) =>
         return at(value.search(/\S/)) < at(value.trimEnd().length - 1);
       };
       const temperature = rectOf(".temp");
-      const pill = (root.querySelector(".state-pill") as Element).getBoundingClientRect();
+      // A room without a lamp has no pill while nothing needs attention (decision 0027).
+      const pill = root.querySelector(".state-pill")?.getBoundingClientRect() ?? null;
       const inside = (r: DOMRect | null) => !r || (r.left >= box.left && r.right <= box.right);
       return {
         area: tile.getAttribute("area-id") ?? "",
         temperature: root.querySelector(".temp")?.textContent ?? "",
         meta: root.querySelector(".meta")?.textContent ?? "",
         inside: inside(temperature) && inside(rectOf(".meta")) && inside(pill),
-        overlap: !!temperature && temperature.right > pill.left && temperature.bottom > pill.top,
+        overlap:
+          !!temperature && !!pill && temperature.right > pill.left && temperature.bottom > pill.top,
         pillLeftToRight: leftToRight(".state-pill"),
         temperatureLeftToRight: leftToRight(".temp"),
       };

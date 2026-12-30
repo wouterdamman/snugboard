@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Current phase
 
@@ -109,6 +109,8 @@ Not proved: a real screen reader, real 400 % zoom (320 px wide and 200 % text we
 - **The new look** ([0025](decisions/0025-the-new-look.md)), chosen by Wouter: the navigation at the bottom of every screen, compact lamp cards with a thick slider and the value as the switch, rows for what only tells something, two columns on the room and Security pages, and a ring around a room in use. It also settles three points of the review: old data is never drawn as lit (L3), the word for humidity no longer wraps under an icon (L8), and the humidity on a tile has a water drop.
 - **The review of phase 1 by Fable** had no critical or high findings. Repaired: an old browser gets a message whenever the panel does not start, also when its file is empty, cut off or never answers (M1), and only from our own address (L1). A focus inside a page keeps the order (M2), and just after cards changed places a press does nothing ([0024](decisions/0024-focus-and-presses-when-cards-move.md)). A file that never answers offers only the reload (L5). A thermostat gets the same range as a sensor, in the unit of Home Assistant, and kelvin says "K" (L4). The presets that Home Assistant defines are translated, and its backup sensors are no longer on the page of things without a room.
 - **Fable's check of the new look** (#93 to #95): two medium findings and three small ones, repaired. A sensor for glass break, tampering or safety in alarm looked calm in its row, and the tile of its room said "Off". There is one rule now for the Security page, the tile and the rows ([0026](decisions/0026-one-rule-for-what-watches.md)), and a test that walks everything the page counts. On old data every tile without a warning is quiet. Seven planted faults that no test noticed are caught now.
+- **Three faults found with a fuller invented house**, repaired ([0027](decisions/0027-lamps-states-and-rooms-without-a-lamp.md)): a light group was counted as one more lamp, the state of a device without a kind of its own was smaller than the word for its kind, and a room without a lamp said "Off".
+- **A block at the top of Home** (greeting, summary tiles and "Now") comes in phase 3, decided by Wouter on 2026-12-30: [phase 3](phases/phase-3.md).
 
 ## Blocked
 

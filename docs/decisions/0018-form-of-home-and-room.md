@@ -41,3 +41,7 @@ Home A, 3-0. Room page B, 3-0.
 The home says nothing when nothing is wrong, and the rooms come first. A section is a unit that stays where it is: a card that grows or is added moves only its own section. The losing side is right that a desktop shows less at once; C can still be added without changing the order.
 
 Taken over from the voters: the names in the line stop at three with a number after them, an alarm has a row of its own, one open thing is named, a room with one section has no heading, sections are keyed by name so nothing in use is redrawn, and "things in no room" stands apart from the last floor. Not taken over: a reserved empty line above the floors. The rooms move down once when something starts to need attention.
+
+## Note of 2026-12-30
+
+The vote above stays as it was. Wouter wants a block at the top of Home after all, as an option: a greeting, summary tiles and a list of what is going on. It comes in [phase 3](../phases/phase-3.md) as modules, and a new decision then replaces the part about no fixed row above the floors.

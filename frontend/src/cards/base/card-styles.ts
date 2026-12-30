@@ -221,6 +221,8 @@ export const cardStyles = [
     }
     .value-cell {
       flex: 0 1 auto;
+      min-width: 0;
+      max-width: 100%;
       margin-left: auto;
       display: flex;
       flex-wrap: wrap;
@@ -228,10 +230,14 @@ export const cardStyles = [
       justify-content: flex-end;
       text-align: end;
     }
+    /* A state can be a sentence of a device: it wraps, and only a word wider than the row is broken. */
     .value {
       min-width: 0;
+      max-width: 100%;
       display: inline-flex;
       align-items: center;
+      overflow-wrap: break-word;
+      word-break: break-word;
       font-weight: var(--sb-font-weight-strong);
     }
     .value .sb-icon {

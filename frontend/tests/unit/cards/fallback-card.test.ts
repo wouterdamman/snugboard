@@ -20,10 +20,11 @@ test("the fallback gets the icon and our word of the kind, and the state as it i
   ];
   for (const [id, word, icon] of cases) {
     const face = faceOf(FallbackCard, entity(id, "whatever"));
-    assert.equal(face.word, word, id);
+    // Changed (0027): the state is the strong word, and our word for the kind the small one.
+    assert.equal(face.detail, word, id);
     assert.equal(face.icon, icon, id);
     // Changed: a text in snake case is made readable now ("whatever" becomes "Whatever").
-    assert.equal(face.detail, "Whatever", id);
+    assert.equal(face.word, "Whatever", id);
     assert.equal(face.tone, "idle", "it says nothing about good or bad");
   }
 });
@@ -32,9 +33,9 @@ test("a measurement of kind other says Measurement, other things of that kind ke
   const sensor = entity("sensor.thing", "12.5", { unit_of_measurement: "zz" });
   assert.equal(faceOf(FallbackCard, sensor).word, "Measurement");
   assert.equal(faceOf(FallbackCard, sensor, { language: "nl" }).word, "Meting");
-  assert.equal(faceOf(FallbackCard, entity("sensor.note", "text")).word, "Measurement");
-  assert.equal(faceOf(FallbackCard, entity("input_text.note", "x")).word, "Device");
-  assert.equal(faceOf(FallbackCard, entity("binary_sensor.thing", "on")).word, "Device");
+  assert.equal(faceOf(FallbackCard, entity("sensor.note", "text")).detail, "Measurement");
+  assert.equal(faceOf(FallbackCard, entity("input_text.note", "x")).detail, "Device");
+  assert.equal(faceOf(FallbackCard, entity("binary_sensor.thing", "on")).detail, "Device");
   assert.equal(
     faceOf(
       FallbackCard,
@@ -56,12 +57,11 @@ test("every kind that the table could give it has an icon and a word in both lan
 // A class that we do not know still gets on and off only, and no claim about what they mean.
 test("on and off of a class that we do not know are On and Off, and nothing more", () => {
   assert.equal(
-    faceOf(FallbackCard, entity("binary_sensor.thing", "on", { device_class: "banana" })).detail,
+    faceOf(FallbackCard, entity("binary_sensor.thing", "on", { device_class: "banana" })).word,
     "On",
   );
   assert.equal(
-    faceOf(FallbackCard, entity("binary_sensor.thing", "closed", { device_class: "banana" }))
-      .detail,
+    faceOf(FallbackCard, entity("binary_sensor.thing", "closed", { device_class: "banana" })).word,
     "closed",
     "a state that the class does not define stays the text of the device",
   );
@@ -87,7 +87,7 @@ test("the unit follows the state, cleaned and short", () => {
   const loud = faceOf(
     FallbackCard,
     note("5", { unit_of_measurement: `<img src=x onerror=1>\u202e\u200b${"u".repeat(50)}` }),
-  ).detail as string;
+  ).word;
   assert.ok(loud.startsWith("5 <img src=x"), "markup stays a text");
   assert.ok(!/[\u202e\u200b]/.test(loud));
   assert.ok(Array.from(loud).length <= 2 + 12 + 1, loud);
@@ -112,6 +112,19 @@ test("hostile state text is cleaned and cut, never cut inside a character", () =
   assert.ok(!/\ud83d$/.test(long), "no lone surrogate");
   assert.ok(Array.from(long).length <= 41);
   assert.equal(faceOf(FallbackCard, note("\u202e\u200b")).detail, "");
+});
+
+test("a sentence of a device is the strong word, and a number stays the large one", () => {
+  const sentence = faceOf(FallbackCard, entity("sensor.a", "Running, 42 min left"));
+  assert.deepEqual([sentence.word, sentence.detail], ["Running, 42 min left", "Measurement"]);
+  const number = faceOf(FallbackCard, entity("sensor.a", "42", { unit_of_measurement: "min" }));
+  assert.deepEqual([number.word, number.detail], ["Measurement", "42 min"]);
+  const nothing = faceOf(FallbackCard, note("\u200b"));
+  assert.deepEqual([nothing.word, nothing.detail], ["Device", ""], "never an empty strong word");
+  const old = faceOf(FallbackCard, entity("sensor.a", "Running, 42 min left"), {
+    freshness: "stale",
+  });
+  assert.equal(old.word, "Running, 42 min left");
 });
 
 test("a wrong type for the unit or a strange state is not drawn", () => {

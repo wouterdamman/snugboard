@@ -438,10 +438,11 @@ export class RoomTile extends LitElement {
     const summary = summariseRoom(this.home, this.areaId);
     const t = stringsFor(this.language);
     const cue = STATE_CUES[summary.state];
-    const word = wordOf(summary, t);
+    const lamp = this.lampMode(summary);
+    // Nothing is off in a room without a lamp: such a tile has no word and no lamp (decision 0027).
+    const word = summary.state === "off" && lamp === "none" ? "" : wordOf(summary, t);
     const room = summary.name || t.unnamed;
     const blockedOpen = this.cannotOpen(summary);
-    const lamp = this.lampMode(summary);
     const lit = summary.lightsOn > 0;
     // On old data a lamp that was on is not drawn as lit: nobody knows whether it still is.
     const old = summary.connection !== "connected" || summary.freshness !== "live";
@@ -465,7 +466,9 @@ export class RoomTile extends LitElement {
     const pillContent = html`${cue.icon ? firstIcon(cue.icon) : nothing}${word}`;
     // The dot is for a sensor only: a lamp or music does not say that somebody is there.
     const dot = summary.motion ? html`<span class="dot" aria-hidden="true"></span>` : nothing;
-    const pill = html`<span class="state-pill" title=${word}>${pillContent}</span>`;
+    const pill =
+      word === "" ? nothing : html`<span class="state-pill" title=${word}>${pillContent}</span>`;
+    const space = word === "" ? nothing : html`<span class="pill-space">${pillContent}</span>`;
     // The name of the main control comes from its content, in this order: the room, the state word, the
     // temperature, then humidity or status. The lamp is its sibling, so focus goes tile, then lamp.
     return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
@@ -477,7 +480,7 @@ export class RoomTile extends LitElement {
         @click=${() => this.onOpen(summary)}
       >
         ${cue.skeleton ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
-        <span class="sr-only">${word}</span>
+        ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
         ${summary.motion ? html`<span class="sr-only">${t.inUse}</span>` : nothing}
         ${summary.playing ? html`<span class="sr-only">${t.playing}</span>` : nothing}
         ${!cue.skeleton && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
@@ -487,7 +490,7 @@ export class RoomTile extends LitElement {
               ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
               : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
           }
-          <span class="signs ghost" aria-hidden="true"><span class="pill-space">${pillContent}</span>${dot}</span>
+          <span class="signs ghost" aria-hidden="true">${space}${dot}</span>
         </span>
         ${metaOrSpace}
       </button>

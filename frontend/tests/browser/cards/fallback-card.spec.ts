@@ -53,7 +53,8 @@ test("on and off of a class that we do not know are On and Off in our words, wit
     name: "Hall thing",
     attributes: { device_class: "banana" },
   });
-  await expect(card.surface.locator(".detail")).toHaveText("On");
+  await expect(card.surface.locator(".pill")).toHaveText("On");
+  await expect(card.surface.locator(".detail")).toHaveText("Device");
   await expect(card.surface).toHaveAttribute("data-tone", "idle");
   await expect(card.surface).not.toContainText(/safe|secure|fine|ok\b|good|bad/i);
 });
@@ -110,7 +111,7 @@ test("a hostile name, state and unit stay text", async ({ page, baseURL }) => {
     name: '<script>document.title=2</script> "Locked"',
     attributes: { unit_of_measurement: '</div><img src=y onerror="document.title=3">' },
   });
-  await expect(card.surface.locator(".detail")).toContainText("<img src=x");
+  await expect(card.surface.locator(".pill")).toContainText("<img src=x");
   await expect(card.surface.locator(".name")).toContainText("<script>");
   expect(await card.surface.locator("img, script").count()).toBe(0);
   expect(await page.title()).toBe("Card");
