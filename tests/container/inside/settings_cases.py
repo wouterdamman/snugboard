@@ -219,7 +219,7 @@ class Layers(Case):
         rooms = {"attic": {"hidden": True}, "hall": {"hidden": False}}
         await self.admin.save("house", {"rooms_order": ["kitchen"], "rooms": rooms})
         self.assertIs(self.panel_config["first"], first)
-        self.assertEqual(first, {"rooms_order": ["kitchen"], "hidden": ["attic"]})
+        self.assertEqual(first, {"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": True}}})
         await self.reload()
         self.assertIsNot(self.panel_config["first"], first)
         self.assertEqual(self.panel_config["first"], first)

@@ -15,6 +15,7 @@ import type {
   Freshness,
   HistoryRequest,
   HistoryResult,
+  HomeSettings,
   HomeSnapshot,
   HomeSource,
 } from "../src/home/types.ts";
@@ -59,7 +60,12 @@ function clampBuckets(requested: number | undefined): number {
   return Math.min(MAX_BUCKETS, Math.max(1, Math.floor(wanted)));
 }
 
-export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: Clock): DemoSource {
+export function createDemoSource(
+  house: DemoHouse,
+  network: DemoNetwork,
+  clock: Clock,
+  settings?: HomeSettings,
+): DemoSource {
   const profile: NetworkProfile = networkProfile(network);
   const floors = indexById<Floor>(house.floors);
   const areas = indexById<Area>(house.areas);
@@ -98,6 +104,7 @@ export function createDemoSource(house: DemoHouse, network: DemoNetwork, clock: 
       areas: copyOf(areas, loaded),
       devices: copyOf(devices, loaded),
       entities: copyOf(entities, loaded),
+      ...(settings === undefined ? {} : { settings }),
     };
   }
 

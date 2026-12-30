@@ -192,10 +192,15 @@ class SettingsStore:
     def _fill_first(self) -> None:
         house = self._layout["house"]["settings"]
         order = house.get("rooms_order", [])
-        hidden = [key for key, room in house.get("rooms", {}).items() if room.get("hidden")]
+        rooms = {
+            area_id: {"hidden": True}
+            for area_id, room in house.get("rooms", {}).items()
+            if room.get("hidden")
+        }
         self.first.clear()
-        if 0 < len(order) + len(hidden) <= MAX_FIRST:
-            self.first.update(rooms_order=order, hidden=hidden)
+        if 0 < len(order) + len(rooms) <= MAX_FIRST:
+            # The shape of a layer, so the panel reads it as it reads every layer.
+            self.first.update(rooms_order=order, rooms=rooms)
 
     def _section(self, layer: str, user_id: str) -> Section:
         if layer != "user":

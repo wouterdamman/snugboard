@@ -88,7 +88,9 @@ export function renderHome(input: HomePageInput): TemplateResult {
   return html`${strip(input, model)}
     ${
       floors.length === 0
-        ? html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
+        ? model.rooms.size > 0
+          ? html`<p class="no-rooms">${t.allHidden}</p>`
+          : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
         : nothing
     }
     <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${floors.map(

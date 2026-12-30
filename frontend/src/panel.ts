@@ -81,7 +81,7 @@ export class SnugboardPanel extends Shell {
     // The old name of the method: Safari knows the new one, Chrome 67 too, and both know this one.
     this.light.addListener(this.followTheme);
     this.followTheme();
-    const source = createHaSource(systemClock);
+    const source = createHaSource(systemClock, undefined, this.panel?.config?.first);
     this.source = source;
     // floor-ok: subscribe is our own HomeSource method, not the browser one
     this.unsubscribe = source.subscribe((home) => {

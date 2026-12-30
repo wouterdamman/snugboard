@@ -21,6 +21,7 @@ export interface FloorGroup {
   readonly id: string | null;
   /** Cleaned. Empty for the group without a floor: the card picks a word. */
   readonly name: string;
+  /** The rooms to show, in the order to show them. A hidden room is only in `HomeModel.rooms`. */
   readonly roomIds: readonly string[];
 }
 
