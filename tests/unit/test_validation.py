@@ -272,3 +272,21 @@ def test_every_theme_of_the_demo_can_be_stored() -> None:
     for theme in themes:
         assert codes({"theme": theme}) == []
     assert codes({"theme": "no-such-theme"}) != []
+
+
+def test_every_id_in_the_format_is_found_with_what_it_is_an_id_of() -> None:
+    """The check command warns about ids that do not exist, so no list of ids may be forgotten."""
+    checked = validation.check_settings("house", EVERY_KEY)
+    found = {(kind, value) for _, kind, value in checked.ids}
+    assert ("area", "kitchen") in found
+    assert ("entity", "light.sink") in found
+    assert ("entity", "sensor.outside") in found
+    # Everything that looks like an entity id is one, and nothing else is.
+    text = json.dumps(EVERY_KEY)
+    assert {v for k, v in found if k == "entity"} == set(
+        re.findall(r'"([a-z_]+\.[a-z_0-9]+)"', text)
+    )
+    safety = validation.check_settings("safety", EVERY_SAFETY_KEY).ids
+    lists = [value for value in EVERY_SAFETY_KEY.values() if isinstance(value, list)]
+    assert [value for _, _, value in safety] == [entry for entries in lists for entry in entries]
+    assert {kind for _, kind, _ in safety} == {"entity"}

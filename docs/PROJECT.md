@@ -81,7 +81,8 @@ Rules:
 - Every layer can be reset separately.
 - The screen type override is kept in the browser of that device. It is not a settings layer.
 - A wall tablet can have its own Home Assistant user, so that it gets its own layout.
-- **[proposal]** Within a user, room order is stored per screen type, because one person can use both a phone and a desktop.
+- A user has one order of rooms for all screens. An order per screen type can be added later ([0032](decisions/0032-choices-before-the-pencil.md)).
+- The pencil changes the layer of the user. An administrator can choose "for everybody" before Done.
 - Permission to change the house layer is checked **in the integration**, not only hidden in the interface.
 
 ### 3.2 Pencil and configuration are the same thing
@@ -96,11 +97,11 @@ Rules:
 
 The code knows types: room, lamp, door, temperature. It never knows an entity id, a room name or a person. If something only works by hard-coding an entity, it is not finished.
 
-### 3.4 Setup in two steps **[proposal]**
+### 3.4 Setup in two steps
 
 The setup menu under Integrations runs once, for the administrator. It cannot ask other members of the household or a guest what they need. So:
 
-1. **House setup** in the integration menu: language, rooms to include, default theme.
+1. **House setup** in Snugboard itself, at the first visit of an administrator: language, rooms to include, default theme ([0032](decisions/0032-choices-before-the-pencil.md)). The menu of Home Assistant only adds the integration.
 2. **Personal setup** the first time each user opens the dashboard: text size, contrast, colours that are hard to tell apart, motion, screen reader.
 
 Ask about **needs, not conditions**. "Which of these colours are hard to tell apart?" with samples to tap, not "are you colour-blind?". Store only the resulting display settings, never a condition. Both steps can be skipped and run again from the gear menu.
@@ -336,8 +337,8 @@ Overview:
 
 ## 8. Open questions for Wouter
 
-1. Is room order per user **and** per screen type right, as proposed in 3.1?
-2. Is the two-step setup from 3.4 right?
+1. ~~Is room order per user **and** per screen type right?~~ One order for all screens first ([0032](decisions/0032-choices-before-the-pencil.md)).
+2. ~~Is the two-step setup from 3.4 right?~~ Yes, with the house setup in Snugboard itself ([0032](decisions/0032-choices-before-the-pencil.md)).
 3. Which modules from 3.3 come first?
 4. Which version number goes with the public announcement: 1.0.0, or lower?
 

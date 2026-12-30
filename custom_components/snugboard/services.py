@@ -14,9 +14,9 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, cal
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN
-from .saving import async_save_settings, read_settings
+from .saving import async_save_settings, async_whose_layer, check, read_settings
 from .store import SaveError
-from .validation import LAYERS, SettingsError, check_settings
+from .validation import LAYERS, SettingsError
 
 SERVICE_GET: Final = "get_settings"
 SERVICE_VALIDATE: Final = "validate_settings"
@@ -26,9 +26,12 @@ SERVICE_NAMES: Final = (SERVICE_GET, SERVICE_VALIDATE, SERVICE_SAVE)
 ATTR_LAYER: Final = "layer"
 ATTR_SETTINGS: Final = "settings"
 ATTR_BASE_REVISION: Final = "base_revision"
+ATTR_USER_ID: Final = "user_id"
 
-# Unknown fields (for example user_id) are refused by every schema.
-GET_SCHEMA: Final = probatio.Schema({}, extra=probatio.PREVENT_EXTRA)
+# Unknown fields are refused by every schema.
+GET_SCHEMA: Final = probatio.Schema(
+    {probatio.Optional(ATTR_USER_ID): str}, extra=probatio.PREVENT_EXTRA
+)
 VALIDATE_SCHEMA: Final = probatio.Schema(
     {
         probatio.Required(ATTR_LAYER): probatio.In(LAYERS),
@@ -41,6 +44,7 @@ SAVE_SCHEMA: Final = probatio.Schema(
         probatio.Required(ATTR_LAYER): probatio.In(("house", "user")),
         probatio.Required(ATTR_SETTINGS): dict,
         probatio.Required(ATTR_BASE_REVISION): int,
+        probatio.Optional(ATTR_USER_ID): str,
     },
     extra=probatio.PREVENT_EXTRA,
 )
@@ -76,19 +80,19 @@ async def _async_get(call: ServiceCall) -> dict[str, Any]:
             "script) is refused."
         )
     try:
-        return read_settings(call.hass, user)
+        owner = await async_whose_layer(call.hass, user, call.data.get(ATTR_USER_ID))
+        answer = read_settings(call.hass, owner)
+        if owner is not user:
+            # What this caller may do, not the other person.
+            answer["may_save_house"] = answer["problem"] is None
+        return answer
     except SaveError as error:
         raise _refused(error) from None
 
 
 async def _async_validate(call: ServiceCall) -> dict[str, Any]:
     """Report the problems in the settings. Nothing is stored."""
-    checked = check_settings(call.data[ATTR_LAYER], call.data[ATTR_SETTINGS])
-    return {
-        "valid": not checked.errors,
-        "errors": checked.errors,
-        "not_applied": checked.not_applied,
-    }
+    return check(call.hass, call.data[ATTR_LAYER], call.data[ATTR_SETTINGS])
 
 
 async def _async_save(call: ServiceCall) -> dict[str, Any]:
@@ -105,6 +109,7 @@ async def _async_save(call: ServiceCall) -> dict[str, Any]:
             call.data[ATTR_SETTINGS],
             call.data[ATTR_BASE_REVISION],
             source="action",
+            user_id=call.data.get(ATTR_USER_ID),
         )
     except SaveError as error:
         raise _refused(error) from None

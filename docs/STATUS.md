@@ -31,7 +31,6 @@ The work continues without waiting ([0012](decisions/0012-night-run-without-wait
 - **New choices of 1.9**, in the same list: the theme follows the device, and the words of the pages.
 - **Other choices of 1.5** (lock colours, battery low at 20 %, steps of the thermostat), in the same list. Stopping a moving garage door or gate is decided: it works at once ([0016](decisions/0016-stop-without-a-confirmation.md)).
 - **The speed test**: which slowed-down tablet we measure on ([PROJECT.md](PROJECT.md), section 5.4). The placeholder is a processor 4 times slower on 1.6 Mbit/s. On a much slower setting (6 times slower, "Slow 3G") the first view took about 3.1 seconds, over the budget of 2.
-- **Six choices for phase 2**, each with advice, in the [plan](phases/phase-2.md#choices-for-wouter): the first three are needed before the pencil is built.
 - **The topics of the repository** on GitHub, a setting. HACS asks for them, and for brand pictures; its check is not a required one.
 - **Eight remaining risks** ([threat model](security/threat-model.md), section 8). Nobody accepted them for Wouter. Each one has a plain description and advice.
 
