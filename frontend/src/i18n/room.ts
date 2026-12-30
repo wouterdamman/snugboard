@@ -13,8 +13,8 @@ export interface RoomWords {
   readonly showWord: string;
   readonly nameWord: string;
   readonly awayWord: string;
-  readonly hide: (name: string) => string;
-  readonly show: (name: string) => string;
+  readonly hideThing: (name: string) => string;
+  readonly showThing: (name: string) => string;
   readonly rename: (name: string) => string;
   /** Takes something from another room off this page. */
   readonly away: (name: string) => string;

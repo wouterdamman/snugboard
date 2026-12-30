@@ -399,9 +399,9 @@ test("accessible names say the room, the state and the temperature, and what the
   await expect(page.getByRole("button", { name: /Turn on the lights in Kitchen/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Kitchen Off 22\.8°/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Living room .* Humidity \d+%$/ })).toBeVisible();
-  // A room without a thermometer says so; the dash on the tile is only for the eye.
+  // A room without a thermometer has nothing to say about it (contract 2.5a).
   const hall = page.getByRole("button", { name: /^Hall / });
-  await expect(hall).toHaveAccessibleName(/No temperature/);
+  await expect(hall).not.toHaveAccessibleName(/No temperature/);
   await expect(hall).not.toHaveAccessibleName(/\u2013/);
   await openDemo(page, "?house=default&lang=nl");
   await liveTiles(page);

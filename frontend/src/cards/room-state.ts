@@ -140,7 +140,8 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     name: room?.name ?? "",
     temperature: room === undefined ? null : temperatureOf(room.temperature, home.temperatureUnit),
     kelvin: unitOf(room?.temperature.item) === "K",
-    thermometer: room?.temperature.item != null,
+    thermometer:
+      room?.temperature.item != null || home.areas.get(areaId)?.temperatureEntityId != null,
     humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
     motion,

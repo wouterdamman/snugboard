@@ -364,7 +364,7 @@ export class EditRoom extends LitElement implements DragOwner {
     if (thing !== null) glide(this, this.group(thing), () => this.putAt(id, to));
   }
 
-  private hide(item: Item, hidden: boolean): void {
+  private tidy(item: Item, hidden: boolean): void {
     if (!this.ready) return;
     this.focusOn = { id: item.id, part: "hide" };
     this.change((settings, below) => withItemHidden(settings, below, item.id, hidden));
@@ -475,9 +475,9 @@ export class EditRoom extends LitElement implements DragOwner {
               : html`<button
                   type="button"
                   class="hide"
-                  aria-label=${hidden ? t.show(name) : t.hide(name)}
+                  aria-label=${hidden ? t.showThing(name) : t.hideThing(name)}
                   aria-disabled=${off}
-                  @click=${() => this.hide(item, !hidden)}
+                  @click=${() => this.tidy(item, !hidden)}
                 >${editIcon(hidden ? "visible" : "hidden")}<span>${hidden ? t.showWord : t.hideWord}</span></button>`
           }
         </div>

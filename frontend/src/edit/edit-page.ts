@@ -83,7 +83,7 @@ export class EditPage extends LitElement {
     });
   }
 
-  private page(page: Page, draw: (words: never) => TemplateResult): TemplateResult {
+  private page(page: Page, made: (words: never) => TemplateResult): TemplateResult {
     const { language } = this;
     if (this.wanted !== `${page} ${language}`) this.fetchPage(page, language);
     if (this.file === "failed")
@@ -93,13 +93,14 @@ export class EditPage extends LitElement {
       });
     if (this.file === "broken") return renderLoadFailure(language, null);
     if (this.file === "loading") return html`<p>${renderNotice("loading", language)}</p>`;
-    return draw(this.words as never);
+    return made(this.words as never);
   }
 
   protected override render(): TemplateResult | typeof nothing {
     const { home, editor, device, language } = this;
     if (editor === null) return nothing;
-    const { address, view } = editor;
+    const page = editor.address;
+    const { view } = editor;
     if (view === "safety")
       return this.page(
         "safety",
@@ -110,13 +111,13 @@ export class EditPage extends LitElement {
           language=${this.language}
         ></snugboard-edit-safety>`,
       );
-    if (address.page === "room" || address.page === "loose")
+    if (page.page === "room" || page.page === "loose")
       return this.page(
         "room",
         (words: RoomWords) => html`<snugboard-edit-room
           .editor=${editor}
           .home=${this.home}
-          .areaId=${address.page === "room" ? address.areaId : null}
+          .areaId=${page.page === "room" ? page.areaId : null}
           .words=${words}
           language=${this.language}
         ></snugboard-edit-room>`,

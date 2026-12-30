@@ -312,6 +312,8 @@ for (const lang of ["en", "nl"])
         "sensor.washer": "Running, 42 min left",
         "sensor.long": "Waiting for a person to take out the wash",
         "sensor.endless": "Verdiepingsvloerverwarmingsverdeler12345",
+        // As long as a state of Home Assistant can be: nobody has to guess the end (contract 2.5a).
+        "sensor.longest": `${"Clean the filter. ".repeat(14)}End`,
         "sensor.markup": "<img src=x onerror=window.__pwned=1>",
       };
       await page.setViewportSize({ width, height: 1000 });
@@ -325,7 +327,7 @@ for (const lang of ["en", "nl"])
         for (const [id, state] of Object.entries(states)) {
           const row = page.locator(`snugboard-card[item-id="${id}"] .row`);
           const value = row.locator(".value");
-          await expect(value).toHaveText(state.length > 40 ? `${state.slice(0, 40)}\u2026` : state);
+          await expect(value).toHaveText(state);
           await expect(row.locator(".quiet")).toHaveText(lang === "nl" ? "Meting" : "Measurement");
           const found = await row.evaluate((el) => {
             const box = el.getBoundingClientRect();
@@ -395,7 +397,7 @@ test("a room without a lamp has no lamp and no word on its tile, and stays in li
   if (bare === undefined || lit === undefined || open === undefined) throw new Error("no tiles");
   await expect(bare.locator(".state-pill, .pill-space, .lamp, .sb-icon")).toHaveCount(0);
   await expect(bare.getByRole("button")).toHaveCount(1);
-  await expect(bare.getByRole("button")).toHaveAccessibleName(/^Room a No temperature$/);
+  await expect(bare.getByRole("button")).toHaveAccessibleName(/^Room a$/);
   await expect(lit.locator(".state-pill")).toHaveText("Off");
   await expect(open.locator(".state-pill")).toHaveText("Open");
   const boxes = await Promise.all([bare, lit].map((t) => t.locator(".tile").boundingBox()));

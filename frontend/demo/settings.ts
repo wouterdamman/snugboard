@@ -35,25 +35,19 @@ function roomFor(house: DemoHouse): Layer {
           (own ?? house.devices.find(({ id }) => id === deviceId)?.areaId) === areaId,
       );
   const lamps = of(room.id).filter(({ domain }) => domain === "light");
-  const [first, second] = [lamps[lamps.length - 1], lamps[0]];
+  const [first, off] = [lamps[lamps.length - 1], lamps[0]];
   const elsewhere = of(next.id)[0];
-  return {
-    rooms: Object.fromEntries([
-      [
-        room.id,
-        {
-          name: "The big room",
-          items_order: first ? [first.id] : [],
-          extra_items: elsewhere ? [elsewhere.id] : [],
-          in_use_by: first ? [first.id] : [],
-        },
-      ],
-    ]),
-    items: Object.fromEntries([
-      ...(first ? [[first.id, { name: "My favourite lamp" }]] : []),
-      ...(second && second !== first ? [[second.id, { hidden: true }]] : []),
-    ]),
+  const rooms: Layer = Object.create(null);
+  const items: Layer = Object.create(null);
+  rooms[room.id] = {
+    name: "The big room",
+    items_order: first ? [first.id] : [],
+    extra_items: elsewhere ? [elsewhere.id] : [],
+    in_use_by: first ? [first.id] : [],
   };
+  if (off) items[off.id] = { hidden: true };
+  if (first) items[first.id] = { name: "My favourite lamp" };
+  return { rooms, items };
 }
 
 /**
