@@ -13,8 +13,8 @@ export const LIMITS = {
   restFileBytes: 71_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. */
   allFileBytes: 121_000,
-  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words; 1.8 kB more with 2.5b: the question about a change that makes the house less safe, and the code that fetches a rarely used screen; 0.7 kB more with 2.5a, for the way to the pencil of a room). Only who edits downloads it. */
-  editFileBytes: 42_000,
+  /** The edit mode, fetched when somebody starts to change the dashboard (37.6 kB: the pencil on the home 23.4 kB, and the gear menu with its schemes, the colours of every theme for their pictures, and its words; 1.8 kB more with 2.5b: the question about a change that makes the house less safe, and the code that fetches a rarely used screen; 0.7 kB more with 2.5a, for the way to the pencil of a room; 3.4 kB more for our own colour picker, in place of the one of the browser, decision 0038). Only who edits downloads it. */
+  editFileBytes: 44_500,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */

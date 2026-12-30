@@ -126,9 +126,9 @@ export const themeStyles = css`
   --sb-text-soft: #4a4452;
   --sb-text-secondary: #686073;
   --sb-text-muted: #72697c;
-  --sb-accent: #c24f65;
-  --sb-accent-soft: rgba(194, 79, 101, 0.14);
-  --sb-accent-text: #a83b50;
+  --sb-accent: #b84f86;
+  --sb-accent-soft: rgba(184, 79, 134, 0.14);
+  --sb-accent-text: #97416e;
   --sb-on-accent: #ffffff;
   --sb-attention: #b34700;
   --sb-alarm: #c62828;

@@ -4,20 +4,19 @@
 // belongs to the device and not to a person.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { modelOf } from "../data/cache.ts";
-import { colors } from "../design/colors.ts";
 import { ACCENTS, accentColors } from "../design/look.ts";
-import { baseStyles, focusStyles } from "../design/styles.ts";
-import { THEME_NAMES } from "../design/tokens.ts";
+import { THEME_NAMES, type ThemeName } from "../design/tokens.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
 import type { Language } from "../i18n/messages.ts";
 import "../layout/grid.ts";
-import { SCHEMES, type Scheme } from "../design/schemes.ts";
+import { PICTURE_PARTS, PICTURES, SCHEMES, type Scheme } from "../design/schemes.ts";
 import { SCREEN_CHOICES, type ScreenChoice } from "../layout/screen.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
+import { choiceStyles } from "./choice-styles.ts";
+import "./color-picker.ts";
 import type { Editor } from "./editor.ts";
 import { type Layer, withSetting } from "./layers.ts";
-import { looksLikeAlarm } from "./near-alarm.ts";
 import "./still-tile.ts";
 
 const [SMALLEST, LARGEST, STEP] = [80, 200, 10];
@@ -48,64 +47,10 @@ export class EditLook extends LitElement {
   }
 
   static override styles = [
-    baseStyles,
-    focusStyles,
+    ...choiceStyles,
     css`
       :host {
         max-width: calc(var(--sb-height-tile-tablet) * 6);
-      }
-      fieldset {
-        min-width: 0;
-        margin: var(--sb-space-6) 0 0;
-        padding: 0;
-        border: 0;
-      }
-      legend {
-        padding: 0;
-        margin: 0 0 var(--sb-space-2);
-        font-size: var(--sb-font-size-row-title);
-        font-weight: var(--sb-font-weight-strong);
-      }
-      p {
-        margin: 0 0 var(--sb-space-2);
-        font-size: var(--sb-font-size-body);
-        color: var(--sb-text-secondary);
-        overflow-wrap: anywhere;
-      }
-      /* The margin of the choices makes the space between them: no gap in the browsers we support. */
-      .choices {
-        display: flex;
-        flex-wrap: wrap;
-        margin: calc(var(--sb-space-2) * -1) 0 0 calc(var(--sb-space-2) * -1);
-      }
-      .choices > * {
-        position: relative;
-        margin: var(--sb-space-2) 0 0 var(--sb-space-2);
-      }
-      /* The real input lies over its face, so a finger, a keyboard and a screen reader all find it. */
-      input[type="radio"],
-      input[type="checkbox"] {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        opacity: 0;
-        cursor: pointer;
-      }
-      .face,
-      button {
-        display: flex;
-        align-items: center;
-        min-height: var(--sb-height-control);
-        padding: var(--sb-space-1) var(--sb-space-4);
-        background: var(--sb-surface-control);
-        color: var(--sb-text-primary);
-        border: var(--sb-line-strong) solid transparent;
-        border-radius: var(--sb-radius-control);
-        font: inherit;
-        font-size: var(--sb-font-size-body);
       }
       button {
         cursor: pointer;
@@ -114,23 +59,6 @@ export class EditLook extends LitElement {
       input:checked + .face {
         border-color: var(--sb-accent);
         font-weight: var(--sb-font-weight-strong);
-      }
-      input:checked + .face::before {
-        content: "";
-        flex: none;
-        width: var(--sb-space-1);
-        height: var(--sb-space-3);
-        margin: calc(var(--sb-space-1) * -1) var(--sb-space-3) 0 var(--sb-space-1);
-        border: solid var(--sb-accent-text);
-        border-width: 0 var(--sb-line-strong) var(--sb-line-strong) 0;
-        transform: rotate(45deg);
-      }
-      input:focus + .face {
-        outline: var(--sb-line-ring-width) solid var(--sb-focus);
-        outline-offset: var(--sb-line-ring-offset);
-      }
-      input:focus:not(:focus-visible) + .face {
-        outline: none;
       }
       [aria-disabled="true"] {
         color: var(--sb-text-muted);
@@ -146,9 +74,6 @@ export class EditLook extends LitElement {
         background: var(--sb-surface-page);
         border-color: var(--sb-line);
         border-radius: var(--sb-radius-card);
-      }
-      .scheme input:checked + .face {
-        border-color: var(--sb-accent);
       }
       .scheme input:checked + .face::before {
         position: absolute;
@@ -173,31 +98,9 @@ export class EditLook extends LitElement {
         background: var(--sb-accent);
         border-radius: var(--sb-radius-round);
       }
-      .own {
-        display: flex;
-        align-items: center;
-        min-height: var(--sb-height-control);
-        margin-top: var(--sb-space-2);
-        font-size: var(--sb-font-size-body);
-      }
-      .own span {
-        margin-right: var(--sb-space-3);
-      }
-      input[type="color"] {
-        width: calc(var(--sb-height-tap-min) * 1.5);
-        height: var(--sb-height-tap-min);
-        padding: var(--sb-space-1);
-        background: var(--sb-surface-control);
-        border: var(--sb-line-hairline) solid var(--sb-line);
-        border-radius: var(--sb-radius-control);
-        cursor: pointer;
-      }
       .size {
-        display: flex;
-        align-items: center;
-        min-height: var(--sb-height-control);
         padding: 0 var(--sb-space-3);
-        font-size: var(--sb-font-size-body);
+        background: none;
         font-weight: var(--sb-font-weight-strong);
       }
       .step {
@@ -284,35 +187,25 @@ export class EditLook extends LitElement {
         ["own", t.accentOwn],
       ],
       own ? "own" : "theme",
-      (value) => this.set("accent", value === "own" ? this.accentNow() : "theme", "theme"),
+      (value) =>
+        this.set("accent", value === "own" ? PICTURES[this.themeNow()][0] : "theme", "theme"),
       nothing,
       own
-        ? html`<label class="own"><span>${t.accentPick}</span><input
-            type="color"
-            .value=${accent}
-            @change=${(event: Event) => this.pickColor(event.target as HTMLInputElement, t)}
-          ></label>`
+        ? html`<snugboard-color-picker
+            .color=${accent}
+            .theme=${this.themeNow()}
+            .t=${t}
+            ?disabled=${!this.ready}
+            @pick=${({ detail }: CustomEvent<string>) => this.set("accent", detail, "theme")}
+          ></snugboard-color-picker>`
         : nothing,
     );
   }
 
-  /** What a colour of a person's own starts with: the one that is on the screen. */
-  private accentNow(): string {
+  /** The background that is on the screen, also when the device decides it. */
+  private themeNow(): ThemeName {
     const { host } = this.getRootNode() as ShadowRoot;
-    const theme = THEME_NAMES.find((name) => name === host.getAttribute("data-theme"));
-    return colors[theme ?? "black"].accent;
-  }
-
-  private pickColor(input: HTMLInputElement, t: EditWords["look"]): void {
-    if (/^#[0-9a-f]{6}$/i.test(input.value)) {
-      if (!looksLikeAlarm(input.value)) {
-        this.set("accent", input.value, "theme");
-        return;
-      }
-      this.editor?.say(t.accentAlarm);
-    }
-    // The picker shows what is used.
-    input.value = String(this.value("accent"));
+    return THEME_NAMES.find((name) => name === host.getAttribute("data-theme")) ?? "black";
   }
 
   private size(t: EditWords["look"]): TemplateResult {
@@ -334,7 +227,7 @@ export class EditLook extends LitElement {
       <legend>${t.text}</legend>
       <div class="choices">
         ${button("smaller", t.smaller, "\u2212", now - STEP)}
-        <span class="size" role="status">${t.percent(now)}</span>
+        <span class="face size" role="status">${t.percent(now)}</span>
         ${button("larger", t.larger, "+", now + STEP)}
       </div>
     </fieldset>`;
@@ -386,13 +279,13 @@ export class EditLook extends LitElement {
     for (const label of Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".scheme"))) {
       const scheme = SCHEMES.find(({ id }) => id === label.dataset.scheme);
       if (scheme === undefined) continue;
-      for (const [name, value] of Object.entries(colors[scheme.theme]))
-        label.style.setProperty(`--sb-${name}`, value);
-      if (scheme.accent === "theme") continue;
-      const own = accentColors(scheme.theme, scheme.accent);
-      ACCENTS.forEach((name, index) => {
-        label.style.setProperty(`--sb-${name}`, own[index] ?? "");
-      });
+      const paint = (names: readonly string[], values: readonly string[]) => {
+        names.forEach((name, index) => {
+          label.style.setProperty(`--sb-${name}`, values[index] ?? "");
+        });
+      };
+      paint(PICTURE_PARTS, PICTURES[scheme.theme]);
+      if (scheme.accent !== "theme") paint(ACCENTS, accentColors(scheme.theme, scheme.accent));
     }
   }
 

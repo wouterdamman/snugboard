@@ -6,7 +6,7 @@ import { mergeSettings } from "../../../src/data/settings.ts";
 import { colors } from "../../../src/design/colors.ts";
 import { checkContrast, failures } from "../../../src/design/contrast.ts";
 import { ACCENTS, accentColors, GROUNDS, lookOf } from "../../../src/design/look.ts";
-import { SCHEMES } from "../../../src/design/schemes.ts";
+import { PICTURE_PARTS, PICTURES, SCHEMES } from "../../../src/design/schemes.ts";
 import { type Colors, THEME_NAMES } from "../../../src/design/tokens.ts";
 import { looksLikeAlarm } from "../../../src/edit/near-alarm.ts";
 
@@ -106,4 +106,14 @@ test("red says alarm, so it is no colour for what is on, and orange and pink are
   for (const theme of THEME_NAMES) assert.ok(looksLikeAlarm(colors[theme].alarm), theme);
   for (const scheme of SCHEMES)
     assert.ok(scheme.accent === "theme" || !looksLikeAlarm(scheme.accent), scheme.id);
+  // The accent of a theme follows the rule for a colour of a person's own.
+  for (const theme of THEME_NAMES) assert.ok(!looksLikeAlarm(colors[theme].accent), theme);
+});
+
+test("the pictures of the schemes have the colours of the themes", () => {
+  for (const theme of THEME_NAMES)
+    assert.deepEqual(
+      PICTURES[theme],
+      PICTURE_PARTS.map((part) => colors[theme][part]),
+    );
 });

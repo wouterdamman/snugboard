@@ -1,19 +1,17 @@
 // Red says alarm in every theme (contract 2.3b). A colour that a person could take for it is no colour
 // for "on". Pure.
+import { tintOf } from "./tint.ts";
 
-/** How far from pure red, in degrees of the colour circle, a colour still says red. */
-const NEAR = 16;
-/** A greyish or nearly black or white colour says nothing, whatever its hue. */
-const VIVID = 60;
+/**
+ * How far from pure red, in degrees of the colour circle, a colour still says red. Making a colour lighter
+ * or darker keeps its hue, so this also holds for the colour that is drawn: a test measures that nothing
+ * outside it comes close to the alarm colour of any background.
+ */
+export const NEAR = 21;
+/** A greyish, brown or nearly black or white colour says nothing, whatever its hue. Out of 255. */
+const VIVID = 75;
 
 export function looksLikeAlarm(hex: string): boolean {
-  const [redPart, greenPart, bluePart] = [1, 3, 5].map((at) =>
-    Number.parseInt(hex.slice(at, at + 2), 16),
-  ) as [number, number, number];
-  const [most, least] = [
-    Math.max(redPart, greenPart, bluePart),
-    Math.min(redPart, greenPart, bluePart),
-  ];
-  if (most !== redPart || most - least < VIVID) return false;
-  return Math.abs(((greenPart - bluePart) / (most - least)) * 60) < NEAR;
+  const { hue, strong, light } = tintOf(hex);
+  return strong * (1 - Math.abs(2 * light - 1)) * 255 > VIVID && Math.min(hue, 360 - hue) < NEAR;
 }
