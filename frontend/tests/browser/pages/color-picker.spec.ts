@@ -173,17 +173,16 @@ test("a finger slides sideways and scrolls up and down, and a scroll chooses not
   const page = await context.newPage();
   await open(page);
   const color = slider(page, "Colour");
-  await color.evaluate((one) => one.scrollIntoView({ block: "center" }));
-  const box = await color.boundingBox();
-  if (box === null) throw new Error("no slider");
   const client = await context.newCDPSession(page);
-  const [x, y] = [box.x + box.width * 0.3, box.y + box.height / 2];
   const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: [number, number]) =>
     client.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: at === undefined ? [] : [{ x: at[0], y: at[1] }],
     });
-  const go = async (dx: number, dy: number) => {
+  /** `across` is a part of the width of the slider. */
+  const go = async (across: number, dy: number) => {
+    const box = await centered();
+    const [x, y, dx] = [box.x + box.width * 0.3, box.y + box.height / 2, box.width * across];
     await send("touchStart", [x, y]);
     const seen = new Set<string>();
     for (let step = 1; step <= 10; step += 1) {
@@ -206,6 +205,27 @@ test("a finger slides sideways and scrolls up and down, and a scroll chooses not
       walk(document);
       return sum;
     });
+  /** The slider in the middle, once the page stands still: a swipe goes on for a moment after the finger. */
+  const centered = async () => {
+    const still = async () => {
+      for (let same = 0, last = -1; same < 10; ) {
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+        const now = await top();
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+    };
+    for (let was = -1, now = -2; now !== was; ) {
+      was = now;
+      await color.evaluate((one) => one.scrollIntoView({ block: "center" }));
+      await still();
+      now = await top();
+    }
+    const box = await color.boundingBox();
+    if (box === null) throw new Error("no slider");
+    return box;
+  };
+  await centered();
   const start = await top();
   const was = await accent(page);
   // Up and down: the page moves, and the colour does not, not even for a moment.
@@ -214,13 +234,13 @@ test("a finger slides sideways and scrolls up and down, and a scroll chooses not
   await expect(color).toHaveValue("30");
   expect(await accent(page)).toBe(was);
   // Sideways: the colour follows the finger, and the page stays.
-  await color.evaluate((one) => one.scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(300);
+  await centered();
   const before = await top();
-  expect((await go(box.width * 0.3, 4)).size).toBeGreaterThan(2);
+  expect((await go(0.3, 4)).size).toBeGreaterThan(2);
   await expect(color).not.toHaveValue("30");
   expect(await top()).toBe(before);
   // A tap chooses too.
+  const box = await centered();
   await color.tap({ position: { x: box.width * 0.5, y: box.height / 2 } });
   await expect.poll(async () => Number(await color.inputValue())).toBeGreaterThan(195);
   expect(Number(await color.inputValue())).toBeLessThan(210);
@@ -278,3 +298,31 @@ test("with the colours of the system everything is still there", async ({ page }
     "solid",
   );
 });
+
+for (const scale of [100, 200])
+  test(`the ring of the focus touches no words (text of ${scale} %)`, async ({ page }) => {
+    await open(page);
+    // With the button: the page writes its own size again after every choice.
+    const larger = page.getByRole("button", { name: "Larger text" });
+    for (let at = 100; at < scale; at += 10) await larger.click();
+    for (const name of ["Colour", "Soft or strong"]) {
+      await slider(page, name).focus();
+      await page.keyboard.press("ArrowRight");
+      const room = await slider(page, name).evaluate((input) => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(input);
+        const ring = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset);
+        const box = input.getBoundingClientRect();
+        const words = [input.previousElementSibling, input.nextElementSibling].flatMap((part) => {
+          const range = document.createRange();
+          range.selectNodeContents(part as Element);
+          return Array.from(range.getClientRects());
+        });
+        const near = words.map((one) => Math.max(box.top - one.bottom, one.top - box.bottom));
+        return { style: outlineStyle, ring, near: Math.min(...near), words: words.length };
+      });
+      expect(await token(page, "--sb-scale")).toBe(String(scale / 100));
+      expect(room.style).toBe("solid");
+      expect(room.words).toBeGreaterThan(0);
+      expect(room.near).toBeGreaterThan(room.ring);
+    }
+  });

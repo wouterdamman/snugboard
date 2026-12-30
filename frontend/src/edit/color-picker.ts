@@ -118,6 +118,8 @@ export class ColorPicker extends LitElement {
       input[type="range"] {
         display: block;
         height: var(--sb-height-tap-min);
+        /* Room for the ring of the focus: it touches no words. */
+        margin: var(--sb-space-2) 0;
         background: transparent;
         border-radius: var(--sb-radius-control);
         -webkit-appearance: none;
@@ -239,7 +241,7 @@ export class ColorPicker extends LitElement {
     }
     // The text of a person stays until it is a colour.
     if (changed.has("color")) one("code").value = this.color;
-    for (const face of Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".face"))) {
+    for (const face of this.renderRoot.querySelectorAll<HTMLElement>(".face")) {
       const shown = accentColors(this.theme, face.id);
       face.style.setProperty("background", shown[0] as string);
       face.style.setProperty("color", shown[3] as string);
