@@ -19,8 +19,8 @@ export const LIMITS = {
   firstFiles: 2,
   /** The files that every page but the home asks for: two with code and one with words. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
   restFiles: 3,
-  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (78.6 kB with the pencil of 2.4: its button, and the alarm line that can stand still while somebody edits). */
-  productBytes: 79_000,
+  /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (79.2 kB with the last look of a person on the device, decision 0039: without it the page jumps under a finger just after it opens). */
+  productBytes: 79_300,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
   cardFileBytes: 121_000,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */

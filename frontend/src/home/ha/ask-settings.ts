@@ -2,6 +2,7 @@
 // 0031). It opens no subscription: the source asks again at the moments that it checks the
 // connection. No answer, a refusal or an answer in another version keeps what is known.
 import { mergeSettings, SETTINGS_VERSION } from "../../data/settings.ts";
+import { keepOwnLook, readOwnLook } from "../../layout/device-store.ts";
 import type { HomeSettings } from "../types.ts";
 import { isRaw } from "./read.ts";
 
@@ -15,14 +16,16 @@ export interface SettingsReader {
 
 /**
  * `first`: the layer of the house that came with the registration of the panel, or anything at all.
+ * `user`: whose look this device may remember, so that the first draw already has it (decision 0039).
  * `send` waits for an answer and has its own time limit. `changed` is called when the pages differ.
  */
 export function createSettingsReader(
   first: unknown,
+  user: unknown,
   send: (message: { type: string; known?: unknown }) => Promise<unknown>,
   changed: () => void,
 ): SettingsReader {
-  let settings = mergeSettings(first);
+  let settings = mergeSettings(first, readOwnLook(user));
   /** The revisions of the last answer, given back so that the next one can say "unchanged". */
   let known: unknown;
   /** Only the answer to the last question counts: an older one may be older news. */
@@ -35,6 +38,7 @@ export function createSettingsReader(
   function take(answer: unknown): void {
     if (!isRaw(answer) || answer.version !== SETTINGS_VERSION || answer.unchanged === true) return;
     known = answer.revisions;
+    keepOwnLook(user, answer.user);
     const next = mergeSettings(answer.house, answer.user);
     if (textOf(next) === textOf(settings)) return;
     settings = next;

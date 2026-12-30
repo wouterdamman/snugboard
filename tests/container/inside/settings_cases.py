@@ -396,6 +396,16 @@ class Exchange(Case):
         ):
             with self.assertRaisesRegex(ServiceValidationError, "^unauthorized"):
                 await self.action(name, data)
+        # Somebody who is not active any more, with a call that still says who they were.
+        await self.hass.auth.async_update_user(self.guest_user, is_active=False)
+        for name, data in (
+            ("export_settings", {"layer": "user"}),
+            ("get_settings", {}),
+            ("import_settings", {"layer": "user", "file": file}),
+        ):
+            with self.assertRaisesRegex(ServiceValidationError, "^unauthorized"):
+                await self.action(name, data, self.guest_user)
+        await self.hass.auth.async_update_user(self.guest_user, is_active=True)
         for data in ({"layer": "safety"}, {"layer": "user", "user_id": self.admin_user.id}):
             with self.assertRaises(Exception):  # noqa: B017 - the schema of Home Assistant
                 await self.action("export_settings", data, self.guest_user)
@@ -946,6 +956,42 @@ class FoundInThe2_1Check(Case):
         now = (await self.admin.get())["revisions"]["house"]
         refused = await self.admin.refused("house", {"theme": "white"}, base_revision=now + 1)
         self.assertEqual((refused["code"], refused["revision"]), ("conflict", now))
+
+    async def test_l4_false_is_no_revision(self) -> None:
+        """In Python False is 0, and 0 says that nobody saved yet."""
+        file = {"snugboard_settings": VERSION, "settings": {"theme": "grey"}}
+        for wrong in (False, True, "0", 0.0, None):
+            for layer in ("house", "user", "safety"):
+                refused = await self.admin.refused(layer, {}, base_revision=wrong)
+                self.assertEqual(refused["code"], "invalid_format", (layer, wrong))
+            for name, data in (
+                ("save_settings", {"layer": "user", "settings": {"theme": "grey"}}),
+                ("import_settings", {"layer": "user", "file": file}),
+            ):
+                # The schema of Home Assistant refuses it before our code runs.
+                with self.assertRaisesRegex(Exception, "base_revision"):
+                    await self.action(name, {**data, "base_revision": wrong}, self.guest_user)
+        answer = await self.guest.send("get", known={"house": False, "user": 0, "safety": 0})
+        self.assertEqual(answer["error"]["code"], "invalid_format")
+        self.assertFalse(self.path.exists())
+
+    async def test_l8_after_a_migration_revision_0_is_a_conflict(self) -> None:
+        old = {"version": 1, "house": {"theme": "grey"}, "users": {}}
+        await self.start_with(
+            json.dumps({"version": 1, "minor_version": 1, "key": FILE, "data": old})
+        )
+        refused = await self.admin.refused("house", {}, base_revision=0)
+        self.assertEqual(refused["code"], "conflict")
+        self.assertEqual((await self.admin.get())["house"], {"theme": "grey"})
+
+    async def test_l8_the_error_of_an_action_says_the_revision(self) -> None:
+        await self.guest.save("user", {"theme": "grey"})
+        now = (await self.guest.get())["revisions"]["user"]
+        text = await self.action_error(
+            {"layer": "user", "settings": {}, "base_revision": 0}, self.guest_user
+        )
+        self.assertTrue(text.startswith("conflict"), text)
+        self.assertIn(f"The revision is now {now}.", text)
 
     async def test_l8_saving_the_same_again_changes_nothing(self) -> None:
         first = (await self.admin.save("house", {"theme": "grey"}))["result"]["revision"]

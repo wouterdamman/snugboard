@@ -1,9 +1,8 @@
 // Puts the things of a page in order again when nobody touched the page for a while (decision
 // 0021). Without it a tablet on a wall, which never closes its page, keeps a door that was shut
 // days ago under "Needs attention". One helper for every page that keeps things in their place.
-import type { ReactiveControllerHost } from "lit";
 import { type MinuteTimer, minuteTimer } from "../cards/base/minute.ts";
-import { KeepPlace } from "./keep-place.ts";
+import { KeepPlace, type PlaceHost } from "./keep-place.ts";
 
 /** Longer than any call of ours takes, so no action can be waiting when the order changes. */
 export const QUIET_MS = 5 * 60_000;
@@ -20,7 +19,7 @@ export interface QuietEnvironment {
 
 /** `KeepPlace` for a page that is made of cells. The title of the page is in the shell. */
 export class KeepCells extends KeepPlace {
-  constructor(host: ReactiveControllerHost & HTMLElement) {
+  constructor(host: PlaceHost) {
     super(
       host,
       "snugboard-lazy-cell",
@@ -45,7 +44,7 @@ export class QuietOrder extends KeepCells {
    * and with the pencil in phase 2.
    */
   constructor(
-    host: ReactiveControllerHost & HTMLElement,
+    host: PlaceHost,
     again: () => void,
     blocked: () => boolean,
     env: QuietEnvironment = { now: () => performance.now(), timer: minuteTimer },

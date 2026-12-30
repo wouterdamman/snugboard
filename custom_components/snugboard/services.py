@@ -24,7 +24,7 @@ from .saving import (
     read_settings,
 )
 from .store import SaveError
-from .validation import LAYERS, SettingsError
+from .validation import LAYERS, SettingsError, whole_number
 
 SERVICE_GET: Final = "get_settings"
 SERVICE_VALIDATE: Final = "validate_settings"
@@ -62,7 +62,7 @@ SAVE_SCHEMA: Final = probatio.Schema(
     {
         probatio.Required(ATTR_LAYER): probatio.In(("house", "user")),
         probatio.Required(ATTR_SETTINGS): dict,
-        probatio.Required(ATTR_BASE_REVISION): int,
+        probatio.Required(ATTR_BASE_REVISION): whole_number,
         probatio.Optional(ATTR_USER_ID): str,
     },
     extra=probatio.PREVENT_EXTRA,
@@ -79,7 +79,7 @@ IMPORT_SCHEMA: Final = probatio.Schema(
     {
         probatio.Required(ATTR_LAYER): probatio.In(("house", "user")),
         probatio.Required(ATTR_FILE): dict,
-        probatio.Optional(ATTR_BASE_REVISION): int,
+        probatio.Optional(ATTR_BASE_REVISION): whole_number,
     },
     extra=probatio.PREVENT_EXTRA,
 )

@@ -28,6 +28,9 @@ export const GROUNDS: ReadonlyMap<unknown, readonly [string, string, string]> = 
 /** What makes the dashboard easier to read: stronger contrast, words next to signs, less movement. */
 const WISHES = ["high_contrast", "extra_labels", "reduce_motion"];
 
+/** The keys of the settings that the look is made of. */
+export const LOOK_KEYS = ["theme", "accent", "text_scale", ...WISHES];
+
 /** `get` gives the value of a key of the settings, merged. */
 export function lookOf(get: (key: string) => unknown): Look {
   const [theme, accent, scale] = [get("theme"), get("accent"), get("text_scale")];

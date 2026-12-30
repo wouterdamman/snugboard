@@ -17,6 +17,12 @@ export class FakeStorage {
     if (this.mode !== "ok") throw new Error("QuotaExceededError");
     this.data.set(key, value);
   }
+
+  removeItem(key: string): void {
+    this.keysUsed.push(key);
+    if (this.mode === "blocked") throw new Error("SecurityError");
+    this.data.delete(key);
+  }
 }
 
 export class FakeWindow {
