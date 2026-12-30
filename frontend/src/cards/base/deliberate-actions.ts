@@ -31,7 +31,14 @@ export const DELIBERATE_ACTION_KEYS = [
 ] as const;
 
 /** For these only the actions above exist: another one could do what nobody was asked. A group has none. */
-const STRICT: readonly string[] = ["lock", "alarm_control_panel", "cover", "valve", "siren", "group"];
+const STRICT: readonly string[] = [
+  "lock",
+  "alarm_control_panel",
+  "cover",
+  "valve",
+  "siren",
+  "group",
+];
 
 export type DeliberateActionKey = (typeof DELIBERATE_ACTION_KEYS)[number];
 

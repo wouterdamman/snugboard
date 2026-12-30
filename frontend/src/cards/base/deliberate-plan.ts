@@ -2,7 +2,12 @@
 // `deliberate-dialog.ts` only wires these to events, so every decision can be tested in node.
 // The step prevents a wrong tap. It is not a security border (threat T06).
 import { kindOf } from "../../data/kinds.ts";
-import { ALLOWED_SERVICE_DATA, dataProblem, domainOf } from "../../home/deliberate.ts";
+import {
+  ALLOWED_SERVICE_DATA,
+  dataProblem,
+  domainOf,
+  requiresDeliberateAction,
+} from "../../home/deliberate.ts";
 import type { ActionData, Entity, HomeSnapshot } from "../../home/types.ts";
 import { type DeliberateActionKey, deliberateActionKey } from "./deliberate-actions.ts";
 
@@ -111,7 +116,15 @@ export function planDeliberate(
   if (typeof request.service !== "string") return { ok: false, reason: "action" };
   if (request.service.trim().toLowerCase() === "toggle") return { ok: false, reason: "toggle" };
   const key = deliberateActionKey(domainOf(request.entityId), request.service);
-  if (key === null) return { ok: false, reason: "action" };
+  // The words for any action are for what an administrator listed. What asks by its own kind, such as
+  // a group with a lock in it, has only the actions that are named: a group says too little.
+  const general = key !== null && !key.includes(".");
+  if (
+    key === null ||
+    (general && requiresDeliberateAction(entity, (id) => home.entities.get(id)))
+  ) {
+    return { ok: false, reason: "action" };
+  }
   if (dataProblem(request.data, request.entityId, request.service) !== null) {
     return { ok: false, reason: "data" };
   }

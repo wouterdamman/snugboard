@@ -97,6 +97,19 @@ test("something harmless by its kind has words too: an administrator can put it 
   }
 });
 
+test("a lamp group with a lock in it is refused: the general words say too little for a lock", () => {
+  const home = snapshotOf({
+    entities: [
+      entity("lock.front", "locked"),
+      entity("light.lamp", "on"),
+      entity("light.all", "on", { entity_id: ["light.lamp", "lock.front"] }),
+      entity("light.lamps", "on", { entity_id: ["light.lamp"] }),
+    ],
+  });
+  assert.equal(reason(home, { entityId: "light.all", service: "turn_off" }), "action");
+  assert.equal(reason(home, { entityId: "light.lamps", service: "turn_off" }), "ok");
+});
+
 test("data with a problem is refused, a position is fine", () => {
   const home = snapshotOf({
     entities: [entity("cover.garage", "closed", { device_class: "garage" })],
