@@ -117,7 +117,8 @@ export class EditBar extends LitElement {
       return html`<p class="problem">${problem === "conflict" ? `${this.others(editor, t)} ` : ""}${t.problems[problem]}</p>`;
     if (phase === "asking") return html`<p class="problem">${t.asking}</p>`;
     if (phase !== "editing") return nothing;
-    if (editor.view !== "pencil") return html`<p>${editor.said ?? ""}</p>`;
+    if (editor.view !== "pencil" || editor.address.page !== "home")
+      return html`<p>${editor.said ?? ""}</p>`;
     const touch = window.matchMedia("(pointer: coarse)").matches;
     return html`<p>${editor.said ?? (touch ? t.home.hold : t.home.drag)}</p>`;
   }

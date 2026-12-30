@@ -2,7 +2,7 @@
 // section 6). The only place that merges. Pure. Everything that comes in is hostile: what has the
 // wrong type is ignored, and ids live in Maps and Sets, so a name such as `__proto__` is plain data.
 import { lookOf } from "../design/look.ts";
-import type { HomeSettings, HomeSnapshot, Safety } from "../home/types.ts";
+import type { HomeSettings, HomeSnapshot, RoomSettings, Safety } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
 export const SETTINGS_VERSION = 3;
@@ -12,25 +12,63 @@ type Layer = Readonly<Record<string, unknown>> | null | undefined;
 /** One field of anything at all. */
 const field = (from: unknown, key: string): unknown => (from as Layer)?.[key];
 
+/** The texts of a list, or nothing when it is not a list. */
+const texts = (from: unknown, key: string): string[] | undefined => {
+  const list = field(from, key);
+  return Array.isArray(list) ? list.filter((id) => typeof id === "string") : undefined;
+};
+
 export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
   let order: string[] = [];
   const hiddenRooms = new Set<string>();
+  const hiddenItems = new Set<string>();
+  const rooms = new Map<string, RoomSettings>();
+  const itemNames = new Map<string, string>();
+  const each = (
+    layer: unknown,
+    key: "rooms" | "items",
+    hidden: Set<string>,
+    take: (id: string, its: unknown) => void,
+  ) => {
+    const all = Object(field(layer, key)) as object;
+    for (const id of Object.keys(all)) {
+      const its = field(all, id);
+      const hide = field(its, "hidden");
+      if (hide === true) hidden.add(id);
+      if (hide === false) hidden.delete(id);
+      take(id, its);
+    }
+  };
   // From the lowest layer up: each says what comes first and what is hidden, the rest stays.
   for (const layer of layers) {
-    const listed = field(layer, "rooms_order");
-    if (Array.isArray(listed)) order = [...listed.filter((id) => typeof id === "string"), ...order];
-    const rooms = Object(field(layer, "rooms")) as object;
-    for (const id of Object.keys(rooms)) {
-      const hidden = field(field(rooms, id), "hidden");
-      if (hidden === true) hiddenRooms.add(id);
-      if (hidden === false) hiddenRooms.delete(id);
-    }
+    order = [...(texts(layer, "rooms_order") ?? []), ...order];
+    each(layer, "rooms", hiddenRooms, (id, its) => {
+      const below = rooms.get(id);
+      rooms.set(id, {
+        name: (field(its, "name") as string | undefined) ?? below?.name,
+        // An order says what comes first (decision 0030). The other lists replace the one below.
+        order: [...(texts(its, "items_order") ?? []), ...(below?.order ?? [])],
+        extra: texts(its, "extra_items") ?? below?.extra ?? [],
+        inUseBy: texts(its, "in_use_by") ?? below?.inUseBy,
+      });
+    });
+    each(layer, "items", hiddenItems, (id, its) => {
+      const name = field(its, "name");
+      if (typeof name === "string") itemNames.set(id, name);
+    });
   }
   // The highest layer that says something about it decides.
   const look = lookOf((key) =>
     layers.reduce<unknown>((below, layer) => field(layer, key) ?? below, undefined),
   );
-  return { roomsOrder: Array.from(new Set(order)), hiddenRooms, look };
+  return {
+    roomsOrder: Array.from(new Set(order)),
+    hiddenRooms,
+    rooms,
+    hiddenItems,
+    itemNames,
+    look,
+  };
 }
 
 /**
@@ -38,14 +76,8 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
  * capitals or a space that somebody typed do not make a gate open without a question.
  */
 export function safetyOf(raw: unknown): Safety {
-  const ids = (key: string) => {
-    const listed = field(raw, key);
-    return new Set(
-      (Array.isArray(listed) ? listed : [])
-        .filter((id) => typeof id === "string")
-        .map((id: string) => id.trim().toLowerCase()),
-    );
-  };
+  const ids = (key: string) =>
+    new Set((texts(raw, key) ?? []).map((id) => id.trim().toLowerCase()));
   const hours = field(raw, "silent_after_hours");
   return {
     deliberate: ids("deliberate"),

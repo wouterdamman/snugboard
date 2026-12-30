@@ -1,6 +1,6 @@
 # Settings
 
-Snugboard builds itself from the rooms in Home Assistant. Settings only hold what somebody wants to be different. People change them with two buttons next to the title of the home: **the pencil** for the rooms, **the gear** for how it looks. An agent or a script uses the actions below.
+Snugboard builds itself from the rooms in Home Assistant. Settings only hold what somebody wants to be different. People change them with two buttons next to the title: **the pencil** for the rooms on Home and for the things on the page of a room, **the gear** on Home for how it looks. An agent or a script uses the actions below.
 
 ## Whose settings
 
@@ -24,7 +24,17 @@ Everybody who signs in can read the settings of the house. An administrator of H
   "reduce_motion": true,
   "rooms_order": ["kitchen", "hall"],
   "rooms": {
-    "attic": { "hidden": true }
+    "attic": { "hidden": true },
+    "kitchen": {
+      "name": "The big kitchen",
+      "items_order": ["light.counter", "light.ceiling"],
+      "extra_items": ["sensor.garden_temperature"],
+      "in_use_by": ["binary_sensor.kitchen_motion", "light.ceiling"]
+    }
+  },
+  "items": {
+    "light.ceiling": { "name": "Big lamp" },
+    "switch.old_plug": { "hidden": true }
   }
 }
 ```
@@ -36,10 +46,15 @@ Everybody who signs in can read the settings of the house. An administrator of H
 
 - `rooms_order`: these rooms come first on their floor, in this order. The other rooms follow as they were. Your list goes on top of the list of the house.
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
+- `name` of a room or a thing: another name on every page, at most 80 characters. The question before a lock or a door opens also says the name in Home Assistant.
+- `items_order`: these things come first in their group on the page of the room, and on Lamps and Climate. Your list goes on top of the list of the house.
+- `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off.
+- `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
+- `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
 
-The ids are the area ids of Home Assistant. An id that does not exist is kept and ignored. The check command warns about it.
+The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. The check command warns about it.
 
-[settings.schema.json](../custom_components/snugboard/settings.schema.json) has every key, also the ones that are stored but not used yet. A save tells which ones those are, in `not_applied`.
+[settings.schema.json](../custom_components/snugboard/settings.schema.json) has every key. All of them work now. A later version can store a key before it does something: a save tells which ones those are, in `not_applied`.
 
 An open dashboard shows a change within 30 seconds, or at once when it is opened again.
 

@@ -3,6 +3,7 @@ them needs Home Assistant, so they run without a container."""
 
 from __future__ import annotations
 
+import copy
 import importlib
 import json
 import re
@@ -78,16 +79,16 @@ def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
         assert checked.settings == settings
 
 
-def test_a_key_that_is_not_used_yet_is_said() -> None:
-    settings = {
-        "theme": "grey",
-        "accent": "theme",
-        "text_scale": 120,
-        "rooms_order": ["a"],
-        "rooms": {"a": {"hidden": True, "name": "B"}},
-    }
-    checked = validation.check_settings("user", settings)
-    assert checked.not_applied == ["/rooms/a/name"]
+def test_a_key_that_is_not_used_yet_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = {"theme": "grey", "rooms": {"a": {"hidden": True, "name": "B"}}}
+    # Every key of today does something. A later one may be stored before it does.
+    assert validation.check_settings("user", settings).not_applied == []
+    assert "x-not-used-yet" not in json.dumps(validation.SCHEMA["$defs"])
+    schema = copy.deepcopy(validation.SCHEMA)
+    room = schema["$defs"]["house"]["properties"]["rooms"]["additionalProperties"]
+    room["properties"]["name"]["x-not-used-yet"] = True
+    monkeypatch.setattr(validation, "SCHEMA", schema)
+    assert validation.check_settings("house", settings).not_applied == ["/rooms/a/name"]
 
 
 def test_every_word_of_the_schema_is_checked_and_an_unknown_word_is_an_error() -> None:

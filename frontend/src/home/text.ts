@@ -23,11 +23,11 @@ const CLINGS = /^(?:\p{M}|\ufe0f|[\u{1f3fb}-\u{1f3ff}])/u;
 
 /**
  * A name that is safe to show as text: no control, direction or zero-width characters, every run
- * of white space turned into one space, and at most MAX_NAME_LENGTH characters, never cut inside a
+ * of white space turned into one space, and at most `limit` characters, never cut inside a
  * character (a surrogate pair, or a letter and its accent). A lone surrogate is removed. Returns
  * null for anything that is not text, or when nothing is left: the caller then picks a word.
  */
-export function cleanName(value: unknown): string | null {
+export function cleanName(value: unknown, limit = MAX_NAME_LENGTH): string | null {
   if (typeof value !== "string") return null;
   const text = value
     .slice(0, MAX_NAME_INPUT)
@@ -40,7 +40,7 @@ export function cleanName(value: unknown): string | null {
   for (const character of text) {
     const lone = character.length === 1 && character >= "\ud800" && character <= "\udfff";
     if (lone) continue;
-    if (kept.length === MAX_NAME_LENGTH) {
+    if (kept.length === limit) {
       // Cut. A mark right after the cut belongs to the last character, so that one goes too.
       if (CLINGS.test(character)) kept.pop();
       break;

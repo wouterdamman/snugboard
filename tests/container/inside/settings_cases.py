@@ -221,19 +221,29 @@ class Layers(Case):
         answer = await self.guest.get()
         self.assertEqual((answer["house"], answer["user"]), ({"theme": "grey"}, {}))
 
-    async def test_what_is_stored_but_not_used_yet_is_said(self) -> None:
-        settings = {"theme": "grey", "rooms": {"hall": {"name": "Entry"}}}
+    async def test_everything_that_is_stored_is_used(self) -> None:
+        settings = {
+            "theme": "grey",
+            "rooms": {"hall": {"name": "Entry", "items_order": ["light.a"], "in_use_by": []}},
+            "items": {"light.a": {"name": "Lamp", "hidden": True}},
+        }
         answer = await self.admin.save("house", settings)
-        self.assertEqual(answer["result"]["not_applied"], ["/rooms/hall/name"])
+        self.assertEqual(answer["result"]["not_applied"], [])
 
     async def test_the_first_draw_has_the_order_of_the_house_without_a_new_registration(
         self,
     ) -> None:
         first = self.panel_config["first"]
-        rooms = {"attic": {"hidden": True}, "hall": {"hidden": False}}
+        rooms = {
+            "attic": {"hidden": True},
+            "hall": {"hidden": False, "items_order": ["light.a"]},
+            "study": {"name": "Den"},
+        }
         await self.admin.save("house", {"rooms_order": ["kitchen"], "rooms": rooms})
         self.assertIs(self.panel_config["first"], first)
-        self.assertEqual(first, {"rooms_order": ["kitchen"], "rooms": {"attic": {"hidden": True}}})
+        # The names of the rooms as well: another name after the first draw would move the page.
+        shown = {"attic": {"hidden": True}, "study": {"name": "Den"}}
+        self.assertEqual(first, {"rooms_order": ["kitchen"], "rooms": shown})
         await self.reload()
         self.assertIsNot(self.panel_config["first"], first)
         self.assertEqual(self.panel_config["first"], first)

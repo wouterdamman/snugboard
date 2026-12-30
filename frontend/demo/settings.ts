@@ -14,12 +14,46 @@ export interface DemoSettingsStore {
 
 /** "example": the order turned around, without the room that would come first. */
 function layerFor(house: DemoHouse, wanted: DemoSettings): Layer {
+  if (wanted === "room") return roomFor(house);
   if (wanted !== "example" && wanted !== "hidden") return {};
   const order = house.areas.map((area) => area.id).reverse();
   // Without a prototype, so that a room with the id `__proto__` is one of them.
   const rooms: Record<string, { hidden: boolean }> = Object.create(null);
   for (const id of wanted === "hidden" ? order : order.slice(0, 1)) rooms[id] = { hidden: true };
   return { rooms_order: order, rooms };
+}
+
+/** "room": the first room with another name, its last lamp first, something from the second, and less. */
+function roomFor(house: DemoHouse): Layer {
+  const [room, next] = house.areas;
+  if (room === undefined || next === undefined) return {};
+  const of = (areaId: string) =>
+    house.entities
+      .filter((entity) => !entity.hidden && entity.category === null)
+      .filter(
+        ({ areaId: own, deviceId }) =>
+          (own ?? house.devices.find(({ id }) => id === deviceId)?.areaId) === areaId,
+      );
+  const lamps = of(room.id).filter(({ domain }) => domain === "light");
+  const [first, second] = [lamps[lamps.length - 1], lamps[0]];
+  const elsewhere = of(next.id)[0];
+  return {
+    rooms: Object.fromEntries([
+      [
+        room.id,
+        {
+          name: "The big room",
+          items_order: first ? [first.id] : [],
+          extra_items: elsewhere ? [elsewhere.id] : [],
+          in_use_by: first ? [first.id] : [],
+        },
+      ],
+    ]),
+    items: Object.fromEntries([
+      ...(first ? [[first.id, { name: "My favourite lamp" }]] : []),
+      ...(second && second !== first ? [[second.id, { hidden: true }]] : []),
+    ]),
+  };
 }
 
 /**

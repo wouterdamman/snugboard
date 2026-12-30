@@ -66,6 +66,7 @@ export const nl: Messages = {
   },
   dialog: {
     cancel: "Annuleren",
+    nameThere: (name) => `In Home Assistant: ${name}`,
     note: "Deze extra stap voorkomt alleen een verkeerde tik.",
     position: (percent) => `Stand: ${percent}`,
     tilt: (percent) => `Kanteling: ${percent}`,

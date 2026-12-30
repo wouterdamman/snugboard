@@ -5,9 +5,11 @@
 // Floor: <dialog> and showModal() are Chrome 37 and Safari 15.4. No `min()`, `inset` or
 // `gap`; the buttons use margins.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { modelOf } from "../../data/cache.ts";
 import type { ItemKind } from "../../data/kinds.ts";
 import { baseStyles, focusStyles } from "../../design/styles.ts";
 import { createDeliberateIntent } from "../../home/deliberate-intent.ts";
+import { cleanName } from "../../home/text.ts";
 import type { ActionData, Entity, HomeSnapshot, HomeSource } from "../../home/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
@@ -535,6 +537,9 @@ export class DeliberateDialog extends LitElement {
     const action = t.actions[session.key];
     const kind = t.kind[session.kind];
     const detail = this.detailLine(session.request.data);
+    // The name that somebody gave here, and the one of Home Assistant when that is another one.
+    const there = cleanName(session.entity.name) ?? session.entity.id;
+    const name = (this.home && modelOf(this.home).items.get(session.entity.id)?.name) ?? there;
     const cancel = html`<button class="cancel" type="button" @keydown=${this.onRepeat} @click=${() => this.end("cancelled")}>${t.dialog.cancel}</button>`;
     const confirm = html`<button
       class="confirm"
@@ -546,7 +551,7 @@ export class DeliberateDialog extends LitElement {
       @click=${this.onConfirmClick}
     >${action}</button>`;
     return html`<dialog
-      aria-labelledby="kind title name"
+      aria-labelledby=${name === there ? "kind title name" : "kind title name there"}
       aria-describedby="note"
       @cancel=${() => this.onNativeClose(session)}
       @close=${() => this.onNativeClose(session)}
@@ -556,7 +561,8 @@ export class DeliberateDialog extends LitElement {
     >
       <p class="kind" id="kind">${kind}</p>
       <h2 id="title">${action}</h2>
-      <p class="name" id="name">${renderName(session.entity.name, kind)}</p>
+      <p class="name" id="name">${renderName(name, kind)}</p>
+      ${name === there ? nothing : html`<p class="detail" id="there" dir="auto">${t.dialog.nameThere(there)}</p>`}
       ${detail === null ? nothing : html`<p class="detail">${detail}</p>`}
       <slot name="code">${
         session.code === undefined

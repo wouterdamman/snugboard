@@ -116,7 +116,11 @@ export class DemoRoot extends Shell {
     // every page, and what is left comes in an idle moment.
     needCardParts(["lamps"]);
     void Promise.all([
-      loadPart(importCards, (part) => typeof part.DemoCards === "function"),
+      loadPart(importCards, (part) => {
+        const ours = typeof part.DemoCards === "function";
+        if (ours) this.hear(part.hearHistory);
+        return ours;
+      }),
       loadWords("pages", this.languageNow()),
     ]).then((states) => {
       this.cardsView = worst(states);

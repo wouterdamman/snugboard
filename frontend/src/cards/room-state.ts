@@ -22,6 +22,8 @@ export interface RoomSummary {
   readonly temperature: number | null;
   /** The temperature is in kelvin, which has no degree sign. */
   readonly kelvin: boolean;
+  /** Something in the room measures the temperature, also when it says nothing now. */
+  readonly thermometer: boolean;
   readonly humidity: number | null;
   readonly lightsOn: number;
   /** A motion, occupancy or presence sensor reports it now, on live data. False says nothing. */
@@ -98,6 +100,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     name: "",
     temperature: null,
     kelvin: false,
+    thermometer: false,
     humidity: null,
     lightsOn: 0,
     motion: false,
@@ -125,17 +128,27 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     (i) => i.entity.state !== null && i.entity.state.availability !== "unavailable",
   );
   const fresh = home.connection === "connected" && home.freshness === "live";
-  const motion = fresh && items.some((i) => i.kind === "motion" && meaning(i) === "detected");
-  const playing = fresh && items.some((i) => i.kind === "media" && PLAYS.includes(meaning(i)));
+  // Somebody can say what makes the room light up (contract 2.5a), also something from elsewhere.
+  const by = home.settings?.rooms.get(areaId)?.inUseBy;
+  const signs =
+    by === undefined
+      ? items
+      : by.map((id) => model.items.get(id)).filter((i): i is Item => i !== undefined);
+  const motion = fresh && signs.some((i) => i.kind === "motion" && meaning(i) === "detected");
+  const playing = fresh && signs.some((i) => i.kind === "media" && PLAYS.includes(meaning(i)));
   const common = {
     name: room?.name ?? "",
     temperature: room === undefined ? null : temperatureOf(room.temperature, home.temperatureUnit),
     kelvin: unitOf(room?.temperature.item) === "K",
+    thermometer: room?.temperature.item != null,
     humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
     lightsOn: lightsOn.length,
     motion,
     playing,
-    inUse: motion || playing || (fresh && lightsOn.length > 0),
+    inUse:
+      motion ||
+      playing ||
+      (fresh && (by === undefined ? lightsOn.length > 0 : signs.some((i) => meaning(i) === "on"))),
     // One that asks first is not for the tile, and neither is any until we know which those are.
     lightIds:
       home.settings?.safety === null ? [] : callable.filter((i) => !i.deliberate).map((i) => i.id),
