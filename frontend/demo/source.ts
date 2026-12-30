@@ -15,14 +15,14 @@ import type {
   Freshness,
   HistoryRequest,
   HistoryResult,
-  HomeSettings,
   HomeSnapshot,
   HomeSource,
 } from "../src/home/types.ts";
 import { DEMO_START } from "./clock.ts";
 import { type NetworkProfile, networkProfile } from "./network.ts";
 import { planService, type Step } from "./services.ts";
-import type { Clock, DemoHouse, DemoNetwork } from "./types.ts";
+import { createDemoSettings } from "./settings.ts";
+import type { Clock, DemoHouse, DemoNetwork, DemoParams } from "./types.ts";
 
 /** The fake source, plus the hooks that tests and the demo page use. */
 export interface DemoSource extends HomeSource {
@@ -64,7 +64,7 @@ export function createDemoSource(
   house: DemoHouse,
   network: DemoNetwork,
   clock: Clock,
-  settings?: HomeSettings,
+  choices: Partial<Pick<DemoParams, "settings" | "saves">> = {},
 ): DemoSource {
   const profile: NetworkProfile = networkProfile(network);
   const floors = indexById<Floor>(house.floors);
@@ -89,6 +89,17 @@ export function createDemoSource(
   /** Actions and history requests that are waiting on the clock. */
   const waits = new Set<Stop>();
 
+  const settings = createDemoSettings(
+    house,
+    choices.settings ?? "none",
+    choices.saves ?? "work",
+    () => {
+      requireConnection();
+      return wait(profile.actionMs, undefined, "the settings were stopped");
+    },
+    () => publish(),
+  );
+
   // Every snapshot gets a new revision and new maps. Entity objects are shared,
   // so an entity that did not change keeps its identity. Nothing is loaded
   // until the first refresh: "loading" never shows data.
@@ -104,7 +115,7 @@ export function createDemoSource(
       areas: copyOf(areas, loaded),
       devices: copyOf(devices, loaded),
       entities: copyOf(entities, loaded),
-      ...(settings === undefined ? {} : { settings }),
+      settings: settings.current(),
     };
   }
 
@@ -344,6 +355,8 @@ export function createDemoSource(
     },
 
     connection: () => link,
+
+    settings: settings.route,
 
     freshness: () => freshness,
 

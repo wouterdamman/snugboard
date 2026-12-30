@@ -32,6 +32,8 @@ from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.config_entries import ConfigEntries
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 import custom_components.snugboard as snugboard
@@ -226,6 +228,109 @@ class Layers(Case):
         safety = {"deliberate": ["switch.gate"]}
         self.assertTrue((await self.admin.save("safety", safety))["success"])
         self.assertNotIn("switch.gate", json.dumps(self.panel_config))
+
+
+class CheckCommand(Case):
+    """2.6a: warnings about ids, and T50: the layer of another user without their access."""
+
+    async def test_an_id_that_does_not_exist_is_a_warning_and_no_error(self) -> None:
+        kitchen = ar.async_get(self.hass).async_create("Kitchen").id
+        er.async_get(self.hass).async_get_or_create(
+            "light", "test", "1", suggested_object_id="registered"
+        )
+        self.hass.states.async_set("light.only_a_state", "on")
+        settings = {
+            "rooms_order": [kitchen, "atlantis"],
+            "rooms": {
+                kitchen: {"extra_items": ["light.registered", "light.gone"]},
+                "atl/antis": {"hidden": True},
+            },
+            "items": {"light.only_a_state": {"hidden": True}, "light.lost": {"hidden": True}},
+        }
+        action = await self.action("validate_settings", {"layer": "house", "settings": settings})
+        command = await self.guest.send("validate", layer="house", settings=settings)
+        self.assertEqual(command["result"], action)
+        self.assertTrue(action["valid"])
+        self.assertEqual(
+            [(w["path"], w["code"]) for w in action["warnings"]],
+            [
+                ("/rooms_order/1", "unknown_area"),
+                (f"/rooms/{kitchen}/extra_items/1", "unknown_entity"),
+                ("/rooms/atl~1antis", "unknown_area"),
+                ("/items/light.lost", "unknown_entity"),
+            ],
+        )
+        self.assertIn("atlantis", action["warnings"][0]["message"])
+        # A save is not stopped by it.
+        self.assertTrue((await self.admin.save("house", settings))["success"])
+
+    async def test_warnings_are_limited_and_hostile_ids_stay_on_one_line(self) -> None:
+        hostile = ["x\nfake: line", "__proto__", "a" * 255]
+        settings = {"rooms_order": hostile + [f"room-{i}" for i in range(500)]}
+        answer = await self.action("validate_settings", {"layer": "user", "settings": settings})
+        self.assertEqual(len(answer["warnings"]), 50)
+        for warning in answer["warnings"]:
+            self.assertNotIn("\n", warning["message"])
+            self.assertLess(len(warning["message"]), 200)
+        broken = {"rooms_order": [1, "gone"], "x": 1}
+        answer = await self.action("validate_settings", {"layer": "user", "settings": broken})
+        self.assertFalse(answer["valid"])
+        self.assertEqual([w["path"] for w in answer["warnings"]], ["/rooms_order/1"])
+
+    async def test_t50_an_administrator_writes_the_layer_of_somebody_else(self) -> None:
+        guest = self.guest_user.id
+        await self.guest.save("user", {"theme": "white"})
+        read = await self.action("get_settings", {"user_id": guest}, self.admin_user)
+        self.assertEqual((read["user"], read["revisions"]["user"]), ({"theme": "white"}, 1))
+        self.assertTrue(read["may_save_house"])
+        data = {
+            "layer": "user",
+            "user_id": guest,
+            "base_revision": 1,
+            "settings": {"theme": "white", "rooms_order": [CANARY]},
+        }
+        with self.assertLogs("custom_components.snugboard", "INFO") as logs:
+            answer = await self.action("save_settings", data, self.admin_user)
+        self.assertEqual(answer["revision"], 2)
+        self.assertEqual((await self.guest.get())["user"], data["settings"])
+        self.assertEqual((await self.admin.get())["user"], {})
+        line = "\n".join(logs.output)
+        self.assertIn(guest, line)
+        self.assertIn(self.admin_user.id, line)
+        self.assertNotIn(CANARY, line)
+        # An old copy is refused here too.
+        self.assertIn("conflict", await self.action_error(data, self.admin_user))
+
+    async def test_t50_nobody_else_can(self) -> None:
+        system = await self.hass.auth.async_create_system_user("System", group_ids=["system-admin"])
+        gone = await self._user("Gone Three", "system-users")
+        await self.hass.auth.async_deactivate_user(gone)
+        data = {"layer": "user", "base_revision": 0, "settings": {"theme": "white"}}
+        for user, target, code in (
+            (self.guest_user, self.admin_user.id, "unauthorized"),
+            (self.guest_user, "nobody", "unauthorized"),
+            (system, self.guest_user.id, "unauthorized"),
+            (None, self.guest_user.id, "unauthorized"),
+            (self.admin_user, "nobody", "unknown_user"),
+            (self.admin_user, gone.id, "unknown_user"),
+            (self.admin_user, system.id, "unknown_user"),
+        ):
+            with self.subTest(target=target, code=code):
+                error = await self.action_error({**data, "user_id": target}, user)
+                self.assertTrue(error.startswith(f"{code}: "), error)
+                with self.assertRaises(ServiceValidationError) as caught:
+                    await self.action("get_settings", {"user_id": target}, user)
+                self.assertTrue(str(caught.exception).startswith(f"{code}: "))
+        house = {**data, "layer": "house", "user_id": self.guest_user.id}
+        self.assertIn("invalid_settings", await self.action_error(house, self.admin_user))
+        # Naming yourself is the same as naming nobody.
+        await self.action("save_settings", {**data, "user_id": self.guest_user.id}, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], {"theme": "white"})
+        # The commands of the panel never take a user.
+        answer = await self.admin.send(
+            "save_user", settings={}, base_revision=0, user_id=self.guest_user.id
+        )
+        self.assertEqual(answer["error"]["code"], "invalid_format")
 
 
 class Following(Case):

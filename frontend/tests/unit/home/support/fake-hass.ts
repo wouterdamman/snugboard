@@ -89,6 +89,8 @@ export interface FakeHass {
   pingAnswer: () => Promise<void>;
   /** What the next history message answers with, by default a series made from the entity id. */
   historyAnswer: ((message: WsMessage) => Promise<unknown>) | null;
+  /** What a save of the settings answers with. By default the integration is not there. */
+  saveAnswer: ((message: WsMessage) => Promise<unknown>) | null;
   /** What the next question for the settings answers with. By default the integration is not there. */
   settingsAnswer: ((message: WsMessage) => Promise<unknown>) | null;
   /** Every request of `fetchWithAuth`: the path and what the source asked for. */
@@ -209,6 +211,7 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     pingAnswer: () => Promise.resolve(),
     historyAnswer: null,
     settingsAnswer: null,
+    saveAnswer: null,
     fetches: [],
     serverSkew: 0,
     dateHeader: () => new Date(Math.floor(fake.serverTime() / 1000) * 1000).toUTCString(),
@@ -250,6 +253,9 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
     }
     if (message.type === "snugboard/settings/get" && fake.settingsAnswer !== null) {
       return fake.settingsAnswer(message);
+    }
+    if (message.type.startsWith("snugboard/settings/save_") && fake.saveAnswer !== null) {
+      return fake.saveAnswer(message);
     }
     return Promise.reject({ code: "unknown_command", message: "Unknown command." });
   };

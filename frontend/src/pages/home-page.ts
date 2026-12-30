@@ -1,7 +1,9 @@
 // The home: something calm on top that speaks only when a thing needs attention, then the rooms by
 // floor in the order of Home Assistant (contract 1.9, section 4). A template and not an element: it
-// is the first screen, and the shell draws it. Every name is hostile input and goes in as text.
+// is the first screen, and the shell draws it. Every room keeps its own tile when the order
+// changes (`repeat`), so a finger that is on its way and the focus never end up on another room. Every name is hostile input and goes in as text.
 import { css, html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import "../cards/room-tile.ts";
 import type { Address } from "../app/address.ts";
 import { modelOf } from "../data/cache.ts";
@@ -93,10 +95,12 @@ export function renderHome(input: HomePageInput): TemplateResult {
           : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
         : nothing
     }
-    <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${floors.map(
+    <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${repeat(
+      floors,
+      (floor) => floor.id,
       (floor) => html`<section data-span=${floor.roomIds.length}>
           <h2 dir="auto">${floorHeading(floor, model, t)}</h2>
-          <snugboard-grid role="list" spans=${floor.roomIds.length}>${floor.roomIds.map((id) => tile(input, id))}</snugboard-grid>
+          <snugboard-grid role="list" spans=${floor.roomIds.length}>${repeat(floor.roomIds, String, (id) => tile(input, id))}</snugboard-grid>
         </section>`,
     )}</snugboard-grid>
     ${

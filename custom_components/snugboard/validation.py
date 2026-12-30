@@ -25,7 +25,7 @@ SCHEMA_FILE: Final = Path(__file__).parent / "settings.schema.json"
 # Read once, when the integration is imported. Home Assistant does that outside its event loop.
 SCHEMA: Final[dict[str, Any]] = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
 
-_NOT_CHECKED: Final = {"description", "x-not-used-yet"}
+_NOT_CHECKED: Final = {"description", "x-id-of", "x-not-used-yet"}
 _CHECKED: Final = {
     "$ref",
     "additionalProperties",
@@ -57,6 +57,8 @@ class Checked(NamedTuple):
     errors: list[SettingsError]
     not_applied: list[str]
     size: int
+    # Every id in the settings: its path, what it is an id of ("area" or "entity"), and the id.
+    ids: list[tuple[str, str, str]]
 
 
 class _Refused(Exception):
@@ -159,6 +161,7 @@ class _Checker:
     def __init__(self) -> None:
         self.errors: list[SettingsError] = []
         self.not_applied: list[str] = []
+        self.ids: list[tuple[str, str, str]] = []
 
     def _add(self, path: str, code: str, message: str) -> None:
         if len(self.errors) < MAX_ERRORS:
@@ -191,6 +194,8 @@ class _Checker:
             self._object(value, rule, path)
 
     def _length(self, value: str, rule: Mapping[str, Any], path: str) -> None:
+        if "x-id-of" in rule:
+            self.ids.append((path, rule["x-id-of"], value))
         low, high = rule.get("minLength", 0), rule.get("maxLength", MAX_TEXT)
         # Spaces alone are no name and no id.
         if not low <= len(value) <= high or (low > 0 and not value.strip()):
@@ -233,18 +238,18 @@ def check_settings(layer: str, settings: Any) -> Checked:
         raise ValueError("layer")
     if not isinstance(settings, dict):
         message = "Settings must be an object."
-        return Checked({}, [{"path": "", "code": "wrong_type", "message": message}], [], 0)
+        return Checked({}, [{"path": "", "code": "wrong_type", "message": message}], [], 0, [])
     try:
         plain: dict[str, Any] = _Copier().copy(settings)
     except _Refused as refused:
-        return Checked({}, [refused.error], [], 0)
+        return Checked({}, [refused.error], [], 0, [])
     size = len(json.dumps(plain, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     if size > MAX_BYTES:
         message = f"Settings may be at most {MAX_BYTES} bytes, these are {size}."
-        return Checked({}, [{"path": "", "code": "too_large", "message": message}], [], size)
+        return Checked({}, [{"path": "", "code": "too_large", "message": message}], [], size, [])
     checker = _Checker()
     checker.check(plain, SCHEMA["$defs"][layer], "")
-    return Checked(plain, checker.errors, checker.not_applied, size)
+    return Checked(plain, checker.errors, checker.not_applied, size, checker.ids)
 
 
 _LESS_SAFE_WITHOUT: Final = ("deliberate", "expected")

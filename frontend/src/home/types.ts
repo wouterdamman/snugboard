@@ -226,7 +226,23 @@ export type HistoryResult =
       readonly buckets: readonly HistoryBucket[];
     };
 
+/** The two layers that a dashboard is changed in (contract 2.1, section 1). */
+export type SettingsLayer = "house" | "user";
+
+/** The way to the settings of the integration, for the edit mode (contract 2.3a, section 1). */
+export interface SettingsRoute {
+  /**
+   * Sends one command and gives the answer as it came: hostile until it is checked. Rejects with a
+   * `HomeSourceError`, or with what Home Assistant said: an object with a `code`. Never queues.
+   */
+  send(command: "get" | "save_house" | "save_user", data?: object): Promise<unknown>;
+  /** Takes an answer of `get` as the newest one, so that the pages show it at once. */
+  use(answer: unknown): void;
+}
+
 export interface HomeSource {
+  /** Missing: the settings cannot be changed here. */
+  readonly settings?: SettingsRoute;
   /**
    * Calls `listener` with the current snapshot soon after, never during this
    * call, and then after every change. Snapshots may be combined, so a

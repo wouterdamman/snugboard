@@ -28,7 +28,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `rooms_order`: these rooms come first on their floor, in this order. The other rooms follow as they were. Your list goes on top of the list of the house.
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
 
-The ids are the area ids of Home Assistant. An id that does not exist is kept and ignored.
+The ids are the area ids of Home Assistant. An id that does not exist is kept and ignored. The check command warns about it.
 
 [settings.schema.json](../custom_components/snugboard/settings.schema.json) has every key, also the ones that are stored but not used yet. A save tells which ones those are, in `not_applied`.
 
@@ -39,7 +39,7 @@ An open dashboard shows a change within 30 seconds, or at once when it is opened
 In Home Assistant, under Developer tools, Actions:
 
 1. `snugboard.get_settings` gives the layers and a `revisions` number for each.
-2. `snugboard.validate_settings` checks a layer and stores nothing.
+2. `snugboard.validate_settings` checks a layer and stores nothing. `errors` stop a save. `warnings` do not: they name the ids that Home Assistant does not have, often a typing mistake.
 3. `snugboard.save_settings` replaces one whole layer. Give the `base_revision` that you read.
 
 ```yaml
@@ -51,6 +51,8 @@ data:
     rooms_order: [kitchen, hall]
 ```
 
+**For somebody else.** An administrator can read and save the layer of another person: add `user_id` to `get_settings` and `save_settings`. A `person` entity has it in its attribute `user_id`. So nobody needs the password or the token of another person. Home Assistant logs who changed whose settings, never what.
+
 A save replaces the layer: start from what you read, or you lose the rest. An automation that runs by itself has no user, so it cannot save. A script that you start yourself has your access.
 
 | The error starts with | It means | Do this |
@@ -58,6 +60,7 @@ A save replaces the layer: start from what you read, or you lose the rest. An au
 | `invalid_settings` | Something in the settings is wrong. Each line names the place | Repair it |
 | `conflict` | Somebody saved in the meantime | Read again, make your change on top, save |
 | `unauthorized` | No user, or the house without being an administrator | Use the access of the right person |
+| `unknown_user` | There is no active person with that `user_id` | Look at the `person` entity again |
 | `too_fast` | More than ten saves at once | Wait a few seconds |
 | `read_only` | The settings file cannot be used | See Repairs in Home Assistant |
 | `write_failed` | The disk did not take it. Nothing changed | Look whether the disk is full |
@@ -70,4 +73,5 @@ The settings are in `.storage/snugboard.settings` of Home Assistant, so they are
 
 - **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. The damaged file is kept, and Repairs says its name.
 - **File from a newer version:** it is not touched. The dashboard shows the automatic layout and nothing can be saved until the newer version is back.
+- **Snugboard is removed:** the file stays, so a new installation has everything back. To remove it too, delete the files in `.storage` whose names start with `snugboard.settings`, after removing Snugboard and restarting Home Assistant.
 - **Somebody is removed from Home Assistant:** the settings of that person go too. They can still be in a copy for 30 days.

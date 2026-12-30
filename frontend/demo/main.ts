@@ -3,15 +3,22 @@
 // `?house=huge&network=slow`. Nothing here makes a request: every file is
 // served by the page's own origin and the house is invented data.
 import { render } from "lit";
+import { keepEditor } from "../src/app/kept-editor.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
 import { systemClock } from "./clock.ts";
 import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
 import { createHugeHouse } from "./houses/huge.ts";
 import { addPageStyle, renderHome } from "./page.ts";
-import { addressQuery, BAR_KEYS, choicesQuery, parseAddress, parseDemoParams } from "./params.ts";
+import {
+  addressQuery,
+  BAR_KEYS,
+  choicesQuery,
+  parseAddress,
+  parseDemoParams,
+  QUIET_KEYS,
+} from "./params.ts";
 import { DemoRoot } from "./root.ts";
-import { demoSettings } from "./settings.ts";
 import { createDemoSource } from "./source.ts";
 import { demoStrings } from "./strings.ts";
 import type { DemoHouse, DemoHouseId } from "./types.ts";
@@ -41,7 +48,9 @@ let current: { readonly search: string; readonly page: DemoRoot } | null = null;
 function sameChoices(a: string, b: string): boolean {
   const left = parseDemoParams(a);
   const right = parseDemoParams(b);
-  return [...BAR_KEYS, "settings" as const].every((key) => left[key] === right[key]);
+  return [...BAR_KEYS, ...(Object.keys(QUIET_KEYS) as (keyof typeof QUIET_KEYS)[])].every(
+    (key) => left[key] === right[key],
+  );
 }
 
 /** Fetches the file of a house, then draws the page again. Says so while it waits or fails. */
@@ -79,12 +88,9 @@ function draw(root: HTMLElement, search: string): void {
     return;
   }
   const house = create();
-  const source = createDemoSource(
-    house,
-    params.network,
-    systemClock,
-    demoSettings(house, params.settings),
-  );
+  // Another house has other rooms: a draft does not go along.
+  keepEditor(null);
+  const source = createDemoSource(house, params.network, systemClock, params);
   // floor-ok: dispose is our own DemoSource method, not the browser one
   stop = () => source.dispose();
   document.documentElement.lang = params.lang;

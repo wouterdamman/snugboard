@@ -12,9 +12,9 @@ import probatio
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .saving import async_save_settings, read_settings
+from .saving import async_save_settings, check, read_settings
 from .store import SaveError
-from .validation import LAYERS, check_settings
+from .validation import LAYERS
 
 _SAVE: Final = {probatio.Required("settings"): dict, probatio.Required("base_revision"): int}
 
@@ -128,15 +128,7 @@ def ws_validate(
     msg: dict[str, Any],
 ) -> None:
     """Report the problems in the settings. Nothing is stored."""
-    checked = check_settings(msg["layer"], msg["settings"])
-    connection.send_result(
-        msg["id"],
-        {
-            "valid": not checked.errors,
-            "errors": checked.errors,
-            "not_applied": checked.not_applied,
-        },
-    )
+    connection.send_result(msg["id"], check(hass, msg["layer"], msg["settings"]))
 
 
 COMMANDS: Final = (ws_get, ws_save_user, ws_save_house, ws_save_safety, ws_validate)

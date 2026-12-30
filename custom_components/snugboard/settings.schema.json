@@ -37,12 +37,12 @@
         },
         "rooms_order": {
           "description": "Area ids that come first on their floor, in this order. The other rooms follow as they were.",
-          "$ref": "#/$defs/ids"
+          "$ref": "#/$defs/area_ids"
         },
         "rooms": {
           "description": "Settings per room, by area id.",
           "type": "object",
-          "propertyNames": { "$ref": "#/$defs/id" },
+          "propertyNames": { "$ref": "#/$defs/area_id" },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
@@ -58,17 +58,17 @@
               },
               "items_order": {
                 "description": "Entity ids that come first in their group, in this order.",
-                "$ref": "#/$defs/ids",
+                "$ref": "#/$defs/entity_ids",
                 "x-not-used-yet": true
               },
               "extra_items": {
                 "description": "Entity ids from elsewhere that this room shows too.",
-                "$ref": "#/$defs/ids",
+                "$ref": "#/$defs/entity_ids",
                 "x-not-used-yet": true
               },
               "in_use_by": {
                 "description": "Entity ids that make the room light up, in place of the automatic choice. An empty list means never.",
-                "$ref": "#/$defs/ids",
+                "$ref": "#/$defs/entity_ids",
                 "x-not-used-yet": true
               }
             }
@@ -77,7 +77,7 @@
         "items": {
           "description": "Settings per thing, by entity id.",
           "type": "object",
-          "propertyNames": { "$ref": "#/$defs/id" },
+          "propertyNames": { "$ref": "#/$defs/entity_id" },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
@@ -108,22 +108,22 @@
       "properties": {
         "deliberate": {
           "description": "Entity ids that always ask for a confirmation, such as a switch that opens a gate.",
-          "$ref": "#/$defs/ids",
+          "$ref": "#/$defs/entity_ids",
           "x-not-used-yet": true
         },
         "inside": {
           "description": "Doors and windows that are inside the house.",
-          "$ref": "#/$defs/ids",
+          "$ref": "#/$defs/entity_ids",
           "x-not-used-yet": true
         },
         "not_watched": {
           "description": "Sensors that are taken off the Security page.",
-          "$ref": "#/$defs/ids",
+          "$ref": "#/$defs/entity_ids",
           "x-not-used-yet": true
         },
         "expected": {
           "description": "Safety sensors that the house has. A missing one counts as not reporting.",
-          "$ref": "#/$defs/ids",
+          "$ref": "#/$defs/entity_ids",
           "x-not-used-yet": true
         },
         "silent_after_hours": {
@@ -135,15 +135,28 @@
         }
       }
     },
-    "id": {
-      "description": "An id of Home Assistant.",
+    "area_id": {
+      "description": "The id of an area of Home Assistant. One that does not exist is kept and ignored.",
       "type": "string",
       "minLength": 1,
-      "maxLength": 255
+      "maxLength": 255,
+      "x-id-of": "area"
     },
-    "ids": {
+    "area_ids": {
       "type": "array",
-      "items": { "$ref": "#/$defs/id" },
+      "items": { "$ref": "#/$defs/area_id" },
+      "uniqueItems": true
+    },
+    "entity_id": {
+      "description": "The id of an entity of Home Assistant. One that does not exist is kept and ignored.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "x-id-of": "entity"
+    },
+    "entity_ids": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/entity_id" },
       "uniqueItems": true
     },
     "name": {

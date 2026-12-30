@@ -3,12 +3,23 @@ get_settings:
   description: >-
     Return the Snugboard settings that the calling user can see: the house layer, the own layer, the
     safety settings, and the revision of each. A save needs that revision.
+  fields:
+    user_id:
+      name: User id
+      description: >-
+        Read the layer of this user. Administrators only, for another person. A person entity has it in its attribute user_id.
+        Without it: the user who calls the action.
+      required: false
+      example: 0123456789abcdef0123456789abcdef
+      selector:
+        text:
 
 validate_settings:
   name: Validate settings
   description: >-
     Check Snugboard settings without storing them. Returns valid, a list of errors with path (JSON
-    pointer), code and message, and in not_applied the keys that the dashboard does not use yet.
+    pointer), code and message, a list of warnings about ids that Home Assistant does not have, and
+    in not_applied the keys that the dashboard does not use yet.
   fields:
     layer:
       name: Layer
@@ -62,3 +73,12 @@ save_settings:
         number:
           min: 0
           mode: box
+    user_id:
+      name: User id
+      description: >-
+        Save the user layer of this user. Administrators only, for another person. A person entity has it in its attribute user_id.
+        Without it: the user who calls the action.
+      required: false
+      example: 0123456789abcdef0123456789abcdef
+      selector:
+        text:

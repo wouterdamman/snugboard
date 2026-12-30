@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  EDIT_ENTRY,
   filesForPart,
   folderProblems,
   PANEL_FILE,
@@ -59,6 +60,11 @@ if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)
   problems.push(
     `the other pages with every card are ${allBytes} bytes, the limit is ${LIMITS.allFileBytes}`,
   );
+const editBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter((name) => !restFiles.includes(name)),
+);
+if (editBytes === 0 || editBytes > LIMITS.editFileBytes)
+  problems.push(`the edit mode is ${editBytes} bytes, the limit is ${LIMITS.editFileBytes}`);
 // Many small files cost a slow line more than a few bigger ones (frontend/src/app/shared.ts).
 if (panelLoad.files > LIMITS.firstFiles)
   problems.push(`the first load is ${panelLoad.files} files, the limit is ${LIMITS.firstFiles}`);
@@ -77,7 +83,7 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}; ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,
 );

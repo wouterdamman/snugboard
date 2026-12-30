@@ -7,12 +7,14 @@ import { PART_ENTRIES } from "./build-lib.mjs";
 // Placeholders, Wouter decides: the sizes of 2026-12-29 plus about 5 %. Raise a limit only on purpose, in
 // the pull request that needs it, with the reason.
 export const LIMITS = {
-  /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). It holds the frame, the navigation, the home page and the state of every safety item. */
-  panelBytes: 113_500,
+  /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. It holds the frame, the navigation, the home page and the state of every safety item. */
+  panelBytes: 115_700,
   /** What every page but the home fetches after the first load: the pages, the small cards, the words and the icons (75.1 kB with decision 0025: the card for other things has a file of its own). */
-  restFileBytes: 81_500,
+  restFileBytes: 79_400,
   /** The same with the files of all the other cards (124.4 kB with decision 0025: rows next to cards, and a slider that knows a scroll from a slide). A page fetches only the ones that it shows. */
   allFileBytes: 126_000,
+  /** The edit mode, fetched when somebody starts to change the dashboard (8.4 kB with 2.3a). The pencil, the gear menu and the setup get files of their own. */
+  editFileBytes: 9_500,
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
   /** The files that every page but the home asks for. A browser fetches six at the same time from Home Assistant over HTTP/1.1, and a page adds the files of its cards. */
@@ -37,6 +39,8 @@ export const ON_DEMAND = [
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
   /^frontend\/src\/i18n\/(?:index|en|nl|en-cards|nl-cards)\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
+  /^frontend\/src\/edit\//,
+  /^frontend\/src\/i18n\/edit\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 
@@ -138,7 +142,7 @@ export function sizeProblems(panelBytes, load, fetched) {
   if (panelBytes === 0 || load.product === 0) problems.push("a size is zero, nothing was measured");
   for (const source of load.sources) {
     if (ON_DEMAND.some((pattern) => pattern.test(source))) {
-      problems.push(`${source} is in the first load, but only the cards need it`);
+      problems.push(`${source} is in the first load, but it belongs to a file on demand`);
     }
   }
   return problems;

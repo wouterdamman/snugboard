@@ -9,6 +9,8 @@ export interface SettingsReader {
   /** The merged settings. The same object while nothing changed. */
   current(): HomeSettings;
   ask(): void;
+  /** Takes an answer that somebody else got. One that is still on its way is older. */
+  use(answer: unknown): void;
 }
 
 /**
@@ -41,6 +43,10 @@ export function createSettingsReader(
 
   return {
     current: () => settings,
+    use(answer) {
+      asked += 1;
+      take(answer);
+    },
     ask() {
       asked += 1;
       const mine = asked;

@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and waits for Fable's check. 2.2 to 2.7 have a plan below and wait for the product owner.
+Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and waits for Fable's check. Step 1 of the plan below, 2.3a and 2.6a, is built. Step 2 waits for the product owner.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -45,7 +45,7 @@ Each one gets a test that fails before the repair. All six are repaired in 2.1: 
 
 ## Plan for 2.2 to 2.7
 
-A proposal of the phase owner. The product owner decides.
+Approved by the product owner on 2026-12-30, in this order. Step 2 starts after his word.
 
 ### Order
 
@@ -64,42 +64,43 @@ New screens live in `frontend/src/edit/`, a file on demand that nobody downloads
 
 | Package | Delivers | Its files |
 |---|---|---|
-| **2.3a** Base | Saving from the panel: read, draft, save with the revision, ask again at once, and clear words for `conflict`, `read_only` and a panel that is too old (T32). The draft lives outside the page element, because Home Assistant can build that again (0031). Loading the edit file on demand. The things of a page keep their element when the order changes, so a finger or the keyboard stays on the same room | `home/ha/ask-settings.ts`, `socket.ts`, `edit/draft.ts`, `edit/save.ts`, `app/edit.ts`, `pages/home-page.ts` (the list of tiles), words `i18n/*-edit.ts` |
-| **2.3b** Gear menu | Themes, ready-made colour schemes, a free colour with a contrast warning, text size, contrast, extra labels, less movement, screen type, reset per layer, and the state of the settings file (`problem`) | `edit/gear*.ts`, `design/` (scheme from settings), `app/shell.ts` (the button and the theme) |
-| **2.4** Pencil on Home | Shaking tiles that stand still when less movement is asked, drag, buttons as an alternative, hide and show with the words of T13, Done and Cancel, "for me" or "for everybody" | `edit/home*.ts`, `edit/drag.ts` |
+| **2.3a** Base ([contract](../contracts/2.3a-edit-base.md)) | Saving from the panel: read, draft, save with the revision, ask again at once, and clear words for `conflict`, `read_only` and a panel that is too old (T32). The draft lives outside the page element, because Home Assistant can build that again (0031). Loading the edit file on demand. The things of a page keep their element when the order changes, so a finger or the keyboard stays on the same room | `home/ha/ask-settings.ts`, `socket.ts`, `edit/editor.ts`, `edit/layers.ts`, `edit/edit-bar.ts`, `app/edit.ts`, `pages/home-page.ts` (the list of tiles), words `i18n/edit.ts` |
+| **2.3b** Gear menu | Themes, ready-made colour schemes, one accent colour of your own on which text stays readable, text size, contrast, extra labels, less movement, screen type, reset per layer, and the state of the settings file (`problem`) | `edit/gear*.ts`, `design/` (scheme from settings), `app/shell.ts` (the button and the theme) |
+| **2.4** Pencil on Home | Shaking tiles that stand still when less movement is asked, drag, buttons as an alternative, hide and show with the words of T13, Done and Cancel. It changes your own dashboard; an administrator can choose "for everybody" before Done | `edit/home*.ts`, `edit/drag.ts` |
 | **2.5a** Pencil per room | Order, names, hidden things, things from elsewhere, and what makes a room light up | `edit/room*.ts`, `data/model.ts`, `data/room-reading.ts`, `cards/room-state.ts` |
 | **2.5b** Safety | Which doors are inside, sensors off the Security page, things that always ask first, sensors that must exist, after how long a state is old. A change that makes the house less safe shows the list and asks | `edit/safety*.ts`, `data/security.ts`, `home/deliberate.ts`, `home/ha/source.ts`, `demo/source.ts` |
-| **2.2** Setup | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both can be skipped and done again | `edit/setup*.ts`, `config_flow.py`, `__init__.py` |
+| **2.2** Setup | House setup for the administrator (language, rooms, theme, and T02: does a switch or button open a door or gate?), personal setup at the first visit (needs, not conditions). Both are screens of Snugboard, can be skipped and done again | `edit/setup*.ts`, `config_flow.py` (asks nothing) |
 | **2.6a** Check command | `validate` warns about an id that does not exist, and an administrator can write the layer of another user (T50) | `services.py`, `saving.py`, `services.yaml`, tests |
 | **2.6b** For agents | `AGENTS.md` and `docs/settings.md` with examples for every key, when to ask, and a trial: a fresh agent does the "done when" with only our documents | `AGENTS.md`, `docs/settings.md` |
 | **2.7a** Export and import | Actions with the same check and limits, never safety settings, names left out on request, accessibility left out by default (T51), rooms and things that do not exist here are named (T31) | `exchange.py`, `services.py`, tests |
 | **2.7b** Screens | A file out, a file in with a preview before Done | `edit/exchange*.ts` |
 
-2.3b and 2.4 both need the button in the bar: 2.3a makes one place for both. `services.py` belongs to 2.6a in step 1 and to 2.7a in step 2.
+2.3b and 2.4 both need a button next to the title. The one that starts first makes the place for both. `services.py` belongs to 2.6a in step 1 and to 2.7a in step 2.
 
 A security point of its own in 2.5b: until the panel has read the safety settings, a thing acts as if it is on the list of things that ask first.
 
-The points from the reviews of phase 1 below go to 2.5b (the sensors), 2.5a (a home without areas, the dash) and 2.3a (a long state text).
+The points from the reviews of phase 1 below go to 2.5b (the sensors) and 2.5a (a home without areas, the dash, a long state text). The long text was planned for 2.3a, but it belongs to the card files, and 2.5a changes those.
 
-### Choices for Wouter
+### Choices
 
-| # | Question | Advice of the phase owner |
-|---|---|---|
-| 1 | Do you want another order of rooms on a phone than on a desktop? (PROJECT.md, section 8, question 1) | **First one order for all your screens.** It is easier to understand, and the format can get one per screen later without losing anything |
-| 2 | Where does the house setup happen: in the menu of Home Assistant, or in Snugboard itself at the first visit of the administrator? | **In Snugboard.** You see the result while you choose, and it is the same code as the pencil. The menu of Home Assistant only adds it |
-| 3 | Does the pencil change your own dashboard or that of everybody? | **Your own.** An administrator can switch to "for everybody" in the bar before Done |
-| 4 | How free is the free colour? | **One accent colour,** next to a few ready-made schemes. Snugboard makes text readable on it. Free backgrounds break contrast quickly |
-| 5 | What happens with the settings when somebody removes Snugboard? | **Keep the file.** Installing again brings everything back. The guide says how to remove it |
-| 6 | A change on another screen shows within 30 seconds ([0031](../decisions/0031-how-the-panel-gets-settings.md)). Is that quick enough? | **Yes, for now.** At once is possible, but then our code needs an object that also holds the login |
+Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choices-before-the-pencil.md)), the last two by the product owner ([0033](../decisions/0033-settings-stay-and-half-a-minute.md)).
 
-Only 1, 2 and 3 are needed before step 2.
+| Question | Answer |
+|---|---|
+| Whose dashboard does the pencil change? | Your own. An administrator can choose "for everybody" before Done |
+| Another order of rooms on a phone? | One order for all screens first. The format must keep allowing one per screen |
+| Where is the house setup? | In Snugboard, at the first visit of the administrator. The menu of Home Assistant only adds the integration |
+| How free is the colour? | One accent colour of your own, next to a few ready-made schemes. Text stays readable on it |
+| What happens with the settings after a removal? | The file stays. The guide says how to remove it |
+| A change on another screen within 30 seconds? | Yes, for now. A person's own save shows at once |
 
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- The first load has about 1.2 kB of our own code left under its limit (77.5 kB), 1.4 kB in the panel. 2.3a and the button need about half of that (an estimate).
-- **The files of the cards are full:** 17 bytes left. 2.5a has to shorten something or ask for a higher limit with a reason.
-- `frontend/src/edit/` gets a limit of its own in 2.3a.
+- Our own code in the first load has almost nothing left (77.4 of 77.5 kB). The button of step 2 needs some room: shorten something, or ask with a reason.
+- **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
+- Everybody downloads the words of the cards in both languages. Loading only the language in use saves 7.5 to 7.9 kB with every card. It costs one more file and words that arrive later. This is the largest thing to win, if 2.5a needs it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
+- `frontend/src/edit/` has a limit of its own, 9.5 kB.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1

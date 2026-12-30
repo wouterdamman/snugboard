@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
-import { PING_INTERVAL_MS } from "../../../src/home/ha/settings.ts";
+import { CALL_TIMEOUT_MS, PING_INTERVAL_MS } from "../../../src/home/ha/settings.ts";
 import { createHaSource } from "../../../src/home/ha/source.ts";
 import type { HomeSnapshot } from "../../../src/home/types.ts";
 import { createFakeHass } from "./support/fake-hass.ts";
@@ -178,4 +178,82 @@ test("after dispose an answer changes nothing", async () => {
   replies[0]?.(answer({ rooms_order: ["hall"] }));
   await flush();
   assert.equal(h.seen.length, before);
+});
+
+test("the edit mode: a command goes out as it is, and its type cannot be replaced", async () => {
+  const h = start();
+  h.fake.saveAnswer = () => Promise.resolve({ version: 2, revision: 5 });
+  await h.connect();
+  const data = { settings: { rooms_order: ["hall"] }, base_revision: 4 };
+  assert.deepEqual(await h.source.settings?.send("save_user", data), { version: 2, revision: 5 });
+  await h.source.settings?.send("save_house", { ...data, type: "auth/long_lived_access_token" });
+  assert.deepEqual(
+    h.fake.messages.filter((message) => message.type.includes("save_") || "settings" in message),
+    [
+      { type: "snugboard/settings/save_user", ...data },
+      { type: "snugboard/settings/save_house", ...data },
+    ],
+  );
+  h.source.dispose();
+});
+
+test("the edit mode: a refusal comes through as Home Assistant gave it", async () => {
+  const h = start();
+  const refusal = { code: "conflict", message: "x", revision: 9 };
+  h.fake.saveAnswer = () => Promise.reject(refusal);
+  await h.connect();
+  await assert.rejects(
+    async () => h.source.settings?.send("save_user", {}),
+    (error) => error === refusal,
+  );
+  h.source.dispose();
+});
+
+test("the edit mode: without a connection nothing is sent, and nothing waits for it to return", async () => {
+  const h = start();
+  h.fake.saveAnswer = () => Promise.resolve({ version: 2, revision: 5 });
+  await h.connect();
+  h.fake.disconnect();
+  const before = h.fake.messages.length;
+  await assert.rejects(async () => h.source.settings?.send("save_user", {}), {
+    code: "not_connected",
+  });
+  h.fake.reconnect();
+  await flush();
+  assert.ok(!h.fake.messages.slice(before).some((message) => message.type.includes("save_")));
+  h.source.dispose();
+});
+
+test("the edit mode: no answer in time, and a page that is gone, end the waiting", async () => {
+  for (const [code, end] of [
+    ["no_answer", (h: ReturnType<typeof start>) => h.clock.advance(CALL_TIMEOUT_MS)],
+    ["aborted", (h: ReturnType<typeof start>) => h.source.dispose()],
+  ] as const) {
+    const h = start();
+    h.fake.saveAnswer = waiting().ask;
+    await h.connect();
+    const refused = assert.rejects(async () => h.source.settings?.send("save_user", {}), { code });
+    end(h);
+    await refused;
+    h.source.dispose();
+  }
+});
+
+test("a save of this page shows at once, and an older answer on its way changes nothing", async () => {
+  const h = start();
+  const { replies, ask } = waiting();
+  h.fake.settingsAnswer = ask;
+  await h.connect();
+  const revisions = { house: 0, user: 1, safety: 0 };
+  h.source.settings?.use(answer({}, { rooms_order: ["bathroom"] }, revisions));
+  await flush();
+  assert.deepEqual(h.order(), ["bathroom"]);
+  replies[0]?.(answer({ rooms_order: ["kitchen"] }));
+  await flush();
+  assert.deepEqual(h.order(), ["bathroom"]);
+  // The next question says what this page knows now.
+  h.clock.advance(PING_INTERVAL_MS);
+  await flush();
+  assert.deepEqual(h.asked()[1], { type: GET, known: revisions });
+  h.source.dispose();
 });

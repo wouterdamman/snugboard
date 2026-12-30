@@ -17,6 +17,8 @@ export const PANEL_META = "dist/panel-meta.json";
 export const PANEL_DIR = "custom_components/snugboard/frontend";
 /** The code that every page but the home needs besides the first load (contract 1.9, section 1). */
 export const REST_ENTRY = "frontend/src/app/rest.ts";
+/** The edit mode (contract 2.3a). Only who changes the dashboard downloads it. */
+export const EDIT_ENTRY = "frontend/src/app/edit.ts";
 /** The parts that a page asks for by name (`preloadFiles` in frontend/src/app/preload.ts). */
 export const PART_ENTRIES = {
   rest: REST_ENTRY,
