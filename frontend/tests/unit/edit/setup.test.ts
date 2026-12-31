@@ -402,3 +402,39 @@ test("back while the settings are still being read: a late answer takes nothing 
   await rest();
   assert.deepEqual([editor.question, editor.settings.text_scale], ["easy", 150]);
 });
+
+test("while an answer is on its way, back does nothing", async () => {
+  const server = integration();
+  const editor = await begin(server);
+  await editor.done();
+  await rest();
+  assert.equal(editor.question, "language");
+  let go = () => {};
+  const wait = new Promise<void>((done) => {
+    go = done;
+  });
+  const { send } = server.route;
+  server.route.send = async (command, data) => {
+    if (command.startsWith("save_")) await wait;
+    return send(command, data);
+  };
+  editor.change((settings) => ({ ...settings, language: "nl" }));
+  const saved = editor.done();
+  await rest();
+  assert.equal(editor.phase, "saving");
+  editor.back();
+  assert.deepEqual([editor.question, editor.phase], ["language", "saving"]);
+  go();
+  await saved;
+  await rest();
+  assert.equal(editor.question, "house");
+  assert.equal(server.layers.user.language, "nl");
+});
+
+test("out of the questions has another name than one question back", async () => {
+  const editor = await begin(integration());
+  assert.equal(editor.way("en")?.word, "Leave the questions");
+  assert.equal(editor.way("nl")?.word, "Stoppen met de vragen");
+  const host = { source: () => undefined, redraw: () => undefined, page: undefined as never };
+  assert.equal(new Editor("user", host, "gear").way("nl")?.word, "Terug");
+});

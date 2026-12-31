@@ -13,6 +13,7 @@ import { meaning } from "../data/meaning.ts";
 import { securitySummary } from "../data/security.ts";
 import { merged } from "../data/settings.ts";
 import type { HomeModel, Item } from "../data/types.ts";
+import { waitStyles } from "../design/wait-styles.ts";
 import type { EntityState, HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
@@ -101,22 +102,14 @@ function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeo
 }
 
 /** Roughly what `goingOn` in modules/going-on.ts says is going on. Rare things are left out, for the size. */
-const GOES = /^(on$|open|closi|play|buff|clean|return|err|heati|preh|cooli|dryi)/;
+const GOES = /^(on$|open|closi|play|buff|clean|return|heati|preh|cooli|dryi)/;
 
 /**
  * Room of about the size that the block will have, so the rooms do not move when its file arrives
- * (contract 3.2, section 8). It only counts, and shows nothing of what it reads. The layers are hostile:
+ * (contract 3.2, section 7). It only counts, and shows nothing of what it reads. The layers are hostile:
  * another shape than ours ends in the catch, and gives no room. The file reads the options as it should.
  */
-function waiting(
-  model: HomeModel,
-  layers: readonly unknown[],
-  screen: ScreenType,
-): TemplateResult | typeof nothing {
-  const phone = screen === "phone";
-  // At least `px`, and more with larger text: on a phone the words then take more lines.
-  const bars = (count: number, columns: string, px: number, em: number) =>
-    html`<div style="column-gap:0;columns:${columns}">${Array(count).fill(html`<p style="height:${px}px;min-height:${em}em"></p>`)}</div>`;
+function waiting(model: HomeModel, layers: readonly unknown[]): TemplateResult | typeof nothing {
   try {
     const greeting = merged(layers, "greeting");
     const summary = merged(layers, "summary");
@@ -132,11 +125,12 @@ function waiting(
         unknown = 1;
         continue;
       }
+      // A text next to a number compares as a number, and as nothing when it is none.
       const { value, attributes } = item.entity.state as EntityState;
       if (
         (row.is || [value]).includes(value) &&
         !(row.is_not || []).includes(value) &&
-        !(Number(value) <= row.above || Number(value) >= row.below) &&
+        !(value <= row.above || value >= row.below) &&
         (row.is ||
           row.is_not ||
           "above" in row ||
@@ -146,23 +140,22 @@ function waiting(
         rows += 1;
     }
     if (!now.on) rows = unknown = 0;
-    // The greeting, the heading of Now and the line of what does not report: their text and their margins.
-    const weather = (greeting.weather || "")[0];
-    const list = rows + unknown;
-    const em = (greeting.on ? (weather ? 4.27 : 3.07) : 0) + (list ? 1 : 0) + unknown * 1.2;
-    const px = (greeting.on ? 12 : 0) + (list ? 32 : 0) + unknown * 8;
-    return html`<div style="height:${em}em;margin-bottom:${px}px"></div>${
+    // The parts of modules/block.ts: the greeting and its weather, the tiles, the heading of Now, its rows and
+    // the line under it. Their sizes are in design/wait-styles.ts.
+    const bars = (count: number) => Array(count).fill(html`<p></p>`);
+    return html`${
+      greeting.on
+        ? html`<p class="hello"></p>${(greeting.weather || "")[0] ? html`<br />` : nothing}`
+        : nothing
+    }${
       summary.on
-        ? bars(
+        ? html`<div class="tiles">${bars(
             2 +
               (items.some((i) => i.kind === "media") ? 1 : 0) +
               ((summary.energy || "")[0] ? 1 : 0),
-            "142px",
-            76,
-            phone ? 5.07 : 4.2,
-          )
+          )}</div>`
         : nothing
-    }${bars(Math.min(rows, 7), "2 22em", 49, phone ? 2.8 : 1.73)}`;
+    }${bars(rows + unknown ? 1 : 0)}<div>${bars(Math.min(rows, 7))}</div>${unknown ? html`<br /><br />` : nothing}`;
   } catch {
     return nothing;
   }
@@ -189,7 +182,7 @@ function block(input: HomePageInput, model?: HomeModel): TemplateResult | typeof
   return html`<snugboard-block .input=${input}>${
     blockMissing
       ? firstMessagesFor(input.language).load.failed
-      : html`<div class="wait">${model && !customElements.get("snugboard-block") ? waiting(model, layers, input.screen) : nothing}</div>`
+      : html`<div class="wait ${input.screen}">${model && !customElements.get("snugboard-block") ? waiting(model, layers) : nothing}</div>`
   }</snugboard-block>`;
 }
 
@@ -230,6 +223,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
 }
 
 export const homeStyles = css`
+  ${waitStyles}
   h2 {
     margin: var(--sb-space-6) 0 var(--sb-space-2);
     font-size: var(--sb-font-size-label);
@@ -261,10 +255,6 @@ export const homeStyles = css`
   snugboard-block {
     display: block;
     font-size: var(--sb-font-size-body);
-  }
-  .wait p {
-    margin: 0;
-    break-inside: avoid;
   }
   .no-rooms {
     margin: var(--sb-space-2) 0;

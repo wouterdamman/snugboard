@@ -24,6 +24,7 @@ export const WORDS: EditWords = {
   skip: "Overslaan",
   further: "Volgende",
   before: "Terug",
+  leaveSetup: "Stoppen met de vragen",
   leave: {
     title: "Wil je dit bewaren?",
     text: "Wat je hebt veranderd, is nog niet bewaard.",

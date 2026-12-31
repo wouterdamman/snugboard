@@ -219,7 +219,8 @@ class _Checker:
         if "enum" in rule:
             if not isinstance(value, str):
                 self._add(path, "wrong_type", "This must be a text.")
-            elif value not in rule["enum"]:
+                return
+            if value not in rule["enum"]:
                 self._add(path, "not_one_of", f"This must be one of: {', '.join(rule['enum'])}.")
         if isinstance(value, int) and "minimum" in rule:
             low, high = rule["minimum"], rule["maximum"]

@@ -153,6 +153,85 @@ def test_settings_must_be_an_object() -> None:
     assert codes("black") == [("", "wrong_type")]
 
 
+# One of every JSON type, empty and filled, and nested in each other.
+SHAPES: tuple[Any, ...] = (
+    None,
+    True,
+    1,
+    1.5,
+    "x",
+    [],
+    ["grey"],
+    [1],
+    [[]],
+    [["grey"]],
+    [{}],
+    [{"theme": "grey"}],
+    {},
+    {"grey": 1},
+    {"theme": ["grey"]},
+    {"a": {"b": ["c"]}},
+    {"items": []},
+)
+JSON_TYPES: dict[str, type | tuple[type, ...]] = {
+    "object": dict,
+    "array": list,
+    "string": str,
+    "integer": int,
+    "number": (int, float),
+    "boolean": bool,
+}
+
+
+def _places(node: Any) -> list[tuple[str, str, Any]]:
+    """Every place in the schema: its path, its type, and what puts a value there."""
+    rule = validation._resolve(node)
+    found: list[tuple[str, str, Any]] = [("", rule.get("type", "string"), lambda value: value)]
+
+    def inside(inner: Any, key: str, wrap: Any) -> None:
+        for path, kind, put in _places(inner):
+            found.append((f"/{key}{path}", kind, lambda v, put=put, wrap=wrap: wrap(put(v))))
+
+    for key, inner in rule.get("properties", {}).items():
+        inside(inner, key, lambda value, key=key: {key: value})
+    if isinstance(rule.get("additionalProperties"), dict):
+        inside(rule["additionalProperties"], "a.b", lambda value: {"a.b": value})
+    if "items" in rule:
+        inside(rule["items"], "0", lambda value: [value])
+    return found
+
+
+@pytest.mark.parametrize("layer", ["house", "user", "safety"])
+def test_no_place_takes_a_wrong_shape_and_none_raises(layer: str) -> None:
+    places = _places(validation.SCHEMA["$defs"][layer])
+    assert len(places) > (5 if layer == "safety" else 40)
+    assert ("/modules/now/rows/a.b/is/0" in [path for path, *_ in places]) == (layer != "safety")
+    for path, kind, put in places:
+        for shape in SHAPES:
+            checked = validation.check_settings(layer, put(shape))
+            said = [(error["path"], error["code"]) for error in checked.errors]
+            if path.endswith("/always") and layer != "house":
+                assert said == [(path, "house_only")], (path, shape)
+                continue
+            if isinstance(shape, JSON_TYPES[kind]) and (kind == "boolean" or shape is not True):
+                continue
+            if said and said[0][1] == "too_deep":
+                # The rows of Now are deep already: the first look at the whole refuses it.
+                assert len(said) == 1
+                assert said[0][0].startswith(path)
+                assert path.count("/") > 5
+                continue
+            # Said once, at the right place, and nothing of what is in it is looked at.
+            assert said == [(path, "wrong_type")], (path, shape)
+
+
+def test_only_the_fonts_that_come_with_snugboard() -> None:
+    for font in ("standard", "legible", "round"):
+        assert codes({"font": font}) == []
+    for font in ("comic", "../../x", "", "Legible", 'x"; src: url(//x)', "legible "):
+        assert codes({"font": font}) == [("/font", "not_one_of")]
+
+
 def test_unknown_key_names_its_path_as_json_pointer() -> None:
     assert codes({"user_id": "x"}) == [("/user_id", "unknown_key")]
     assert codes({"a/b": 1, "c~d": 1}) == [("/a~1b", "unknown_key"), ("/c~0d", "unknown_key")]

@@ -56,20 +56,32 @@ What to know before it is built:
 
 - Three modules: a greeting, a summary and Now. Each is off until somebody turns it on. A person does that with the gear, "Extras"; an agent with the actions ([AGENTS.md](../../AGENTS.md)).
 - Threats T58 to T61 in the [threat model](../security/threat-model.md).
-- The first load stays within its limit of 79,300 bytes.
+- The first load may be 500 bytes larger, 79,800: Home keeps room free for the block, so the rooms do not jump when its file arrives.
 
-Speed, in the middle of 9 loads (17 for the room and Security), old and new in turns on one laptop with the slowed-down browser:
+How far the first room moves when the block arrives, first visit, slow network, demo house and huge house:
+
+| Width | 100 % text | 120 % | 150 % | 200 % |
+|---|---|---|---|---|
+| 390 | 0 px | 0 px | 99 px up | 14 px down in English, 70 px in Dutch |
+| 820 | 0 px | 0 px | 53 px up | 58 px up |
+| 1280 | 0 px | not measured | not measured | 88 px up |
+
+It is one move, and the rooms take no press for 0.8 seconds then. Before this the rooms moved by the whole height of the block, 550 px on a phone.
+
+Speed in the middle of the loads, old and new in turns on one laptop with the slowed-down browser:
 
 | Page | Old | New |
 |---|---|---|
-| Home, default house | 1,157 ms | 1,164 ms, with all modules 1,166 ms |
-| Home, huge house | 1,215 ms | 1,223 ms, with all modules 1,221 ms |
-| Room, huge house | 1,829 ms | 1,842 ms |
-| Security, huge house | 1,786 ms | 1,798 ms |
+| Room, huge house, 15 loads | 1,817 ms | 1,838 ms, and 1,831 ms without the settings that only the demo has |
+| Home, default house, 9 loads, before the room was kept free | 1,157 ms | 1,164 ms, with all modules 1,166 ms |
+| Home, huge house, the same | 1,215 ms | 1,223 ms, with all modules 1,221 ms |
+| Security, huge house, 17 loads, the same | 1,786 ms | 1,798 ms |
+
+Where the 21 ms of the room page come from: every page pays for the first load, and that is 1.8 kB more for Home with a module (about 9 ms). The invented settings of the demo are 1 kB (about 7 ms measured) and are not in the product. The rest is one more small file: the texts of states are in a file of their own now, because the block uses them too.
 
 Known limits:
 
-- On a first visit over a slow network the block comes after the rooms (at about 1,850 ms in this measurement) and moves them down once. A press on a room does nothing for 0.8 seconds then. The next visit has the files already.
+- The kept room is an estimate: long names of rows, large text, and rare kinds of things can make the rooms move once ([contract](../contracts/3.2-modules.md)).
 - Another room as target of a tap, and more than one condition on a row, are only possible through the settings, not on the screen.
 - Media and energy have no page, so their tiles cannot be pressed.
 - Not tried with a real screen reader, on real devices or in a real home.

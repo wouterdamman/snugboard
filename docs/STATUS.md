@@ -4,13 +4,13 @@ Last updated: 2026-12-31
 
 ## Current phase
 
-**Phase 2, edit mode: steps 1 to 4 are built.** See [phase 2](phases/phase-2.md).
+**Phase 2, edit mode: everything is built and on main, and Fable checked it. The gate is open: Wouter judges it.** See [phase 2](phases/phase-2.md).
 
 | Phase | State |
 |---|---|
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
-| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Our own colour picker ([0038](decisions/0038-our-own-colour-picker.md)) is in it, approved by Wouter. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is built: the safety settings (2.5b), the pencil of a room (2.5a) and the setup (2.2), a few questions the first time. Fable checked step 3: no high finding, two medium and six low; [handled](phases/phase-2.md#found-by-fable-in-step-3), except one that waits for the launch. Step 4 is built: [AGENTS.md](../AGENTS.md), [tried by two fresh agents](reviews/2026-12-31-agent-trial.md) (2.6b), and the page to save settings in a file or use one (2.7b). Fable's last check found no high finding, and its medium one and the low ones that matter are [handled](phases/phase-2.md#found-by-fable-in-the-last-check). Wouter looked at the demo on 2026-12-31 and chose another order for the setup and another form for "Words next to signs" ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md)), and asked for a way back and a choice of font ([0043](decisions/0043-a-choice-of-font-and-a-way-back.md)). They are built and wait for his look. The gate is not passed yet |
+| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Our own colour picker ([0038](decisions/0038-our-own-colour-picker.md)) is in it, approved by Wouter. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is built: the safety settings (2.5b), the pencil of a room (2.5a) and the setup (2.2), a few questions the first time. Fable checked step 3: no high finding, two medium and six low; [handled](phases/phase-2.md#found-by-fable-in-step-3), except one that waits for the launch. Step 4 is built: [AGENTS.md](../AGENTS.md), [tried by two fresh agents](reviews/2026-12-31-agent-trial.md) (2.6b), and the page to save settings in a file or use one (2.7b). Fable's last check found no high finding, and its medium one and the low ones that matter are [handled](phases/phase-2.md#found-by-fable-in-the-last-check) (#117). Wouter looked at the demo on 2026-12-31 and chose another order for the setup and another form for "Words next to signs" ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md)), and asked for a way back and a choice of font ([0043](decisions/0043-a-choice-of-font-and-a-way-back.md)). They are merged after his yes (#116). Fable checked #116 and #117: ready for the gate, no high finding, and the medium one is [repaired](phases/phase-2.md#found-by-fable-in-the-check-of-116-and-117). The gate is open: Wouter has not passed it yet |
 | 3. Wouter's house | Only 3.2 (modules) and the block on top of Home, on the branch `phase-3`. Wouter chose on 2026-12-31 to start already ([0044](decisions/0044-phase-3-starts-on-a-branch.md)). Nothing of it goes to `main` before he passes the gate of phase 2 |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
@@ -21,8 +21,6 @@ The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-d
 - Branch protection is active (ruleset "Protect main") with nine required checks, and `v*` tags cannot be moved or deleted (ruleset "Protect version tags"), listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Questions for Wouter
-
-- **The colour picker** of the gear menu, our own now, and the more purple Blossom ([0038](decisions/0038-our-own-colour-picker.md)): is this how you want it?
 
 The work continues without waiting ([0012](decisions/0012-night-run-without-waiting.md)). Wouter already judged the look, the tap on a room tile and the roller shutters ([0013](decisions/0013-look-tap-and-shutters.md)). Still open for him:
 
@@ -41,7 +39,8 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Fable checks step 4 and the [repairs of step 3](phases/phase-2.md#found-by-fable-in-step-3). Then Wouter judges phase 2.
+1. Wouter judges phase 2: is changing something a pleasure?
+2. Phase 3 is built on a branch of its own in the meantime. It does not go to main before his yes on phase 2.
 
 ## Not proven yet
 

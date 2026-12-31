@@ -94,7 +94,7 @@ test("nothing below moves when the clock and the weather are there", async ({ pa
       .locator(".greeting")
       .evaluate((el) => el.getBoundingClientRect().height);
   const before = await height();
-  await expect(block(page).locator(".weather")).toHaveText("Partly cloudy");
+  await expect(block(page).locator(".weather")).toHaveText("7\u00a0°C, partly cloudy");
   await expect(block(page).locator(".clock")).toHaveText(/\d/);
   expect(Math.abs((await height()) - before)).toBeLessThan(1);
 });
@@ -156,7 +156,8 @@ test("a part that fails says so, and the others go on", async ({ page }) => {
   await expect(copy(page).locator(".tile")).toHaveCount(3);
 });
 
-test("when the file does not come Home says so and has its rooms", async ({ page }) => {
+/** The address of the file of the block, from a first visit. */
+async function fileOf(page: Page): Promise<string> {
   let file = "";
   page.on("response", async (response) => {
     if (!response.url().endsWith(".js")) return;
@@ -165,11 +166,96 @@ test("when the file does not come Home says so and has its rooms", async ({ page
   });
   await page.goto(address("modules"));
   await expect.poll(() => file).not.toBe("");
-  await page.route(file, (route) => route.abort());
+  return file;
+}
+/** Every place where the first room stood since the page opened, in px from the top of the page. */
+const watchRooms = (page: Page) =>
+  page.addInitScript(() => {
+    const places: number[] = [];
+    (window as never as { places: number[] }).places = places;
+    const look = () => {
+      const tile = document
+        .querySelector("snugboard-demo-root")
+        ?.shadowRoot?.querySelector(".floors snugboard-room-tile");
+      if (tile) places.push(tile.getBoundingClientRect().top + window.scrollY);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const placesOf = (page: Page) =>
+  page.evaluate(() => (window as never as { places: number[] }).places);
+const pressOf = (page: Page) =>
+  page.locator(".floors").evaluate((el) => (el as HTMLElement).style.pointerEvents);
+
+for (const width of [390, 820, 1280])
+  for (const lang of ["en", "nl"])
+    test(`the rooms stay where they are when the block arrives late, ${width} px, ${lang}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const file = await fileOf(page);
+      await page.route(file, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.continue();
+      });
+      await watchRooms(page);
+      await page.goto(`/demo.html?house=default&settings=modules&lang=${lang}`);
+      await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+      await expect(block(page).locator(".hello")).toHaveCount(0);
+      await expect(block(page).locator(".hello")).toBeVisible();
+      await page.waitForTimeout(300);
+      const places = await placesOf(page);
+      expect(Math.max(...places) - Math.min(...places)).toBeLessThanOrEqual(8);
+    });
+
+test("a row that comes in an empty list moves the rooms, and a press then opens none", async ({
+  page,
+}) => {
+  await page.goto(address("modules"));
+  await expect(row(page, "music2")).toBeVisible();
+  // The page gives the block its data again with every change of a state, so ours is given again too.
+  const say = (rows: "none" | "one") =>
+    block(page).evaluate((el, which) => {
+      const it = el as unknown as { input: { home: { settings: object } }; ours?: unknown };
+      const proto = Object.getPrototypeOf(el) as object;
+      const { set } = Object.getOwnPropertyDescriptor(proto, "input") as PropertyDescriptor;
+      const { home } = it.input;
+      const lamps = { on: true, lamps: which === "one" };
+      const settings = { ...home.settings, modules: [{ now: lamps }] };
+      const input = { ...it.input, home: { ...home, settings } };
+      Reflect.deleteProperty(el, "input");
+      set?.call(el, input);
+      Object.defineProperty(el, "input", { configurable: true, get: () => input, set: () => {} });
+    }, rows);
+  await say("none");
+  await expect(block(page).locator(".row")).toHaveCount(0);
+  await expect.poll(() => pressOf(page), { intervals: [20] }).toBe("none");
+  await expect.poll(() => pressOf(page)).toBe("");
+  const tile = page.locator('snugboard-room-tile[area-id="living-room"]');
+  const before = await tile.boundingBox();
+  await say("one");
+  await expect(block(page).locator(".row")).toHaveCount(1);
+  await expect.poll(() => pressOf(page), { intervals: [20] }).toBe("none");
+  expect((await tile.boundingBox())?.y).toBeGreaterThan((before?.y ?? 0) + 40);
+  await page.mouse.click((before?.x ?? 0) + 30, (before?.y ?? 0) + (before?.height ?? 0) - 10);
+  await expect(page.locator(".page-title")).toHaveText("Home");
+  await expect.poll(() => pressOf(page)).toBe("");
+});
+
+test("when the file does not come Home says so, has its rooms and no hole", async ({ page }) => {
+  const file = await fileOf(page);
+  await page.route(file, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.abort();
+  });
   await page.goto(address("modules"));
   await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
   await expect(page.locator(".strip")).toBeVisible();
   await expect(block(page)).toHaveText(/\S/);
+  // The rooms move up: a press does nothing for a moment, and works after that.
+  expect(await pressOf(page)).toBe("none");
+  expect((await block(page).boundingBox())?.height).toBeLessThan(60);
+  await expect.poll(() => pressOf(page)).toBe("");
   await axe(page);
 });
 

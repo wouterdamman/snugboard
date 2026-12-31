@@ -83,7 +83,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 
 **Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. They stand on top of Home, under the line that says what needs attention.
 
-- `modules.greeting`: a greeting with the date and a clock, in the time of Home Assistant. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used. Without it, or with `[]`, there is no weather.
+- `modules.greeting`: a greeting with the date and a clock, in the time of Home Assistant. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
 - `modules.summary`: tiles that say in a few words how the home is. Climate and security open their page. Media and energy have no page yet: their tiles say something and cannot be pressed. A home without media players has no media tile. `energy`: the sensors with a number for the energy tile. The first one that reports is used. Without it there is no energy tile.
 - `modules.now`: a list of only what is going on. When nothing is, there is no list. Nothing takes part before somebody says so.
   - `lamps`: one row that says how many lamps are on.
