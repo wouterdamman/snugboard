@@ -125,6 +125,13 @@ export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
 // a review of its own. `panelAddress` accepts one exact shape, and `start` only our own origin.
 export const START_SOURCE = "frontend/src/start.ts";
 const START_LINE = /^\.src = panelAddress\(src\);/;
+/**
+ * The one place that gives a file to the browser: an address that the browser makes itself for text with
+ * the type of JSON, so it is never a page or a script, and never another site (contract 2.7b).
+ */
+export const DOWNLOAD_SOURCE = "frontend/src/edit/download.ts";
+const DOWNLOAD_LINE =
+  /^\.href = URL\.createObjectURL\(new Blob\(\[text\], \{ type: "application\/json" \}\)\);/;
 const STORAGE_CALL =
   /^\s*\.\s*(?:(?:getItem|setItem)\s*\(\s*(["'])snugboard\.(?:screen|look)\1|removeItem\s*\(\s*(["'])snugboard\.look\2)\s*[,)]/;
 
@@ -209,7 +216,10 @@ export function scan(rawText, file = "") {
   for (const m of text.matchAll(
     /\.\s*(src|href|action|formAction|cssText)\s*(?:\+|\|\||\?\?|&&)?=(?!=)(?!\s*(?:"[^"\n]*"|'[^'\n]*')\s*[;,)\n])/g,
   ))
-    if (!(file === START_SOURCE && START_LINE.test(text.slice(m.index ?? 0))))
+    if (
+      !(file === START_SOURCE && START_LINE.test(text.slice(m.index ?? 0))) &&
+      !(file === DOWNLOAD_SOURCE && DOWNLOAD_LINE.test(text.slice(m.index ?? 0)))
+    )
       add(m.index ?? 0, `${m[1]} assigned from data: use the checked helper`);
   for (const m of text.matchAll(
     /\blocation\s*=(?!=)|\blocation\s*\.\s*(?:assign|replace)\s*\(|\bwindow\s*\.\s*open\s*\(/g,

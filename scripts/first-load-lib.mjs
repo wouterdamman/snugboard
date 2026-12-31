@@ -24,6 +24,8 @@ export const LIMITS = {
     safety: 17_500,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
     setup: 19_500,
+    /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
+    file: 17_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     room: 22_000,
   },

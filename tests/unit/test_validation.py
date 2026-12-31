@@ -495,3 +495,19 @@ def test_a_revision_that_a_browser_cannot_hold_is_damaged() -> None:
     for revision, damaged in ((2**53 - 1, []), (2**53, ["house"])):
         raw = {"house": {**good, "revision": revision}, "safety": good, "users": {}}
         assert layout.read_layout(raw)[1] == damaged
+
+
+def test_the_text_of_a_file_is_read_in_one_place() -> None:
+    assert exchange.read_text('{"a": [1, "b"]}') == {"a": [1, "b"]}
+    for text, code in (
+        ("", "not_a_file"),
+        ("{'a': 1}", "not_a_file"),
+        ('{"a": NaN}', "not_a_file"),
+        ('{"a": -Infinity}', "not_a_file"),
+        ("[" * 200_000, "not_a_file"),
+        ("9" * 5_000, "not_a_file"),
+        ("x" * (exchange.MAX_FILE + 1), "too_large"),
+    ):
+        with pytest.raises(exchange.NotAFile) as caught:
+            exchange.read_text(text)
+        assert caught.value.error["code"] == code

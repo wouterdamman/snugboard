@@ -48,6 +48,8 @@ export interface EditWords {
   readonly safety: string;
   /** The title of the page with the questions of the setup (contract 2.2). */
   readonly setup: string;
+  /** The title of the page with the files. */
+  readonly file: string;
   /** In the setup: this question without an answer, and the way to the next one. */
   readonly skip: string;
   readonly further: string;
@@ -114,6 +116,10 @@ export interface EditWords {
     readonly questions: string;
     readonly questionsNote: string;
     readonly questionsDo: string;
+    /** The way to the page with the files (contract 2.7b). */
+    readonly files: string;
+    readonly filesNote: string;
+    readonly filesDo: string;
     readonly text: string;
     readonly smaller: string;
     readonly larger: string;

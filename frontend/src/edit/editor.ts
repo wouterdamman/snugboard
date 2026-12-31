@@ -9,6 +9,7 @@ import type {
   HomeSettings,
   HomeSnapshot,
   HomeSource,
+  SettingsCommand,
   SettingsLayer,
   SettingsPart,
 } from "../home/types.ts";
@@ -81,7 +82,7 @@ interface Known {
 }
 
 /** What a person changes: the things of a page, how the dashboard looks, or what protects the house. */
-export type EditView = "pencil" | "gear" | "safety" | "setup";
+export type EditView = "pencil" | "gear" | "safety" | "setup" | "file";
 
 /** Whether the questions of the setup were answered or skipped (decision 0040). In a layer, per layer. */
 export const SETUP_DONE = "setup_done";
@@ -135,8 +136,10 @@ export class Editor {
 
   /** The title of the page while it is open. Null: the page keeps its own. */
   title(language: unknown): string | null {
-    if (this.view === "safety" || this.view === "setup") return editWords(language)[this.view];
-    return this.view === "gear" ? firstMessagesFor(language).shell.look : null;
+    if (this.view === "pencil") return null;
+    return this.view === "gear"
+      ? firstMessagesFor(language).shell.look
+      : editWords(language)[this.view];
   }
 
   attach(host: EditHost): void {
@@ -146,6 +149,11 @@ export class Editor {
   /** The draft of the layer. */
   get settings(): Layer {
     return this.draft;
+  }
+
+  /** The layer as it is kept now. */
+  get stored(): Layer {
+    return this.base;
   }
 
   /** What the layer under this one says. */
@@ -224,6 +232,12 @@ export class Editor {
     this.layer = layer;
     this.next = layer === "safety" ? ["house", "user"] : [];
     this.total = this.next.length + 1;
+  }
+
+  /** The page with the files, from the gear menu. */
+  files(): void {
+    this.view = "file";
+    void this.open();
   }
 
   /** The place of this question, and how many there are. */
@@ -311,8 +325,8 @@ export class Editor {
   private async focusBack(): Promise<void> {
     const { page } = this.host;
     await (page as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete;
-    // The setup can be done again behind the gear.
-    const button = `.${this.view === "setup" ? "gear" : this.view}`;
+    // The setup and the files are behind the gear.
+    const button = `.${this.view === "setup" || this.view === "file" ? "gear" : this.view}`;
     const back = this.from?.isConnected
       ? this.from
       : (page?.shadowRoot?.querySelector<HTMLElement>(button) ??
@@ -326,7 +340,8 @@ export class Editor {
     this.shown = null;
   }
 
-  private send(command: "get" | `save_${SettingsPart}`, data?: object): Promise<unknown> {
+  /** Sends one command. A page uses it only for what stores nothing: a file out, and a look at one. */
+  send(command: SettingsCommand, data?: object): Promise<unknown> {
     const route = this.host.source()?.settings;
     return route === undefined
       ? Promise.reject({ code: "not_connected" })
@@ -410,7 +425,7 @@ function weakerOf(error: unknown): readonly string[] | null {
   return error.weaker.filter((what): what is string => typeof what === "string");
 }
 
-function problemOf(error: unknown): EditProblem {
+export function problemOf(error: unknown): EditProblem {
   // Hostile, or our own HomeSourceError: only the code is read, and only one that is on the list.
   // Home Assistant puts it one level deeper when the connection was lost.
   const from = isLayer(error) && isLayer(error.error) ? error.error : error;

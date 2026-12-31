@@ -171,6 +171,15 @@ export function createDemoSettings(
     route: {
       async send(command, data) {
         await wait();
+        if (command === "export" || command === "import") {
+          // Not in the first load of the demo.
+          const { exportFile, importFile } = await import("./files.ts");
+          const asked = data as Layer;
+          const layer = layers[asked.layer as "house" | "user"];
+          return command === "export"
+            ? exportFile(SETTINGS_VERSION, layer, asked)
+            : importFile(SETTINGS_VERSION, layer, house, asked);
+        }
         if (command !== "get") {
           const { settings, base_revision, weaker } = data as {
             settings: Layer;

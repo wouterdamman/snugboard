@@ -31,6 +31,10 @@ export const EDIT_PAGES = {
     entry: "frontend/src/edit/setup-page.ts",
     words: ["frontend/src/i18n/en-setup.ts", "frontend/src/i18n/nl-setup.ts"],
   },
+  file: {
+    entry: "frontend/src/edit/file-page.ts",
+    words: ["frontend/src/i18n/en-file.ts", "frontend/src/i18n/nl-file.ts"],
+  },
   room: {
     entry: "frontend/src/edit/room-page.ts",
     words: ["frontend/src/i18n/en-room.ts", "frontend/src/i18n/nl-room.ts"],

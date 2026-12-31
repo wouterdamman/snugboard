@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, entity_registry
 
 from .const import DOMAIN, SETTINGS_VERSION
-from .exchange import NotAFile, from_file, keep_left_out, names_in, to_file
+from .exchange import NotAFile, from_file, keep_left_out, names_in, read_text, to_file
 from .store import SaveError, SettingsStore
 from .validation import MAX_ERRORS, SettingsError, check_settings, shown
 
@@ -166,6 +166,20 @@ async def async_import_settings(
         return {**answer, "saved": False, "settings": wanted, "revision": revision}
     saved = await async_save_settings(hass, user, layer, wanted, base_revision, source="import")
     return {**answer, "saved": True, "settings": wanted, "revision": saved["revision"]}
+
+
+async def async_look_at_file(
+    hass: HomeAssistant, user: User, layer: str, text: str
+) -> dict[str, Any]:
+    """What a file would make of one layer, from its text. Stores nothing. Raises SaveError.
+
+    The screen sends the text and not what it read from it: this is the one place that reads a file.
+    """
+    try:
+        file = read_text(text)
+    except NotAFile as wrong:
+        raise SaveError("invalid_settings", "Nothing was stored.", errors=[wrong.error]) from None
+    return await async_import_settings(hass, user, layer, file, None)
 
 
 async def async_save_settings(

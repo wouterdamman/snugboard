@@ -273,13 +273,16 @@ export type SettingsLayer = "house" | "user";
 /** What one save is about. Safety is no layer: nothing overrides it. */
 export type SettingsPart = SettingsLayer | "safety";
 
+/** `export` and `import` store nothing: they give a layer as a file, and what a file would make of it. */
+export type SettingsCommand = "get" | "export" | "import" | `save_${SettingsPart}`;
+
 /** The way to the settings of the integration, for the edit mode (contract 2.3a, section 1). */
 export interface SettingsRoute {
   /**
    * Sends one command and gives the answer as it came: hostile until it is checked. Rejects with a
    * `HomeSourceError`, or with what Home Assistant said: an object with a `code`. Never queues.
    */
-  send(command: "get" | `save_${SettingsPart}`, data?: object): Promise<unknown>;
+  send(command: SettingsCommand, data?: object): Promise<unknown>;
   /** Takes an answer of `get` as the newest one, so that the pages show it at once. */
   use(answer: unknown): void;
 }

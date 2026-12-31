@@ -478,6 +478,74 @@ class Exchange(Case):
         data = {"layer": "user", "file": file, "base_revision": 0}
         self.assertTrue((await self.action("import_settings", data, self.guest_user))["saved"])
 
+    async def test_the_screen_looks_at_a_file_and_stores_nothing(self) -> None:
+        await self.guest.save("user", {"text_scale": 150, "rooms": {"hall": {"name": CANARY}}})
+        before = self.path.read_bytes()
+        for names in (False, True):
+            answer = await self.guest.send("export", layer="user", names=names, accessibility=names)
+            self.assertTrue(answer["success"], answer)
+            self.assertEqual(CANARY in json.dumps(answer["result"]["file"]), names)
+            self.assertEqual("text_scale" in answer["result"]["file"]["settings"], names)
+        file = {
+            "snugboard_settings": VERSION,
+            "settings": {"theme": "grey", "rooms_order": ["elsewhere"]},
+        }
+        answer = await self.guest.send("import", layer="user", text=json.dumps(file, indent=4))
+        self.assertTrue(answer["success"], answer)
+        result = answer["result"]
+        self.assertFalse(result["saved"])
+        self.assertEqual(
+            result["settings"],
+            {
+                "theme": "grey",
+                "rooms_order": ["elsewhere"],
+                "text_scale": 150,
+                "rooms": {"hall": {"name": CANARY}},
+            },
+        )
+        self.assertEqual(
+            [one["path"] for one in result["warnings"]], ["/rooms_order/0", "/rooms/hall"]
+        )
+        self.assertEqual(self.path.read_bytes(), before)
+
+    async def test_t31_the_screen_sends_hostile_text(self) -> None:
+        def settings(text: str) -> str:
+            return f'{{"snugboard_settings": {VERSION}, "settings": {text}}}'
+
+        for text, code in (
+            ("", "not_a_file"),
+            ("hello", "not_a_file"),
+            ("[" * 100_000, "not_a_file"),
+            ('{"a":' * 5_000 + "1" + "}" * 5_000, "not_a_file"),
+            (settings('{"text_scale": NaN}'), "not_a_file"),
+            (settings('{"text_scale": ' + "9" * 5_000 + "}"), "not_a_file"),
+            ("x" * (256 * 1024 + 1), "too_large"),
+            (settings('{"theme": "\\ud800"}'), "wrong_type"),
+            (settings('{"deliberate": []}'), "unknown_key"),
+            (f'{{"snugboard_settings": {VERSION + 1}, "settings": {{}}}}', "newer"),
+        ):
+            answer = await self.admin.send("import", layer="house", text=text)
+            self.assertFalse(answer["success"], text[:80])
+            error = answer["error"]
+            self.assertEqual(error["code"], "invalid_settings")
+            self.assertEqual(error["errors"][0]["code"], code, text[:80])
+            self.assertLess(len(json.dumps(error)), 20_000)
+        self.assertFalse(self.path.exists())
+
+    async def test_t21_the_screen_and_who_may_not(self) -> None:
+        text = json.dumps({"snugboard_settings": VERSION, "settings": {"theme": "grey"}})
+        answer = await self.guest.send("import", layer="house", text=text)
+        self.assertEqual(answer["error"]["code"], "unauthorized")
+        for command, fields in (
+            ("import", {"layer": "safety", "text": text}),
+            ("import", {"layer": "user", "text": text, "user_id": self.admin_user.id}),
+            ("import", {"layer": "user", "text": text, "base_revision": 0}),
+            ("export", {"layer": "safety", "names": True, "accessibility": True}),
+        ):
+            answer = await self.admin.send(command, **fields)
+            self.assertFalse(answer["success"], (command, fields))
+        self.assertFalse(self.path.exists())
+
     async def test_t24_an_import_logs_who_and_never_what(self) -> None:
         file = {"snugboard_settings": VERSION, "settings": {"rooms": {"hall": {"name": CANARY}}}}
         with self.assertLogs("custom_components.snugboard", "INFO") as logs:

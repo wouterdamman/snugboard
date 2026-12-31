@@ -148,7 +148,9 @@ export class EditBar extends LitElement {
       !editor.mayEditHouse ||
       editor.phase !== "editing" ||
       editor.layer === "safety" ||
-      editor.view === "setup"
+      editor.view === "setup" ||
+      // What a file changes depends on the layer that it goes into.
+      (editor.view === "file" && editor.dirty)
     )
       return nothing;
     const to = editor.layer === "user" ? "house" : "user";
