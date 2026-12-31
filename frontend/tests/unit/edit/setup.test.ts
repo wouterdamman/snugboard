@@ -371,3 +371,34 @@ test("the files and the questions go back to the gear menu that they were opened
   editor.leave();
   assert.equal(editor.phase, "closed");
 });
+
+test("back while the settings are still being read: a late answer takes nothing away", async () => {
+  const server = integration();
+  const slow: (() => void)[] = [];
+  let hold = false;
+  const route: SettingsRoute = {
+    ...server.route,
+    async send(command, data) {
+      const answer = await server.route.send(command, data);
+      if (hold && command === "get") await new Promise<void>((go) => slow.push(go));
+      return answer;
+    },
+  };
+  const editor = await begin({ ...server, route });
+  await editor.done();
+  await rest();
+  editor.back();
+  await rest();
+  hold = true;
+  await editor.done();
+  await rest();
+  editor.back();
+  await rest();
+  assert.equal(slow.length, 2);
+  slow[1]?.();
+  await rest();
+  editor.change((settings) => ({ ...settings, text_scale: 150 }));
+  slow[0]?.();
+  await rest();
+  assert.deepEqual([editor.question, editor.settings.text_scale], ["easy", 150]);
+});

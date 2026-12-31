@@ -18,9 +18,9 @@ export const LIMITS = {
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
   // questions, and the house counts as set up only after its last one.
   // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
-  // 5.9 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
+  // 6 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
   // and the words of the fonts (decision 0043).
-  editFileBytes: 40_500,
+  editFileBytes: 40_600,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */

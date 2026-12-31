@@ -397,7 +397,7 @@ test.describe("the real panel", () => {
   }) => {
     await openPanel(page);
     await page.evaluate(() => {
-      (window as never as StandIn).version = 5;
+      (window as never as StandIn).version = 6;
     });
     await start(page);
     await expect(status(page)).toContainText("Snugboard was updated.");

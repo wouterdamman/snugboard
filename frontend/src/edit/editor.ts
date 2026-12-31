@@ -125,6 +125,7 @@ export class Editor {
   /** The layer as it was read, and as the person wants it. */
   private base: Layer = {};
   private draft: Layer = {};
+  private reads = 0;
   /** The draft before the person touched it. */
   private start: Layer = {};
   private merged: HomeSettings | null = null;
@@ -243,12 +244,15 @@ export class Editor {
 
   /** Reads the settings as they are now. Called again by "Try again". */
   async open(): Promise<void> {
+    this.reads += 1;
+    const { reads } = this;
     this.go("opening");
     this.start = this.base = {};
     this.setDraft(this.base);
     this.filled = false;
     const known = await this.read();
-    if (this.phase === "closed") return;
+    // Somebody went on to another question in the meantime: that one is read by itself.
+    if (this.phase === "closed" || reads !== this.reads) return;
     if (known === null) return this.host.redraw();
     this.known = known;
     this.first ??= known.user[SETUP_DONE] !== true;

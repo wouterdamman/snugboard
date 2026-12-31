@@ -19,6 +19,8 @@ function bundled(): Promise<string> {
     entryPoints: [ENTRY],
     bundle: true,
     write: false,
+    // Nobody chooses a font here.
+    loader: { ".woff2": "empty" },
     format: "esm",
     target: TARGETS,
     minify: false,
