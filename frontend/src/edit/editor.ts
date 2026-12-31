@@ -83,6 +83,8 @@ interface Known {
   readonly safety: Layer | null;
   /** They were damaged: empty is only where the person starts, and every save asks. */
   readonly lost: boolean;
+  /** They came back from a copy of this moment, and nobody saved them since. */
+  readonly from: number | null;
   readonly mayEditHouse: boolean;
 }
 
@@ -108,6 +110,7 @@ export class Editor {
     user: {},
     safety: null,
     lost: false,
+    from: null,
     mayEditHouse: false,
   };
   /** The layer as it was read, and as the person wants it. */
@@ -187,6 +190,16 @@ export class Editor {
   /** Nobody knows the safety settings any more, and these are the first ones after that. */
   get lost(): boolean {
     return this.known.lost && this.layer === "safety";
+  }
+
+  /** The moment of the copy that the safety settings came back from. Null: they are nobody's copy. */
+  get copyFrom(): number | null {
+    return this.layer === "safety" ? this.known.from : null;
+  }
+
+  /** Done also saves without a change: that says that somebody looked. Not in the question of the setup. */
+  private get again(): boolean {
+    return this.lost || (this.view === "safety" && this.copyFrom !== null);
   }
 
   get dirty(): boolean {
@@ -331,7 +344,7 @@ export class Editor {
     const more = this.next[0] === "language" || this.next[0] === "safety";
     if (this.view === "setup" && this.layer !== "safety" && !more)
       this.setDraft(put(this.draft, SETUP_DONE, true));
-    if (!this.dirty && !this.lost) return this.over(false);
+    if (!this.dirty && !this.again) return this.over(false);
     await this.save([]);
   }
 
@@ -461,13 +474,14 @@ export class Editor {
     const { revisions, house, user } = answer;
     const lost = answer.safety_problem === "lost";
     const safety = lost ? {} : isLayer(answer.safety) ? answer.safety : null;
+    const from = typeof answer.safety_copy_from === "number" ? answer.safety_copy_from : null;
     if (answer.problem != null) this.problem = "readOnly";
     else if (!isLayer(revisions) || !isLayer(house) || !isLayer(user)) this.problem = "failed";
     else if (this.layer !== "user" && answer.may_save_house !== true) this.problem = "notAllowed";
     else if (this.layer === "safety" && safety === null) this.problem = "failed";
     else {
       const mayEditHouse = answer.may_save_house === true;
-      return { revisions, house, user, safety, lost, mayEditHouse };
+      return { revisions, house, user, safety, lost, from, mayEditHouse };
     }
     return null;
   }
@@ -482,7 +496,10 @@ export class Editor {
       return;
     }
     const theirs = known[this.layer] ?? {};
-    if (same(theirs, this.draft) && !(known.lost && this.layer === "safety")) {
+    if (
+      same(theirs, this.draft) &&
+      !(this.layer === "safety" && (known.lost || known.from !== null))
+    ) {
       // It was saved after all, or somebody else wants exactly the same.
       this.known = known;
       this.saved(known.revisions[this.layer]);
@@ -502,7 +519,8 @@ export class Editor {
   /** Shows it at once on this screen: the source gets what it would hear half a minute later. */
   private saved(revision: unknown): void {
     if (typeof revision === "number") {
-      const { revisions, house, user, safety, lost } = this.known;
+      const { revisions, house, user, safety, lost, from } = this.known;
+      const other = this.layer !== "safety";
       // floor-ok: settings and use are our own HomeSource, not the browser one
       this.host.source()?.settings?.use({
         version: SETTINGS_VERSION,
@@ -510,7 +528,8 @@ export class Editor {
         house,
         user,
         safety,
-        safety_problem: lost && this.layer !== "safety" ? "lost" : null,
+        safety_problem: lost && other ? "lost" : null,
+        safety_copy_from: other ? from : null,
         [this.layer]: this.draft,
       });
     }

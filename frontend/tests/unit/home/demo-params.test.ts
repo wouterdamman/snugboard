@@ -65,6 +65,7 @@ test("the example settings fit the house: another order and one room less", () =
     ...mergeSettings(),
     safety: safetyOf({}),
     safetyLost: false,
+    safetyFrom: undefined,
     admin: true,
     setup: null,
   });
@@ -72,6 +73,7 @@ test("the example settings fit the house: another order and one room less", () =
   assert.equal(demoSettings("unread").safety, null);
   assert.equal(demoSettings("lost").safety, null);
   assert.equal(demoSettings("lost").safetyLost, true);
+  assert.equal(typeof demoSettings("copy").safetyFrom, "number");
   const { safety } = demoSettings("safety");
   assert.equal(safety?.deliberate.size, 1);
   assert.equal(safety?.oldAfterHours, 48);

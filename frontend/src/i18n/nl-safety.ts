@@ -9,7 +9,27 @@ export const WORDS: SafetyWords = {
     "Deze instellingen beschermen het huis. Ze veranderen niets in Home Assistant. Er wordt niets bewaard tot je Klaar kiest.",
   lost: {
     text: "De veiligheidsinstellingen waren beschadigd en zijn weg. Tot je ze opnieuw bewaart, wordt alles eerst gevraagd. Kies ze opnieuw en kies Klaar, ook als er niets te kiezen is.",
-    less: "Voortaan vraagt alleen wat je hier koos het eerst, en wat het altijd vraagt, zoals een slot",
+    less: "Snugboard vraagt het alleen nog bij wat je hier koos, en bij wat het altijd vraagt, zoals een slot",
+  },
+  copy: (when) =>
+    `Deze instellingen waren beschadigd en komen uit een kopie van ${when}. Wat daarna is gekozen, zit er niet in. Bekijk elk onderdeel en kies Klaar, ook als er niets hoeft te veranderen.`,
+  fresh: {
+    title: "Deze instellingen voortaan gebruiken?",
+    text: "Tot nu toe werd alles eerst gevraagd. Hierna:",
+    yes: "Gebruik deze instellingen",
+    no: "Terug, nog niets veranderen",
+  },
+  kinds: {
+    switch: "Schakelaar",
+    button: "Knop",
+    input_button: "Knop",
+    input_boolean: "Schakelaar in Home Assistant",
+    script: "Script",
+    automation: "Automatisering",
+    scene: "Scène",
+    cover: "Zonwering",
+    light: "Lamp",
+    fan: "Ventilator",
   },
   setup: {
     title: "Opent een schakelaar of knop een deur?",

@@ -1255,7 +1255,7 @@ class TheFile(Case):
         }
         for name, text in files.items():
             for wanted in ({}, gate):
-                for file in self.files("backup"):
+                for file in [*self.files("backup"), *self.files("safety")]:
                     file.unlink()
                 self.fresh_pace()
                 await self.start_with(text)
@@ -1283,6 +1283,64 @@ class TheFile(Case):
                 await self.reload()
                 answer = await self.guest.get()
                 self.assertEqual((answer["safety"], answer["safety_problem"]), (wanted, None), name)
+
+    async def test_m1_t27_a_safety_choice_of_later_that_day_is_in_a_copy(self) -> None:
+        """The daily copy is of the first save of a day, so the newest safety has its own."""
+        first = {"deliberate": ["switch.gate"]}
+        later = {"deliberate": ["switch.gate", "switch.garage"], "expected": ["binary_sensor.co"]}
+        begin = datetime.now(UTC)
+        with patch.object(store_module, "_now", return_value=begin):
+            await self.admin.save("safety", first)
+        with patch.object(store_module, "_now", return_value=begin + timedelta(seconds=1)):
+            await self.admin.save("safety", later)
+        for scale in range(100, 107):
+            self.fresh_pace()
+            await self.admin.save("house", {"text_scale": scale})
+        # Many saves make one file, and the daily copies stay.
+        self.assertEqual((len(self.files("safety")), len(self.files("backup"))), (1, 1))
+        envelope = json.loads(self.path.read_bytes())
+        envelope["data"]["safety"] = "broken"
+        await self.start_with(json.dumps(envelope))
+        await self.reload()
+        answer = await self.guest.get()
+        self.assertEqual((answer["safety"], answer["safety_problem"]), (later, "from_copy"))
+        copied = int((begin + timedelta(seconds=1)).timestamp() * 1000)
+        self.assertEqual(answer["safety_copy_from"], copied)
+        self.assertEqual(answer["house"], {"text_scale": 106})
+        # Another layer does not end it. The same settings, saved by an administrator, do.
+        await self.guest.save("user", {"theme": "grey"})
+        self.assertEqual((await self.guest.get())["safety_problem"], "from_copy")
+        self.assertTrue((await self.admin.save("safety", later))["success"])
+        await self.reload()
+        answer = await self.guest.get()
+        self.assertEqual(
+            (answer["safety"], answer["safety_problem"], answer["safety_copy_from"]),
+            (later, None, None),
+        )
+
+    async def test_m1_a_home_that_was_updated_gets_its_safety_copy_at_the_start(self) -> None:
+        await self.admin.save("safety", {"deliberate": ["switch.gate"]})
+        for file in self.files("safety"):
+            file.unlink()
+        await self.reload()
+        self.assertEqual(len(self.files("safety")), 1)
+
+    async def test_l3_no_action_says_that_the_house_was_set_up(self) -> None:
+        done = {"theme": "grey", "setup_done": True}
+        found = await self.action("validate_settings", {"layer": "house", "settings": done})
+        self.assertEqual([error["code"] for error in found["errors"]], ["only_on_screen"])
+        user = await self._user("Agent", "system-admin")
+        base = (await self.admin.get())["revisions"]["house"]
+        call = {"layer": "house", "settings": done, "base_revision": base}
+        with self.assertRaises(ServiceValidationError) as caught:
+            await self.action("save_settings", call, user)
+        self.assertIn("/setup_done", str(caught.exception))
+        self.assertEqual((await self.admin.get())["house"], {})
+        # The screen may, and then an action keeps it.
+        await self.admin.save("house", {"setup_done": True})
+        call["base_revision"] = (await self.admin.get())["revisions"]["house"]
+        await self.action("save_settings", call, user)
+        self.assertEqual((await self.admin.get())["house"], done)
 
     async def test_a_new_home_has_no_lost_safety_settings(self) -> None:
         answer = await self.guest.get()

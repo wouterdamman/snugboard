@@ -5,6 +5,12 @@ export interface SafetyWords {
   readonly intro: string;
   /** They were damaged: what to do, and the line in the list of what gets less safe. */
   readonly lost: { readonly text: string; readonly less: string };
+  /** They came back from a copy of this moment: what to look at. */
+  readonly copy: (when: string) => string;
+  /** The question when they are saved again after they were lost, and nothing gets less safe but that. */
+  readonly fresh: SafetyWords["question"];
+  /** What a thing is, by its domain. */
+  readonly kinds: Readonly<Record<string, string>>;
   /** The first list as a question of the setup (contract 2.2). */
   readonly setup: {
     readonly title: string;

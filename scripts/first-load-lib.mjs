@@ -17,7 +17,8 @@ export const LIMITS = {
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
   // questions, and the house counts as set up only after its last one.
-  editFileBytes: 34_300,
+  // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
+  editFileBytes: 34_600,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
@@ -25,7 +26,8 @@ export const LIMITS = {
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
-    safety: 18_500,
+    // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
+    safety: 19_200,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
     // 0.7 kB more: the language is a question of its own (decision 0042).
     setup: 20_300,
@@ -61,6 +63,7 @@ export const ON_DEMAND = [
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
   /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
+  /^frontend\/src\/pages\/lost-line\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 

@@ -323,12 +323,12 @@ function temperatureProblem(data: Readonly<Record<string, unknown>>): string | n
   const single = "temperature" in data;
   const low = "target_temp_low" in data;
   const high = "target_temp_high" in data;
-  if (single && (low || high)) return "mixes temperature with a range";
-  if (low !== high) return "has half of a temperature range";
-  if (!single && !low) return "has no temperature";
-  if (low && (data.target_temp_low as number) > (data.target_temp_high as number)) {
-    return "has a range with the low end above the high end";
-  }
+  if (
+    low !== high ||
+    single === low ||
+    (low && (data.target_temp_low as number) > (data.target_temp_high as number))
+  )
+    return "needs one temperature, or a range from low to high";
   return null;
 }
 

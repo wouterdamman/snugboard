@@ -4,18 +4,19 @@ import type { EditWords } from "./edit.ts";
 export const WORDS: EditWords = {
   bar: "Change the dashboard",
   layer: {
-    user: "You are changing your own dashboard.",
-    house:
-      "You are changing the dashboard for everybody. What you moved or hid for yourself is not on the screen now. You keep your own size of text and contrast.",
-    safety: "You are changing the safety settings. They are for everybody.",
+    user: "Your own dashboard",
+    house: "The dashboard for everybody",
+    safety: "For everybody",
   },
   setupFor: {
     user: "Only for you",
     house: "For everybody",
     safety: "For everybody",
   },
+  houseNote:
+    "What you moved or hid for yourself is not on the screen now. You keep your own size of text and contrast.",
   everybodysLook:
-    "You are choosing the look for everybody, and you see it as they do. Your own look, such as larger text, comes back when you are done.",
+    "You see it now as everybody does. Your own look, such as larger text, comes back when you are done.",
   safety: "Safety settings",
   setup: "A few questions",
   file: "Settings in a file",
@@ -145,7 +146,7 @@ export const WORDS: EditWords = {
       user: "Your own changes go: the look, the order of the rooms and what you hid. You get the dashboard that everybody has.",
       house: "All changes for everybody go: the look, the order of the rooms and what is hidden.",
     },
-    resetDo: { user: "Take my changes away", house: "Take the changes for everybody away" },
+    resetDo: { user: "Start again", house: "Start again for everybody" },
     resetDone: "The changes are gone when you choose Done.",
   },
 };

@@ -122,6 +122,7 @@ test("a file that is refused says why, and changes nothing", async ({ page }) =>
     [text({}, { snugboard_settings: 99 }), "This file is from a newer version of Snugboard."],
     [text({ deliberate: [] }), "This file tries to change the safety settings."],
     [text({ nonsense: 1 }), "The place in the file: /nonsense"],
+    [text({ ["n".repeat(200)]: 1 }), `The place in the file: /${"n".repeat(59)}\u2026`],
     ["x".repeat(300_000), "This file is too large."],
   ] as const) {
     await paste(page, what);

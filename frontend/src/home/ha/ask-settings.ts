@@ -39,10 +39,14 @@ export function createSettingsReader(
     if (!isRaw(answer) || answer.version !== SETTINGS_VERSION || answer.unchanged === true) return;
     known = answer.revisions;
     keepOwnLook(user, answer.user);
-    let { safety, safetyLost, admin } = settings;
+    let { safety, safetyLost, safetyFrom, admin } = settings;
     if ("may_save_house" in answer) admin = answer.may_save_house === true;
     // With a problem the integration does not know them either: that is not an empty list.
-    if (answer.problem == null) safetyLost = answer.safety_problem === "lost";
+    if (answer.problem == null) {
+      safetyLost = answer.safety_problem === "lost";
+      const from = answer.safety_copy_from;
+      safetyFrom = typeof from === "number" ? from : undefined;
+    }
     if (safetyLost) {
       safety = null;
       safetyText = undefined;
@@ -54,10 +58,18 @@ export function createSettingsReader(
     }
     // With a problem nothing can be saved, so nobody is asked anything.
     const setup = answer.problem == null ? setupOf(answer.house, answer.user, admin) : null;
-    const text = JSON.stringify([answer.house, answer.user, safetyText, safetyLost, admin, setup]);
+    const told = [safetyText, safetyLost, safetyFrom, admin, setup];
+    const text = JSON.stringify([answer.house, answer.user, told]);
     if (text === last) return;
     last = text;
-    settings = { ...mergeSettings(answer.house, answer.user), safety, safetyLost, admin, setup };
+    settings = {
+      ...mergeSettings(answer.house, answer.user),
+      safety,
+      safetyLost,
+      safetyFrom,
+      admin,
+      setup,
+    };
     changed();
   }
 

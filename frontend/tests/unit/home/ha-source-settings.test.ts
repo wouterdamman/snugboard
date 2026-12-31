@@ -307,10 +307,15 @@ test("lost safety settings are not empty ones: everything asks first until they 
   await flush();
   assert.equal(last()?.safety, null);
   assert.equal(last()?.safetyLost, true);
-  now = { ...answer({}), safety: {}, safety_problem: null };
+  // Back from a copy: they are known, and somebody has to look at them.
+  now = { ...answer({}), safety: {}, safety_problem: "from_copy", safety_copy_from: 5000 };
+  h.clock.advance(PING_INTERVAL_MS);
+  await flush();
+  assert.deepEqual([last()?.safetyLost, last()?.safetyFrom], [false, 5000]);
+  now = { ...answer({}), safety: {}, safety_problem: null, safety_copy_from: null };
   h.clock.advance(PING_INTERVAL_MS);
   await flush();
   assert.equal(last()?.safety?.deliberate.size, 0);
-  assert.equal(last()?.safetyLost, false);
+  assert.deepEqual([last()?.safetyLost, last()?.safetyFrom], [false, undefined]);
   h.source.dispose();
 });

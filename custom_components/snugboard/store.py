@@ -264,6 +264,13 @@ class SettingsStore:
         """The safety settings were damaged, and nobody has saved them again yet."""
         return "lost" in self._layout["safety"]
 
+    @property
+    def safety_from_copy(self) -> int | None:
+        """The moment of the copy that the safety settings came back from, until somebody saved
+        them again. Milliseconds since 1970."""
+        when: int | None = self._layout["safety"].get("from_copy")
+        return when
+
     # Writing
 
     async def async_save(
@@ -290,7 +297,8 @@ class SettingsStore:
                 )
             revision: int = old["revision"]
             lost = layer == "safety" and self.safety_lost
-            if old["settings"] == settings and not lost:
+            again = lost or (layer == "safety" and self.safety_from_copy is not None)
+            if old["settings"] == settings and not again:
                 return revision
             if layer == "safety":
                 less = weaker_safety(old["settings"], settings)
@@ -330,7 +338,10 @@ class SettingsStore:
         self._layout = layout
         self._fill_first()
         try:
-            await run(backups.backup, self._path, _now())
+            now = _now()
+            # First what protects the house: the daily copy may be of this morning.
+            await run(backups.keep_safety, self._path, layout["safety"], now)
+            await run(backups.backup, self._path, now)
         except OSError:
             _LOGGER.warning("The settings were saved, but no backup could be made")
 
@@ -375,7 +386,10 @@ class SettingsStore:
             try:
                 if users != self._layout["users"]:
                     await self._async_write({**self._layout, "users": users})
-                await self._hass.async_add_executor_job(backups.tidy, self._path, now)
+                run = self._hass.async_add_executor_job
+                # A home that was updated has none yet.
+                await run(backups.keep_safety, self._path, self._layout["safety"], now)
+                await run(backups.tidy, self._path, now)
             except SaveError, OSError:
                 _LOGGER.warning("Old settings could not be removed yet")
 

@@ -83,6 +83,18 @@ export function securityStrip(
   }</div>`;
 }
 
+/** Only a home that lost its safety settings fetches the line that says it. */
+function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeof nothing {
+  if (!home?.settings?.safetyLost) return nothing;
+  void import("./lost-line.ts").catch(() => undefined);
+  return html`<snugboard-lost-line
+    role="status"
+    language=${language}
+    ?admin=${home.settings.admin}
+    .go=${go}
+  ></snugboard-lost-line>`;
+}
+
 export function renderHome(input: HomePageInput): TemplateResult {
   const home = input.home;
   if (home === undefined || home.freshness === "loading") {
@@ -94,7 +106,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const model = modelOf(home);
   const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
   const loose = model.unassigned.length;
-  return html`${securityStrip(model, input.language, input.go)}
+  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}
     ${
       floors.length === 0
         ? model.rooms.size > 0

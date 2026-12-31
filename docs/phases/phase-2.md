@@ -148,8 +148,23 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 - Our own code in the first load is 79.1 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 34.3 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 17 kB, the safety settings 18.5 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 20.3 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
+- `frontend/src/edit/` has a limit of its own, 34.6 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 17 kB, the safety settings 19.2 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 20.3 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
+
+## Found by Fable in the last check
+
+No high finding. One medium and the low ones that somebody could notice are repaired in one package.
+
+| # | What | Now |
+|---|---|---|
+| M1 | Damaged safety settings came back from the copy of the first save of that day, and only Repairs said so. A choice of later that day was gone in silence | The newest safety settings have a copy of their own. What came from a copy says so, on Security and in the safety settings, until an administrator saved it once |
+| L1 | Saving after the settings were lost was called less safe, while nothing was taken away | Calm words that say what counts from now on |
+| L2 | Home said nothing while lamp buttons did nothing | One calm line with the way to Security |
+| L3 | An agent could say that the house was set up | The action refuses it |
+| L5 | A long place in a file error filled the page | It is cut at 60 characters |
+| | The bar took 225 of 844 px on a phone, "Start again" had two names, and the question about doors did not say what a thing is | The bar takes 136 px, one name, and the kind stands under each name |
+
+Left as it is: how often a look at a file may be asked (L4), and the end mark of the address exception.
 
 ## Points from reviews of phase 1
 
