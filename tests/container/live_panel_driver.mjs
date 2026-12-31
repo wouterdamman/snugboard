@@ -438,22 +438,45 @@ async function waitFreshness(args) {
   return { freshness: value };
 }
 
+/**
+ * Reads the source of the panel that is on the page now. After a restart Home Assistant can take the
+ * element away between looking it up and reading it: the old one has no source any more. So it is looked
+ * up again, for at most `timeoutMs`. A panel that stays without a source still fails.
+ */
+async function readPanel(read, args, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    // Looking it up always gets a second: at the end of the time it is still the source that is missing.
+    await ensurePanel(Math.max(1000, deadline - Date.now()));
+    try {
+      return await state.page.evaluate(read, args);
+    } catch (error) {
+      if (!String(error?.message).includes("the panel has no source") || Date.now() >= deadline)
+        throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 async function snapshot(args) {
-  await ensurePanel(10000);
-  return state.page.evaluate(summarize, { ids: args.entityIds ?? [] });
+  return readPanel(
+    summarize,
+    { ids: args.entityIds ?? [] },
+    Math.min(args.timeoutMs ?? 10000, 10000),
+  );
 }
 
 async function waitState(args) {
   const id = need(args.entityId, "entityId");
   const value = need(args.value, "value");
   const timeoutMs = args.timeoutMs ?? 15000;
-  await ensurePanel(Math.min(timeoutMs, 10000));
   // waitForFunction does not wait for a promise, so this polls by itself, with a deadline.
   const deadline = Date.now() + timeoutMs;
   let reached = false;
   try {
     for (;;) {
-      reached = await state.page.evaluate(entityHasState, { id, value });
+      const left = Math.max(1, deadline - Date.now());
+      reached = await readPanel(entityHasState, { id, value }, Math.min(left, 10000));
       if (reached || Date.now() >= deadline) break;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

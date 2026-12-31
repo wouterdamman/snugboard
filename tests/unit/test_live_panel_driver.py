@@ -311,6 +311,43 @@ def test_a_wait_follows_a_panel_that_is_replaced_without_a_reload(
     assert report["loads"] == 1
 
 
+@pytest.mark.parametrize("read", ["snapshot", "wait_state"])
+def test_a_read_follows_a_panel_that_is_replaced_at_that_moment(
+    fake: tuple[FakeState, str], driver: Any, read: str
+) -> None:
+    state, base_url = fake
+    state.freshness = "live"
+    state.entities = {"switch.a": "on"}
+    open_page(driver, base_url)
+    driver.wait_freshness("live", timeout=10)
+    state.act("unplug")
+    time.sleep(0.5)
+    later = threading.Timer(0.5, lambda: state.act("replace"))
+    later.start()
+    try:
+        if read == "snapshot":
+            assert driver.snapshot([])["connection"] == "connected"
+        else:
+            driver.wait_state("switch.a", "on", timeout=10)
+    finally:
+        later.join()
+    report = driver.report()
+    assert (report["replaced"], report["loads"]) == (1, 1)
+
+
+def test_a_panel_that_stays_without_a_source_fails(
+    fake: tuple[FakeState, str], driver: Any
+) -> None:
+    state, base_url = fake
+    state.freshness = "live"
+    open_page(driver, base_url)
+    driver.wait_freshness("live", timeout=10)
+    state.act("unplug")
+    time.sleep(0.5)
+    with pytest.raises(lp.DriverError, match="the panel has no source"):
+        driver.request("snapshot", timeout=1, entityIds=[])
+
+
 def test_a_token_never_comes_back_out(fake: tuple[FakeState, str], driver: Any) -> None:
     state, base_url = fake
     state.freshness = "live"

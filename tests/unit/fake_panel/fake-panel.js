@@ -87,6 +87,8 @@ let handled = 0;
     }
     if (action.kind === "bundlePageError") setTimeout(() => { throw new Error("fake boom"); });
     if (action.kind === "reload") location.reload();
+    // As a panel that was taken off the page.
+    if (action.kind === "unplug") panel.source = undefined;
     if (action.kind === "replace") {
       // What Home Assistant does when the panel is not registered yet after a restart: the element
       // goes, and a new one comes a little later, without a reload.
