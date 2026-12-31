@@ -55,7 +55,7 @@ export function wear(element: HTMLElement, name: FontName | undefined): void {
   // floor-ok: only names here
   const [ascentOverride, descentOverride, sizeAdjust] = NEAR[name];
   const near = `${family(name)} near`;
-  face(near, 'local("Arial"), local("Helvetica Neue"), local("Roboto")', {
+  face(near, 'local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("Roboto")', {
     ascentOverride, // floor-ok: an old browser ignores it, and then it is just that font
     descentOverride, // floor-ok: the same
     lineGapOverride: "0%",

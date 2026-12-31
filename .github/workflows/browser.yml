@@ -69,15 +69,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/demo-house"
           cp dist/demo/demo.html "$RUNNER_TEMP/demo-house/demo.html"
-          # The licence texts of the bundled icons and of Lit travel inside the file.
+          # The licence texts of the bundled icons, of Lit and of the fonts travel inside the file.
           {
             cat dist/demo/demo.js
             echo '/*'
             cat frontend/src/icons/LICENSE-material-symbols.txt node_modules/lit/LICENSE
+            cat frontend/fonts/legible-OFL.txt frontend/fonts/round-OFL.txt
             echo '*/'
           } >"$RUNNER_TEMP/demo-house/demo.js"
           # The files that the page fetches on demand.
-          cp dist/demo/chunk-*.js "$RUNNER_TEMP/demo-house/"
+          cp dist/demo/chunk-*.js dist/demo/font-*.woff2 "$RUNNER_TEMP/demo-house/"
       - if: >-
           matrix.part == 1 && steps.changed.outputs.run == 'true' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository

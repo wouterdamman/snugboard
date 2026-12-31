@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { PANEL_META, shippedNames } from "./build-lib.mjs";
+import { FONT_OPTIONS, PANEL_META, shippedNames } from "./build-lib.mjs";
 import {
   checkPackages,
   jsPackageInfo,
@@ -147,6 +147,8 @@ async function main(argv) {
     metafile: true,
     format: "esm",
     platform: "browser",
+    outdir: join(root, "dist/unused"),
+    ...FONT_OPTIONS,
     logLevel: "silent",
   });
   // Every licence file of the build (the panel and its chunks), as the metafile of the build lists them.
