@@ -20,7 +20,8 @@ export const LIMITS = {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     gear: 17_000,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
-    safety: 17_000,
+    // 0.5 kB more for the first question of the setup: switches first, the rest folded away (decision 0041).
+    safety: 17_500,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
     setup: 19_500,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
