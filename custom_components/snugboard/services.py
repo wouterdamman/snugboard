@@ -21,6 +21,7 @@ from .saving import (
     async_whose_layer,
     check,
     export_settings,
+    only_on_screen,
     read_settings,
 )
 from .store import SaveError
@@ -133,7 +134,13 @@ async def _async_get(call: ServiceCall) -> dict[str, Any]:
 
 async def _async_validate(call: ServiceCall) -> dict[str, Any]:
     """Report the problems in the settings. Nothing is stored."""
-    return check(call.hass, call.data[ATTR_LAYER], call.data[ATTR_SETTINGS])
+    layer, settings = call.data[ATTR_LAYER], call.data[ATTR_SETTINGS]
+    found = check(call.hass, layer, settings)
+    try:
+        errors = [*found["errors"], *only_on_screen(call.hass, layer, settings)]
+    except SaveError as error:
+        raise _refused(error) from None
+    return {**found, "valid": not errors, "errors": errors}
 
 
 async def _async_save(call: ServiceCall) -> dict[str, Any]:

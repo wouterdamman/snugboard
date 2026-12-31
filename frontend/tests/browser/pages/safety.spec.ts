@@ -316,7 +316,10 @@ test("lost safety settings: everything asks, Security says so, and a yes ends it
   // Without a choice Done still asks: from now on much works with one tap again.
   await main(page).click();
   await expect(question(page)).toBeFocused();
-  await expect(page_(page).getByRole("listitem")).toHaveText([/^From now on only what you chose/]);
+  // Nothing is taken away, so it is no danger: calm words that say what counts from now on.
+  await expect(question(page)).toHaveText("Use these settings from now on?");
+  await expect(page_(page).getByRole("listitem")).toHaveText([/^Only what you chose here/]);
+  await axe(page);
   // Escape is no.
   await page.keyboard.press("Escape");
   await expect(question(page)).toHaveCount(0);
@@ -340,6 +343,63 @@ test("lost safety settings: everything asks, Security says so, and a yes ends it
   await plug.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(plug).not.toHaveAttribute("aria-checked", before as string);
+});
+
+test("lost safety settings: one calm line on Home, with the way to Security", async ({ page }) => {
+  await page.goto("/demo.html?house=default&lang=en&settings=lost");
+  const line = page.locator("snugboard-lost-line");
+  await expect(line).toHaveAttribute("role", "status");
+  await expect(line).toContainText("The safety settings are gone, so everything asks first.");
+  // Only somebody who cannot repair it reads who can.
+  await expect(line).not.toContainText("administrator");
+  await axe(page);
+  await line.getByRole("button").click();
+  await expect(security(page)).toContainText("damaged");
+  await page.goto("/demo.html?house=default&lang=en&settings=safety");
+  await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
+test("safety settings out of a copy: it says of when, until an administrator saved them once", async ({
+  page,
+}) => {
+  await toSecurity(page, "&settings=copy");
+  await expect(security(page)).toContainText(/came back from a copy of .*\d{4}/);
+  await axe(page);
+  await opener(page).click();
+  await expect(page_(page).locator(".lost")).toContainText("Look at every part and choose Done");
+  await expect(part(page, /^Ask first/)).toContainText("1 chosen");
+  await axe(page);
+  // Without a change, and without a question: nothing gets less safe.
+  await main(page).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(security(page)).not.toContainText("damaged");
+  await opener(page).click();
+  await expect(part(page, /^Ask first/)).toContainText("1 chosen");
+  await expect(page_(page).locator(".lost")).toHaveCount(0);
+});
+
+test("on a phone the bar is low, with the three buttons next to each other", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ["en", "nl"]) {
+    await page.goto(`/demo.html?house=default&lang=${lang}`);
+    for (const way of [".pencil", ".gear"]) {
+      await page.locator(way).click();
+      const buttons = bar(page).locator("button");
+      await expect(buttons).toHaveCount(3);
+      const boxes = await buttons.evaluateAll((all) =>
+        all.map((one) => one.getBoundingClientRect()).map(({ top, height }) => ({ top, height })),
+      );
+      expect(new Set(boxes.map(({ top }) => top)).size, `${lang} ${way}`).toBe(1);
+      for (const { height } of boxes) expect(height).toBeGreaterThanOrEqual(44);
+      const low = await bar(page).evaluate((one) => one.getBoundingClientRect().height);
+      expect(low, `${lang} ${way}`).toBeLessThanOrEqual(130);
+      // What is not in the bar any more is on the page, and said when it changes.
+      await buttons.first().click();
+      await expect(page.locator(".edit-note[role=status]")).not.toBeEmpty();
+      await bar(page).locator(".cancel").click();
+    }
+  }
 });
 
 test("your own size of text and contrast stay, at twice the size, on every part", async ({

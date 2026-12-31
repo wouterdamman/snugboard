@@ -41,7 +41,7 @@ export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
  * safety settings that never arrive.
  */
 export type DemoSettings =
-  "none" | "example" | "hidden" | "safety" | "unread" | "lost" | "room" | "new";
+  "none" | "example" | "hidden" | "safety" | "unread" | "lost" | "copy" | "room" | "new";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

@@ -49,7 +49,7 @@ export class EditBar extends LitElement {
         margin: calc(var(--sb-space-2) * -1) 0 0;
       }
       .status {
-        flex: 1 1 calc(var(--sb-height-tile-tablet) * 2);
+        flex: 1 1 calc(var(--sb-height-tile-tablet) * 1.4);
         min-width: 0;
         margin: var(--sb-space-2) var(--sb-space-3) 0 0;
         font-size: var(--sb-font-size-body);
@@ -64,7 +64,7 @@ export class EditBar extends LitElement {
       button {
         min-height: var(--sb-height-control);
         margin: var(--sb-space-2) 0 0 var(--sb-space-2);
-        padding: 0 var(--sb-space-6);
+        padding: 0 var(--sb-space-4);
         background: var(--sb-surface-control);
         color: var(--sb-text-primary);
         border: var(--sb-line-hairline) solid var(--sb-line);
@@ -115,17 +115,14 @@ export class EditBar extends LitElement {
     );
   }
 
-  /** The line under it: what went wrong, else what just happened, else how it works. */
+  /** The line under it: what went wrong, else what just happened. How it works is on the page. */
   private news(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
     const { phase, problem } = editor;
     if (problem !== null)
       return html`<p class="problem">${problem === "conflict" ? `${this.others(editor, t)} ` : ""}${t.problems[problem]}</p>`;
     if (phase === "asking") return html`<p class="problem">${t.asking}</p>`;
     if (phase !== "editing") return nothing;
-    if (editor.view !== "pencil" || editor.address.page !== "home")
-      return html`<p>${editor.said ?? ""}</p>`;
-    const touch = window.matchMedia("(pointer: coarse)").matches;
-    return html`<p>${editor.said ?? (touch ? t.home.hold : t.home.drag)}</p>`;
+    return html`<p>${editor.said ?? ""}</p>`;
   }
 
   /** What somebody else saved in between, in a sentence. Names are data: text only. */
@@ -167,7 +164,7 @@ export class EditBar extends LitElement {
     const reading = phase === "opening" && problem === null;
     return html`<div class="row" role="region" aria-label=${t.bar}>
       <div class="status" role="status" aria-atomic="false">
-        <p>${reading ? t.opening : editor.everybodysLook ? t.everybodysLook : t.layer[editor.layer]}</p>
+        <p>${reading ? t.opening : t.layer[editor.layer]}</p>
         ${this.news(editor, t)}
       </div>
       ${this.other(editor, t)}

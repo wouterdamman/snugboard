@@ -38,6 +38,9 @@ export interface SecurityPageMessages {
   /** The safety settings were damaged. The second sentence is for who cannot save them. */
   readonly lost: string;
   readonly lostAsk: string;
+  /** They were damaged and came back from a copy of this moment. */
+  readonly copy: (when: string) => string;
+  readonly copyAsk: string;
   readonly groups: Readonly<Record<SecurityGroup, string>>;
   readonly attention: string;
   /** Shown when the house has none of these things. */

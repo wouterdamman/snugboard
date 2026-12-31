@@ -7,6 +7,7 @@ import { loadPart, type PartResult } from "../app/load-part.ts";
 import { renderNotice } from "../cards/base/notice.ts";
 import { renderLoadFailure } from "../cards/load-failure.ts";
 import type { HomeSnapshot } from "../home/types.ts";
+import { editWords } from "../i18n/edit.ts";
 import type { FileWords } from "../i18n/file.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { RoomWords } from "../i18n/room.ts";
@@ -123,7 +124,26 @@ export class EditPage extends LitElement {
     return made(this.words as never);
   }
 
+  /** What a person has to know here. On the page and not in the bar, which must stay low on a phone. */
+  private note({ phase, view, layer, address, everybodysLook }: Editor): string {
+    const t = editWords(this.language);
+    if (phase === "opening" || view === "setup" || view === "safety") return "";
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const parts = [
+      everybodysLook ? t.everybodysLook : layer === "house" ? t.houseNote : "",
+      view === "pencil" && address.page === "home" ? (touch ? t.home.hold : t.home.drag) : "",
+    ];
+    return parts.filter(Boolean).join(" ");
+  }
+
   protected override render(): TemplateResult | typeof nothing {
+    const { editor } = this;
+    if (editor === null) return nothing;
+    // Always there, so that a screen reader hears it when "For everybody" changes it.
+    return html`<p class="edit-note no-rooms" role="status">${this.note(editor)}</p>${this.content()}`;
+  }
+
+  private content(): TemplateResult | typeof nothing {
     const { home, editor, device, language } = this;
     if (editor === null) return nothing;
     const page = editor.address;

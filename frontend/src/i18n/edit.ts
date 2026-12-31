@@ -42,8 +42,10 @@ export interface PickerWords {
 export interface EditWords {
   /** The name of the bar, for a screen reader. */
   readonly bar: string;
-  /** For whom the change is. Always on the screen. For everybody: also what is not on it. */
+  /** For whom the change is. Always on the screen, in the bar, so it is short. */
   readonly layer: Readonly<Record<SettingsPart, string>>;
+  /** On top of the page while the change is for everybody: what of this person is not on the screen. */
+  readonly houseNote: string;
   /** In its place while somebody chooses the look for everybody: their own look is away for a moment. */
   readonly everybodysLook: string;
   /** The title of the page with the safety settings. Its other words are a file of their own. */

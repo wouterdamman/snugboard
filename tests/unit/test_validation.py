@@ -363,6 +363,20 @@ def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
     assert layout.read_layout(lost) == (lost, [])
 
 
+def test_safety_settings_from_a_copy_keep_the_mark_and_the_first_moment() -> None:
+    section = {"revision": 1, "settings": {"deliberate": ["switch.gate"]}}
+    copied = layout.section_from_copy(section, 5000.7)
+    assert copied == {**section, "from_copy": 5000}
+    assert layout.section_from_copy(copied, 9000) == copied
+    assert layout.section_from_copy(layout.lost_section(), 5) == layout.lost_section()
+    whole = {**layout.empty_layout(), "safety": copied}
+    assert layout.read_layout(whole) == (whole, [])
+    # A moment that is no moment is damage, and damage is never read as "all is well".
+    for wrong in (True, None, "5", -1, 2**60, 1.5):
+        bad = {**whole, "safety": {**section, "from_copy": wrong}}
+        assert layout.read_layout(bad)[1] == ["safety"]
+
+
 @pytest.mark.parametrize("raw", [None, 5, "x", [], {}, {"house": {}}, {"users": []}])
 def test_reading_never_raises(raw: Any) -> None:
     result, damaged = layout.read_layout(raw)

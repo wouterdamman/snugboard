@@ -374,6 +374,8 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 
 ## Placeholders, Wouter decides
 
+**Undoing while somebody changes the dashboard** is in three places, and each has one name everywhere: Cancel in the bar forgets what was not saved yet, Show brings back one hidden thing, and Start again in the gear menu takes away all own changes.
+
 These choices are not in the source of the look, or are a matter of taste. Each is a safe, easy-to-undo placeholder that lives only in the tokens or the shared styles, never loose in a card. Change the value in the file named, run `node frontend/src/design/generate.ts`, and the check keeps the contrast honest.
 
 | Placeholder | Where it lives | How to undo |
@@ -433,7 +435,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Something from another room does not count on the tile, and Lamps and Climate show it once, in its own room | `extrasOf` in `data/order.ts` | Add the extras to the items of the room |
 | The words of the pencil of a room, and that every thing is a line with buttons instead of its card | `i18n/en-room.ts` and `nl-room.ts`, `edit/room-page.ts` | Change the words, or draw the card |
 | A state is old after 6 hours, 12 hours, 1, 2, 3 or 7 days | `HOURS` in `edit/safety.ts` | Change the list |
-| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 33 kB for the edit mode, 17 kB more for the gear menu, 18.5 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 19.5 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 33.3 kB for the edit mode, 17 kB more for the gear menu, 19.2 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 19.5 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security-page.ts` | Change the words; the rule itself is a safety rule |

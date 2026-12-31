@@ -32,6 +32,15 @@ def lost_section() -> Section:
     return {**empty_section(), "lost": True}
 
 
+def section_from_copy(section: Section, when: float) -> Section:
+    """Safety settings that were damaged and came back from a copy of this moment, in milliseconds
+    since 1970. What was chosen after it is not in it, so somebody has to look: the mark stays until
+    an administrator saved them. Settings that were a copy already keep the older moment."""
+    if "lost" in section or "from_copy" in section:
+        return section
+    return {**section, "from_copy": int(when)}
+
+
 def _from_1(data: Any) -> Any:
     """Version 1 had no revisions, no safety settings, and its own version inside the data."""
 
@@ -92,6 +101,11 @@ def _read_section(layer: str, raw: Any) -> Section | None:
         section["gone_since"] = gone_since
     if layer == "safety" and raw.get("lost", False) is not False:
         section["lost"] = True
+    if layer == "safety" and "from_copy" in raw:
+        when = raw["from_copy"]
+        if isinstance(when, bool) or not isinstance(when, int) or not 0 <= when < MAX_REVISION:
+            return None
+        section["from_copy"] = when
     return section
 
 

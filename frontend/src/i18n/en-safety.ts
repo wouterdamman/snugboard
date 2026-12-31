@@ -9,7 +9,27 @@ export const WORDS: SafetyWords = {
     "These settings protect the house. They change nothing in Home Assistant. Nothing is kept until you choose Done.",
   lost: {
     text: "The safety settings were damaged and are gone. Until you save them again, everything asks first. Choose them again and choose Done, also when there is nothing to choose.",
-    less: "From now on only what you chose here asks first, and what always asks, such as a lock",
+    less: "Only what you chose here asks first, and what always asks, such as a lock",
+  },
+  copy: (when) =>
+    `These settings were damaged and came back from a copy of ${when}. What was chosen after that is not in it. Look at every part and choose Done, also when nothing has to change.`,
+  fresh: {
+    title: "Use these settings from now on?",
+    text: "Until now everything asked first. After this:",
+    yes: "Use these settings",
+    no: "Go back, change nothing yet",
+  },
+  kinds: {
+    switch: "Switch",
+    button: "Button",
+    input_button: "Button",
+    input_boolean: "Switch in Home Assistant",
+    script: "Script",
+    automation: "Automation",
+    scene: "Scene",
+    cover: "Blind",
+    light: "Lamp",
+    fan: "Fan",
   },
   setup: {
     title: "Does a switch or button open a door?",

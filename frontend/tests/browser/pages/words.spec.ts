@@ -8,8 +8,8 @@ const ANY = /\/chunk-[A-Z0-9]{8}\.js$/;
 const MARK = {
   en: "There are no lamps in this home yet.",
   nl: "Er zijn nog geen lampen in dit huis.",
-  enEdit: "You are changing your own dashboard.",
-  nlEdit: "Je past je eigen dashboard aan.",
+  enEdit: "Your own dashboard",
+  nlEdit: "Je eigen dashboard",
 };
 
 /** Which of the word files the page asked for. */

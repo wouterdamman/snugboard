@@ -89,6 +89,7 @@ test("a save shows at once: the source gets the new layer with its new revision"
       // The integration did not say it: that is not an empty list.
       safety: null,
       safety_problem: null,
+      safety_copy_from: null,
     },
   ]);
 });

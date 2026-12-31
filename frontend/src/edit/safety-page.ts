@@ -5,11 +5,13 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import "../app/shared.ts";
 import { modelOf } from "../data/cache.ts";
+import { domainKey } from "../data/kinds.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import { cleanName } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
+import { formatDateTime } from "../i18n/format.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
 import type { Editor } from "./editor.ts";
@@ -157,6 +159,9 @@ export class EditSafety extends LitElement {
         padding: var(--sb-space-5);
         border: var(--sb-line-strong) solid var(--sb-attention);
       }
+      .question.calm {
+        border-color: var(--sb-line);
+      }
       .question h2 {
         margin-bottom: var(--sb-space-3);
         font-size: var(--sb-font-size-page-title);
@@ -204,20 +209,27 @@ export class EditSafety extends LitElement {
     });
   }
 
-  private pickOf(model: HomeModel, item: Item): Pick {
+  /** `kind`: also what it is, because a switch and a script can have the same name. */
+  private pickOf(model: HomeModel, item: Item, kind = false): Pick {
     const room = item.roomId === null ? undefined : model.rooms.get(item.roomId);
     const words = firstMessagesFor(this.language);
     return {
       id: item.id,
       name: item.name,
-      where: room === undefined ? words.shell.loose : room.name || words.tile.unnamed,
+      where: [
+        kind ? this.words.kinds[domainKey(item.entity)] : undefined,
+        room === undefined ? words.shell.loose : room.name || words.tile.unnamed,
+      ]
+        .filter(Boolean)
+        .join(" \u00b7 "),
     };
   }
 
   /** What can be chosen, and what is chosen already and is not in the house or not of that kind now. */
   private things(model: HomeModel, list: SafetyList, chosen: readonly string[]): readonly Pick[] {
     const { gone } = this.words;
-    const picks = candidates(model, list).map((item) => this.pickOf(model, item));
+    const kind = list === "deliberate";
+    const picks = candidates(model, list).map((item) => this.pickOf(model, item, kind));
     const known = new Set(picks.map(({ id }) => id));
     const others = chosen
       .filter((id) => !known.has(id))
@@ -225,7 +237,7 @@ export class EditSafety extends LitElement {
         const item = model.snapshot.entities.has(id) ? model.items.get(id) : undefined;
         return item === undefined
           ? { id, name: cleanName(id) ?? "", where: gone }
-          : this.pickOf(model, item);
+          : this.pickOf(model, item, kind);
       });
     return [...others, ...picks];
   }
@@ -350,13 +362,21 @@ export class EditSafety extends LitElement {
     });
   }
 
-  /** Why everything asks first now, and what ends that. */
+  /** Why everything asks first now, or which copy these came from, and what ends that. */
   private damaged(): TemplateResult | typeof nothing {
-    return this.editor?.lost ? html`<p class="lost">${this.words.lost.text}</p>` : nothing;
+    const { lost, copy } = this.words;
+    const from = this.editor?.copyFrom;
+    if (this.editor?.lost) return html`<p class="lost">${lost.text}</p>`;
+    return typeof from === "number"
+      ? html`<p class="lost">${copy(formatDateTime(this.language, from))}</p>`
+      : nothing;
   }
 
   private question(editor: Editor): TemplateResult {
-    const { lists, lost: gone, old, question } = this.words;
+    const { lists, lost: gone, old } = this.words;
+    // Saving again after they were lost takes nothing away: it says what counts from now on.
+    const calm = editor.weaker.join() === "lost";
+    const question = calm ? this.words.fresh : this.words.question;
     const items = this.model?.items;
     const lines = editor.weaker.map((what) => {
       const one = lessSafe(what);
@@ -367,7 +387,7 @@ export class EditSafety extends LitElement {
       return what === HOURS_KEY ? old.less(hoursIn(editor.settings)) : (cleanName(what) ?? "");
     });
     return html`<section
-      class="question"
+      class="question ${calm ? "calm" : ""}"
       aria-labelledby="question"
       @keydown=${(event: KeyboardEvent) => {
         if (event.key === "Escape") void editor.agree(false);

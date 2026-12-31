@@ -153,7 +153,7 @@ test("the type of this screen is kept at once, also after Cancel", async ({ page
 
 test("start again takes everything of this layer away, after Done", async ({ page }) => {
   await open(page, "&settings=example");
-  const reset = menu(page).getByRole("button", { name: "Take my changes away" });
+  const reset = menu(page).getByRole("button", { name: "Start again", exact: true });
   await choice(page, "Paper").click();
   await expect(shell(page)).toHaveAttribute("data-theme", "white");
   await reset.click();
@@ -175,7 +175,7 @@ test("for everybody: the page shows the house without what is only yours", async
   await expect(shell(page)).toHaveAttribute("data-theme", "black");
   await choice(page, "Grey").click();
   await expect(shell(page)).toHaveAttribute("data-theme", "grey");
-  await expect(menu(page).getByRole("button", { name: /for everybody away/ })).toBeVisible();
+  await expect(menu(page).getByRole("button", { name: "Start again for everybody" })).toBeVisible();
   await done(page);
   // A person's own choice is on top again, and "as the device" goes over the house too.
   await expect(shell(page)).toHaveAttribute("data-theme", "white");

@@ -7,6 +7,7 @@ import "../app/shared.ts";
 import { renderName } from "../cards/base/text.ts";
 import { modelOf } from "../data/cache.ts";
 import type { HomeModel } from "../data/types.ts";
+import { cleanName } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { editWords } from "../i18n/edit.ts";
 import type { FileWords } from "../i18n/file.ts";
@@ -31,6 +32,10 @@ import "./still-tile.ts";
 const FILE_NAME = "snugboard-settings.json";
 /** So many names of one kind show at once; a button shows the rest. */
 const SHOWN = 12;
+/** The most characters of a place. It is from a file: it can be as long as somebody wants. */
+const PLACE_LENGTH = 60;
+const shortPlace = (place: string): string =>
+  place.length > PLACE_LENGTH ? `${cleanName(place, PLACE_LENGTH) ?? ""}\u2026` : place;
 /** So many places in a file that are not right. */
 const PLACES = 3;
 /** So many rooms show how Home will be. */
@@ -265,7 +270,7 @@ export class EditFile extends LitElement {
       const why = wrongWith(error);
       this.wrong = why === null ? this.failed(error) : words.wrong[why.problem];
       if (why?.problem === "settings" && why.places.length > 0)
-        this.wrong += ` ${words.places} ${why.places.slice(0, PLACES).join(", ")}`;
+        this.wrong += ` ${words.places} ${why.places.slice(0, PLACES).map(shortPlace).join(", ")}`;
     } finally {
       this.busy = false;
     }

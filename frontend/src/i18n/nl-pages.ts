@@ -51,6 +51,9 @@ export const nlPages: PageMessages = {
     settings: "Veiligheidsinstellingen",
     lost: "De veiligheidsinstellingen waren beschadigd en zijn weg. Tot ze opnieuw zijn gekozen, wordt alles eerst gevraagd, en staat hier niet of er een sensor ontbreekt.",
     lostAsk: "Een beheerder kan ze opnieuw kiezen.",
+    copy: (when) =>
+      `De veiligheidsinstellingen waren beschadigd en komen uit een kopie van ${when}. Wat daarna is gekozen, zit er niet in.`,
+    copyAsk: "Een beheerder kan kijken of ze nog kloppen.",
     groups: {
       locks: "Sloten en alarmpanelen",
       entries: "Garagedeuren en poorten",

@@ -259,23 +259,26 @@ test("temperature never goes together with target_temp_low or target_temp_high",
     { temperature: 21, target_temp_high: 23 },
     { temperature: 21, target_temp_low: 19, target_temp_high: 23 },
   ]) {
-    assert.match(dataProblem(data, id, service) ?? "", /mixes temperature with a range/);
+    assert.match(dataProblem(data, id, service) ?? "", /one temperature, or a range/);
     assert.throws(() => assertActionShape({ entityId: id, service, data }), { code: "invalid" });
   }
   // half a range, no temperature, a range the wrong way round
   assert.match(
     dataProblem({ target_temp_low: 19 }, id, service) ?? "",
-    /half of a temperature range/,
+    /one temperature, or a range/,
   );
   assert.match(
     dataProblem({ target_temp_high: 23 }, id, service) ?? "",
-    /half of a temperature range/,
+    /one temperature, or a range/,
   );
-  assert.match(dataProblem({}, id, service) ?? "", /no temperature/);
-  assert.match(dataProblem({ hvac_mode: "heat" }, id, service) ?? "", /no temperature/);
+  assert.match(dataProblem({}, id, service) ?? "", /one temperature, or a range/);
+  assert.match(
+    dataProblem({ hvac_mode: "heat" }, id, service) ?? "",
+    /one temperature, or a range/,
+  );
   assert.match(
     dataProblem({ target_temp_low: 24, target_temp_high: 20 }, id, service) ?? "",
-    /low end above the high end/,
+    /one temperature, or a range/,
   );
   // the same rule does not leak to other services: temperature is not a key of set_hvac_mode
   assert.match(
