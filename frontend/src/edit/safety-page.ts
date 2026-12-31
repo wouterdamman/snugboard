@@ -23,6 +23,7 @@ import {
   HOURS_KEY,
   hoursIn,
   isDetector,
+  isSwitch,
   lessSafe,
   listed,
   type SafetyList,
@@ -145,6 +146,9 @@ export class EditSafety extends LitElement {
       input:focus:not(:focus-visible) + .face {
         outline: none;
       }
+      .others {
+        margin-top: var(--sb-space-5);
+      }
       .question {
         padding: var(--sb-space-5);
         border: var(--sb-line-strong) solid var(--sb-attention);
@@ -236,35 +240,65 @@ export class EditSafety extends LitElement {
     chosen: readonly string[],
     text: string,
   ): TemplateResult {
-    const words = this.words;
-    const nothingHere = words.lists[list].none;
-    const things = this.things(model, list, chosen);
     return html`<p>${text}</p>
         ${list === "expected" ? this.allDetectors(model, chosen) : nothing}
-        ${
-          things.length === 0
-            ? html`<p>${nothingHere}</p>`
-            : html`<snugboard-pick-list
-                .things=${things}
-                .chosen=${chosen}
-                ?usable=${this.ready}
-                search=${words.search}
-                unnamed=${firstMessagesFor(this.language).tile.unnamed}
-                none=${words.nothingFound}
-                .more=${words.more}
-                @pick=${(event: CustomEvent<{ id: string; on: boolean }>) => {
-                  const { id, on } = event.detail;
-                  this.change((settings) => withListed(settings, list, [id], on));
-                }}
-              ></snugboard-pick-list>`
-        }`;
+        ${this.pickList(list, this.things(model, list, chosen), chosen, this.words.lists[list].none)}`;
   }
 
-  /** The first question of the setup: only the list of what asks first (threat T02). */
+  private pickList(
+    list: SafetyList,
+    things: readonly Pick[],
+    chosen: readonly string[],
+    nothingHere: string,
+  ): TemplateResult {
+    const words = this.words;
+    if (things.length === 0) return html`<p>${nothingHere}</p>`;
+    return html`<snugboard-pick-list
+      .things=${things}
+      .chosen=${chosen}
+      ?usable=${this.ready}
+      search=${words.search}
+      unnamed=${firstMessagesFor(this.language).tile.unnamed}
+      none=${words.nothingFound}
+      .more=${words.more}
+      @pick=${(event: CustomEvent<{ id: string; on: boolean }>) => {
+        const { id, on } = event.detail;
+        this.change((settings) => withListed(settings, list, [id], on));
+      }}
+    ></snugboard-pick-list>`;
+  }
+
+  /**
+   * The first question of the setup: only the list of what asks first (threat T02). It is about switches,
+   * buttons and scripts. Blinds, lamps and fans are folded away under it: nothing is left out.
+   */
   private setup(editor: Editor, model: HomeModel): TemplateResult {
-    const { title, text } = this.words.setup;
+    const { title, text, empty, others, othersText } = this.words.setup;
+    const chosen = listed(editor.settings, "deliberate");
+    const all = this.things(model, "deliberate", chosen);
+    // What is gone from the house has no kind: it stays in the first part.
+    const folded = new Set(
+      all
+        .map(({ id }) => model.items.get(id))
+        .filter((item): item is Item => item !== undefined && !isSwitch(item))
+        .map(({ id }) => id)
+        .filter((id) => model.snapshot.entities.has(id)),
+    );
+    const rest = all.filter(({ id }) => folded.has(id));
+    const first = all.filter(({ id }) => !folded.has(id));
     return html`${renderStep(editor, this.language, title)}
-      ${this.picks(model, "deliberate", listed(editor.settings, "deliberate"), text)}`;
+      <p>${text}</p>
+      ${this.pickList("deliberate", first, chosen, empty)}
+      ${
+        rest.length === 0
+          ? nothing
+          : html`<div class="others">${this.fold(
+              "others",
+              others,
+              this.words.chosen(chosen.filter((id) => folded.has(id)).length),
+              () => html`<p>${othersText}</p>${this.pickList("deliberate", rest, chosen, empty)}`,
+            )}</div>`
+      }`;
   }
 
   /** A house has many detectors, and the point is to have all of them. */

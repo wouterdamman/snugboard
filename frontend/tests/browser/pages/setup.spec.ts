@@ -57,6 +57,31 @@ test("the three questions, with ordinary buttons, and the home follows", async (
   await expect(page.locator('[data-part="deliberate"] .count')).toHaveText("1 chosen");
 });
 
+test("the first question is about switches, also in a house of hundreds of lamps and blinds", async ({
+  page,
+}) => {
+  await begin(page, NEW.replace("default", "huge"));
+  const safety = page.locator("snugboard-edit-safety");
+  const rows = safety.locator("snugboard-pick-list .row");
+  await expect(rows).toHaveCount(12);
+  for (const id of await rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-id"))))
+    expect(id).toMatch(/^(switch|button|input_button|input_boolean|script|automation|scene)\./);
+  await expect(safety.locator("input:checked")).toHaveCount(0);
+  // The rest is there, closed.
+  const others = safety.getByRole("button", { name: /Blinds, lamps and fans/ });
+  await expect(others).toHaveAttribute("aria-expanded", "false");
+  await expect(others).toContainText("None chosen");
+  await others.click();
+  const more = safety.locator(".others snugboard-pick-list");
+  await more.getByRole("searchbox").fill("Blind");
+  await more.locator(".row").first().locator("input").check();
+  await expect(others).toContainText("1 chosen");
+  await axe(page);
+  // It is stored like every other choice.
+  await further(page).click();
+  await expect(step(page)).toHaveText(/^Question 2 of 3/);
+});
+
 test("not now: the questions go away, nothing else changes, and they are behind the gear", async ({
   page,
 }) => {

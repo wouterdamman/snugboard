@@ -14,10 +14,10 @@ export const NORMAL_HOURS = 24;
 export const HOURS: readonly number[] = [6, 12, 24, 48, 72, 168];
 
 /**
- * What can open something while its kind says nothing about it (threat T02), the likely ones first. Names
- * never decide.
+ * What can open something while its kind says nothing about it (threat T02). The first ones are made to
+ * switch whatever hangs behind them. Names never decide what is on a list.
  */
-const CAN_OPEN: readonly string[] = [
+const SWITCHES: readonly string[] = [
   "switch",
   "button",
   "input_button",
@@ -25,14 +25,21 @@ const CAN_OPEN: readonly string[] = [
   "script",
   "automation",
   "scene",
-  "cover",
-  "light",
-  "fan",
 ];
+const CAN_OPEN: readonly string[] = [...SWITCHES, "cover", "light", "fan"];
+
+/** Words in a name that make a thing likely. They only put it higher in the list. */
+const HINTS = /door|gate|garage|deur|poort|hek|slot|lock/i;
+
+/** A switch, button or script, and no blind or lamp: what the first question of the setup is about. */
+export const isSwitch = (item: Item): boolean => SWITCHES.includes(domainKey(item.entity));
 
 const DETECTORS: readonly ItemKind[] = ["smoke", "co", "gas", "heat", "water_leak"];
 
-/** The things that a list can have, in the order of the house, and for `deliberate` first by domain. */
+/**
+ * The things that a list can have, in the order of the house. For `deliberate` the switches come first, in
+ * both parts the ones with a likely name, and then by domain.
+ */
 export function candidates(model: HomeModel, list: SafetyList): readonly Item[] {
   const lookup = (id: string) => model.snapshot.entities.get(id);
   const found = Array.from(model.items.values()).filter((item) => {
@@ -54,7 +61,9 @@ export function candidates(model: HomeModel, list: SafetyList): readonly Item[] 
   if (list !== "deliberate") return found;
   const place = new Map(found.map((item, index) => [item, index]));
   const rank = (item: Item) =>
-    CAN_OPEN.indexOf(domainKey(item.entity)) * found.length + (place.get(item) ?? 0);
+    ((isSwitch(item) ? 0 : 2) + (HINTS.test(item.name) ? 0 : 1)) * CAN_OPEN.length * found.length +
+    CAN_OPEN.indexOf(domainKey(item.entity)) * found.length +
+    (place.get(item) ?? 0);
   return found.sort((a, b) => rank(a) - rank(b));
 }
 
