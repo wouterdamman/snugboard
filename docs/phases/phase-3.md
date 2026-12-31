@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: Not started. Blocked by the gate of phase 2.
+Status: 3.2 and the block on top of Home are being built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
