@@ -24,6 +24,7 @@ const ROOMS: Readonly<Record<string, readonly Thing[]>> = {
   Bathroom: [WARM, DAMP, DARK],
   Bedroom: [WARM, DAMP, LAMP, MUSIC, USED],
   Garage: [WARM, DOOR, LAMP, MUSIC, USED],
+  "Main bedroom": [WARM, DOOR, DARK],
   Attic: [WARM, DAMP, SMOKE, LAMP, MUSIC, USED],
   "The large playroom of the children upstairs": [WARM, DAMP, LAMP, MUSIC, USED],
   Shed: [],
@@ -117,9 +118,15 @@ const tiles = (page: Page) =>
         temp: lines(root.querySelector(".first .temp")),
         pill: signs(".top .state-pill"),
         lone: signs(".top .signs > .sb-icon, .top .signs > .dot"),
-        lamp: signs(".corner .sb-icon"),
-        units: Array.from(root.querySelectorAll(".unit")).map((unit) => ({
+        corner: signs(".corner .sb-icon"),
+        // The button of the lamp lies over its sign and word, in a layer that repeats the rows.
+        lamp: Array.from(root.querySelectorAll(".over .unit > .lamp")).map((lamp) => ({
+          button: box(lamp.getBoundingClientRect()),
+          copy: box((lamp.parentElement as Element).getBoundingClientRect()),
+        })),
+        units: Array.from(root.querySelectorAll(".main:not(.over) .unit")).map((unit) => ({
           word: unit.textContent?.trim() ?? "",
+          all: box(unit.getBoundingClientRect()),
           sign: box((unit.firstElementChild as Element).getBoundingClientRect()),
           lines: lines(unit),
         })),
@@ -142,8 +149,8 @@ const around = (all: readonly Box[]): Box => ({
 });
 const middle = ({ top, bottom }: Box) => (top + bottom) / 2;
 const WORDS = {
-  en: ["Playing", "In use", "Humidity 48%"],
-  nl: ["Speelt", "In gebruik", "Vocht 48%"],
+  en: ["Playing", "In use", "1 on", "Off", "Humidity 48%"],
+  nl: ["Speelt", "In gebruik", "1 aan", "Uit", "Vocht 48%"],
 };
 
 test.describe("sets its own widths, once is enough", () => {
@@ -160,15 +167,28 @@ test.describe("sets its own widths, once is enough", () => {
           await page.setViewportSize({ width, height: 900 });
           await house(page, { words: true, scale, language });
           const all = await tiles(page);
-          const [plays, used, damp] = WORDS[language];
+          const [plays, used, on, off, damp] = WORDS[language];
           const wanted = Object.values(ROOMS).map((things) => [
             ...(things.includes(MUSIC) ? [plays] : []),
             ...(things.includes(USED) ? [used] : []),
+            // With a warning in the corner the lamp is one of the rows.
+            ...(things.includes(DOOR) || things.includes(SMOKE)
+              ? [things.includes(DARK) ? off : on]
+              : []),
             ...(things.includes(DAMP) ? [damp] : []),
           ]);
           expect(all.map(({ units }) => units.map(({ word }) => word))).toEqual(wanted);
-          for (const { room, tile, name, temp, pill, lone, lamp, units } of all) {
-            expect(lone, `${room}: no sign without its word`).toEqual([]);
+          for (const { room, tile, name, temp, pill, lone, corner, lamp, units } of all) {
+            expect([...lone, ...corner], `${room}: no sign without its word`).toEqual([]);
+            for (const { button, copy } of lamp) {
+              const its = units.find(({ word }) => word === on || word === off)?.all as Box;
+              for (const side of ["left", "right", "top", "bottom"] as const)
+                expect(Math.abs(copy[side] - its[side]), `${room}: ${side}`).toBeLessThanOrEqual(1);
+              expect(button.right - button.left, room).toBeGreaterThanOrEqual(44);
+              expect(button.bottom - button.top, room).toBeGreaterThanOrEqual(44);
+              expect(button.left, room).toBeLessThanOrEqual(its.left);
+              expect(button.right, room).toBeGreaterThanOrEqual(its.right);
+            }
             for (const { word, sign, lines } of units) {
               const what = `${room}, ${word}`;
               // Between its words it may go to a second line, with large text on a narrow tile.
@@ -192,7 +212,7 @@ test.describe("sets its own widths, once is enough", () => {
                 if (Math.abs(middle(a) - middle(b)) < (a.bottom - a.top) / 2)
                   expect(Math.abs(a.bottom - b.bottom), `${room}: baseline`).toBeLessThanOrEqual(1);
             for (const line of name)
-              for (const other of [...temp, ...pill, ...lamp, ...words])
+              for (const other of [...temp, ...pill, ...words])
                 expect(
                   other.bottom <= line.top + 1 || other.top >= line.bottom - 1,
                   `${room}: the name has its own line`,
@@ -201,7 +221,6 @@ test.describe("sets its own widths, once is enough", () => {
               [...name],
               [...temp],
               [...pill],
-              [...lamp],
               ...units.map(({ sign, lines }) => [sign, ...lines]),
             ];
             things.forEach((mine, index) => {
@@ -245,6 +264,28 @@ test.describe("sets its own widths, once is enough", () => {
     await expect(
       page.getByRole("button", { name: /^Living room\s+2 on\s+In use\s+Playing/ }),
     ).toBeVisible();
+  });
+
+  test("the lamp in those rows is a button of its own, for a finger, a keyboard and a screen reader", async ({
+    page,
+  }) => {
+    await house(page, { words: true, scale: 1, language: "en" });
+    const tile = page
+      .locator("snugboard-room-tile")
+      .nth(Object.keys(ROOMS).indexOf("Main bedroom"));
+    const lamp = tile.getByRole("button", { name: "Off, Turn on the lights in Main bedroom" });
+    // The rows are there twice, and a screen reader finds them once.
+    await expect(tile.getByRole("button")).toHaveCount(2);
+    await expect(tile.getByRole("button", { name: /^Main bedroom\s+Open/ })).toBeVisible();
+    await tile.locator(".main").first().focus();
+    await page.keyboard.press("Tab");
+    await expect(lamp).toBeFocused();
+    // Beside it a tap opens the room, on it a tap does not.
+    await lamp.click();
+    await expect(page.locator(".page-title")).toHaveText("Home");
+    const box = (await tile.boundingBox()) as { x: number; y: number; width: number };
+    await page.mouse.click(box.x + box.width - 30, box.y + 70);
+    await expect(page.locator(".page-title")).toHaveText("Main bedroom");
   });
 
   // For a person to look at: PICTURES=<folder>.

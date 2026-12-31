@@ -19,11 +19,12 @@
 - The last one is left out in a home without a switch, button, script, automation or scene. It stays under Security.
 - `setup_done` of the house is stored after its last question, not after the first. Who stops halfway is asked about the house again, and keeps the answers.
 - "Not now" of an administrator still skips the house too. The invitation says that the questions are about the house and what opens a door, so it is not in silence.
-- The language that a person sees is chosen beforehand, and Next keeps it. It is also chosen beforehand for the house. Skip keeps nothing.
+- The language that a person sees is chosen beforehand, and Next keeps it. Skip keeps nothing.
+- For the house "As in each person's profile" is chosen beforehand, and not the language of the administrator. Somebody with another language in Home Assistant keeps it.
 
 **The room tile ([2.3b](../contracts/2.3b-gear-menu.md))**
 
-- With "Words next to signs" each sign stands with its word on lines under the name: Playing, In use, Humidity. What does not fit goes to the next line, in that order. Nothing is cut.
+- With "Words next to signs" each sign stands with its word on lines under the name: Playing, In use, the lamp, Humidity. The lamp is there when a warning has its place in the corner, and it stays a button of its own. What does not fit goes to the next line, in that order. Nothing is cut.
 - The name keeps its own line and the same place on every tile.
 - Without the setting the tile is as it was.
 

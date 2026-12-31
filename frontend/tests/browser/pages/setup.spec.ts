@@ -55,7 +55,7 @@ test("first about you, then about the house, with ordinary buttons, and the home
   await expect(step(page)).toBeFocused();
   await expect(page.locator("snugboard-demo-root")).toHaveAttribute("data-wishes", "high_contrast");
   await expect(bar).toContainText("For everybody");
-  await expect(page.getByRole("radio", { name: "English" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "As in each person's profile" })).toBeChecked();
   await axe(page);
   await page.getByRole("radio", { name: "Grey" }).check();
   await expect(page.locator("snugboard-demo-root")).toHaveAttribute("data-theme", "grey");
@@ -256,10 +256,11 @@ test("the language shows at once, keeps the focus, and is the first choice for t
   await expect(step(page)).toHaveText(/^Vraag 2/);
   await further(page).click();
   await expect(step(page)).toHaveText("Vraag 3 van 4 Hoe begint Snugboard voor iedereen?");
-  await expect(page.getByRole("radio", { name: "Nederlands" })).toBeChecked();
+  // Never the language of the administrator: somebody else keeps the one of their own profile.
+  await expect(page.getByRole("radio", { name: "Volgens ieders eigen profiel" })).toBeChecked();
   await axe(page);
-  // Another language for the others leaves this person their own.
-  await page.getByRole("radio", { name: "Volgens ieders eigen profiel" }).check();
+  // A language for the others leaves this person their own.
+  await page.getByRole("radio", { name: "English" }).check();
   await expect(step(page)).toHaveText(/^Vraag 3/);
   await further(page).click();
   await expect(step(page)).toHaveText("Vraag 4 van 4 Opent een schakelaar of knop een deur?");

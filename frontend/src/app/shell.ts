@@ -622,19 +622,20 @@ export abstract class Shell extends LitElement {
   }
 
   private top(t: ShellMessages): TemplateResult {
-    const inside = this.address.page === "room" || this.address.page === "loose";
+    const { page } = this.address;
+    const inside = page === "room" || page === "loose";
     return html`<div class="top">
       ${this.openMenu !== null && !inside ? this.round("menu", t.menu, this.openMenu) : nothing}
       ${inside ? this.round("back", t.back, () => this.go(HOME)) : nothing}
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
       ${
         // The rooms, or the things of one page. Without rooms there is still a look to choose.
-        (this.address.page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
+        (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
           ? this.round("pencil", t.edit, () => this.startEditing("user"))
           : nothing
       }
       ${
-        this.address.page === "home" && this.known() && this.canSave()
+        page === "home" && this.known() && this.canSave()
           ? this.round("gear", t.look, () => this.startEditing("user", "gear"))
           : nothing
       }

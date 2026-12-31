@@ -105,17 +105,15 @@ export class EditSetup extends EditLook {
   }
 
   /**
-   * The language that a question has beforehand, in the draft, so that Next keeps what the screen says:
-   * the one that this person sees now, and for the house the one that they chose. Not when the setup was
-   * done before: then the absence of a language is a choice.
+   * The language that this person sees now is chosen beforehand, in the draft, so that Next keeps what
+   * the screen says. Not when the setup was done before: then the absence of a language is a choice.
+   * The house has nothing beforehand: somebody with another language keeps that of their own profile.
    */
   private fill(editor: Editor): void {
-    const { question } = editor;
-    if (editor.filled === question) return;
-    editor.filled = question;
-    const language = question === "language" ? this.language : editor.own.language;
+    if (editor.question !== "language" || editor.filled) return;
+    editor.filled = true;
+    const { language } = this;
     if (
-      question !== "easy" &&
       editor.stored[SETUP_DONE] !== true &&
       LANGUAGES.every((name) => name !== editor.settings.language) &&
       LANGUAGES.some((name) => name === language)

@@ -127,8 +127,8 @@ export class Editor {
   /** The question of the setup that is on the screen, and the ones after it. */
   question: Question | null = null;
   private next: readonly Question[] = [];
-  /** The question whose draft got a language beforehand: once, also when the page is built again. */
-  filled: Question | null = null;
+  /** The question about the language got one beforehand: once, also when the page is built again. */
+  filled = false;
   private total = 1;
   /** What had the focus when it started. */
   from: HTMLElement | null = null;
