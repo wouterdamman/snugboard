@@ -4,7 +4,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import "../app/shared.ts";
-import { readable } from "../cards/base/state-text.ts";
+import { stateText } from "../cards/base/state-text.ts";
 import { shapeOf } from "../cards/history/periods.ts";
 import { modelOf } from "../data/cache.ts";
 import type { HomeModel, Item } from "../data/types.ts";
@@ -14,7 +14,7 @@ import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { ModulesWords } from "../i18n/modules.ts";
 import "../modules/block.ts";
-import { canTakePart } from "../modules/going-on.ts";
+import { canTakePart, goingOn } from "../modules/going-on.ts";
 import {
   MODULES,
   type ModuleName,
@@ -25,12 +25,15 @@ import {
   own,
   rowsOf,
 } from "../modules/options.ts";
+import { MODULE_WORDS } from "../modules/words.ts";
 import { choiceStyles } from "./choice-styles.ts";
 import type { Editor } from "./editor.ts";
 import { foldStyles, renderFold } from "./fold.ts";
 import { type Layer, ownRows } from "./layers.ts";
 import {
   neverShows,
+  oddState,
+  sameState,
   statesFor,
   type When,
   whenOf,
@@ -63,6 +66,7 @@ export class EditModules extends LitElement {
     whens: { state: true },
     others: { state: true },
     wrong: { state: true },
+    typed: { state: true },
   };
 
   declare editor: Editor | null;
@@ -77,6 +81,8 @@ export class EditModules extends LitElement {
   declare private others: ReadonlySet<string>;
   /** The row whose number is not one. */
   declare private wrong: string | null;
+  /** A typed state that looks like one of the thing, until the person chose one of the two. */
+  declare private typed: { key: string; state: string; known: string } | null;
 
   constructor() {
     super();
@@ -86,6 +92,7 @@ export class EditModules extends LitElement {
     this.whens = new Map();
     this.others = new Set();
     this.wrong = null;
+    this.typed = null;
   }
 
   static override styles = [
@@ -167,6 +174,9 @@ export class EditModules extends LitElement {
       input:disabled + .face {
         color: var(--sb-text-muted);
         cursor: default;
+      }
+      .face .soft {
+        margin-left: var(--sb-space-2);
       }
       .warn {
         color: var(--sb-text-primary);
@@ -314,8 +324,10 @@ export class EditModules extends LitElement {
   }
 
   private bothLayers(): readonly unknown[] {
-    const { below, settings } = this.editor as Editor;
-    return [own(below, "modules"), own(settings, "modules")];
+    const { below, layer, settings } = this.editor as Editor;
+    const mine = own(settings, "modules");
+    // The house is the lowest layer: only there `always` counts.
+    return layer === "user" ? [own(below, "modules"), mine] : [mine];
   }
 
   /** Whether a module is on for whoever this layer is about. */
@@ -348,6 +360,7 @@ export class EditModules extends LitElement {
     const options = fits.includes(now) ? fits : [...fits, now];
     const pick = (when: When) => {
       this.wrong = null;
+      this.typed = null;
       this.whens = new Map([...Array.from(this.whens), [row.key, when] as const]);
       // A number has to be typed first. States are ticked one by one: none is never.
       const value = when === "is" || when === "isNot" ? (row.is ?? row.isNot ?? []) : undefined;
@@ -370,12 +383,35 @@ export class EditModules extends LitElement {
     const ticked = row[when] ?? [];
     const store = (next: readonly string[]) =>
       this.change((settings) => withWhen(settings, row.key, when, next));
+    const tick = (state: string) => {
+      this.typed = null;
+      if (!ticked.includes(state)) store([...ticked, state]);
+    };
     const add = (from: HTMLElement) => {
       const input = from.parentElement?.querySelector("input");
       const state = input?.value.trim() ?? "";
-      if (!this.ready || state === "" || ticked.includes(state)) return;
-      store([...ticked, state]);
+      if (!this.ready || state === "") return;
       if (input) input.value = "";
+      const known = oddState(item, state)?.known ?? null;
+      // It would never match: first offer what Home Assistant writes.
+      if (known !== null) this.typed = { key: row.key, state, known };
+      else tick(state);
+    };
+    const typed = this.typed?.key === row.key ? this.typed : null;
+    const odd = ticked
+      .map((state) => ({ state, how: oddState(item, state) }))
+      .filter(({ how }) => how !== null);
+    const now = item.report === "live" ? (item.entity.state?.value ?? "") : "";
+    // Our word next to the state itself, when it says more than the same word with a capital.
+    const word = (state: string) => {
+      const { entity } = item;
+      if (entity.state === null) return null;
+      const at = { ...item, entity: { ...entity, state: { ...entity.state, value: state } } };
+      // What a thermostat does is not its state.
+      const going = entity.domain === "climate" ? null : goingOn(at);
+      const text =
+        going === null ? stateText(at, this.language) : MODULE_WORDS[this.language].going[going];
+      return text === "" || sameState(text, state) ? null : text;
     };
     return html`<fieldset ?disabled=${!this.ready}>
       <legend>${t.exact}</legend>
@@ -395,7 +431,11 @@ export class EditModules extends LitElement {
                   : ticked.filter((other) => other !== state),
               )}
           >
-          <span class="face" dir="auto">${readable(state) ?? cleanName(state, MAX_NAME) ?? ""}</span>
+          <span class="face"><span dir="auto">${state}</span>${
+            word(state) === null
+              ? nothing
+              : html`<span class="soft" dir="auto">${word(state)}</span>`
+          }</span>
         </label>`,
       )}</div>
       <div>
@@ -414,6 +454,20 @@ export class EditModules extends LitElement {
             add((event.currentTarget as HTMLElement).parentElement as HTMLElement)}
         >${t.add}</button></div>
       </div>
+      <div role="status">${
+        typed === null
+          ? nothing
+          : html`<p class="warn" dir="auto">${t.writes(typed.known, typed.state)}</p>
+          <div class="choices acts">
+            <button type="button" class="known" @click=${() => tick(typed.known)}>${t.useKnown(typed.known)}</button>
+            <button type="button" class="typed" @click=${() => tick(typed.state)}>${t.useTyped(typed.state)}</button>
+          </div>`
+      }${odd.map(
+        ({ state, how }) =>
+          html`<p class="warn odd" dir="auto">${
+            how?.known != null ? t.writes(how.known, state) : t.onlyExact(state, now)
+          }</p>`,
+      )}</div>
     </fieldset>`;
   }
 

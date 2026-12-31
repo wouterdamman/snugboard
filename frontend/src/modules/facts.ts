@@ -237,11 +237,12 @@ export function nowOf(
   for (const row of options.rows) {
     const item = model.items.get(row.entity);
     const name = cleanName(row.title) ?? item?.name ?? cleanName(row.entity) ?? "";
-    if (item?.report !== "live") {
+    const shows = item?.report === "live" ? meets(item, row) : null;
+    if (item === undefined || shows === null) {
       unknown.push(name);
       continue;
     }
-    if (alarms.includes(item) || !meets(item, row)) continue;
+    if (alarms.includes(item) || !shows) continue;
     const from = row.textFrom === undefined ? item : model.items.get(row.textFrom);
     const room = row.room ?? item.roomId;
     const { open } = row;

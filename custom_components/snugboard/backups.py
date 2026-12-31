@@ -16,6 +16,7 @@ from typing import Any, Final
 from .const import SETTINGS_VERSION
 from .layout import (
     Layout,
+    OwnMistake,
     Section,
     empty_layout,
     migrate,
@@ -102,13 +103,16 @@ def backup(path: Path, now: datetime, *, always: bool = False) -> None:
 
 
 def _read(file: Path) -> Layout | None:
-    """A copy that is completely good, in the layout of this version."""
+    """A copy that is completely good, in the layout of this version. None when it is not good.
+    Raises OwnMistake when our own code failed, so nobody knows."""
     try:
         envelope: Any = json.loads(file.read_bytes())
         version = envelope["version"]
         if not 1 <= version <= SETTINGS_VERSION:
             return None
-        layout, damaged = read_layout(migrate(version, envelope["data"]))
+        layout, damaged = read_layout(migrate(version, envelope["data"]), last=True)
+    except OwnMistake, MemoryError, ImportError, NameError:
+        raise OwnMistake from None
     except Exception:
         # Whatever is wrong with this copy, the next one may be good.
         return None
@@ -126,7 +130,10 @@ def keep_safety(path: Path, section: Section, now: datetime) -> None:
         return
     copies = _copies(path, "safety")
     if copies:
-        kept = _read(copies[0][1])
+        try:
+            kept = _read(copies[0][1])
+        except OwnMistake:
+            kept = None
         if kept is not None and kept["safety"]["settings"] == section["settings"]:
             return
     target = path.with_name(f"{path.name}.safety.{now.astimezone(UTC).strftime(_STAMP)}")
@@ -144,21 +151,35 @@ def keep_safety(path: Path, section: Section, now: datetime) -> None:
 
 def newest_backup(path: Path) -> Layout | None:
     """What damaged parts come back from: the newest good daily copy, and the newest copy of the
-    safety settings of both kinds, marked as a copy of that moment."""
+    safety settings of both kinds, marked as a copy of that moment. A part without a good copy is
+    not in it. `unsure` names the layers of which our own code could not read a copy."""
+    unsure: set[str] = set()
 
-    def newest(kind: str) -> tuple[datetime, Layout] | None:
+    def newest(kind: str, *layers: str) -> tuple[datetime, Layout] | None:
+        failed = False
         for when, file in _copies(path, kind):
-            if (layout := _read(file)) is not None:
+            try:
+                layout = _read(file)
+            except OwnMistake:
+                failed = True
+                continue
+            if layout is not None:
                 return when, layout
+        if failed:
+            unsure.update(layers)
         return None
 
-    daily = newest("backup")
-    found = [copy for copy in (daily, newest("safety")) if copy is not None]
-    if not found:
+    daily = newest("backup", "house", "user", "safety")
+    found = [copy for copy in (daily, newest("safety", "safety")) if copy is not None]
+    if not found and not unsure:
         return None
-    when, layout = max(found, key=lambda copy: copy[0])
-    safety = section_from_copy(layout["safety"], when.timestamp() * 1000)
-    return {**(daily[1] if daily else empty_layout()), "safety": safety}
+    parts: Layout = {"unsure": sorted(unsure)}
+    if daily:
+        parts.update(daily[1])
+    if found:
+        when, layout = max(found, key=lambda copy: copy[0])
+        parts["safety"] = section_from_copy(layout["safety"], when.timestamp() * 1000)
+    return parts
 
 
 def holds(path: Path, layout: Layout) -> bool:

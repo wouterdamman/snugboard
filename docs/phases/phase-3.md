@@ -79,11 +79,23 @@ Speed in the middle of the loads, old and new in turns on one laptop with the sl
 
 Where the 21 ms of the room page come from: every page pays for the first load, and that is 1.8 kB more for Home with a module (about 9 ms). The invented settings of the demo are 1 kB (about 7 ms measured) and are not in the product. The rest is one more small file: the texts of states are in a file of their own now, because the block uses them too.
 
+After the check by Fable the pages of the huge house were compared again, 15 loads each, in turns on one laptop, against `main` (96d7f0c). In the middle, and between brackets the fastest and the slowest:
+
+| Page | `main` | Before the repairs (9ec2e64) | Now |
+|---|---|---|---|
+| Lamps | 1,733 (1,720 to 1,750) | 1,748 (1,740 to 1,767) | 1,740 (1,724 to 1,762) |
+| Room | 1,818 (1,811 to 1,837) | 1,840 (1,821 to 1,848) | 1,832 (1,823 to 1,840) |
+| Security | 1,785 (1,770 to 1,797) | 1,804 (1,785 to 1,820) | 1,792 (1,779 to 1,810) |
+
+So the cost is real: 15 to 22 ms before, and 7 to 14 ms now, within the 20 ms. The same commit against itself differs 1 to 7 ms. The invented settings of the demo have a file of their own now, which only a visit with modules fetches. A page fetches 282,256 bytes in 19 files; on `main` 279,799 in 18.
+
 Known limits:
 
 - The kept room is an estimate: long names of rows, large text, and rare kinds of things can make the rooms move once ([contract](../contracts/3.2-modules.md)).
 - Another room as target of a tap, and more than one condition on a row, are only possible through the settings, not on the screen.
 - Media and energy have no page, so their tiles cannot be pressed.
+- At 150 and 200 % text the rooms still move once when the block arrives, up to 99 px (the table above).
+- The first load is nearly full: 35 bytes are left under the limit. Something has to come out before another module can add to it.
 - Not tried with a real screen reader, on real devices or in a real home.
 
 ## Gate

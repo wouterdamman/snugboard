@@ -24,6 +24,7 @@ _package.__path__ = [str(COMPONENT)]
 sys.modules["snugboard_plain"] = _package
 const: Any = importlib.import_module("snugboard_plain.const")
 layout: Any = importlib.import_module("snugboard_plain.layout")
+backups: Any = importlib.import_module("snugboard_plain.backups")
 exchange: Any = importlib.import_module("snugboard_plain.exchange")
 validation: Any = importlib.import_module("snugboard_plain.validation")
 
@@ -487,6 +488,87 @@ def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
     assert layout.read_layout(lost) == (lost, [])
 
 
+def _file(theme: str) -> dict[str, Any]:
+    section = {"revision": 3, "settings": {"theme": theme}}
+    safety = {"revision": 3, "settings": {"deliberate": ["switch.gate"]}}
+    return {"house": section, "safety": safety, "users": {"a": section}}
+
+
+def _fails_on(monkeypatch: pytest.MonkeyPatch, words: str, error: type[Exception]) -> None:
+    real = layout.check_settings
+
+    def check(layer: str, settings: Any) -> Any:
+        if any(word in json.dumps([layer, settings]) for word in words.split()):
+            raise error("a name")
+        return real(layer, settings)
+
+    monkeypatch.setattr(layout, "check_settings", check)
+
+
+@pytest.mark.parametrize("where", ["house", "safety", "user"])
+def test_a_mistake_of_ours_without_a_copy_is_no_damage(
+    monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """L1: nobody knows whether the part is good, so nothing empty may be written over it."""
+    _fails_on(monkeypatch, where, LookupError)
+    raw = _file("white")
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout(raw, None, last=True)
+    # The copies had the same mistake, and the part is really damaged now.
+    key = {"user": "users"}.get(where, where)
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout({**raw, key: 5}, {"unsure": [where]}, last=True)
+    monkeypatch.undo()
+    assert layout.read_layout(raw, None, last=True) == (raw, [])
+    # Real damage without a copy works as it did.
+    found, damaged = layout.read_layout({**raw, "house": 5}, None, last=True)
+    assert (found["house"], damaged) == (layout.empty_section(), ["house"])
+
+
+def test_an_error_that_is_not_about_the_contents_is_never_damage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for error in (MemoryError, OSError, ImportError, NameError):
+        _fails_on(monkeypatch, "house", error)
+        with pytest.raises(error):
+            layout.read_layout(_file("white"), _file("grey"))
+        monkeypatch.undo()
+
+
+def test_a_copy_that_our_code_cannot_read_is_passed_over_and_told(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """L2."""
+    path = tmp_path / "snugboard"
+
+    def put(kind: str, day: int, theme: str) -> None:
+        copy_ = path.with_name(f"snugboard.{kind}.202612{day:02}T000000000000")
+        copy_.write_text(json.dumps({"version": const.SETTINGS_VERSION, "data": _file(theme)}))
+
+    put("backup", 1, "grey")
+    put("backup", 2, "white")
+    _fails_on(monkeypatch, "white", LookupError)
+    # The newest one fails, the older one is good.
+    spare = backups.newest_backup(path)
+    assert (spare["house"]["settings"], spare["unsure"]) == ({"theme": "grey"}, [])
+    monkeypatch.undo()
+    # None can be read: that is not the same as no copies.
+    _fails_on(monkeypatch, "white grey", LookupError)
+    assert backups.newest_backup(path) == {"unsure": ["house", "safety", "user"]}
+    # The copy of the safety settings is still good, and says nothing about the rest.
+    put("safety", 3, "black")
+    spare = backups.newest_backup(path)
+    assert spare["safety"]["settings"] == {"deliberate": ["switch.gate"]}
+    assert "house" not in spare
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout({**_file("black"), "house": 5}, spare, last=True)
+    monkeypatch.undo()
+    # A copy that is really damaged is no reason for doubt.
+    for file in tmp_path.iterdir():
+        file.write_text("{")
+    assert backups.newest_backup(path) is None
+
+
 def test_safety_settings_from_a_copy_keep_the_mark_and_the_first_moment() -> None:
     section = {"revision": 1, "settings": {"deliberate": ["switch.gate"]}}
     copied = layout.section_from_copy(section, 5000.7)
@@ -725,6 +807,49 @@ def test_a_row_that_never_shows_is_found() -> None:
     assert never({"entity": "light.sink", "is": []}) == ["/modules/now/rows/a"]
     assert never({"hidden": True}) == []
     assert validation.rows_that_never_show({}) == []
+
+
+def test_a_state_that_will_not_match_is_found() -> None:
+    def odd(row: dict[str, Any], entity: str, now: str | None, options: Any = None) -> Any:
+        found = validation.odd_states(row, entity, now, options)
+        return [(path, code) for path, code, _ in found]
+
+    states = ["Run", "not_running"]
+    assert odd({"is": ["Run"], "is_not": ["not_running"]}, "sensor.a", "Run", states) == []
+    assert odd({"is": ["run", "Not running"]}, "sensor.a", "Run", states) == [
+        ("/is/0", "state_differs"),
+        ("/is/1", "state_differs"),
+    ]
+    assert odd({"is_not": ["spin"]}, "sensor.a", "Run", states) == [
+        ("/is_not/0", "state_not_listed")
+    ]
+    assert odd({"is": ["cleaning"]}, "vacuum.a", "docked") == []
+    assert odd({"is": ["Cleaning"]}, "vacuum.a", None) == [("/is/0", "state_differs")]
+    # A list from an integration is hostile: another shape, or things that are no text.
+    assert odd({"is": ["run"]}, "sensor.a", "run", [5, None, {}]) == []
+    message = validation.odd_states({"is": ["x"]}, "sensor.a", "a\u202eb", None)[0][2]
+    assert "\u202e" not in message
+    assert "Now it says" in message
+
+
+def test_the_page_extras_knows_the_same_states() -> None:
+    source = (ROOT / "frontend/src/edit/modules.ts").read_text()
+    block = source.split("export const KNOWN_STATES = {")[1].split("} as const;")[0]
+    assert dict(re.findall(r'(\w+):\s*"([^"]+)"', block)) == validation.KNOWN_STATES
+
+
+def test_a_file_that_says_it_has_no_names_brings_no_titles() -> None:
+    """L8: somebody who shares such a file trusts what it says."""
+    settings = copy.deepcopy(EVERY_KEY)
+    rows = settings["modules"]["now"]["rows"]
+    assert "title" in rows["dishwasher"]
+    kept = exchange.without_titles(settings, {"left_out": ["names"]})
+    assert "title" not in kept["modules"]["now"]["rows"]["dishwasher"]
+    assert "title" in rows["dishwasher"]
+    # A file that somebody wrote by hand says nothing about it.
+    files: list[dict[str, Any]] = [{}, {"left_out": []}, {"left_out": ["accessibility"]}]
+    for file in files:
+        assert exchange.without_titles(settings, file) == settings
 
 
 def test_titles_of_rows_are_names() -> None:

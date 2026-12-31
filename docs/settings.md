@@ -89,11 +89,11 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - `lamps`: one row that says how many lamps are on.
   - `rows`: the rows, each under a key that you choose. `rows_order` has the keys that come first.
 - One row of `rows`:
-  - **When it shows.** `entity` decides. Without a condition the row shows while that thing is on, open, playing, cleaning, heating or running, and for a `weather` entity while it rains, snows or storms. With `is` it shows while the state is one of a list, with `is_not` while it is none of a list, with `above` and `below` while the number is higher or lower. More than one: all of them must be true. States are written exactly as Home Assistant has them under Developer tools, States. A `sensor` or a `select` always says something, so it needs a condition. The check command warns with `never_shows` when it has none.
+  - **When it shows.** `entity` decides. Without a condition the row shows while that thing is on, open, playing, cleaning, heating or running, and for a `weather` entity while it rains, snows or storms. With `is` it shows while the state is one of a list, with `is_not` while it is none of a list, with `above` and `below` while the number is higher or lower. More than one: all of them must be true. States are written exactly as Home Assistant has them under Developer tools, States. A `sensor` or a `select` always says something, so it needs a condition. The check command warns with `never_shows` when it has none. `Run` is not `run`: the check warns with `state_differs` when only capitals, spaces, `_` or `-` differ from a state that the entity has or lists, and names the right one. With `state_not_listed` it says that the entity does not have or list that state now, so it only counts when Home Assistant ever writes it exactly so.
   - **What it says.** `title`, or else the name of the entity. After it stands the state of `text_from`, or else that of the entity.
   - **What a tap opens.** `open` is `room` (the room of the entity, or the one in `room`), `lamps`, `climate`, `security` or `details` (the history, for things that have one). Without it the row cannot be pressed. A link or an action is not possible.
   - **For whom.** `hidden: true` in your own layer takes a row away for you. `always: true`, only in the layer of the house, means that nobody can hide or change that row for themselves, and it stands first. It is no safety function.
-  - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name.
+  - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
 
 The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. `snugboard.validate_settings` warns about it.
@@ -176,7 +176,7 @@ data:
 
 Copy what the answer has under `file` and keep it. Two things are left out, because they can say something about a person: the names that somebody gave to rooms and things, and larger text, contrast and the like. For a copy that stays with you, add `names: true` and `accessibility: true`. **Look at the file before you share it:** ids stay in it, and an id such as `light.anna` holds a name too. Safety settings are never in a file.
 
-`snugboard.import_settings` with `layer` and that `file` first only shows what would happen, with a warning for every room or thing that does not exist here. Add the `revision` from the answer as `base_revision` to store it. It takes the place of that layer. What the file left out stays as it is.
+`snugboard.import_settings` with `layer` and that `file` first only shows what would happen, with a warning for every room or thing that does not exist here. Add the `revision` from the answer as `base_revision` to store it. It takes the place of that layer. What the file left out stays as it is. A file that says its names are left out never brings a title for a row of "Now".
 
 Only import a file from somebody you trust as much as you trust their taste: it cannot open, switch or unlock anything and it cannot change a safety setting, but it can hide rooms.
 

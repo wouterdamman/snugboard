@@ -179,14 +179,15 @@ class SettingsStore:
             await self.async_load()
 
     async def _async_take(self, raw: Any, lost: bool) -> None:
-        """Use what was read. What is damaged comes from the newest backup."""
+        """Use what was read. What is damaged comes from the newest backup. Raises when nobody knows
+        whether a part is damaged: the file then stays as it is."""
         run = self._hass.async_add_executor_job
         layout, damaged = read_layout(raw)
         if not damaged:
             self._layout = layout
             return
         spare = await run(backups.newest_backup, self._path)
-        self._layout, _ = read_layout(raw, spare, _moment())
+        self._layout, _ = read_layout(raw, spare, _moment(), last=True)
         try:
             if lost:
                 # Home Assistant already put the file aside.
@@ -202,7 +203,7 @@ class SettingsStore:
             "The settings file was damaged (%s). It was kept as %s, and a backup was %s",
             ", ".join(sorted(set(damaged))),
             kept,
-            "used" if spare else "not found",
+            "used" if spare and spare.keys() > {"unsure"} else "not found",
         )
         async_create_issue(
             self._hass,

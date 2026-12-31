@@ -41,6 +41,12 @@ export const WORDS: ModulesWords = {
     exact: "Dit zijn de standen zoals Home Assistant ze heeft.",
     other: "Een andere stand, precies zoals Home Assistant die heeft",
     add: "Deze stand toevoegen",
+    writes: (known, typed) =>
+      `Home Assistant schrijft “${known}”. “${typed}” is een andere tekst en telt dus niet.`,
+    useKnown: (known) => `“${known}” gebruiken`,
+    useTyped: (typed) => `“${typed}” houden`,
+    onlyExact: (state, now) =>
+      `“${state}” telt alleen als Home Assistant het precies zo schrijft.${now === "" ? "" : ` Nu staat er “${now}”.`}`,
     number: "Getal",
     wrongNumber: "Dit is geen getal.",
     never: "Er is nog niets gekozen, dus het staat er nooit.",

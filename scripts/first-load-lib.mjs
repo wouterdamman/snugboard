@@ -40,8 +40,8 @@ export const LIMITS = {
     setup: 22_000,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
-    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. */
-    modules: 53_000,
+    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. */
+    modules: 55_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     room: 22_000,
   },
@@ -53,8 +53,8 @@ export const LIMITS = {
   productBytes: 79_800,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
   // 0.5 kB more: the sign for a silent thing, which was in the first load. 0.5 kB more: the text of a date, too.
-  // 0.9 kB more: the start of an action, too.
-  cardFileBytes: 123_400,
+  // 0.9 kB more: the start of an action, too. 0.1 kB more: the lightning sign of the energy tile.
+  cardFileBytes: 123_500,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

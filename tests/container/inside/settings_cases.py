@@ -287,6 +287,18 @@ class Layers(Case):
         silent = await check("user", now({"entity": "sensor.dishwasher"}))
         self.assertTrue(silent["valid"])
         self.assertEqual([w["code"] for w in silent["warnings"]], ["never_shows"])
+        typed = await check(
+            "user", now({"entity": "sensor.dishwasher", "is": ["Run"], "is_not": ["spin"]})
+        )
+        self.assertTrue(typed["valid"])
+        self.assertEqual(
+            [(w["path"], w["code"]) for w in typed["warnings"]],
+            [
+                ("/modules/now/rows/a/is/0", "state_differs"),
+                ("/modules/now/rows/a/is_not/0", "state_not_listed"),
+            ],
+        )
+        self.assertIn("Now it says run.", typed["warnings"][1]["message"])
         always = await check("user", now({"entity": "sensor.dishwasher", "always": True}))
         self.assertEqual([e["code"] for e in always["errors"]], ["house_only"])
         link = await check(
@@ -1324,13 +1336,25 @@ class TheFile(Case):
             answer = await self.guest.get()
             self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, "from_copy"))
             self.assertEqual(answer["house"], {"theme": "white"})
-            # A copy with the same mistake is no copy.
+            # The copies fail too: nobody knows whether the file is good. It stays as it is, and
+            # everything asks first.
             for file in [*self.files("backup"), *self.files("safety")]:
                 file.write_text(bad)
-            await self.start_with(bad)
+            data = await self.start_with(bad)
             answer = await self.guest.get()
-            self.assertEqual((answer["safety"], answer["safety_problem"]), (None, "lost"))
-            self.assertEqual(answer["house"], {"theme": "white"})
+            self.assertEqual(
+                (answer["problem"], answer["house"], answer["safety"], answer["safety_problem"]),
+                ("unreadable", {}, None, "lost"),
+            )
+            self.assertEqual((await self.admin.refused("house", {}))["code"], "read_only")
+            self.assertEqual(self.path.read_bytes(), data)
+        # The mistake is repaired: everything is there again.
+        await self.start_with(bad)
+        answer = await self.guest.get()
+        self.assertEqual((answer["problem"], answer["house"]), (None, {"theme": "white"}))
+        self.assertEqual(
+            (answer["safety"], answer["safety_problem"]), ({"deliberate": ["switch.bad"]}, None)
+        )
         for where in ("newest_backup", "copy_aside"):
             with patch.object(backups, where, side_effect=LookupError):
                 await self.start_with(bad.replace('"revision"', '"x"'))

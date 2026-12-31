@@ -129,19 +129,19 @@ type Condition = Pick<NowRow, "is" | "isNot" | "above" | "below">;
 export const hasCondition = ({ is, isNot, above, below }: Condition): boolean =>
   is !== undefined || isNot !== undefined || above !== undefined || below !== undefined;
 
-/** Whether a row shows, for a thing that reports. Every condition that is given must hold. */
-export function meets(item: Item, when: Condition): boolean {
+/**
+ * Whether a row shows, for a thing that reports. Every condition that is given must hold. Null: nobody can
+ * say it, because the state is empty, or no number while the row asks for one.
+ */
+export function meets(item: Item, when: Condition): boolean | null {
   const { is, isNot, above, below } = when;
   const value = item.entity.state?.value;
-  if (value === undefined) return false;
+  if (value === undefined || value.trim() === "") return null;
   if (!hasCondition(when)) return goingOn(item) !== null;
   if (is !== undefined && !is.includes(value)) return false;
   if (isNot?.includes(value)) return false;
   if (above === undefined && below === undefined) return true;
   const number = parseDecimal(value);
-  return (
-    number !== null &&
-    (above === undefined || number > above) &&
-    (below === undefined || number < below)
-  );
+  if (number === null) return null;
+  return (above === undefined || number > above) && (below === undefined || number < below);
 }

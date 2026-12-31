@@ -42,7 +42,7 @@ MAX_FILE: Final = 256 * 1024
 _NAMED: Final = ("rooms", "items")
 
 
-def _rows(settings: dict[str, Any]) -> dict[str, Any]:
+def rows_of(settings: dict[str, Any]) -> dict[str, Any]:
     """The rows of the module Now. Their titles are names that somebody typed."""
     rows: dict[str, Any] = settings.get("modules", {}).get("now", {}).get("rows", {})
     return rows
@@ -72,7 +72,7 @@ def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> di
             # A room that only had a name says nothing any more.
             if entries := {key: entry for key, entry in entries.items() if entry}:
                 kept[group] = entries
-        for row in _rows(kept).values():
+        for row in rows_of(kept).values():
             row.pop("title", None)
     asked = {NAMES: names, ACCESSIBILITY: accessibility}
     return {
@@ -154,14 +154,27 @@ def keep_left_out(
                         "name", entry["name"]
                     )
         # Only for a row that the file has too: a title alone is no row.
-        rows = _rows(merged)
-        for key, row in _rows(now).items():
+        rows = rows_of(merged)
+        for key, row in rows_of(now).items():
             if "title" in row and key in rows:
                 rows[key].setdefault("title", row["title"])
     return merged
 
 
+def without_titles(settings: dict[str, Any], file: dict[str, Any]) -> dict[str, Any]:
+    """The checked settings of a file, without the titles that it says it left out.
+
+    Somebody who shares such a file trusts what it says. A file that says nothing keeps its titles.
+    """
+    if NAMES not in file.get(LEFT_OUT, ()):
+        return settings
+    kept = copy.deepcopy(settings)
+    for row in rows_of(kept).values():
+        row.pop("title", None)
+    return kept
+
+
 def names_in(settings: dict[str, Any]) -> int:
     """How many names somebody typed. A name can say who sleeps where."""
     named = sum("name" in entry for group in _NAMED for entry in settings.get(group, {}).values())
-    return named + sum("title" in row for row in _rows(settings).values())
+    return named + sum("title" in row for row in rows_of(settings).values())

@@ -36,11 +36,23 @@ function named(settings: Layer, change: (group: string, id: string, entry: Layer
   return next;
 }
 
+function withoutTitles(settings: Layer): Layer {
+  const rows = ownRows(settings);
+  const keys = Object.keys(rows).filter((key) => mapOf(rows[key]).title !== undefined);
+  if (keys.length === 0) return settings;
+  const modules = mapOf(settings.modules);
+  const kept = keys.reduce<Layer>(
+    (all, key) => put(all, key, put(mapOf(all[key]), "title", undefined)),
+    rows,
+  );
+  return put(settings, "modules", put(modules, "now", put(mapOf(modules.now), "rows", kept)));
+}
+
 export function exportFile(version: number, settings: Layer, data: Layer): unknown {
   let kept = without(settings, ["setup_done"]);
   if (data.accessibility !== true) kept = without(kept, EASIER);
   if (data.names !== true)
-    kept = named(kept, (_group, _id, entry) => put(entry, "name", undefined));
+    kept = withoutTitles(named(kept, (_group, _id, entry) => put(entry, "name", undefined)));
   const left_out = [
     ...(data.accessibility === true ? [] : ["accessibility"]),
     ...(data.names === true ? [] : ["names"]),
@@ -69,6 +81,8 @@ export function importFile(version: number, now: Layer, house: DemoHouse, data: 
   for (const key of Object.keys(settings))
     if (!KNOWN.includes(key)) refuse(`/${key}`, "unknown_key");
   const out = Array.isArray(left) ? left : [];
+  // It says that names are left out: then a title is not from who made it (exchange.py).
+  if (Array.isArray(file.left_out) && out.includes("names")) settings = withoutTitles(settings);
   if (now.setup_done !== undefined) settings = put(settings, "setup_done", now.setup_done);
   if (out.includes("accessibility"))
     for (const key of EASIER) settings = { [key]: now[key], ...settings };

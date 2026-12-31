@@ -59,6 +59,42 @@ for (const [width, theme, lang] of [
       await axe(page);
     });
 
+for (const [width, size] of [
+  [320, 100],
+  [360, 100],
+  [390, 100],
+  [320, 200],
+  [390, 200],
+] as const)
+  test(`no word of a tile breaks at ${width} px, ${size} % text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo.html?house=default&settings=modules&lang=nl");
+    await expect(block(page).locator(".tile")).toHaveCount(3);
+    if (size === 200) await doubleText(page, "snugboard-demo-root");
+    const broken = () =>
+      block(page)
+        .locator(".tile .word, .tile .soft")
+        .evaluateAll((all) =>
+          all.flatMap((element) => {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            const found: string[] = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode())
+              for (const { 0: word, index } of (node.textContent ?? "").matchAll(/\S+/g)) {
+                const range = document.createRange();
+                range.setStart(node, index);
+                range.setEnd(node, index + word.length);
+                if (range.getClientRects().length > 1) found.push(word);
+              }
+            return found;
+          }),
+        );
+    await expect.poll(broken).toEqual([]);
+    const lefts = await block(page)
+      .locator(".tile")
+      .evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().left));
+    if (size === 200) expect(new Set(lefts).size).toBe(1);
+  });
+
 test("only what opens something is a button", async ({ page }) => {
   await page.goto(address("modules"));
   const tiles = block(page).locator(".tile");
@@ -290,7 +326,7 @@ test("a person turns Now on, chooses something and says when it shows", async ({
   await mine.locator(".part").click();
   await expect(mine).toContainText("Nothing is chosen yet, so it never shows.");
   await axe(page);
-  await mine.getByRole("checkbox", { name: "Eco" }).check();
+  await mine.getByRole("checkbox", { name: /^eco/i }).check();
   await expect(mine).not.toContainText("it never shows");
   await mine.getByRole("textbox", { name: "Its name in the list" }).fill("Washing machine");
   await page.keyboard.press("Tab");
@@ -301,6 +337,37 @@ test("a person turns Now on, chooses something and says when it shows", async ({
   await done(page);
   await expect(block(page).locator(".row")).toContainText("Washing machine");
   await expect(page.locator(".round.gear")).toBeFocused();
+});
+
+test("Extras shows a state as it is, and says when a typed one will not match", async ({
+  page,
+}) => {
+  await openExtras(page, "modules");
+  await page.locator("snugboard-edit-bar .switch").click();
+  await part(page, "now").locator(".part").first().click();
+  const robot = part(page, "row robot");
+  await robot.locator(".part").click();
+  await robot.getByRole("radio", { name: "While its state is one of these" }).check();
+  await expect(robot.getByRole("checkbox", { name: "returning", exact: true })).toBeVisible();
+  const type = async (state: string) => {
+    await robot.getByRole("textbox", { name: /Another state/ }).fill(state);
+    await robot.getByRole("button", { name: "Add this state" }).click();
+  };
+  // Only capitals differ: the known one is offered, and nothing is stored before the choice.
+  await type("Returning");
+  await expect(robot).toContainText("Home Assistant writes “returning”.");
+  await expect(robot.locator('input[value="Returning"]')).toHaveCount(0);
+  await axe(page);
+  await robot.getByRole("button", { name: "Use “returning”" }).click();
+  await expect(robot.locator('input[value="returning"]')).toBeChecked();
+  await expect(robot.locator(".odd")).toHaveCount(0);
+  // Not known at all: it can be used, and it says what it needs.
+  await type("Dancing");
+  await expect(robot.locator('input[value="Dancing"]')).toBeChecked();
+  await expect(robot.locator(".odd")).toContainText(
+    "“Dancing” only counts when Home Assistant writes it exactly like that. Now it says “",
+  );
+  await axe(page);
 });
 
 test("a person hides a row of the house, and cannot hide one that always shows", async ({

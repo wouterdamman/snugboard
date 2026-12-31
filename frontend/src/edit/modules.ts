@@ -1,5 +1,6 @@
 // Changes to the modules in one layer, as plain data (docs/contracts/3.2-modules.md, section 6). Pure. Ids,
 // keys and states are hostile input: they are compared and stored, never turned into anything.
+import { domainKey } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 import { parseDecimal } from "../home/text.ts";
 import { hasCondition, NEEDS_CONDITION } from "../modules/going-on.ts";
@@ -116,11 +117,37 @@ export function withWhen(layer: Layer, key: string, when: When, value: unknown):
 const MAX_STATES = 60;
 const MAX_LENGTH = 80;
 
-/** The states that can be ticked: what it can have, what it has now, and what was ticked before. */
+/**
+ * The states that Home Assistant defines for the kinds of things that can take part. The check command has
+ * the same list (`KNOWN_STATES` in validation.py): a test compares them.
+ */
+export const KNOWN_STATES = {
+  binary_sensor: "on off",
+  climate: "off heat cool heat_cool auto dry fan_only",
+  cover: "open closed opening closing",
+  fan: "on off",
+  group: "on off open closed locked unlocked home not_home ok problem",
+  humidifier: "on off",
+  input_boolean: "on off",
+  lawn_mower: "docked error idle mowing paused returning",
+  light: "on off",
+  media_player: "off on idle playing paused buffering standby",
+  remote: "on off",
+  script: "on off",
+  switch: "on off",
+  timer: "active idle paused",
+  vacuum: "cleaning docked error idle paused returning",
+  valve: "open closed opening closing",
+  weather:
+    "clear-night cloudy exceptional fog hail lightning lightning-rainy partlycloudy pouring rainy snowy snowy-rainy sunny windy windy-variant",
+} as const;
+const KNOWN = new Map<string, string>(Object.entries(KNOWN_STATES));
+
+/** The states that can be ticked: what was ticked before, what it can have, and what it has now. */
 export function statesFor(item: Item, ticked: readonly string[]): readonly string[] {
   const options = item.entity.state?.attributes.get("options");
   const now = item.report === "live" ? [item.entity.state?.value] : [];
-  const usual = NEEDS_CONDITION.has(item.entity.domain) ? [] : ["on", "off"];
+  const usual = KNOWN.get(domainKey(item.entity))?.split(" ") ?? [];
   const all = [...ticked, ...(Array.isArray(options) ? options : usual), ...now].filter(
     (state): state is string =>
       typeof state === "string" &&
@@ -130,6 +157,22 @@ export function statesFor(item: Item, ticked: readonly string[]): readonly strin
       state !== "unknown",
   );
   return Array.from(new Set(all)).slice(0, Math.max(MAX_STATES, ticked.length));
+}
+
+/** Two texts that only differ in capitals, spaces and the `_` and `-` that a device writes for a space. */
+const bare = (state: string) => state.toLowerCase().replace(/[\s_-]+/g, "");
+
+export const sameState = (one: string, other: string): boolean => bare(one) === bare(other);
+
+/**
+ * What is odd about a state that somebody typed or an agent stored. Null: the thing lists it or has it now.
+ * `known`: the state that it probably should be, or null when nothing looks like it. States are compared
+ * exactly when the list is drawn, so "Run" never matches `run`: the person has to see that here.
+ */
+export function oddState(item: Item, state: string): { readonly known: string | null } | null {
+  const listed = statesFor(item, []);
+  if (listed.includes(state)) return null;
+  return { known: listed.find((other) => sameState(other, state)) ?? null };
 }
 
 /** Whether a row can never show, because nothing is chosen for it yet. */

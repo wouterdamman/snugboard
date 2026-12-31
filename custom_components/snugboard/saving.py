@@ -14,9 +14,27 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, entity_registry
 
 from .const import DOMAIN, SETTINGS_VERSION
-from .exchange import SETUP_DONE, NotAFile, from_file, keep_left_out, names_in, read_text, to_file
+from .exchange import (
+    SETUP_DONE,
+    NotAFile,
+    from_file,
+    keep_left_out,
+    names_in,
+    read_text,
+    rows_of,
+    to_file,
+    without_titles,
+)
 from .store import SaveError, SettingsStore
-from .validation import MAX_ERRORS, SettingsError, check_settings, rows_that_never_show, shown
+from .validation import (
+    MAX_ERRORS,
+    SettingsError,
+    check_settings,
+    join,
+    odd_states,
+    rows_that_never_show,
+    shown,
+)
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -64,6 +82,25 @@ def _keep_pace(hass: HomeAssistant, user_id: str) -> None:
     paces[user_id] = (left - 1, now)
 
 
+def _odd_states(hass: HomeAssistant, layer: str, settings: dict[str, Any]) -> list[SettingsError]:
+    """States in the rows of Now that the entity does not have now and does not list."""
+    house: dict[str, Any] = {}
+    if layer == "user":
+        # A person can change when a row of the house shows, without naming its entity again.
+        house = rows_of(get_store(hass).settings("")["house"])
+    found: list[SettingsError] = []
+    for key, row in rows_of(settings).items():
+        entity = row.get("entity", house.get(key, {}).get("entity"))
+        state = None if entity is None else hass.states.get(entity)
+        if state is None:
+            continue
+        now = None if state.state in ("unavailable", "unknown", "") else state.state
+        for path, code, message in odd_states(row, entity, now, state.attributes.get("options")):
+            where = join("/modules/now/rows", key) + path
+            found.append({"path": where, "code": code, "message": message})
+    return found
+
+
 def check(hass: HomeAssistant, layer: str, settings: Any) -> dict[str, Any]:
     """The answer of `validate`. Stores nothing.
 
@@ -88,6 +125,7 @@ def check(hass: HomeAssistant, layer: str, settings: Any) -> dict[str, Any]:
         message = "This row never shows: a sensor or a select needs is, is_not, above or below."
         for path in rows_that_never_show(checked.settings)[: MAX_ERRORS - len(warnings)]:
             warnings.append({"path": path, "code": "never_shows", "message": message})
+        warnings += _odd_states(hass, layer, checked.settings)[: MAX_ERRORS - len(warnings)]
     return {
         "valid": not checked.errors,
         "errors": checked.errors,
@@ -180,7 +218,7 @@ async def async_import_settings(
     checked = check_settings(layer, settings)
     if checked.errors:
         raise SaveError("invalid_settings", "Nothing was stored.", errors=checked.errors)
-    wanted = keep_left_out(checked.settings, left_out, now)
+    wanted = keep_left_out(without_titles(checked.settings, file), left_out, now)
     found = check(hass, layer, wanted)
     if found["errors"]:
         # Together with what was kept it can be too large.

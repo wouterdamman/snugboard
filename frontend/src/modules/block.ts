@@ -13,6 +13,7 @@ import { modelOf } from "../data/cache.ts";
 import { isLive } from "../data/security.ts";
 import type { HomeModel } from "../data/types.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
+import { tileStyles } from "../design/tile-styles.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { firstIcon, iconStyles } from "../icons/first.ts";
 import { icon } from "../icons/icons.ts";
@@ -51,7 +52,7 @@ const ICONS: Readonly<Record<Tile["name"], () => TemplateResult>> = {
   climate: () => firstIcon("temperature"),
   media: () => firstIcon("play"),
   security: () => firstIcon("shield"),
-  energy: () => icon("power"),
+  energy: () => icon("bolt"),
 };
 
 export class Block extends LitElement {
@@ -82,6 +83,7 @@ export class Block extends LitElement {
     focusStyles,
     iconStyles,
     nameStyles,
+    tileStyles,
     css`
       :host {
         display: block;
@@ -119,14 +121,16 @@ export class Block extends LitElement {
         letter-spacing: var(--sb-tracking-number);
         line-height: 1.2;
       }
+      /* How wide a tile is at least: design/tile-styles.ts. */
       .tiles {
-        display: grid;
-        grid-template-columns: repeat(
-          auto-fit,
-          minmax(calc(var(--sb-height-tile-tablet) * 1.2), 1fr)
-        );
-        grid-gap: var(--sb-space-3);
-        margin-top: var(--sb-space-3);
+        display: flex;
+        flex-wrap: wrap;
+        margin-right: calc(var(--sb-space-3) * -1);
+      }
+      .tiles > * {
+        display: flex;
+        max-width: calc(100% - var(--sb-space-3));
+        margin: var(--sb-space-3) var(--sb-space-3) 0 0;
       }
       .tile,
       .row,

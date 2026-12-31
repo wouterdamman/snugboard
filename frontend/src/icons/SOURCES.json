@@ -165,6 +165,11 @@
       "sha256": "c248a22a141c4444988c68f9c210f46fd5601378a82f6e94fbcec6ca2a243045"
     },
     {
+      "name": "bolt",
+      "upstream": "symbols/web/bolt/materialsymbolsoutlined/bolt_24px.svg",
+      "sha256": "fcb89262c877e33b302678ad59b12c6b8d295d4667121b05aa1da2480cf934c1"
+    },
+    {
       "name": "camera",
       "upstream": "symbols/web/videocam/materialsymbolsoutlined/videocam_24px.svg",
       "sha256": "f76caf5c4595ea5a3752bdc8f51a0252273ae1438f8f8ee03b237faac21e0d9e"

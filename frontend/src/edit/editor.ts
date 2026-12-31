@@ -297,7 +297,9 @@ export class Editor {
 
   /** The settings as the page will have them. */
   settingsNow(): HomeSettings {
-    this.merged ??= mergeSettings(this.below, this.draft);
+    // The lowest layer first. The house has nothing below it: only the lowest may say `always` (contract 3.2).
+    this.merged ??=
+      this.layer === "user" ? mergeSettings(this.below, this.draft) : mergeSettings(this.draft);
     return this.merged;
   }
 

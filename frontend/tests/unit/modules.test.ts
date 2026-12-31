@@ -7,7 +7,9 @@ import { mergeSettings } from "../../src/data/settings.ts";
 import type { Item } from "../../src/data/types.ts";
 import { type Layer, ownRows, rebase, withSettings } from "../../src/edit/layers.ts";
 import {
+  KNOWN_STATES,
   neverShows,
+  oddState,
   statesFor,
   withMoved,
   withNewRow,
@@ -291,6 +293,51 @@ test("the gear menu makes rows that the integration accepts", () => {
   assert.deepEqual(withOption(layer, layer, "now", "on", true), {});
   assert.deepEqual(statesFor(washer, ["gone"]), ["gone", "run", "off"]);
   assert.deepEqual(statesFor(itemOf(entity("sensor.a", "unavailable")), []), []);
+});
+
+test("a state that will not match is found, and the one that it should be", () => {
+  const washer = itemOf(
+    entity("sensor.washer", "not_running", { options: ["Run", "not_running"] }),
+  );
+  assert.equal(oddState(washer, "Run"), null);
+  // Not the same text, so it never matches: it only looks the same.
+  for (const typed of ["run", "RUN", "R un"])
+    assert.deepEqual(oddState(washer, typed), { known: "Run" });
+  assert.deepEqual(oddState(washer, "Not running"), { known: "not_running" });
+  assert.deepEqual(oddState(washer, "Spinning"), { known: null });
+  // Without a list only what it has now, and what Home Assistant defines for the domain.
+  assert.deepEqual(oddState(itemOf(entity("sensor.a", "Idle")), "idle"), { known: "Idle" });
+  assert.deepEqual(oddState(itemOf(entity("vacuum.a", "docked")), "Cleaning"), {
+    known: "cleaning",
+  });
+  assert.equal(oddState(itemOf(entity("vacuum.a", "docked")), "cleaning"), null);
+  assert.deepEqual(oddState(itemOf(entity("sensor.a", "unavailable")), "run"), { known: null });
+  // Everything that can take part and has states of its own has a list.
+  for (const domain of Object.keys(KNOWN_STATES))
+    assert.ok(canTakePart(itemOf(entity(`${domain}.a`, "x"))), domain);
+});
+
+test("what cannot be compared is not known, and never left out in silence", () => {
+  const text = [entity("sensor.a", "error")];
+  for (const when of [{ above: 5 }, { below: 5 }, { above: 1, below: 5 }]) {
+    const { lines, unknown } = said(text, now({ a: { entity: "sensor.a", ...when } }));
+    assert.deepEqual([lines, unknown], [[], ["sensor.a"]]);
+  }
+  const empty = [entity("sensor.a", " ")];
+  for (const when of [{ is: ["run"] }, { is_not: ["run"] }, { above: 5 }])
+    assert.deepEqual(said(empty, now({ a: { entity: "sensor.a", ...when } })).unknown, [
+      "sensor.a",
+    ]);
+});
+
+test("only the house says that a row always shows", () => {
+  const house = now({ a: { entity: "light.a" } });
+  const [row] = rowsOf([house, now({ a: { always: true, hidden: true } })]);
+  assert.deepEqual([row?.always, row?.hidden], [false, true]);
+  const [mine] = rowsOf([undefined, now({ b: { entity: "light.a", always: true } })]);
+  assert.equal(mine?.always, false);
+  const off = { now: { on: false, rows: { b: { entity: "light.a", always: true } } } };
+  assert.equal(moduleOptions([undefined, off]).now, null);
 });
 
 test("two people who change other rows keep both changes", () => {

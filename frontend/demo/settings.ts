@@ -12,52 +12,19 @@ export interface DemoSettingsStore {
   route: SettingsRoute;
 }
 
+/** Layers of a file of their own: main.ts fetches it first, so that no other visit pays for it. */
+export const LATER_LAYERS: { modules?: (house: DemoHouse) => Layer } = {};
+
 /** "example": the order turned around, without the room that would come first. */
 function layerFor(house: DemoHouse, wanted: DemoSettings): Layer {
   if (wanted === "room") return roomFor(house);
-  if (wanted === "modules") return modulesFor(house);
+  if (wanted === "modules") return LATER_LAYERS.modules?.(house) ?? {};
   if (wanted !== "example" && wanted !== "hidden") return {};
   const order = house.areas.map((area) => area.id).reverse();
   // Without a prototype, so that a room with the id `__proto__` is one of them.
   const rooms: Record<string, { hidden: boolean }> = Object.create(null);
   for (const id of wanted === "hidden" ? order : order.slice(0, 1)) rooms[id] = { hidden: true };
   return { rooms_order: order, rooms };
-}
-
-/**
- * "modules": everything on top of Home, with rows of every form. Found by what things are, so every house
- * has its own: what cleans and plays, a select with a state that counts, a number, and a thing that is gone.
- */
-function modulesFor(house: DemoHouse): Layer {
-  const of = (domain: string, ...classes: unknown[]) =>
-    house.entities
-      .filter(
-        ({ domain: is, state }) =>
-          is === domain &&
-          (classes.length === 0 || classes.includes(state?.attributes.get("device_class"))),
-      )
-      .map(({ id }) => id);
-  const rows: Record<string, unknown> = Object.create(null);
-  const row = (key: string, entity: string | undefined, more: Layer = {}) => {
-    if (entity !== undefined) rows[key] = { entity, ...more };
-  };
-  row("robot", of("vacuum")[0], { open: "room" });
-  row("music", of("media_player")[0], { open: "room" });
-  row("music2", of("media_player")[1], { open: "room" });
-  row("heating", of("climate")[0], { open: "climate" });
-  const [select] = of("select");
-  const state = house.entities.find(({ id }) => id === select)?.state?.value;
-  row("program", select, { is: [state ?? "on"], title: "Washing machine" });
-  row("warm", of("sensor", "temperature")[0], { above: 0, open: "details" });
-  row("door", of("binary_sensor", "door", "window", "opening")[0], { open: "security" });
-  row("gone", "sensor.demo_that_is_gone", { is: ["run"], title: "Dishwasher" });
-  return {
-    modules: {
-      greeting: { on: true, weather: of("weather") },
-      summary: { on: true, energy: of("sensor", "power", "energy").slice(0, 1) },
-      now: { on: true, lamps: true, rows },
-    },
-  };
 }
 
 /** "room": the first room with another name, its last lamp first, something from the second, and less. */

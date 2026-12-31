@@ -285,6 +285,8 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
   - *Greeting*: under the title, light, in the size of a small number, with the date and the weather in secondary text under it. The clock stands at the right in the size of the page title. Every line has its place from the start.
   - *Summary*: tiles of at least 56 px next to each other. A tile that opens a page is a card. A tile that opens nothing has no surface and no border, so it does not look like something to press.
   - *Now*: rows in one card as on every page, the name left and the state right. Six rows, then "more". Two columns when two of 22 em fit. What does not report is named in one line of secondary text under it.
+  - *Tiles* are as many next to each other as have room for a word of 10 em, so one under the other on a phone with large text. No word breaks.
+  - *Now does not announce its changes to a screen reader.* It would talk all day. It is a list that somebody reads when they want, and an alarm is announced in the line above it. Decided by the product owner, 2026-12-31.
 - **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
 - **The edit bar** stands in the place of the navigation while a person changes the dashboard: for whom it is at the left, Cancel and Done at the right, a problem in strong text under it ([contract 2.3a](contracts/2.3a-edit-base.md)).
 - **Changing the home** ([contract 2.4](contracts/2.4-pencil.md)). Every room is a picture of its tile with a row of buttons under it: two arrows and Hide. A hidden room has a dashed line in the colour of muted text. A room that somebody holds has the accent colour around it and a shadow. The rooms shake 0.4 degrees, for less than three seconds, and not when less movement is asked.
@@ -346,6 +348,7 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `volume` | `symbols/web/volume_up/materialsymbolsoutlined/volume_up_24px.svg` |
 | `volume-off` | `symbols/web/volume_off/materialsymbolsoutlined/volume_off_24px.svg` |
 | `power` | `symbols/web/power_settings_new/materialsymbolsoutlined/power_settings_new_24px.svg` |
+| `bolt` | `symbols/web/bolt/materialsymbolsoutlined/bolt_24px.svg` |
 | `camera` | `symbols/web/videocam/materialsymbolsoutlined/videocam_24px.svg` |
 | `camera-off` | `symbols/web/videocam_off/materialsymbolsoutlined/videocam_off_24px.svg` |
 | `lock` | `symbols/web/lock/materialsymbolsoutlined/lock_24px.svg` |

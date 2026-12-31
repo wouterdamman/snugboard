@@ -56,8 +56,9 @@ const last = <T>(
   layers.reduce<T | undefined>((below, layer) => read(own(layer, key)) ?? below, undefined);
 
 function rowOf(key: string, layers: readonly unknown[]): (NowRow & { hidden: boolean }) | null {
-  // What the house always shows is not for a higher layer to change.
-  const at = layers.findIndex((layer) => own(layer, "always") === true);
+  // What the house always shows is not for a higher layer to change. The house is the lowest layer, and
+  // only there it counts: in the settings of a person it is as if it is not there.
+  const at = own(layers[0], "always") === true ? 0 : -1;
   const said = at < 0 ? layers : layers.slice(0, at + 1);
   const entity = last(said, "entity", text);
   if (entity === undefined) return null;

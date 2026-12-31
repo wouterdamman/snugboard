@@ -22,7 +22,7 @@ export const waitStyles = css`
     height: 3.87em;
   }
   .wait .cells {
-    columns: 142px;
+    columns: 10.5em;
   }
   .wait .cells p {
     height: 5.07em;

@@ -24,6 +24,12 @@ export interface ModulesWords {
     readonly exact: string;
     readonly other: string;
     readonly add: string;
+    /** A state that looks like the one that Home Assistant writes, but is not the same text. */
+    readonly writes: (known: string, typed: string) => string;
+    readonly useKnown: (known: string) => string;
+    readonly useTyped: (typed: string) => string;
+    /** A state that the thing does not list and does not have now. `now` is empty when nobody knows. */
+    readonly onlyExact: (state: string, now: string) => string;
     readonly number: string;
     readonly wrongNumber: string;
     readonly never: string;
