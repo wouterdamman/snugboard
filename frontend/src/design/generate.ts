@@ -94,11 +94,6 @@ const WISHES = `
   --sb-duration-normal: 0s;
   --sb-duration-slow: 0s;
 }
-
-:host([data-wishes~="extra_labels"]) {
-  --sb-word-place: static;
-  --sb-word-size: auto;
-}
 `;
 
 function declaration(name: string, value: string): string {

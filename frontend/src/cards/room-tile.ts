@@ -10,8 +10,11 @@ import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
 
-/** The word of a sign that has none: for a screen reader, or for everybody with extra labels. */
-const wordOfSign = (word: string) => html`<span class="sr-only sign">${word}</span>`;
+/** The word of a sign that has none, for a screen reader. */
+const wordOfSign = (word: string) => html`<span class="sr-only">${word}</span>`;
+/** A sign with its word next to it, as one thing. */
+const unit = (sign: unknown, word: string) => html`<span class="unit">${sign}${word}</span>`;
+const DOT = html`<span class="dot" aria-hidden="true"></span>`;
 
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
@@ -201,7 +204,8 @@ export class RoomTile extends LitElement {
       .ghost {
         visibility: hidden;
       }
-      .ghost-bar {
+      .ghost-bar,
+      .bar-temp {
         flex: none;
         width: var(--sb-space-7);
         margin-right: var(--sb-space-2);
@@ -282,9 +286,6 @@ export class RoomTile extends LitElement {
         overflow-wrap: break-word;
         word-break: break-word;
       }
-      .pill-space {
-        visibility: hidden;
-      }
       .state-pill .sb-icon,
       .pill-space .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
@@ -315,10 +316,9 @@ export class RoomTile extends LitElement {
         overflow-wrap: break-word;
       }
       .has-corner .meta {
-        max-width: calc(100% - var(--sb-icon-size-medium) - var(--sb-space-1));
         min-height: var(--sb-icon-size-medium);
         line-height: var(--sb-icon-size-medium);
-        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
+        padding-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
       }
       .meta .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
@@ -326,9 +326,6 @@ export class RoomTile extends LitElement {
         vertical-align: middle;
       }
       .bar-temp {
-        flex: none;
-        margin-right: var(--sb-space-2);
-        width: var(--sb-space-7);
         height: var(--sb-font-size-number-small);
       }
       .bar-name {
@@ -336,13 +333,34 @@ export class RoomTile extends LitElement {
         width: 80%;
         height: var(--sb-font-size-row-title);
       }
-      /* The words of a sign that has none. With extra labels everybody sees them. */
-      .sign {
-        position: var(--sb-word-place, absolute);
-        width: var(--sb-word-size, var(--sb-line-hairline));
-        height: var(--sb-word-size, var(--sb-line-hairline));
-        margin-right: var(--sb-space-2);
-        font-size: var(--sb-font-size-meta);
+      /* "Words next to signs": each sign with its word, on a line of their own under the name. The name
+         comes right after the first line, so it has the same place on every tile. */
+      .worded .main {
+        align-content: flex-start;
+      }
+      .worded .first {
+        min-height: calc(var(--sb-font-size-number-small) + var(--sb-space-5));
+      }
+      .worded .name {
+        flex-basis: 100%;
+      }
+      .worded .meta {
+        max-width: calc(100% + var(--sb-space-4));
+        margin: 0 calc(var(--sb-space-4) * -1) 0 0;
+        padding-left: 0;
+        line-height: normal;
+      }
+      .unit {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: top;
+        margin: var(--sb-space-1) var(--sb-space-4) 0 0;
+      }
+      .unit > * {
+        margin: 0 var(--sb-space-1) 0 0;
+      }
+      .unit .dot {
+        margin: 0 var(--sb-space-2) 0 var(--sb-space-1);
       }
     `,
   ];
@@ -426,19 +444,18 @@ export class RoomTile extends LitElement {
   }
 
   /** Humidity or a status word, plain text. The live announcement is the status element below. */
-  private meta(summary: RoomSummary): TemplateResult | typeof nothing {
+  private meta(summary: RoomSummary, worded: unknown): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
-    if (summary.connection === "offline") {
-      return html`<span class="meta">${firstIcon("unavailable")} ${t.offline}</span>`;
-    }
-    if (summary.freshness === "stale") {
-      return html`<span class="meta">${firstIcon("stale")} ${t.stale}</span>`;
-    }
-    if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
-    const outcome = this.outcome(summary, true);
-    if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
+    if (summary.connection === "offline") return html`${firstIcon("unavailable")} ${t.offline}`;
+    if (summary.freshness === "stale") return html`${firstIcon("stale")} ${t.stale}`;
+    const message = this.busy ? t.switching : this.outcome(summary, true);
+    if (message !== "") return html`<span class="lamp-message">${message}</span>`;
     if (summary.humidity === null) return nothing;
-    return html`<span class="meta">${wordOfSign(t.humidity)}${firstIcon("humidity")} ${Math.round(summary.humidity)}%</span>`;
+    const icon = firstIcon("humidity");
+    const value = `${Math.round(summary.humidity)}%`;
+    return worded
+      ? unit(icon, `${t.humidity} ${value}`)
+      : html`${wordOfSign(t.humidity)}${icon} ${value}`;
   }
 
   protected override render(): TemplateResult {
@@ -468,22 +485,23 @@ export class RoomTile extends LitElement {
           ].join(", ");
     const lampOff = this.busy || this.lampBlocked(summary);
     // With the lamp icon in the corner the meta always exists, so that it keeps room for the glyph.
-    const meta = this.meta(summary);
-    const metaOrSpace =
-      meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
+    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
+    const meta = this.meta(summary, worded);
     const pillContent = html`${firstIcon(STATE_ICONS[summary.state])}${word}`;
     // The ring is a colour, so each reason for it has a sign too: a word or a lamp for lights, a triangle
     // for media, and the dot for a sensor and for whatever else a person chose.
     const used =
       summary.motion ||
       (summary.inUse && !summary.playing && !(lit && (lamp !== "none" || summary.state === "on")));
-    const dot = html`${summary.playing ? firstIcon("play") : nothing}${used ? html`<span class="dot" aria-hidden="true"></span>` : nothing}`;
+    const sign = worded ? unit : (its: unknown, _word: string) => its;
+    const signs = html`${summary.playing ? sign(firstIcon("play"), t.playing) : nothing}${used ? sign(DOT, t.inUse) : nothing}`;
+    const lone = worded ? nothing : signs;
     const pill =
       word === "" ? nothing : html`<span class="state-pill" title=${word}>${pillContent}</span>`;
     const space = word === "" ? nothing : html`<span class="pill-space">${pillContent}</span>`;
     // The name of the main control comes from its content, in this order: the room, the state word, the
     // temperature, then humidity or status. The lamp is its sibling, so focus goes tile, then lamp.
-    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
+    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}${worded ? " worded" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
       <button
         class="main"
         type="button"
@@ -493,8 +511,7 @@ export class RoomTile extends LitElement {
       >
         ${bars ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
-        ${used ? wordOfSign(t.inUse) : nothing}
-        ${summary.playing ? wordOfSign(t.playing) : nothing}
+        ${worded ? nothing : html`${used ? wordOfSign(t.inUse) : nothing} ${summary.playing ? wordOfSign(t.playing) : nothing}`}
         ${!bars && summary.thermometer && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">
           ${
@@ -502,9 +519,9 @@ export class RoomTile extends LitElement {
               ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
               : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
           }
-          <span class="signs ghost" aria-hidden="true">${space}${dot}</span>
+          <span class="signs ghost" aria-hidden="true">${space}${lone}</span>
         </span>
-        ${metaOrSpace}
+        ${meta === nothing && lamp !== "icon" && !worded ? nothing : html`<span class="meta">${worded ? signs : nothing}${meta}</span>`}
       </button>
       <span class="top">
         ${
@@ -523,7 +540,7 @@ export class RoomTile extends LitElement {
                 @click=${() => this.onLamp()}
               >${pill}</button>`
             : pill
-        }${dot}</span>
+        }${lone}</span>
       </span>
       ${
         lamp === "icon"
