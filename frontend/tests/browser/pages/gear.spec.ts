@@ -171,7 +171,7 @@ test("for everybody: the page shows the house without what is only yours", async
   await done(page);
   await gear(page);
   await bar(page).getByRole("button", { name: "For everybody" }).click();
-  await expect(status(page)).toContainText("You are changing the dashboard for everybody.");
+  await expect(status(page)).toContainText("You are choosing the look for everybody");
   await expect(shell(page)).toHaveAttribute("data-theme", "black");
   await choice(page, "Grey").click();
   await expect(shell(page)).toHaveAttribute("data-theme", "grey");

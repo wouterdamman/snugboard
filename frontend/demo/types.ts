@@ -40,7 +40,8 @@ export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
  * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room, or
  * safety settings that never arrive.
  */
-export type DemoSettings = "none" | "example" | "hidden" | "safety" | "unread" | "room" | "new";
+export type DemoSettings =
+  "none" | "example" | "hidden" | "safety" | "unread" | "lost" | "room" | "new";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

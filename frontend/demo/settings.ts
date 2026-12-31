@@ -117,9 +117,12 @@ export function createDemoSettings(
   const revisions = { house: wanted === "none" ? 0 : 1, user: 0, safety: 0 };
   // "unread": the integration never says what protects the house, so everything asks first.
   const knows = wanted !== "unread";
+  // "lost": they were damaged, until somebody saves them again.
+  let lost = wanted === "lost";
   const merged = (all: unknown, user: unknown, safety: unknown): HomeSettings => ({
     ...mergeSettings(all, user),
-    safety: knows ? safetyOf(safety) : null,
+    safety: knows && !lost ? safetyOf(safety) : null,
+    safetyLost: lost,
     admin: true,
     // Only "new" is a home where nobody answered the questions of the setup yet.
     setup: wanted === "new" ? setupOf(all, user, true) : null,
@@ -156,10 +159,11 @@ export function createDemoSettings(
     }
     if (base !== revisions[layer]) throw { code: "conflict" };
     if (layer === "safety") {
-      const weaker = weakerSafety(layers.safety, settings);
+      const weaker = [...weakerSafety(layers.safety, settings), ...(lost ? ["lost"] : [])].sort();
       const said = Array.isArray(agreed) ? [...agreed].sort() : [];
       if (weaker.length > 0 && said.join() !== weaker.join())
         throw { code: "needs_confirmation", weaker };
+      lost = false;
     }
     layers[layer] = settings;
     revisions[layer] += 1;
@@ -194,7 +198,8 @@ export function createDemoSettings(
           revisions: { ...revisions },
           house: layers.house,
           user: layers.user,
-          safety: layers.safety,
+          safety: lost ? null : layers.safety,
+          safety_problem: lost ? "lost" : null,
           may_save_house: true,
           problem: null,
         };

@@ -64,11 +64,14 @@ test("the example settings fit the house: another order and one room less", () =
   assert.deepEqual(demoSettings("none"), {
     ...mergeSettings(),
     safety: safetyOf({}),
+    safetyLost: false,
     admin: true,
     setup: null,
   });
   assert.equal(demoSettings("new").setup, "safety");
   assert.equal(demoSettings("unread").safety, null);
+  assert.equal(demoSettings("lost").safety, null);
+  assert.equal(demoSettings("lost").safetyLost, true);
   const { safety } = demoSettings("safety");
   assert.equal(safety?.deliberate.size, 1);
   assert.equal(safety?.oldAfterHours, 48);

@@ -7,6 +7,10 @@ const days = (hours: number): string =>
 export const WORDS: SafetyWords = {
   intro:
     "These settings protect the house. They change nothing in Home Assistant. Nothing is kept until you choose Done.",
+  lost: {
+    text: "The safety settings were damaged and are gone. Until you save them again, everything asks first. Choose them again and choose Done, also when there is nothing to choose.",
+    less: "From now on only what you chose here asks first, and what always asks, such as a lock",
+  },
   setup: {
     title: "Does a switch or button open a door?",
     text: "A switch, button or script can open a door, gate or garage, and nothing in Home Assistant says so. Choose the ones that do, and Snugboard asks before it does something. Nothing like that here, or not sure? Go on, you can choose them later under Security.",
@@ -43,7 +47,7 @@ export const WORDS: SafetyWords = {
   },
   old: {
     title: "When is a state old?",
-    text: "A detector or a thermometer that said nothing new for this long shows how old its state is.",
+    text: "A detector or a thermometer that said nothing new for this long shows how old its state is. It gives no warning: many detectors only speak when something changes, so an old state can be fine. To hear that a sensor is gone, choose it under Must be there.",
     option: days,
     less: (hours) => `A detector only says how old its state is after ${days(hours)}`,
   },

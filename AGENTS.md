@@ -70,7 +70,7 @@ data:
   | Must be there | sensors that this house has to have | `expected` |
   | When is a state old? | hours, 24 without a choice | `silent_after_hours` |
 
-  You can read `safety`, for example to look whether it worked. When `problem` is empty, an empty list means that nobody chose anything: a switch that opens a door then works with one tap.
+  You can read `safety`, for example to look whether it worked. When it is `null` with `safety_problem: "lost"`, the settings were damaged: everything asks first until an administrator chose them again on that screen. Tell them. When `problem` is empty, an empty list means that nobody chose anything: a switch that opens a door then works with one tap.
 - **Make the house safer or less safe by hiding.** Hiding tidies the screen. It stops nobody. Never hide something because it is in the way of a warning.
 - **Change Home Assistant.** The floor of a room, its real name and who has access are settings of Home Assistant itself.
 

@@ -96,7 +96,7 @@ test("renderNotice puts the word in as text, with the notice name as data of our
     assert.ok(result.values.includes(nl.notice[notice]));
   }
   assert.ok(
-    renderNotice("silent", "fr").values.includes(en.notice.silent),
+    renderNotice("stale", "fr").values.includes(en.notice.stale),
     "other languages: English",
   );
 });

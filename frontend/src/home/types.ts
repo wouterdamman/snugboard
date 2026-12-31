@@ -98,6 +98,8 @@ export interface HomeSettings {
   readonly look: Look;
   /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
   readonly safety?: Safety | null | undefined;
+  /** They were damaged and there was no copy: null until an administrator saved them again. */
+  readonly safetyLost?: boolean | undefined;
   /** The person may change the house and the safety settings. The server decides again at a save. */
   readonly admin?: boolean | undefined;
   /** The questions of the setup that nobody answered or skipped yet (contract 2.2), the first of them. Missing: not known. */

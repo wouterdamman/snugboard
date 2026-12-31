@@ -197,7 +197,7 @@ export abstract class ItemCard extends LitElement {
     const quiet = notice === "stale" || notice === "offline";
     if (this.isSilent(item)) {
       return {
-        icon: NOTICE_ICONS.silent,
+        icon: "silent",
         word: t.notice.silent,
         tone: quiet || !isWatched(item) ? "idle" : "attention",
       };

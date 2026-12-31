@@ -88,6 +88,7 @@ test("a save shows at once: the source gets the new layer with its new revision"
       user: { rooms_order: ["mine"] },
       // The integration did not say it: that is not an empty list.
       safety: null,
+      safety_problem: null,
     },
   ]);
 });
@@ -349,4 +350,42 @@ test("the panel is built again: the draft goes on with the new source, also in t
   await editor.done();
   assert.ok(draws > 0);
   assert.deepEqual(server.layers.user, { rooms: { b: { hidden: true } } });
+});
+
+test("how a person reads stays theirs, except where the look for everybody is chosen", async () => {
+  const home = snapshotOf({});
+  const own = { text_scale: 200, high_contrast: true, theme: "white" };
+  const { editor } = await start("house", { theme: "grey" }, own);
+  const look = () => editor.preview(home).settings?.look;
+  const draft = (settings: Settings) => editor.change(() => settings);
+  draft({ theme: "pastel" });
+  // The pencil is about rooms: the whole look stays.
+  assert.equal(look()?.textScale, 2);
+  assert.equal(look()?.wishes, "high_contrast");
+  assert.equal(look()?.theme, "white");
+  // A question of the setup and a file show the colours of the draft.
+  for (const view of ["setup", "file"] as const) {
+    editor.view = view;
+    draft({ theme: "pastel", text_scale: 80, extra_labels: true });
+    assert.deepEqual(
+      [look()?.theme, look()?.textScale, look()?.wishes, editor.everybodysLook],
+      ["pastel", 2, "high_contrast", false],
+      view,
+    );
+  }
+  // The gear is there to see all of it.
+  editor.view = "gear";
+  draft({ theme: "pastel", text_scale: 80 });
+  assert.deepEqual(
+    [look()?.theme, look()?.textScale, look()?.wishes, editor.everybodysLook],
+    ["pastel", 0.8, "", true],
+  );
+});
+
+test("the safety settings change nothing about the home on the screen", async () => {
+  const home = snapshotOf({});
+  const { source } = integration({}, {});
+  const editor = new Editor("safety", { source: () => source, redraw: () => undefined }, "safety");
+  editor.phase = "editing";
+  assert.equal(editor.preview(home), home);
 });

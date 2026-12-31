@@ -7,6 +7,10 @@ const days = (hours: number): string =>
 export const WORDS: SafetyWords = {
   intro:
     "Deze instellingen beschermen het huis. Ze veranderen niets in Home Assistant. Er wordt niets bewaard tot je Klaar kiest.",
+  lost: {
+    text: "De veiligheidsinstellingen waren beschadigd en zijn weg. Tot je ze opnieuw bewaart, wordt alles eerst gevraagd. Kies ze opnieuw en kies Klaar, ook als er niets te kiezen is.",
+    less: "Voortaan vraagt alleen wat je hier koos het eerst, en wat het altijd vraagt, zoals een slot",
+  },
   setup: {
     title: "Opent een schakelaar of knop een deur?",
     text: "Een schakelaar, knop of script kan een deur, poort of garage openen, zonder dat Home Assistant dat zegt. Kies ze hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Heb je die niet, of weet je het niet zeker? Ga verder, je kunt ze later kiezen bij Beveiliging.",
@@ -43,7 +47,7 @@ export const WORDS: SafetyWords = {
   },
   old: {
     title: "Wanneer is een stand oud?",
-    text: "Een melder of thermometer die zo lang niets nieuws meldde, laat zien hoe oud zijn stand is.",
+    text: "Een melder of thermometer die zo lang niets nieuws meldde, laat zien hoe oud zijn stand is. Het is geen waarschuwing: veel melders zeggen alleen iets als er iets verandert, dus een oude stand kan goed zijn. Wil je weten dat een sensor weg is, kies hem dan bij Moet er zijn.",
     option: days,
     less: (hours) => `Een melder zegt pas na ${days(hours)} hoe oud zijn stand is`,
   },

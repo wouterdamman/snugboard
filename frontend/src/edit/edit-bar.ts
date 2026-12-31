@@ -167,7 +167,7 @@ export class EditBar extends LitElement {
     const reading = phase === "opening" && problem === null;
     return html`<div class="row" role="region" aria-label=${t.bar}>
       <div class="status" role="status" aria-atomic="false">
-        <p>${reading ? t.opening : t.layer[editor.layer]}</p>
+        <p>${reading ? t.opening : editor.everybodysLook ? t.everybodysLook : t.layer[editor.layer]}</p>
         ${this.news(editor, t)}
       </div>
       ${this.other(editor, t)}

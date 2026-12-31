@@ -44,6 +44,8 @@ export interface EditWords {
   readonly bar: string;
   /** For whom the change is. Always on the screen. For everybody: also what is not on it. */
   readonly layer: Readonly<Record<SettingsPart, string>>;
+  /** In its place while somebody chooses the look for everybody: their own look is away for a moment. */
+  readonly everybodysLook: string;
   /** The title of the page with the safety settings. Its other words are a file of their own. */
   readonly safety: string;
   /** The title of the page with the questions of the setup (contract 2.2). */

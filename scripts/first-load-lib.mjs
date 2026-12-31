@@ -9,19 +9,21 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. */
-  restFileBytes: 71_000,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. */
+  restFileBytes: 71_500,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. */
   allFileBytes: 121_000,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
-  editFileBytes: 32_500,
+  // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
+  editFileBytes: 33_000,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     gear: 17_000,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the first question of the setup: switches first, the rest folded away (decision 0041).
-    safety: 17_500,
+    // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
+    safety: 18_500,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
     setup: 19_500,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
@@ -36,7 +38,8 @@ export const LIMITS = {
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (79.2 kB with the last look of a person on the device, decision 0039: without it the page jumps under a finger just after it opens). */
   productBytes: 79_300,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
-  cardFileBytes: 121_000,
+  // 0.5 kB more: the sign for a silent thing, which was in the first load.
+  cardFileBytes: 122_000,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

@@ -78,6 +78,10 @@ export class EditSafety extends LitElement {
         font-size: var(--sb-font-size-body);
         overflow-wrap: anywhere;
       }
+      .lost {
+        color: var(--sb-attention);
+        font-weight: var(--sb-font-weight-strong);
+      }
       .button {
         min-height: var(--sb-height-control);
         margin: 0 var(--sb-space-3) var(--sb-space-3) 0;
@@ -287,6 +291,7 @@ export class EditSafety extends LitElement {
     const rest = all.filter(({ id }) => folded.has(id));
     const first = all.filter(({ id }) => !folded.has(id));
     return html`${renderStep(editor, this.language, title)}
+      ${this.damaged()}
       <p>${text}</p>
       ${this.pickList("deliberate", first, chosen, empty)}
       ${
@@ -345,17 +350,29 @@ export class EditSafety extends LitElement {
     });
   }
 
+  /** Why everything asks first now, and what ends that. */
+  private damaged(): TemplateResult | typeof nothing {
+    return this.editor?.lost ? html`<p class="lost">${this.words.lost.text}</p>` : nothing;
+  }
+
   private question(editor: Editor): TemplateResult {
-    const { lists, old, question } = this.words;
+    const { lists, lost: gone, old, question } = this.words;
     const items = this.model?.items;
     const lines = editor.weaker.map((what) => {
       const one = lessSafe(what);
       if (one !== null)
         return lists[one.list].less(items?.get(one.id)?.name ?? cleanName(one.id) ?? "");
       // Something that this page does not know yet is still something that gets less safe.
+      if (what === "lost") return gone.less;
       return what === HOURS_KEY ? old.less(hoursIn(editor.settings)) : (cleanName(what) ?? "");
     });
-    return html`<section class="question" aria-labelledby="question">
+    return html`<section
+      class="question"
+      aria-labelledby="question"
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key === "Escape") void editor.agree(false);
+      }}
+    >
       <h2 id="question" tabindex="-1">${question.title}</h2>
       <p>${question.text}</p>
       <ul>${lines.map((line) => html`<li dir="auto">${line}</li>`)}</ul>
@@ -376,11 +393,12 @@ export class EditSafety extends LitElement {
       this.askedAt = performance.now();
       this.renderRoot.querySelector<HTMLElement>("#question")?.focus();
     }
-    // Back to the lists: the first one, because the button is gone.
-    if (!asking && this.asked && this.ready)
-      this.renderRoot.querySelector<HTMLElement>(".part, #step")?.focus();
+    // Back to the lists, also after a save that did not work: the first one, because the button is gone.
+    const back = !asking && this.asked && this.ready;
+    if (back) this.renderRoot.querySelector<HTMLElement>(".part, #step")?.focus();
     if (this.editor?.view === "setup" && this.ready) focusStep(this, "safety");
-    this.asked = asking;
+    // While it is saved the lists are there and cannot be used yet: the focus waits.
+    if (asking || back) this.asked = asking;
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -390,7 +408,7 @@ export class EditSafety extends LitElement {
     // While it reads there is nothing to show: an empty list would say that nothing is chosen.
     if (editor.phase === "opening") return nothing;
     if (editor.view === "setup") return this.setup(editor, model);
-    return html`<p>${this.words.intro}</p>
+    return html`${this.damaged()}<p>${this.words.intro}</p>
       ${SAFETY_LISTS.map((list) => this.list(model, list))}
       ${this.oldPart()}`;
   }

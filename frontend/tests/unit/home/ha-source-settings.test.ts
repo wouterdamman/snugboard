@@ -293,3 +293,24 @@ test("the first draw has the last look of this person, and every answer renews i
   assert.equal(other.seen[other.seen.length - 1]?.settings?.look?.theme, "white");
   other.source.dispose();
 });
+
+test("lost safety settings are not empty ones: everything asks first until they are saved again", async () => {
+  const h = start();
+  const last = () => h.seen[h.seen.length - 1]?.settings;
+  let now: object = { ...answer({}), safety: { deliberate: ["switch.gate"] } };
+  h.fake.settingsAnswer = () => Promise.resolve(now);
+  await h.connect();
+  assert.equal(last()?.safety?.deliberate.size, 1);
+  // Also when this screen still knew them: the house does not any more.
+  now = { ...answer({}), safety: null, safety_problem: "lost" };
+  h.clock.advance(PING_INTERVAL_MS);
+  await flush();
+  assert.equal(last()?.safety, null);
+  assert.equal(last()?.safetyLost, true);
+  now = { ...answer({}), safety: {}, safety_problem: null };
+  h.clock.advance(PING_INTERVAL_MS);
+  await flush();
+  assert.equal(last()?.safety?.deliberate.size, 0);
+  assert.equal(last()?.safetyLost, false);
+  h.source.dispose();
+});

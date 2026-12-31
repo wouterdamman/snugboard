@@ -35,6 +35,9 @@ export interface SecurityPageMessages {
   readonly leftOut: (count: number) => string;
   /** The button to the safety settings, for an administrator. */
   readonly settings: string;
+  /** The safety settings were damaged. The second sentence is for who cannot save them. */
+  readonly lost: string;
+  readonly lostAsk: string;
   readonly groups: Readonly<Record<SecurityGroup, string>>;
   readonly attention: string;
   /** Shown when the house has none of these things. */

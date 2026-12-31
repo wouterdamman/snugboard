@@ -259,6 +259,11 @@ class SettingsStore:
             for name in ("house", "user", "safety")
         }
 
+    @property
+    def safety_lost(self) -> bool:
+        """The safety settings were damaged, and nobody has saved them again yet."""
+        return "lost" in self._layout["safety"]
+
     # Writing
 
     async def async_save(
@@ -284,10 +289,14 @@ class SettingsStore:
                     revision=old["revision"],
                 )
             revision: int = old["revision"]
-            if old["settings"] == settings:
+            lost = layer == "safety" and self.safety_lost
+            if old["settings"] == settings and not lost:
                 return revision
             if layer == "safety":
                 less = weaker_safety(old["settings"], settings)
+                if lost:
+                    # Everything asks first now. After this only what is in the list does.
+                    less = sorted([*less, "lost"])
                 if less and sorted(weaker or []) != less:
                     raise SaveError(
                         "needs_confirmation",

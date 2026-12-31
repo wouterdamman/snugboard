@@ -6,9 +6,11 @@ export const WORDS: EditWords = {
   layer: {
     user: "You are changing your own dashboard.",
     house:
-      "You are changing the dashboard for everybody. What you changed for yourself is not on the screen now.",
+      "You are changing the dashboard for everybody. What you moved or hid for yourself is not on the screen now. You keep your own size of text and contrast.",
     safety: "You are changing the safety settings. They are for everybody.",
   },
+  everybodysLook:
+    "You are choosing the look for everybody, and you see it as they do. Your own look, such as larger text, comes back when you are done.",
   safety: "Safety settings",
   setup: "A few questions",
   file: "Settings in a file",

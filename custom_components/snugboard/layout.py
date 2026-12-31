@@ -26,6 +26,12 @@ def empty_layout() -> Layout:
     return {"house": empty_section(), "safety": empty_section(), "users": {}}
 
 
+def lost_section() -> Section:
+    """Safety settings that were damaged, without a copy to put in their place. That is not the same
+    as nothing chosen: it stays until an administrator saved them again."""
+    return {**empty_section(), "lost": True}
+
+
 def _from_1(data: Any) -> Any:
     """Version 1 had no revisions, no safety settings, and its own version inside the data."""
 
@@ -84,6 +90,8 @@ def _read_section(layer: str, raw: Any) -> Section | None:
     gone_since = raw.get("gone_since")
     if layer == "user" and isinstance(gone_since, int | float) and not isinstance(gone_since, bool):
         section["gone_since"] = gone_since
+    if layer == "safety" and raw.get("lost", False) is not False:
+        section["lost"] = True
     return section
 
 
@@ -93,11 +101,12 @@ def read_layout(
     """Read the data of the file. Never raises.
 
     Returns the layout and the names of the damaged parts. A damaged part comes from `backup`, or is
-    empty: one bad layer never takes the others with it. It gets at least `revision`, because the
+    empty: one bad layer never takes the others with it. Safety settings without a backup are lost
+    and not empty, because empty means that nothing asks first. It gets at least `revision`: the
     number in a backup is older than what somebody may have read already.
     """
     source: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
-    spare = backup or empty_layout()
+    spare = backup or {**empty_layout(), "safety": lost_section()}
 
     def restored(section: Section) -> Section:
         return {**section, "revision": max(section["revision"], revision)}

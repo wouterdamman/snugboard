@@ -1231,6 +1231,82 @@ class TheFile(Case):
         self.assertEqual(answer["user"], {"theme": "white"})
         self.assertEqual(answer["safety"], {"deliberate": ["switch.gate"]})
 
+    async def test_t27_lost_safety_settings_are_not_empty_ones(self) -> None:
+        """Without a copy nobody knows what asked first, until an administrator saved it again."""
+        gate = {"deliberate": ["switch.gate"], "expected": ["binary_sensor.smoke"]}
+        await self.admin.save("safety", gate)
+        await self.admin.save("house", {"setup_done": True})
+        good = self.path.read_bytes()
+
+        def broken(value: Any) -> str:
+            envelope = json.loads(good)
+            if value is None:
+                del envelope["data"]["safety"]
+            else:
+                envelope["data"]["safety"] = value
+            return json.dumps(envelope)
+
+        one_bad_id = {"revision": 1, "settings": {**gate, "expected": ["binary_sensor.smoke", 5]}}
+        files = {
+            "missing": broken(None),
+            "wrong": broken({"revision": 1, "settings": {"deliberate": "switch.gate"}}),
+            "one bad id": broken(one_bad_id),
+            "no json": "{ this is not json",
+        }
+        for name, text in files.items():
+            for wanted in ({}, gate):
+                for file in self.files("backup"):
+                    file.unlink()
+                self.fresh_pace()
+                await self.start_with(text)
+                # Also after the next start, when the file itself is good again.
+                await self.reload()
+                answer = await self.guest.get()
+                self.assertEqual(
+                    (answer["problem"], answer["safety"], answer["safety_problem"]),
+                    (None, None, "lost"),
+                    name,
+                )
+                self.assertEqual(answer["house"], {} if name == "no json" else {"setup_done": True})
+                # Another layer can be saved, and that does not make them known.
+                await self.guest.save("user", {"theme": "grey"})
+                self.assertEqual((await self.guest.get())["safety_problem"], "lost")
+                self.assertEqual(
+                    (await self.guest.refused("safety", wanted))["code"], "unauthorized"
+                )
+                refused = await self.admin.refused("safety", wanted)
+                self.assertEqual(
+                    (refused["code"], refused["weaker"]), ("needs_confirmation", ["lost"])
+                )
+                saved = await self.admin.save("safety", wanted, weaker=["lost"])
+                self.assertTrue(saved["success"])
+                await self.reload()
+                answer = await self.guest.get()
+                self.assertEqual((answer["safety"], answer["safety_problem"]), (wanted, None), name)
+
+    async def test_a_new_home_has_no_lost_safety_settings(self) -> None:
+        answer = await self.guest.get()
+        self.assertEqual((answer["safety"], answer["safety_problem"]), ({}, None))
+        await self.admin.save("house", {"theme": "grey"})
+        await self.reload()
+        self.assertEqual((await self.guest.get())["safety_problem"], None)
+
+    async def test_two_administrators_and_an_old_revision_of_safety(self) -> None:
+        await self.admin.save("safety", {"deliberate": ["switch.gate", "switch.door"]})
+        old = (await self.admin.get())["revisions"]["safety"]
+        now = {"deliberate": ["switch.gate", "switch.door"], "expected": ["binary_sensor.co"]}
+        other = Client(self.hass, await self._user("Second", "system-admin"))
+        await other.save("safety", now, base_revision=old)
+        # The yes to an older list does not count for what somebody else saved in between.
+        late = await self.admin.refused(
+            "safety",
+            {"deliberate": ["switch.door"]},
+            base_revision=old,
+            weaker=["deliberate/switch.gate"],
+        )
+        self.assertEqual(late["code"], "conflict")
+        self.assertEqual((await self.admin.get())["safety"], now)
+
     async def test_t27_t28_a_file_from_a_newer_version_is_not_touched(self) -> None:
         for version, minor in ((VERSION + 1, 1), (99, 1), (VERSION, 7)):
             content = {"version": version, "minor_version": minor, "key": FILE, "data": {"new": 1}}

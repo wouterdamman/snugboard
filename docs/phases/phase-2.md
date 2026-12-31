@@ -68,6 +68,21 @@ No high finding. One medium and eight low ones.
 | L7 | Two codes were not in the guide, and `AGENTS.md` did not name export and import | They are |
 | L8 | Gaps in the tests | A test for each |
 
+## Found by Fable in step 3
+
+Fable checked main at 530a8b5: nothing high, two medium and six low.
+
+| | Finding | What we did |
+|---|---|---|
+| M1 | Safety settings that were damaged and had no copy came back as empty, without a word. A gate then opened with one tap. The pull request of 2.5b (#109) said that everything asks first after a damaged file: that was wrong | They are "lost" now, also after the next start. Everything asks first and Security says so, until an administrator saved them again. Tried with a missing part, a wrong part, one bad id, a file that is no JSON, and a house where the setup was done |
+| M2 | Who changed something for everybody lost their own size of text and contrast meanwhile | They stay. Only the gear shows all of the look for everybody, and the bar says so. The screens are tested at 200 % |
+| L1 | Media in a room without light had a ring and no sign that can be seen. So "no state by colour alone" was not true | A small triangle. The same hole was there for a thing that a person chose with "What makes this room light up": it has the dot now |
+| L2 | The lamp button of a tile said "Turn off the lights" and left a lamp that asks first | It says so: "not what asks first" |
+| L3 | The focus was lost when somebody else saved during the question for less safe | It goes to the first list. Escape is "Go back" |
+| L4 | No test for a safety save with an old revision | There is one, with two administrators |
+| L5 | A detector that says "Clear" for ten days looks fine, although "When is a state old?" suggests more | The behaviour stays, because many detectors only speak when something changes. The words say that it is no warning, and point to "Must be there" |
+| L6 | Waits for the launch | Not done |
+
 ## What 2.1 gives the rest
 
 - One format with a place for everything that 2.2 to 2.7 store, and `not_applied` for what is stored but not used yet ([docs/settings.md](../settings.md)).
@@ -130,10 +145,10 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 79.2 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79.1 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 32.5 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 17 kB, the safety settings 17.5 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 19.5 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71 kB, 2 kB more for the history code that moved there and for the own order.
+- `frontend/src/edit/` has a limit of its own, 33 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 17 kB, the safety settings 18.5 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 19.5 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
 
 ## Points from reviews of phase 1

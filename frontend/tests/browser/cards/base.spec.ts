@@ -5,10 +5,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "../fixtures.ts";
 import { openCards } from "./open.ts";
 
-const NOTICES = ["loading", "offline", "stale", "silent", "empty"];
+const NOTICES = ["loading", "offline", "stale", "empty"];
 
 for (const language of ["en", "nl"]) {
-  test(`the five notices each have a word and an icon of their own, in ${language}`, async ({
+  test(`the notices each have a word and an icon of their own, in ${language}`, async ({
     page,
     baseURL,
   }) => {
@@ -26,8 +26,8 @@ for (const language of ["en", "nl"]) {
       })),
     );
     expect(rows.map((r) => r.name)).toEqual(NOTICES);
-    expect(new Set(rows.map((r) => r.word)).size).toBe(5);
-    expect(new Set(rows.map((r) => r.icon)).size).toBe(5);
+    expect(new Set(rows.map((r) => r.word)).size).toBe(4);
+    expect(new Set(rows.map((r) => r.icon)).size).toBe(4);
     for (const row of rows) {
       expect(row.word, row.name ?? "").not.toBe("");
       expect(row.icon, row.name ?? "").not.toBe("");

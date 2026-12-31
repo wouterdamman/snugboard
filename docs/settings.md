@@ -65,6 +65,8 @@ The ids of rooms are the area ids of Home Assistant, the ids of things are its e
 
 An open dashboard shows a change within 30 seconds, or at once when it is opened again.
 
+**A tablet that everybody shares** keeps the look of the last person on the device until somebody else opens Snugboard there, or until that person chooses "Start again" behind the gear. Somebody else does not get it. It is only the look: names, rooms and safety settings are not kept on the device.
+
 ## The safety settings
 
 An administrator finds them at the bottom of the page Security. They are for everybody, and only this screen can change them.
@@ -72,9 +74,11 @@ An administrator finds them at the bottom of the page Security. They are for eve
 - **Ask first:** a switch, button, script or blind that opens a door, gate or garage. Snugboard asks before it does something. That is all: the thing does not come on the page Security, and hiding its room does not change it. It cannot see this by itself, so choose them. A scene or script does not say what it does: choose the scene or script too.
 - **Doors and windows inside**, and **Off the Security page:** what no longer has to say that it is open or stopped reporting. An alarm, such as smoke, gas, water or carbon monoxide, always shows.
 - **Must be there:** the sensors that this house has to have. Home Assistant can forget a sensor completely when its integration is gone. Then Snugboard still says that it does not report.
-- **When is a state old?** After 24 hours, or what you choose.
+- **When is a state old?** After 24 hours, or what you choose, a detector or a thermometer shows how old its state is. It is no warning: many detectors only speak when something changes. To hear that one is gone, use Must be there.
 
 A change that makes the house less safe shows what changes, and asks. Until the page has read these settings, everything asks first.
+
+**After damage.** When these settings were damaged and there is no copy, everything asks first, and Security says so. An administrator chooses them again and presses Done, also when there is nothing to choose. An agent sees `safety: null` and `safety_problem: "lost"`.
 
 These settings help against a wrong tap. They do not lock anything: somebody with access to Home Assistant can still use a switch there.
 
@@ -141,7 +145,7 @@ Only import a file from somebody you trust as much as you trust their taste: it 
 
 The settings are in `.storage/snugboard.settings` of Home Assistant, so they are in its backups. Snugboard keeps up to three copies next to it, `snugboard.settings.backup.<time>`, one per day and one before an update of the format. Copies older than 30 days are removed.
 
-- **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. The damaged file is kept for 30 days, and Repairs says its name.
+- **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. For the safety settings, see After damage above. The damaged file is kept for 30 days, and Repairs says its name.
 - **File from a newer version:** it is not touched. The dashboard shows the automatic layout and nothing can be saved until the newer version is back.
 - **You put an older file back:** restart Home Assistant, or load Snugboard again under Settings, Devices and services. Without that Snugboard notices it at the next save, uses it, and does not write over it.
 - **Snugboard is removed:** the file stays, so a new installation has everything back. To remove it too, delete the files in `.storage` whose names start with `snugboard.settings`, after removing Snugboard and restarting Home Assistant.
