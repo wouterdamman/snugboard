@@ -1,0 +1,12 @@
+{
+  "snugboard_settings": 6,
+  "left_out": ["accessibility"],
+  "settings": {
+    "theme": "grey",
+    "accent": "#3b82f6",
+    "language": "nl",
+    "rooms_order": ["kitchen"],
+    "modules": { "now": { "on": true, "rows": { "dishwasher": { "entity": "sensor.dishwasher", "is": ["run"] } } } },
+    "rooms": { "attic": { "hidden": true, "name": "Loft" } }
+  }
+}

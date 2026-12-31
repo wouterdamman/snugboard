@@ -46,7 +46,7 @@ test("a file out has no names unless somebody asks, and says what that means", a
   };
   const without = await save();
   expect(JSON.parse(without)).toMatchObject({
-    snugboard_settings: 5,
+    snugboard_settings: 6,
     left_out: ["accessibility", "names"],
   });
   expect(without).not.toContain("The big room");

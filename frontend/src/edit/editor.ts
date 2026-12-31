@@ -98,7 +98,7 @@ interface Draft {
 }
 
 /** What a person changes: the things of a page, how the dashboard looks, or what protects the house. */
-export type EditView = "pencil" | "gear" | "safety" | "setup" | "file";
+export type EditView = "pencil" | "gear" | "safety" | "setup" | "file" | "modules";
 
 /** Whether the questions of the setup were answered or skipped (decision 0040). In a layer, per layer. */
 export const SETUP_DONE = "setup_done";
@@ -178,6 +178,11 @@ export class Editor {
     return this.view === "gear"
       ? firstMessagesFor(language).shell.look
       : editWords(language)[this.view];
+  }
+
+  /** Where the home comes from. An example asks it what time it is. */
+  get source(): HomeSource | undefined {
+    return this.host.source();
   }
 
   attach(host: EditHost): void {
@@ -440,9 +445,9 @@ export class Editor {
     void this.focusOn(".page-title");
   }
 
-  /** The page with the files, from the gear menu. */
-  files(): void {
-    this.view = "file";
+  /** A page of its own, from the gear menu: the files, or the modules. */
+  visit(view: "file" | "modules"): void {
+    this.view = view;
     this.fromGear = true;
     void this.open();
   }
@@ -567,8 +572,8 @@ export class Editor {
     }
     keepEditor(null);
     this.go("closed");
-    // The setup and the files are behind the gear.
-    const button = this.view === "setup" || this.view === "file" ? "gear" : this.view;
+    // The setup, the files and the modules are behind the gear.
+    const button = this.view === "pencil" || this.view === "safety" ? this.view : "gear";
     void this.focusOn(`.${button}`, this.from);
   }
 

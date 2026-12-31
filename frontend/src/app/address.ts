@@ -15,7 +15,7 @@ const MAX_ID = 255;
 export const HOME: Address = { page: "home" };
 const UNKNOWN: Address = { page: "unknown" };
 
-const PAGES: readonly FixedPage[] = ["lamps", "climate", "security", "loose"];
+export const PAGES: readonly FixedPage[] = ["lamps", "climate", "security", "loose"];
 
 export function roomAddress(areaId: unknown): Address {
   return typeof areaId === "string" && areaId !== "" && areaId.length <= MAX_ID

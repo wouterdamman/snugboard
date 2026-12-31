@@ -59,6 +59,7 @@ export const WORDS: FileWords = {
     },
     look: "Hoe het eruitziet. Dat zie je al op deze pagina.",
     order: "De volgorde van de kamers.",
+    modules: "Wat bovenaan Thuis staat: de begroeting, het overzicht en Nu.",
     hidden: { rooms: "Kamers die weggaan:", items: "Dingen die weggaan:" },
     shown: { rooms: "Kamers die terugkomen:", items: "Dingen die terugkomen:" },
     renamed: "Andere namen:",

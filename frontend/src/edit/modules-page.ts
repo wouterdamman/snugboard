@@ -1,0 +1,684 @@
+// <snugboard-edit-modules>: the page "Extras" of the gear menu (docs/contracts/3.2-modules.md, section 6): the
+// modules on top of Home, and what takes part in the list Now. Everything goes into the draft of the
+// editor. Names, ids and states are hostile input and go in as text.
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import "../app/shared.ts";
+import { readable } from "../cards/base/state-text.ts";
+import { shapeOf } from "../cards/history/periods.ts";
+import { modelOf } from "../data/cache.ts";
+import type { HomeModel, Item } from "../data/types.ts";
+import { cleanName, parseDecimal } from "../home/text.ts";
+import type { HomeSnapshot } from "../home/types.ts";
+import { firstMessagesFor } from "../i18n/first.ts";
+import type { Language } from "../i18n/messages.ts";
+import type { ModulesWords } from "../i18n/modules.ts";
+import "../modules/block.ts";
+import { canTakePart } from "../modules/going-on.ts";
+import {
+  MODULES,
+  type ModuleName,
+  moduleOptions,
+  type NowRow,
+  OPENS,
+  type Opens,
+  own,
+  rowsOf,
+} from "../modules/options.ts";
+import { choiceStyles } from "./choice-styles.ts";
+import type { Editor } from "./editor.ts";
+import { foldStyles, renderFold } from "./fold.ts";
+import { type Layer, ownRows } from "./layers.ts";
+import {
+  neverShows,
+  statesFor,
+  type When,
+  whenOf,
+  whensFor,
+  withMoved,
+  withNewRow,
+  withOption,
+  withoutRow,
+  withRow,
+  withWhen,
+} from "./modules.ts";
+import "./pick-list.ts";
+import type { Pick } from "./pick-list.ts";
+
+type Row = NowRow & { readonly hidden: boolean };
+
+/** The classes of Home Assistant for a meter that the energy tile can show. */
+const METERS: readonly unknown[] = ["power", "energy"];
+/** The longest name that the format takes. */
+const MAX_NAME = 80;
+
+export class EditModules extends LitElement {
+  static override properties = {
+    // The same object with something else in it: the shell draws only when it changed.
+    editor: { attribute: false, hasChanged: () => true },
+    home: { attribute: false },
+    language: {},
+    words: { attribute: false },
+    open: { state: true },
+    whens: { state: true },
+    others: { state: true },
+    wrong: { state: true },
+  };
+
+  declare editor: Editor | null;
+  declare home: HomeSnapshot | undefined;
+  declare language: Language;
+  declare words: ModulesWords;
+  /** The parts that are open. */
+  declare private open: ReadonlySet<string>;
+  /** A condition that was chosen and has no number yet, by row. */
+  declare private whens: ReadonlyMap<string, When>;
+  /** The rows that say the state of something else, which is not chosen yet. */
+  declare private others: ReadonlySet<string>;
+  /** The row whose number is not one. */
+  declare private wrong: string | null;
+
+  constructor() {
+    super();
+    this.editor = null;
+    this.language = "en";
+    this.open = new Set();
+    this.whens = new Map();
+    this.others = new Set();
+    this.wrong = null;
+  }
+
+  static override styles = [
+    ...choiceStyles,
+    foldStyles,
+    css`
+      :host {
+        display: block;
+        max-width: calc(var(--sb-height-tile-tablet) * 6);
+      }
+      fieldset {
+        margin: var(--sb-space-5) 0 0;
+      }
+      legend,
+      h3 {
+        margin: 0 0 var(--sb-space-2);
+        font-size: var(--sb-font-size-body);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      h3 {
+        margin-top: var(--sb-space-6);
+      }
+      p {
+        margin: var(--sb-space-2) 0 var(--sb-space-3);
+      }
+      .example {
+        margin: 0 0 var(--sb-space-6);
+        padding: var(--sb-space-4);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-card);
+      }
+      .example h2 {
+        margin: 0 0 var(--sb-space-3);
+        font-size: var(--sb-font-size-body);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      button {
+        cursor: pointer;
+      }
+      input:checked + .face {
+        border-color: var(--sb-accent);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      /* An empty box, so that it does not look like a button. */
+      input[type="checkbox"]:not(:checked) + .face::before {
+        content: "";
+        flex: none;
+        width: var(--sb-space-4);
+        height: var(--sb-space-4);
+        margin-right: var(--sb-space-3);
+        border: var(--sb-line-strong) solid var(--sb-text-secondary);
+        border-radius: var(--sb-space-1);
+      }
+      .field {
+        display: block;
+        margin: var(--sb-space-4) 0 0;
+        font-size: var(--sb-font-size-body);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .field > input {
+        position: static;
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        height: auto;
+        min-height: var(--sb-height-control);
+        margin: var(--sb-space-1) 0 0;
+        padding: 0 var(--sb-space-4);
+        background: var(--sb-surface-control);
+        color: var(--sb-text-primary);
+        border: var(--sb-line-hairline) solid var(--sb-text-secondary);
+        border-radius: var(--sb-radius-control);
+        font: inherit;
+        font-weight: var(--sb-font-weight-regular);
+        opacity: 1;
+        cursor: text;
+      }
+      [aria-disabled="true"],
+      input:disabled + .face {
+        color: var(--sb-text-muted);
+        cursor: default;
+      }
+      .warn {
+        color: var(--sb-text-primary);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .acts {
+        margin-top: var(--sb-space-5);
+      }
+      .fold .fold {
+        background: var(--sb-surface-page);
+      }
+    `,
+  ];
+
+  private get ready(): boolean {
+    return this.editor?.phase === "editing";
+  }
+
+  private change(next: (settings: Layer, below: Layer) => Layer): void {
+    if (!this.ready) return;
+    this.editor?.say(null);
+    this.editor?.change(next);
+  }
+
+  private fold(
+    key: string,
+    title: string,
+    count: string,
+    body: () => TemplateResult,
+  ): TemplateResult {
+    return renderFold({
+      key,
+      title,
+      count,
+      body,
+      open: this.open,
+      turn: (now) => (this.open = now),
+    });
+  }
+
+  private box(
+    name: string,
+    word: string,
+    now: boolean,
+    act: (on: boolean) => void,
+  ): TemplateResult {
+    return html`<div class="choices"><label>
+      <input
+        type="checkbox"
+        name=${name}
+        .checked=${now}
+        ?disabled=${!this.ready}
+        @change=${(event: Event) => act((event.target as HTMLInputElement).checked)}
+      >
+      <span class="face">${word}</span>
+    </label></div>`;
+  }
+
+  private radios<T extends string>(
+    name: string,
+    legend: string,
+    options: readonly (readonly [value: T, word: string])[],
+    now: T,
+    pick: (value: T) => void,
+  ): TemplateResult {
+    return html`<fieldset ?disabled=${!this.ready}>
+      <legend>${legend}</legend>
+      <div class="choices">${options.map(
+        ([value, word]) => html`<label data-value=${value}>
+          <input type="radio" name=${name} .checked=${value === now} @change=${() => pick(value)}>
+          <span class="face">${word}</span>
+        </label>`,
+      )}</div>
+    </fieldset>`;
+  }
+
+  private pickOf(model: HomeModel, item: Item): Pick {
+    const room = item.roomId === null ? undefined : model.rooms.get(item.roomId);
+    const words = firstMessagesFor(this.language);
+    return {
+      id: item.id,
+      name: item.name,
+      where: room === undefined ? words.shell.loose : room.name || words.tile.unnamed,
+    };
+  }
+
+  private picks(
+    model: HomeModel,
+    items: readonly Item[],
+    chosen: readonly string[],
+    nothingHere: string,
+    act: (id: string, on: boolean) => void,
+  ): TemplateResult {
+    const words = this.words;
+    const known = new Set(items.map(({ id }) => id));
+    const things: readonly Pick[] = [
+      ...chosen
+        .filter((id) => !known.has(id))
+        .map((id) => ({
+          id,
+          name: model.items.get(id)?.name ?? cleanName(id) ?? "",
+          where: model.items.has(id) ? "" : words.row.gone,
+        })),
+      ...items.map((item) => this.pickOf(model, item)),
+    ];
+    if (things.length === 0) return html`<p>${nothingHere}</p>`;
+    return html`<snugboard-pick-list
+      .things=${things}
+      .chosen=${chosen}
+      ?usable=${this.ready}
+      search=${words.search}
+      unnamed=${firstMessagesFor(this.language).tile.unnamed}
+      none=${words.nothingFound}
+      .more=${words.more}
+      @pick=${(event: CustomEvent<{ id: string; on: boolean }>) =>
+        act(event.detail.id, event.detail.on)}
+    ></snugboard-pick-list>`;
+  }
+
+  /** A list of ids of a module: the greeting and the energy tile use the first one that reports. */
+  private renderSources(
+    module: "greeting" | "summary",
+    key: "weather" | "energy",
+    model: HomeModel,
+    items: readonly Item[],
+    text: string,
+    none: string,
+  ): TemplateResult {
+    const layers = this.bothLayers();
+    const listed = [...layers].reverse().map((layer) => own(own(layer, module), key));
+    const chosen = ((listed.find(Array.isArray) as unknown[] | undefined) ?? []).filter(
+      (id): id is string => typeof id === "string",
+    );
+    return html`<p>${text}</p>${this.picks(model, items, chosen, none, (id, on) =>
+      this.change((settings, below) =>
+        withOption(
+          settings,
+          below,
+          module,
+          key,
+          on ? [...chosen, id] : chosen.filter((other) => other !== id),
+        ),
+      ),
+    )}`;
+  }
+
+  private bothLayers(): readonly unknown[] {
+    const { below, settings } = this.editor as Editor;
+    return [own(below, "modules"), own(settings, "modules")];
+  }
+
+  /** Whether a module is on for whoever this layer is about. */
+  private isOn(name: ModuleName, key = "on"): boolean {
+    return (
+      this.bothLayers().reduce<unknown>(
+        (below, layer) => own(own(layer, name), key) ?? below,
+        false,
+      ) === true
+    );
+  }
+
+  private module(name: ModuleName, body: () => TemplateResult): TemplateResult {
+    const words = this.words;
+    const { title, text } = words.modules[name];
+    const on = this.isOn(name);
+    return this.fold(name, title, on ? words.on : words.off, () => {
+      const box = this.box(`${name}-on`, words.show, on, (value) =>
+        this.change((settings, below) => withOption(settings, below, name, "on", value)),
+      );
+      return html`<p>${text}</p>${box}${on ? body() : nothing}`;
+    });
+  }
+
+  private renderWhen(row: Row, item: Item): TemplateResult {
+    const t = this.words.row;
+    const stored = whenOf(row);
+    const fits = whensFor(item);
+    const now = this.whens.get(row.key) ?? (stored === "auto" ? (fits[0] ?? "auto") : stored);
+    const options = fits.includes(now) ? fits : [...fits, now];
+    const pick = (when: When) => {
+      this.wrong = null;
+      this.whens = new Map([...Array.from(this.whens), [row.key, when] as const]);
+      // A number has to be typed first. States are ticked one by one: none is never.
+      const value = when === "is" || when === "isNot" ? (row.is ?? row.isNot ?? []) : undefined;
+      this.change((settings) => withWhen(settings, row.key, when, value));
+    };
+    return html`${this.radios(
+      `when-${row.key}`,
+      t.when,
+      options.map((value) => [value, t.whens[value]] as const),
+      now,
+      pick,
+    )}
+    ${now === "is" || now === "isNot" ? this.renderStates(row, item, now) : nothing}
+    ${now === "above" || now === "below" ? this.number(row, now) : nothing}
+    <div role="status">${neverShows(row, item) ? html`<p class="warn">${t.never}</p>` : nothing}</div>`;
+  }
+
+  private renderStates(row: Row, item: Item, when: "is" | "isNot"): TemplateResult {
+    const t = this.words.row;
+    const ticked = row[when] ?? [];
+    const store = (next: readonly string[]) =>
+      this.change((settings) => withWhen(settings, row.key, when, next));
+    const add = (from: HTMLElement) => {
+      const input = from.parentElement?.querySelector("input");
+      const state = input?.value.trim() ?? "";
+      if (!this.ready || state === "" || ticked.includes(state)) return;
+      store([...ticked, state]);
+      if (input) input.value = "";
+    };
+    return html`<fieldset ?disabled=${!this.ready}>
+      <legend>${t.exact}</legend>
+      <div class="choices">${repeat(
+        statesFor(item, ticked),
+        String,
+        (state) => html`<label>
+          <input
+            type="checkbox"
+            name="state"
+            .value=${state}
+            .checked=${ticked.includes(state)}
+            @change=${(event: Event) =>
+              store(
+                (event.target as HTMLInputElement).checked
+                  ? [...ticked, state]
+                  : ticked.filter((other) => other !== state),
+              )}
+          >
+          <span class="face" dir="auto">${readable(state) ?? cleanName(state, MAX_NAME) ?? ""}</span>
+        </label>`,
+      )}</div>
+      <div>
+        <label class="field">${t.other}<input
+          type="text"
+          name="other"
+          maxlength=${MAX_NAME}
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        ></label>
+        <div class="choices acts"><button
+          type="button"
+          class="add"
+          @click=${(event: Event) =>
+            add((event.currentTarget as HTMLElement).parentElement as HTMLElement)}
+        >${t.add}</button></div>
+      </div>
+    </fieldset>`;
+  }
+
+  private number(row: Row, when: "above" | "below"): TemplateResult {
+    const t = this.words.row;
+    const bad = this.wrong === row.key;
+    return html`<label class="field">${t.number}<input
+        type="text"
+        name="number"
+        inputmode="decimal"
+        autocomplete="off"
+        aria-invalid=${bad ? "true" : "false"}
+        ?disabled=${!this.ready}
+        .value=${row[when] === undefined ? "" : String(row[when])}
+        @change=${(event: Event) => {
+          const typed = (event.target as HTMLInputElement).value.trim().replace(",", ".");
+          const value = typed === "" ? null : parseDecimal(typed);
+          this.wrong = typed !== "" && value === null ? row.key : null;
+          if (this.wrong === null)
+            this.change((settings) => withWhen(settings, row.key, when, value ?? undefined));
+        }}
+      ></label>
+      <div role="alert">${bad ? html`<p class="warn">${t.wrongNumber}</p>` : nothing}</div>`;
+  }
+
+  private says(model: HomeModel, row: Row): TemplateResult {
+    const t = this.words.row;
+    const other = row.textFrom !== undefined || this.others.has(row.key);
+    const all = Array.from(model.items.values()).filter(({ entity }) => entity.state !== null);
+    return html`${this.radios(
+      `says-${row.key}`,
+      t.says,
+      [
+        ["own", t.saysOwn],
+        ["other", t.saysOther],
+      ] as const,
+      other ? "other" : "own",
+      (value) => {
+        const next = new Set(this.others);
+        if (value === "other") next.add(row.key);
+        else next.delete(row.key);
+        this.others = next;
+        if (value === "own")
+          this.change((settings) => withRow(settings, row.key, { text_from: undefined }));
+      },
+    )}
+    ${
+      other
+        ? this.picks(
+            model,
+            all,
+            row.textFrom === undefined ? [] : [row.textFrom],
+            this.words.noThings,
+            (id, on) =>
+              this.change((settings) =>
+                withRow(settings, row.key, { text_from: on ? id : undefined }),
+              ),
+          )
+        : nothing
+    }`;
+  }
+
+  private tap(row: Row, item: Item): TemplateResult {
+    const t = this.words.row;
+    const possible = OPENS.filter(
+      (name) =>
+        name === row.open ||
+        ((name !== "room" || item.roomId !== null) &&
+          (name !== "details" || shapeOf(item) !== null)),
+    );
+    return this.radios<Opens | "nothing">(
+      `tap-${row.key}`,
+      t.tap,
+      (["nothing", ...possible] as const).map((name) => [name, t.taps[name]] as const),
+      row.open ?? "nothing",
+      (value) =>
+        this.change((settings) =>
+          withRow(settings, row.key, { open: value === "nothing" ? undefined : value }),
+        ),
+    );
+  }
+
+  private rowBody(model: HomeModel, row: Row, keys: readonly string[]): TemplateResult {
+    const t = this.words.row;
+    const editor = this.editor as Editor;
+    const item = model.items.get(row.entity);
+    const button = (name: string, word: string, act: (() => void) | null) => html`<button
+      type="button"
+      class=${name}
+      aria-disabled=${act === null || !this.ready ? "true" : nothing}
+      @click=${() => {
+        if (this.ready) act?.();
+      }}
+    >${word}</button>`;
+    // A row that comes from the house: a person can only hide it.
+    if (own(own(ownRows(editor.settings), row.key), "entity") === undefined)
+      return row.always
+        ? html`<p>${t.alwaysHere}</p>`
+        : html`<p>${t.ofHouse}</p>${this.box(`hide-${row.key}`, t.hide, row.hidden, (on) =>
+            this.change((settings) =>
+              withRow(settings, row.key, { hidden: on ? true : undefined }),
+            ),
+          )}`;
+    const at = keys.indexOf(row.key);
+    const move = (by: 1 | -1) => () =>
+      this.change((settings) => withMoved(settings, keys, row.key, by));
+    return html`${
+      item === undefined
+        ? html`<p>${t.gone}</p>`
+        : html`${this.renderWhen(row, item)}
+          <label class="field">${t.name}<input
+            type="text"
+            name="title"
+            maxlength=${MAX_NAME}
+            autocomplete="off"
+            ?disabled=${!this.ready}
+            .value=${row.title ?? ""}
+            @change=${(event: Event) => {
+              const title = (event.target as HTMLInputElement).value.trim();
+              this.change((settings) =>
+                withRow(settings, row.key, { title: title === "" ? undefined : title }),
+              );
+            }}
+          ></label>
+          <p>${t.nameNote}</p>
+          ${this.says(model, row)}
+          ${this.tap(row, item)}
+          ${
+            editor.layer === "house"
+              ? html`<fieldset>${this.box(`always-${row.key}`, t.always, row.always, (on) =>
+                  this.change((settings) =>
+                    withRow(settings, row.key, { always: on ? true : undefined }),
+                  ),
+                )}<p>${t.alwaysNote}</p></fieldset>`
+              : nothing
+          }`
+    }
+    <div class="choices acts">
+      ${button("earlier", t.earlier, at > 0 ? move(-1) : null)}
+      ${button("later", t.later, at < keys.length - 1 ? move(1) : null)}
+      ${button("remove", t.remove, () => {
+        this.change((settings) => withoutRow(settings, row.key));
+        editor.say(t.nowGone(row.title ?? item?.name ?? cleanName(row.entity) ?? ""));
+        void this.updateComplete.then(() =>
+          this.renderRoot.querySelector<HTMLElement>("#rows")?.focus(),
+        );
+      })}
+    </div>`;
+  }
+
+  private now(model: HomeModel): TemplateResult {
+    const words = this.words;
+    const { unnamed } = firstMessagesFor(this.language).tile;
+    const rows = rowsOf(this.bothLayers());
+    const keys = rows.map(({ key }) => key);
+    const mine = ownRows((this.editor as Editor).settings);
+    const isMine = ({ key }: Row) => own(own(mine, key), "entity") !== undefined;
+    const lamps = this.isOn("now", "lamps");
+    return html`<fieldset>${this.box("lamps", words.lamps, lamps, (value) =>
+      this.change((settings, below) => withOption(settings, below, "now", "lamps", value)),
+    )}</fieldset>
+      <h3 id="rows" tabindex="-1">${words.rows}</h3>
+      ${rows.length === 0 ? html`<p>${words.nothingNow}</p>` : nothing}
+      ${repeat(
+        rows,
+        ({ key }) => key,
+        (row) =>
+          this.fold(
+            `row ${row.key}`,
+            cleanName(row.title) ??
+              model.items.get(row.entity)?.name ??
+              cleanName(row.entity) ??
+              unnamed,
+            row.hidden ? words.row.hidden : "",
+            () => this.rowBody(model, row, keys),
+          ),
+      )}
+      <h3>${words.things}</h3>
+      <p>${words.thingsText}</p>
+      ${this.picks(
+        model,
+        Array.from(model.items.values()).filter(canTakePart),
+        Array.from(new Set(rows.filter((row) => !row.hidden).map(({ entity }) => entity))),
+        words.noThings,
+        (id, on) => {
+          const item = model.items.get(id);
+          const of = rows.filter(({ entity }) => entity === id);
+          this.change((settings) => {
+            // Back from hidden, else a new row.
+            if (on && of.length > 0)
+              return of.reduce(
+                (next, { key }) => withRow(next, key, { hidden: undefined }),
+                settings,
+              );
+            if (on) return item === undefined ? settings : withNewRow(settings, keys, item);
+            return of.reduce(
+              (next, row) =>
+                isMine(row)
+                  ? withoutRow(next, row.key)
+                  : row.always
+                    ? next
+                    : withRow(next, row.key, { hidden: true }),
+              settings,
+            );
+          });
+          if (on && of.length === 0 && item !== undefined)
+            this.editor?.say(words.row.nowThere(item.name));
+        },
+      )}`;
+  }
+
+  /** What Home shows of it, with everything that was chosen just now. It leads nowhere. */
+  private example(editor: Editor, home: HomeSnapshot): TemplateResult {
+    const { greeting, summary, now } = moduleOptions(this.bothLayers());
+    return html`<section class="example" aria-labelledby="example">
+      <h2 id="example">${this.words.example}</h2>
+      ${
+        greeting === null && summary === null && now === null
+          ? html`<p>${this.words.nothingNow}</p>`
+          : html`<snugboard-block .input=${{
+              home: editor.preview(home),
+              source: editor.source,
+              language: this.language,
+              go: null,
+            }}></snugboard-block>`
+      }
+    </section>`;
+  }
+
+  protected override render(): TemplateResult | typeof nothing {
+    const { editor, home, words } = this;
+    if (editor === null || home === undefined || home.freshness === "loading") return nothing;
+    // While it reads there is nothing to show: it would say that everything is off.
+    if (editor.phase === "opening") return nothing;
+    const model = modelOf(home);
+    const items = Array.from(model.items.values());
+    const bodies: Readonly<Record<ModuleName, () => TemplateResult>> = {
+      greeting: () =>
+        this.renderSources(
+          "greeting",
+          "weather",
+          model,
+          items.filter(({ entity }) => entity.domain === "weather"),
+          words.weather,
+          words.noWeather,
+        ),
+      summary: () =>
+        this.renderSources(
+          "summary",
+          "energy",
+          model,
+          items.filter(
+            ({ entity }) =>
+              entity.domain === "sensor" &&
+              METERS.includes(entity.state?.attributes.get("device_class")),
+          ),
+          words.energy,
+          words.noEnergy,
+        ),
+      now: () => this.now(model),
+    };
+    return html`<p>${words.intro}</p>${this.example(editor, home)}
+      ${MODULES.map((name) => this.module(name, bodies[name]))}`;
+  }
+}
+
+if (!customElements.get("snugboard-edit-modules"))
+  customElements.define("snugboard-edit-modules", EditModules);

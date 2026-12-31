@@ -5,7 +5,7 @@ import { lookOf } from "../design/look.ts";
 import type { HomeSettings, HomeSnapshot, RoomSettings, Safety } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 
 type Layer = Readonly<Record<string, unknown>> | null | undefined;
 
@@ -61,7 +61,18 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
   const look = lookOf((key) =>
     layers.reduce<unknown>((below, layer) => field(layer, key) ?? below, undefined),
   );
+  const modules = layers.map((layer) => field(layer, "modules"));
+  const said = JSON.stringify(modules);
   return {
+    // Only whether there is a file to fetch. That file reads the options (modules/options.ts). A row that
+    // the house always shows counts also for who turned Now off.
+    modules:
+      /"on":true.*"always":true/.test(said) ||
+      ["greeting", "summary", "now"].some((name) =>
+        modules.reduce((below, all) => field(field(all, name), "on") ?? below, false as unknown),
+      )
+        ? modules
+        : undefined,
     roomsOrder: Array.from(new Set(order)),
     hiddenRooms,
     rooms,

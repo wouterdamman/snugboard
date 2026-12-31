@@ -11,7 +11,7 @@ import { baseStyles, focusStyles } from "../design/styles.ts";
 import { cleanName } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { formatDateTime } from "../i18n/format.ts";
+import { formatDateTime } from "../i18n/format-date.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
 import type { Editor } from "./editor.ts";

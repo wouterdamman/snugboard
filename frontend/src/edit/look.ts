@@ -399,11 +399,12 @@ export class EditLook extends LitElement {
         },
         html`<p>${t.screenNote}</p>`,
       )}
+      ${this.way("modules", t.modules, t.modulesNote, t.modulesDo, () => editor.visit("modules"))}
       ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {
         editor.setup(editor.mayEditHouse ? "all" : "user");
         void editor.open();
       })}
-      ${this.way("files", t.files, t.filesNote, t.filesDo, () => editor.files())}
+      ${this.way("files", t.files, t.filesNote, t.filesDo, () => editor.visit("file"))}
       ${this.reset(t, editor.layer === "house" ? "house" : "user")}`;
   }
 }

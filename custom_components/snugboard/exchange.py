@@ -42,6 +42,12 @@ MAX_FILE: Final = 256 * 1024
 _NAMED: Final = ("rooms", "items")
 
 
+def _rows(settings: dict[str, Any]) -> dict[str, Any]:
+    """The rows of the module Now. Their titles are names that somebody typed."""
+    rows: dict[str, Any] = settings.get("modules", {}).get("now", {}).get("rows", {})
+    return rows
+
+
 class NotAFile(Exception):
     """This is no file that this version can read."""
 
@@ -66,6 +72,8 @@ def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> di
             # A room that only had a name says nothing any more.
             if entries := {key: entry for key, entry in entries.items() if entry}:
                 kept[group] = entries
+        for row in _rows(kept).values():
+            row.pop("title", None)
     asked = {NAMES: names, ACCESSIBILITY: accessibility}
     return {
         MARK: SETTINGS_VERSION,
@@ -145,9 +153,15 @@ def keep_left_out(
                     merged.setdefault(group, {}).setdefault(key, {}).setdefault(
                         "name", entry["name"]
                     )
+        # Only for a row that the file has too: a title alone is no row.
+        rows = _rows(merged)
+        for key, row in _rows(now).items():
+            if "title" in row and key in rows:
+                rows[key].setdefault("title", row["title"])
     return merged
 
 
 def names_in(settings: dict[str, Any]) -> int:
     """How many names somebody typed. A name can say who sleeps where."""
-    return sum("name" in entry for group in _NAMED for entry in settings.get(group, {}).values())
+    named = sum("name" in entry for group in _NAMED for entry in settings.get(group, {}).values())
+    return named + sum("title" in row for row in _rows(settings).values())

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -31,6 +32,8 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 # More rooms than this do not go with the registration of the panel: they come one question later.
 MAX_FIRST: Final = 200
+# The same for what the house says about the modules, in characters.
+MAX_FIRST_MODULES: Final = 8 * 1024
 # How the dashboard looks: the first draw needs it.
 LOOK_KEYS: Final = (
     "theme",
@@ -240,6 +243,10 @@ class SettingsStore:
             self.first.update(rooms_order=list(order), rooms=rooms)
         # Always: it is small, and a first draw in other colours would flash.
         self.first.update({key: house[key] for key in LOOK_KEYS if key in house})
+        # A module stands above the rooms: when it came later, the rooms would move.
+        modules = house.get("modules", {})
+        if len(json.dumps(modules)) <= MAX_FIRST_MODULES:
+            self.first.update({"modules": copy.deepcopy(modules)} if modules else {})
 
     def _section(self, layer: str, user_id: str) -> Section:
         if layer != "user":

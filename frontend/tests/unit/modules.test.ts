@@ -1,0 +1,312 @@
+// The modules (docs/contracts/3.2-modules.md): their options as hostile input, what counts as going on, and
+// what the tiles and the list say. Invented names only.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { modelOf } from "../../src/data/cache.ts";
+import { mergeSettings, withSettings } from "../../src/data/settings.ts";
+import type { Item } from "../../src/data/types.ts";
+import { type Layer, ownRows, rebase } from "../../src/edit/layers.ts";
+import {
+  neverShows,
+  statesFor,
+  withMoved,
+  withNewRow,
+  withOption,
+  withoutRow,
+  withRow,
+  withWhen,
+} from "../../src/edit/modules.ts";
+import type { Entity } from "../../src/home/types.ts";
+import { greetingOf, momentOf, nowOf, tilesOf, weatherOf } from "../../src/modules/facts.ts";
+import { canTakePart, GOING_ON, goingOn } from "../../src/modules/going-on.ts";
+import { MAX_ROWS, moduleOptions, rowsOf } from "../../src/modules/options.ts";
+import { MODULE_WORDS } from "../../src/modules/words.ts";
+import { area, entity, snapshotOf } from "./data/support/snapshots.ts";
+
+const inRoom = { areaId: "r" };
+const homeOf = (entities: readonly Entity[], freshness: "live" | "stale" = "live") =>
+  snapshotOf({ areas: [area("r"), area("away")], entities, freshness });
+const itemOf = (one: Entity) => modelOf(homeOf([one])).items.get(one.id) as Item;
+const now = (rows: object, more: object = {}) => ({ now: { on: true, rows, ...more } });
+
+function said(entities: readonly Entity[], ...layers: readonly unknown[]) {
+  const options = moduleOptions(layers).now;
+  assert.ok(options);
+  const { going, unknown } = nowOf(options, modelOf(homeOf(entities)), "en");
+  return { lines: going.map(({ name, text }) => `${name}: ${text}`), unknown, all: going };
+}
+
+test("every module is off by default, and then there is no file to fetch", () => {
+  assert.deepEqual(moduleOptions([]), { greeting: null, summary: null, now: null });
+  for (const layer of [{}, { modules: {} }, { modules: { greeting: { on: false } } }, null])
+    assert.equal(mergeSettings(layer).modules, undefined);
+  assert.ok(mergeSettings({ modules: { greeting: { on: true } } }).modules);
+  // A person turned off what the house turned on.
+  const house = { modules: { greeting: { on: true } } };
+  assert.equal(mergeSettings(house, { modules: { greeting: { on: false } } }).modules, undefined);
+});
+
+test("options that are not ours or of a wrong type are as if they were not there", () => {
+  const nonsense = [
+    5,
+    "on",
+    [],
+    { clock: { on: true } },
+    { greeting: "yes", now: [] },
+    { greeting: { on: "true" }, summary: { on: 1 }, now: { on: {} } },
+    JSON.parse('{"__proto__": {"greeting": {"on": true}}, "constructor": {"on": true}}'),
+  ];
+  for (const layer of nonsense)
+    assert.deepEqual(moduleOptions([layer]), { greeting: null, summary: null, now: null });
+  const [row] = rowsOf([
+    now({
+      a: {
+        entity: "x.y",
+        is: "run",
+        above: "5",
+        below: Number.NaN,
+        title: 5,
+        open: "https://x.org",
+      },
+      b: { is: ["run"] },
+      c: 5,
+    }),
+  ]);
+  assert.deepEqual(row, {
+    key: "a",
+    entity: "x.y",
+    is: undefined,
+    isNot: undefined,
+    above: undefined,
+    below: undefined,
+    title: undefined,
+    textFrom: undefined,
+    open: undefined,
+    room: undefined,
+    always: false,
+    hidden: false,
+  });
+  // A key like any other, and a limit.
+  const strange = JSON.parse(
+    '{"__proto__": {"entity": "light.a"}, "constructor": {"entity": "light.b"}}',
+  );
+  assert.deepEqual(
+    rowsOf([now(strange)]).map(({ key }) => key),
+    ["__proto__", "constructor"],
+  );
+  const many = Object.fromEntries(
+    Array.from({ length: 999 }, (_, at) => [`k${at}`, { entity: "a.b" }]),
+  );
+  assert.equal(rowsOf([now(many)]).length, MAX_ROWS);
+});
+
+test("a person hides or changes a row of the house, but not one that always shows", () => {
+  const entities = [entity("light.a", "on", {}, inRoom), entity("light.b", "on", {}, inRoom)];
+  const house = now({ a: { entity: "light.a" }, b: { entity: "light.b", always: true } });
+  const hide = now({ a: { hidden: true }, b: { hidden: true, is: ["never"], title: "Other" } });
+  assert.deepEqual(said(entities, house).lines, ["light.b: On", "light.a: On"]);
+  assert.deepEqual(said(entities, house, hide).lines, ["light.b: On"]);
+  // Also not by turning Now off.
+  const off = { now: { on: false } };
+  assert.deepEqual(said(entities, house, off).lines, ["light.b: On"]);
+  assert.ok(mergeSettings({ modules: house }, { modules: off }).modules);
+  // The house itself can turn it off.
+  assert.equal(moduleOptions([{ now: { ...house.now, on: false } }]).now, null);
+});
+
+test("a row shows while every condition holds", () => {
+  const program = (state: string) => entity("sensor.washer", state);
+  const row = (more: object) => now({ a: { entity: "sensor.washer", ...more } });
+  // It always holds a text: that is not something going on.
+  assert.deepEqual(said([program("run")], row({})).lines, []);
+  assert.deepEqual(said([program("run")], row({ is: ["run"] })).lines, ["sensor.washer: Run"]);
+  assert.deepEqual(said([program("Run")], row({ is: ["run"] })).lines, []);
+  assert.deepEqual(said([program("run")], row({ is: [] })).lines, []);
+  assert.deepEqual(said([program("run")], row({ is_not: ["off"] })).lines.length, 1);
+  assert.deepEqual(said([program("off")], row({ is_not: ["off"] })).lines, []);
+  assert.deepEqual(said([program("5.5")], row({ above: 5 })).lines, ["sensor.washer: 5.5"]);
+  assert.deepEqual(said([program("5")], row({ above: 5 })).lines, []);
+  assert.deepEqual(said([program("5")], row({ above: 4, below: 5 })).lines, []);
+  assert.deepEqual(said([program("run")], row({ above: 0 })).lines, []);
+});
+
+test("a row says its title and the state of something else", () => {
+  const all = [
+    entity("binary_sensor.dryer", "on", { device_class: "running" }, inRoom),
+    entity("sensor.left", "42", { unit_of_measurement: "min" }),
+  ];
+  const row = { entity: "binary_sensor.dryer", title: "Dryer", text_from: "sensor.left" };
+  assert.deepEqual(said(all, now({ a: row })).lines, ["Dryer: 42 min"]);
+  assert.deepEqual(said(all, now({ a: { ...row, text_from: undefined } })).lines, [
+    "Dryer: Running",
+  ]);
+  // The text does not report: the row stays and says so.
+  assert.deepEqual(said(all.slice(0, 1), now({ a: row })).lines, ["Dryer: Not reporting"]);
+});
+
+test("a thing that does not report is named, and never shown as calm or as going on", () => {
+  const all = [entity("vacuum.a", "unavailable"), entity("sensor.b", "unknown")];
+  const { lines, unknown } = said(
+    all,
+    now({
+      a: { entity: "vacuum.a", title: "Robot" },
+      b: { entity: "sensor.b", is_not: ["off"] },
+      c: { entity: "sensor.gone", is: ["run"], title: "Washer" },
+    }),
+  );
+  assert.deepEqual(lines, []);
+  assert.deepEqual(unknown, ["Robot", "sensor.b", "Washer"]);
+});
+
+test("a tap opens only what is there", () => {
+  const door = entity("binary_sensor.door", "on", { device_class: "door" }, inRoom);
+  const to = (more: object, one: Entity = door) => {
+    const [line] = said([one], now({ a: { entity: one.id, ...more } })).all;
+    return [line?.to, line?.details];
+  };
+  assert.deepEqual(to({}), [null, null]);
+  assert.deepEqual(to({ open: "room" }), [{ page: "room", areaId: "r" }, null]);
+  assert.deepEqual(to({ open: "room", room: "away" }), [{ page: "room", areaId: "away" }, null]);
+  assert.deepEqual(to({ open: "room", room: "nowhere" }), [null, null]);
+  assert.deepEqual(to({ open: "security" }), [{ page: "security" }, null]);
+  assert.deepEqual(to({ open: "details" }), [null, "binary_sensor.door"]);
+  // No history for it: no button that does nothing.
+  assert.deepEqual(to({ open: "details" }, entity("vacuum.a", "cleaning")), [null, null]);
+});
+
+test("an alarm stands in its own line and not in the list, and the menu does not offer it", () => {
+  const water = entity("binary_sensor.water", "on", { device_class: "moisture" }, inRoom);
+  assert.equal(canTakePart(itemOf(water)), false);
+  const row = { entity: water.id, is: ["on"], always: true };
+  assert.deepEqual(said([water], now({ a: row })).lines, []);
+});
+
+test("what goes on follows the domain and the class, never the name", () => {
+  const cases: readonly (readonly [Entity, string | null])[] = [
+    [entity("light.a", "on"), "on"],
+    [entity("light.a", "off"), null],
+    [entity("vacuum.a", "cleaning"), "cleaning"],
+    [entity("vacuum.a", "docked"), null],
+    [entity("weather.a", "rainy"), "rain"],
+    [entity("weather.a", "sunny"), null],
+    [entity("climate.a", "heat", { hvac_action: "heating" }), "heating"],
+    [entity("climate.a", "heat", { hvac_action: "idle" }), null],
+    [entity("climate.a", "heat"), null],
+    [entity("binary_sensor.a", "on", { device_class: "running" }), "running"],
+    [entity("binary_sensor.a", "on", { device_class: "smoke" }), null],
+    [entity("sensor.a", "Washing machine running"), null],
+    [entity("lock.a", "unlocked"), null],
+  ];
+  for (const [one, word] of cases) assert.equal(goingOn(itemOf(one)), word, one.id);
+  for (const { going } of Object.values(MODULE_WORDS))
+    assert.deepEqual(Object.keys(going).sort(), [...GOING_ON].sort());
+});
+
+test("the greeting follows the time of Home Assistant in its zone", () => {
+  const at = Date.UTC(2026, 11, 29, 23, 5);
+  assert.deepEqual(momentOf("en", at, "Europe/Amsterdam"), {
+    clock: "00:05",
+    date: "Wednesday 30 December",
+    hour: 0,
+  });
+  assert.equal(momentOf("nl", at, "UTC").date, "Dinsdag 29 december");
+  // A zone that nobody knows never breaks it.
+  assert.match(momentOf("en", at, "<img>").clock, /^\d\d:\d\d$/);
+  assert.deepEqual(
+    [0, 5, 6, 11, 12, 17, 18, 23].map((hour) => greetingOf("en", hour)),
+    ["Good night", "Good night", "Good morning", "Good morning"].concat([
+      "Good afternoon",
+      "Good afternoon",
+      "Good evening",
+      "Good evening",
+    ]),
+  );
+});
+
+test("the weather comes from the first one that reports, and from nothing that is no weather", () => {
+  const model = modelOf(
+    homeOf([
+      entity("weather.a", "unavailable"),
+      entity("weather.b", "rainy", { temperature: -0.4 }),
+      entity("weather.c", "constructor", { temperature: "7" }),
+      entity("sensor.d", "sunny"),
+    ]),
+  );
+  assert.equal(weatherOf(model, ["weather.a", "weather.b"], "en"), "0\u00b0, rain");
+  assert.equal(weatherOf(model, ["weather.c", "sensor.d", "weather.gone"], "en"), null);
+});
+
+test("a tile is only there when the home has it, and never says more than is known", () => {
+  const tiles = (entities: readonly Entity[], energy: readonly string[] = [], fresh?: "stale") =>
+    tilesOf(modelOf(homeOf(entities, fresh)), "en", energy).map(
+      ({ name, page, text }) => `${name} ${page}: ${text}`,
+    );
+  assert.deepEqual(tiles([]), []);
+  const heat = entity("climate.a", "heat", { hvac_action: "heating" }, inRoom);
+  const player = entity("media_player.a", "playing", {}, inRoom);
+  const lock = entity("lock.a", "locked", {}, inRoom);
+  const meter = entity("sensor.p", "1.20", { unit_of_measurement: "kW" });
+  assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.gone", "sensor.p"]), [
+    "climate climate: 1 heating",
+    "media null: 1 playing",
+    "security security: Nothing needs attention",
+    "energy null: 1.20 kW",
+  ]);
+  assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.p"], "stale"), [
+    "climate climate: Old data",
+    "media null: Old data",
+    "security security: Not known",
+    "energy null: Old data",
+  ]);
+  assert.deepEqual(tiles([entity("lock.a", "unavailable", {}, inRoom)]), [
+    "security security: 1 needs attention",
+  ]);
+  assert.deepEqual(tiles([entity("climate.a", "heat", {}, inRoom)]), [
+    "climate climate: 1 thermostat",
+  ]);
+});
+
+test("the gear menu makes rows that the integration accepts", () => {
+  const washer = itemOf(entity("sensor.washer", "run", { options: ["run", "off", 5] }));
+  let layer: Layer = withOption({}, {}, "now", "on", true);
+  layer = withNewRow(layer, [], washer);
+  assert.deepEqual(layer, {
+    modules: { now: { on: true, rows: { "sensor.washer": { entity: "sensor.washer", is: [] } } } },
+  });
+  const [row] = rowsOf([layer.modules]);
+  assert.ok(row && neverShows(row, washer));
+  layer = withNewRow(layer, ["sensor.washer"], washer);
+  assert.deepEqual(Object.keys(ownRows(layer)), ["sensor.washer", "sensor.washer-2"]);
+  layer = withWhen(layer, "sensor.washer", "is", ["run"]);
+  layer = withWhen(layer, "sensor.washer", "above", 5);
+  assert.deepEqual(ownRows(layer)["sensor.washer"], { entity: "sensor.washer", above: 5 });
+  layer = withMoved(layer, Object.keys(ownRows(layer)), "sensor.washer-2", -1);
+  assert.deepEqual(
+    rowsOf([layer.modules]).map(({ key }) => key),
+    ["sensor.washer-2", "sensor.washer"],
+  );
+  layer = withoutRow(withoutRow(layer, "sensor.washer"), "sensor.washer-2");
+  assert.deepEqual(layer, { modules: { now: { on: true } } });
+  // What the house says already is not stored.
+  assert.deepEqual(withOption(layer, layer, "now", "on", true), {});
+  assert.deepEqual(statesFor(washer, ["gone"]), ["gone", "run", "off"]);
+  assert.deepEqual(statesFor(itemOf(entity("sensor.a", "unavailable")), []), []);
+});
+
+test("two people who change other rows keep both changes", () => {
+  const base = withRow({}, "a", { entity: "light.a" });
+  const mine = withRow(base, "a", { title: "Mine" });
+  const theirs = withRow(base, "b", { entity: "light.b" });
+  assert.deepEqual(ownRows(rebase(base, mine, theirs)), {
+    a: { entity: "light.a", title: "Mine" },
+    b: { entity: "light.b" },
+  });
+});
+
+test("the settings of the modules never reach the safety settings", () => {
+  const home = homeOf([entity("lock.a", "unlocked", {}, inRoom)]);
+  const layer = { modules: { now: { on: true, deliberate: [], not_watched: ["lock.a"] } } };
+  const model = modelOf(withSettings(home, mergeSettings(layer)));
+  assert.equal(tilesOf(model, "en", []).length, 1);
+  assert.equal(model.snapshot.settings?.safety, undefined);
+});

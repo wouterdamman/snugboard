@@ -95,18 +95,35 @@ function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeo
   ></snugboard-lost-line>`;
 }
 
+let blockMissing = false;
+
+/**
+ * The modules that somebody turned on, above the rooms (contract 3.2). Only such a home fetches them. When
+ * the file does not arrive the rooms are there all the same.
+ */
+function block(input: HomePageInput): TemplateResult | typeof nothing {
+  if (!input.home?.settings?.modules) return nothing;
+  import("../modules/block.ts").catch(() => {
+    blockMissing = true;
+  });
+  // What stands inside shows only while the element does not exist.
+  return html`<snugboard-block .input=${input}>${
+    blockMissing ? firstMessagesFor(input.language).load.failed : nothing
+  }</snugboard-block>`;
+}
+
 export function renderHome(input: HomePageInput): TemplateResult {
   const home = input.home;
   if (home === undefined || home.freshness === "loading") {
     // No rooms are known yet: loading bars, so the page shows that it waits.
     const bars = Array.from({ length: PLACEHOLDER_TILES }, () => tile(input, ""));
-    return html`<snugboard-grid role="list">${bars}</snugboard-grid>`;
+    return html`${block(input)}<snugboard-grid role="list">${bars}</snugboard-grid>`;
   }
   const t = firstMessagesFor(input.language).shell;
   const model = modelOf(home);
   const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
   const loose = model.unassigned.length;
-  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}
+  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}${block(input)}
     ${
       floors.length === 0
         ? model.rooms.size > 0

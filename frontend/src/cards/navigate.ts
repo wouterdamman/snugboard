@@ -2,7 +2,7 @@
 // event and the shell decides. `areaId` is data (hostile input): the shell looks it up in the
 // snapshot and shows "not found" for an id it does not know. It never becomes an address or markup
 // as it is.
-import type { FixedPage } from "../app/address.ts";
+import { type FixedPage, PAGES } from "../app/address.ts";
 
 export const NAVIGATE_EVENT = "snugboard-navigate";
 
@@ -22,7 +22,7 @@ export function sendNavigate(from: EventTarget, detail: NavigateDetail): void {
   );
 }
 
-const FIXED: readonly unknown[] = ["home", "lamps", "climate", "security", "loose"];
+const FIXED: readonly unknown[] = ["home", ...PAGES];
 
 /** For the receiver: the detail of the event, or null when it is not a well-formed one. */
 export function navigateDetail(event: Event): NavigateDetail | null {

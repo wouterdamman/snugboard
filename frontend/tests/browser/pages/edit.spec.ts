@@ -243,7 +243,7 @@ test.describe("the real panel", () => {
         window.layers = { ...window.layers, [layer]: message.settings };
         window.revisions[layer] += 1;
         if (window.hold) await window.hold;
-        return { version: 5, revision: window.revisions[layer], not_applied: [] };
+        return { version: 6, revision: window.revisions[layer], not_applied: [] };
       },
     };
     window.build = () => {

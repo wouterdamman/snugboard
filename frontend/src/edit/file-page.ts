@@ -406,6 +406,7 @@ export class EditFile extends LitElement {
       <p>${t.text[this.layer]}</p>
       ${changes.look ? html`<h3 data-part="look">${t.look}</h3>` : nothing}
       ${changes.order ? html`<h3 data-part="order">${t.order}</h3>` : nothing}
+      ${changes.modules ? html`<h3 data-part="modules">${t.modules}</h3>` : nothing}
       ${(["rooms", "items"] as const).map(
         (
           group,

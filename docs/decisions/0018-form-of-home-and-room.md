@@ -44,4 +44,4 @@ Taken over from the voters: the names in the line stop at three with a number af
 
 ## Note of 2026-12-30
 
-The vote above stays as it was. Wouter wants a block at the top of Home after all, as an option: a greeting, summary tiles and a list of what is going on. It comes in [phase 3](../phases/phase-3.md) as modules, and a new decision then replaces the part about no fixed row above the floors.
+The vote above stays as it was. Wouter wants a block at the top of Home after all, as an option: a greeting, summary tiles and a list of what is going on. It comes in [phase 3](../phases/phase-3.md) as modules, and a new decision then replaces the part about no fixed row above the floors: [0045](0045-the-block-on-top-of-home.md).

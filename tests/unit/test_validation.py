@@ -33,6 +33,14 @@ def codes(settings: object, layer: str = "user") -> list[tuple[str, str]]:
 
 
 # One example with every key that exists. Kept next to the schema: a new key must be added here.
+def as_user(settings: dict[str, Any]) -> dict[str, Any]:
+    """The same for a person, who cannot say that a row of Now always shows."""
+    own = copy.deepcopy(settings)
+    for row in own["modules"]["now"]["rows"].values():
+        row.pop("always", None)
+    return own
+
+
 EVERY_KEY: dict[str, Any] = {
     "theme": "white",
     "accent": "#3B82f6",
@@ -54,6 +62,30 @@ EVERY_KEY: dict[str, Any] = {
         }
     },
     "items": {"light.sink": {"hidden": True, "name": "Sink"}},
+    "modules": {
+        "greeting": {"on": True, "weather": ["weather.home"]},
+        "summary": {"on": False, "energy": ["sensor.power"]},
+        "now": {
+            "on": True,
+            "lamps": True,
+            "rows_order": ["dishwasher"],
+            "rows": {
+                "dishwasher": {
+                    "entity": "sensor.dishwasher",
+                    "is": ["run", "finished"],
+                    "is_not": ["off"],
+                    "above": 0.5,
+                    "below": 100,
+                    "title": "Dishwasher",
+                    "text_from": "sensor.dishwasher_text",
+                    "open": "room",
+                    "room": "kitchen",
+                    "hidden": False,
+                    "always": True,
+                }
+            },
+        },
+    },
 }
 EVERY_SAFETY_KEY: dict[str, Any] = {
     "deliberate": ["switch.gate"],
@@ -69,10 +101,16 @@ def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
     assert set(EVERY_KEY) == set(house)
     room = house["rooms"]["additionalProperties"]["properties"]
     assert set(EVERY_KEY["rooms"]["kitchen"]) == set(room)
+    modules = house["modules"]["properties"]
+    assert set(EVERY_KEY["modules"]) == set(modules)
+    for name, options in EVERY_KEY["modules"].items():
+        assert set(options) == set(modules[name]["properties"])
+    row = validation.SCHEMA["$defs"]["now_row"]["properties"]
+    assert set(EVERY_KEY["modules"]["now"]["rows"]["dishwasher"]) == set(row)
     assert set(EVERY_SAFETY_KEY) == set(validation.SCHEMA["$defs"]["safety"]["properties"])
     for layer, settings in (
         ("house", EVERY_KEY),
-        ("user", EVERY_KEY),
+        ("user", as_user(EVERY_KEY)),
         ("safety", EVERY_SAFETY_KEY),
         ("house", {}),
         ("safety", {}),
@@ -282,7 +320,7 @@ def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
     whole = exchange.to_file(EVERY_KEY, names=True, accessibility=True)
     there = {key: value for key, value in EVERY_KEY.items() if key != "setup_done"}
     assert (whole["settings"], whole["left_out"]) == (there, [])
-    assert exchange.names_in(EVERY_KEY) == 2
+    assert exchange.names_in(EVERY_KEY) == 3
     bare = exchange.to_file(EVERY_KEY, names=False, accessibility=False)
     assert bare["left_out"] == ["accessibility", "names"]
     assert '"name"' not in json.dumps(bare)
@@ -547,3 +585,81 @@ def test_the_guide_has_every_key_with_an_example_that_is_right() -> None:
     assert set(example) == set(EVERY_KEY) - {"setup_done"}
     assert set().union(*example["rooms"].values()) == set(EVERY_KEY["rooms"]["kitchen"])
     assert set().union(*example["items"].values()) == set(EVERY_KEY["items"]["light.sink"])
+    assert set(example["modules"]) == set(EVERY_KEY["modules"])
+    for name, options in EVERY_KEY["modules"].items():
+        assert set(example["modules"][name]) == set(options)
+    assert validation.rows_that_never_show(example) == []
+
+
+def module(name: str, options: object, layer: str = "house") -> list[tuple[str, str]]:
+    checked = validation.check_settings(layer, {"modules": {name: options}})
+    return [(error["path"], error["code"]) for error in checked.errors]
+
+
+def row(settings: object, layer: str = "house") -> list[tuple[str, str]]:
+    found = module("now", {"rows": {"a": settings}}, layer)
+    return [(path.removeprefix("/modules/now/rows/a"), code) for path, code in found]
+
+
+def test_modules_are_a_fixed_list_with_fixed_options() -> None:
+    """T58: an unknown module or option is refused, and none can say anything about safety."""
+    assert module("clock", {"on": True}) == [("/modules/clock", "unknown_key")]
+    assert module("__proto__", {"on": True}) == [("/modules/__proto__", "unknown_key")]
+    assert module("greeting", True) == [("/modules/greeting", "wrong_type")]
+    assert module("greeting", {"on": 1}) == [("/modules/greeting/on", "wrong_type")]
+    assert module("greeting", {"url": "x"}) == [("/modules/greeting/url", "unknown_key")]
+    for key in EVERY_SAFETY_KEY:
+        assert module("now", {key: []}) == [(f"/modules/now/{key}", "unknown_key")]
+        assert row({key: []}) == [(f"/{key}", "unknown_key")]
+    assert module("now", {"rows": {"k" * 41: {}}}) == [
+        ("/modules/now/rows/" + "k" * 41, "wrong_length")
+    ]
+
+
+def test_a_row_has_conditions_and_a_fixed_list_of_taps() -> None:
+    assert row({"entity": "sensor.a", "above": 5, "below": 7.5}) == []
+    assert row({"above": True}) == [("/above", "wrong_type")]
+    assert row({"above": "5"}) == [("/above", "wrong_type")]
+    assert row({"above": float("nan")})[0][1] == "wrong_type"
+    assert row({"is": ["x" * 81]}) == [("/is/0", "wrong_length")]
+    assert row({"is": ["run", "run"]}) == [("/is/1", "duplicate")]
+    assert row({"is": ["a\u202eb"]}) == [("/is/0", "not_visible")]
+    # Never a link and never an action.
+    for wrong in ("https://example.org", "javascript:alert(1)", "/lovelace", "light.toggle", ""):
+        assert row({"open": wrong}) == [("/open", "not_one_of")]
+    assert row({"tap_action": {}}) == [("/tap_action", "unknown_key")]
+
+
+def test_only_the_house_says_that_a_row_always_shows() -> None:
+    for value in (True, False, "x"):
+        assert row({"always": value}, "user") == [("/always", "house_only")]
+    assert row({"always": True}) == []
+
+
+def test_a_row_that_never_shows_is_found() -> None:
+    def never(settings: dict[str, Any]) -> list[str]:
+        return validation.rows_that_never_show({"modules": {"now": {"rows": {"a": settings}}}})
+
+    assert never({"entity": "sensor.dishwasher"}) == ["/modules/now/rows/a"]
+    assert never({"entity": "sensor.dishwasher", "is": ["run"]}) == []
+    assert never({"entity": "light.sink"}) == []
+    assert never({"entity": "light.sink", "is": []}) == ["/modules/now/rows/a"]
+    assert never({"hidden": True}) == []
+    assert validation.rows_that_never_show({}) == []
+
+
+def test_titles_of_rows_are_names() -> None:
+    """T51: a title is typed by a person, so a file without names has none."""
+    bare = exchange.to_file(EVERY_KEY, names=False, accessibility=True)["settings"]
+    assert "title" not in bare["modules"]["now"]["rows"]["dishwasher"]
+    # A title comes back only for a row that the file has.
+    assert "modules" not in exchange.keep_left_out({}, ["names"], EVERY_KEY)
+
+
+def test_a_module_that_names_something_unknown_is_found() -> None:
+    found = validation.check_settings("house", EVERY_KEY).ids
+    rows = "/modules/now/rows/dishwasher"
+    assert ("/modules/greeting/weather/0", "entity", "weather.home") in found
+    assert (f"{rows}/entity", "entity", "sensor.dishwasher") in found
+    assert (f"{rows}/text_from", "entity", "sensor.dishwasher_text") in found
+    assert (f"{rows}/room", "area", "kitchen") in found

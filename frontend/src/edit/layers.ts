@@ -14,6 +14,10 @@ const has = (from: Layer, key: string): boolean => Object.prototype.hasOwnProper
 export const own = (from: Layer, key: string): unknown => (has(from, key) ? from[key] : undefined);
 export const mapOf = (value: unknown): Layer => (isLayer(value) ? value : {});
 
+/** The rows of the module Now that this layer says something about, by their key. */
+export const ownRows = (layer: Layer): Layer =>
+  ["modules", "now", "rows"].reduce<Layer>((from, key) => mapOf(own(from, key)), layer);
+
 /** The same settings, whatever the order of the keys. */
 export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;

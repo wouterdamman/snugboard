@@ -139,7 +139,7 @@ import_settings:
       name: File
       description: What Export settings returned as file.
       required: true
-      example: '{"snugboard_settings": 5, "left_out": ["accessibility"], "settings": {"theme": "grey"}}'
+      example: '{"snugboard_settings": 6, "left_out": ["accessibility"], "settings": {"theme": "grey"}}'
       selector:
         object:
     base_revision:

@@ -105,7 +105,7 @@ test.describe("the real panel", () => {
       document.querySelector("snugboard-panel").replaceWith(panel);
     };
     window.answer = (house, user) => window.answers.pop()({
-      version: 5, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
+      version: 6, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
       house, user, safety: {}, may_save_house: true, problem: null, ...window.extra,
     });
   `;

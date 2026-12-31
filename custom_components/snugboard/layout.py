@@ -69,6 +69,11 @@ def _from_4(data: Any) -> Any:
     return data
 
 
+def _from_5(data: Any) -> Any:
+    """Version 6 adds the modules. Everything old stays good, and every module is off."""
+    return data
+
+
 # From this version to the next one. A migration keeps what it does not understand: reading the
 # result finds what is damaged.
 MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
@@ -76,6 +81,7 @@ MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
     2: _from_2,
     3: _from_3,
     4: _from_4,
+    5: _from_5,
 }
 
 

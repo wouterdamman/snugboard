@@ -9,8 +9,8 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. */
-  restFileBytes: 71_500,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. */
+  restFileBytes: 72_000,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. */
   allFileBytes: 121_000,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -20,12 +20,14 @@ export const LIMITS = {
   // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
   // 6 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
   // and the words of the fonts (decision 0043).
-  editFileBytes: 40_600,
+  // 0.6 kB more: the page "Extras" (contract 3.2) has its title, its words in the gear menu and its place here.
+  editFileBytes: 41_200,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     // 1.1 kB more: the choice of a font, with its name in that font (decision 0043). The fonts are files of their own.
-    gear: 18_100,
+    // 0.1 kB more: the button of the page "Extras".
+    gear: 18_200,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
@@ -37,6 +39,8 @@ export const LIMITS = {
     setup: 22_000,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
+    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. */
+    modules: 53_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     room: 22_000,
   },
@@ -47,8 +51,8 @@ export const LIMITS = {
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (79.2 kB with the last look of a person on the device, decision 0039: without it the page jumps under a finger just after it opens). */
   productBytes: 79_300,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
-  // 0.5 kB more: the sign for a silent thing, which was in the first load.
-  cardFileBytes: 122_000,
+  // 0.5 kB more: the sign for a silent thing, which was in the first load. 0.5 kB more: the text of a date, too.
+  cardFileBytes: 122_500,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };
@@ -63,12 +67,13 @@ export const ON_DEMAND_ENTRIES = {
 export const ON_DEMAND = [
   /^frontend\/src\/icons\/paths\.ts$/,
   /^frontend\/src\/layout\/lazy-cell\.ts$/,
-  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room|setup)|invite)\.ts$/,
+  /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room|setup|file|modules)|invite)\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
   /^frontend\/src\/design\/fonts\.ts$/,
   /^frontend\/fonts\//,
   /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
+  /^frontend\/src\/modules\//,
   /^frontend\/src\/pages\/lost-line\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];

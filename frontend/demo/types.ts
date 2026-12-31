@@ -37,11 +37,20 @@ export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
 
 /** The address: `?house=huge&network=slow&theme=black&lang=nl&screen=tablet`. */
 /**
- * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room, or
- * safety settings that never arrive.
+ * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room,
+ * safety settings that never arrive, or the modules on top of Home.
  */
 export type DemoSettings =
-  "none" | "example" | "hidden" | "safety" | "unread" | "lost" | "copy" | "room" | "new";
+  | "none"
+  | "example"
+  | "hidden"
+  | "safety"
+  | "unread"
+  | "lost"
+  | "copy"
+  | "room"
+  | "new"
+  | "modules";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

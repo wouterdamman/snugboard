@@ -96,6 +96,11 @@ export interface HomeSettings {
   /** Own names, by entity id. Not cleaned: hostile, like every name. */
   readonly itemNames: ReadonlyMap<string, string>;
   readonly look: Look;
+  /**
+   * What each layer says about the modules, the lowest first, as it came (contract 3.2). Hostile: only
+   * `moduleOptions` reads it. Missing: every module is off.
+   */
+  readonly modules?: readonly unknown[] | undefined;
   /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
   readonly safety?: Safety | null | undefined;
   /** They were damaged and there was no copy: null until an administrator saved them again. */

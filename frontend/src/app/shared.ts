@@ -47,6 +47,7 @@ import "../cards/history-event.ts";
 import "../data/features.ts";
 import "../data/order.ts";
 import "../data/security-page.ts";
+import "../i18n/format-date.ts";
 import "../i18n/index.ts";
 import "../icons/icons.ts";
 import "../layout/lazy-cell.ts";

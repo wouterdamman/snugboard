@@ -358,7 +358,7 @@ test("the files and the questions go back to the gear menu that they were opened
   const editor = new Editor("user", { source: () => source, redraw: () => undefined }, "gear");
   await editor.open();
   editor.setLayer("house");
-  editor.files();
+  editor.visit("file");
   await rest();
   editor.leave();
   await rest();

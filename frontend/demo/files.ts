@@ -1,11 +1,20 @@
 // The files of the demo: what the integration does with `export` and `import` (contract 2.7a), as far as
 // somebody can see it. The rules themselves are in exchange.py; the container tests are about those.
 import { personal } from "../src/edit/file.ts";
-import { isLayer, type Layer, mapOf, put } from "../src/edit/layers.ts";
+import { isLayer, type Layer, mapOf, ownRows, put } from "../src/edit/layers.ts";
 import type { DemoHouse } from "./types.ts";
 
 const EASIER = ["text_scale", "font", "high_contrast", "extra_labels", "reduce_motion"];
-const KNOWN = [...EASIER, "theme", "accent", "language", "rooms_order", "rooms", "items"];
+const KNOWN = [
+  ...EASIER,
+  "theme",
+  "accent",
+  "language",
+  "rooms_order",
+  "rooms",
+  "items",
+  "modules",
+];
 const MAX = 256 * 1024;
 
 const refuse = (path: string, code: string): never => {
@@ -80,12 +89,19 @@ export function importFile(version: number, now: Layer, house: DemoHouse, data: 
     Object.keys(settings).filter((key) => settings[key] === undefined),
   );
   const rooms = new Set(house.areas.map(({ id }) => id));
+  const rows = ownRows(settings);
   const things = new Set(house.entities.map(({ id }) => id));
   const order = Array.isArray(settings.rooms_order) ? (settings.rooms_order as unknown[]) : [];
   const paths = [
     ...order.map((id, index) => (rooms.has(String(id)) ? "" : `/rooms_order/${index}`)),
     ...Object.keys(mapOf(settings.rooms)).map((id) => (rooms.has(id) ? "" : `/rooms/${id}`)),
     ...Object.keys(mapOf(settings.items)).map((id) => (things.has(id) ? "" : `/items/${id}`)),
+    ...Object.keys(rows).map((key) => {
+      const { entity } = mapOf(rows[key]);
+      return entity === undefined || things.has(String(entity))
+        ? ""
+        : `/modules/now/rows/${key}/entity`;
+    }),
   ];
   const warnings = paths
     .filter((path) => path !== "")

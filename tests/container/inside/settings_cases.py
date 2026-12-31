@@ -261,6 +261,44 @@ class Layers(Case):
         await self.admin.save("house", {})
         self.assertEqual(self.panel_config["first"], {})
 
+    async def test_t60_the_first_draw_has_the_modules_of_the_house_and_of_nobody(self) -> None:
+        row = {"entity": "sensor.dishwasher", "is": ["run"], "title": "Dishes", "always": True}
+        modules = {"now": {"on": True, "rows": {"dishes": row}}}
+        self.assertTrue((await self.admin.save("house", {"modules": modules}))["success"])
+        mine = {"modules": {"greeting": {"on": True, "weather": ["weather.secret"]}}}
+        self.assertTrue((await self.guest.save("user", mine))["success"])
+        self.assertEqual(self.panel_config["first"], {"modules": modules})
+        self.assertNotIn("weather.secret", json.dumps(self.panel_config))
+        # Large ones come one question later.
+        many = {f"row{i}": {"entity": f"light.lamp_{i}"} for i in range(400)}
+        await self.admin.save("house", {"modules": {"now": {"on": True, "rows": many}}})
+        self.assertEqual(self.panel_config["first"], {})
+
+    async def test_t58_an_agent_changes_the_modules_and_hears_what_is_wrong(self) -> None:
+        def now(row: dict[str, Any]) -> dict[str, Any]:
+            return {"modules": {"now": {"on": True, "rows": {"a": row}}}}
+
+        async def check(layer: str, settings: dict[str, Any]) -> dict[str, Any]:
+            data = {"layer": layer, "settings": settings}
+            result: dict[str, Any] = await self.action("validate_settings", data)
+            return result
+
+        self.hass.states.async_set("sensor.dishwasher", "run")
+        silent = await check("user", now({"entity": "sensor.dishwasher"}))
+        self.assertTrue(silent["valid"])
+        self.assertEqual([w["code"] for w in silent["warnings"]], ["never_shows"])
+        always = await check("user", now({"entity": "sensor.dishwasher", "always": True}))
+        self.assertEqual([e["code"] for e in always["errors"]], ["house_only"])
+        link = await check(
+            "house", now({"entity": "sensor.dishwasher", "open": "http://x.invalid"})
+        )
+        self.assertEqual([e["code"] for e in link["errors"]], ["not_one_of"])
+        good = now({"entity": "sensor.dishwasher", "is": ["run"], "open": "details"})
+        base = (await self.guest.get())["revisions"]["user"]
+        data = {"layer": "user", "settings": good, "base_revision": base}
+        await self.action("save_settings", data, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], good)
+
 
 HOSTILE = "<img src=x onerror=alert(1)>"
 

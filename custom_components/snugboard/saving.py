@@ -16,7 +16,7 @@ from homeassistant.helpers import area_registry, entity_registry
 from .const import DOMAIN, SETTINGS_VERSION
 from .exchange import SETUP_DONE, NotAFile, from_file, keep_left_out, names_in, read_text, to_file
 from .store import SaveError, SettingsStore
-from .validation import MAX_ERRORS, SettingsError, check_settings, shown
+from .validation import MAX_ERRORS, SettingsError, check_settings, rows_that_never_show, shown
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -84,6 +84,10 @@ def check(hass: HomeAssistant, layer: str, settings: Any) -> dict[str, Any]:
             break
         message = f"Home Assistant has no {kind} with the id {shown(wanted)}. It is ignored."
         warnings.append({"path": path, "code": f"unknown_{kind}", "message": message})
+    if not checked.errors:
+        message = "This row never shows: a sensor or a select needs is, is_not, above or below."
+        for path in rows_that_never_show(checked.settings)[: MAX_ERRORS - len(warnings)]:
+            warnings.append({"path": path, "code": "never_shows", "message": message})
     return {
         "valid": not checked.errors,
         "errors": checked.errors,

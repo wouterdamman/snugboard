@@ -38,6 +38,7 @@ test("changes are what somebody sees: with what the house says under both", () =
     // The house has the same background already.
     look: false,
     order: false,
+    modules: false,
     hidden: { rooms: ["attic"], items: ["light.b"] },
     shown: { rooms: ["bath"], items: [] },
     renamed: [

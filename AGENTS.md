@@ -43,6 +43,27 @@ data:
 
 `rooms_order` was there, so it stays. Every key, with an example: [docs/settings.md](docs/settings.md).
 
+### Example: "Show on Home when the dishwasher runs"
+
+That is a row of the module `now`. A module is off until somebody turns it on. Look at the state of the entity first: a sensor always says something, so the row needs to know which words count.
+
+```yaml
+modules:
+  now:
+    "on": true
+    rows:
+      dishwasher:
+        entity: sensor.dishwasher
+        is: [run]
+        title: Dishwasher
+        open: room
+```
+
+- **Write `"on"` with quotes in YAML.** Without them some readers make `true` of it.
+- **Do not guess from a name.** When you do not know which entity or which states, ask. The check warns with `never_shows` when a row can never show.
+- **An alarm does not belong here.** Smoke, water and gas have the line above it, always.
+- `always: true` on a row of the house means that nobody can hide it. Only when an administrator asks for it.
+
 ## What somebody will really see
 
 - **A person's own settings go on top of the house.** So after a change for everybody, look at the layer `user` that you read. When it has the same setting, the person you help does not see your change. Say so and offer to change it for them too. Do not do it without a yes.

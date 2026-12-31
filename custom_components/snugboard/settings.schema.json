@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Snugboard settings, version 5",
-  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme.",
+  "title": "Snugboard settings, version 6",
+  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme. x-house-only is refused in the layer of a user.",
   "$defs": {
     "house": {
       "description": "What differs from the automatic dashboard, for everybody.",
@@ -102,6 +102,61 @@
               }
             }
           }
+        },
+        "modules": {
+          "description": "Optional parts of the dashboard. The names are a fixed list, and each one is off until on is true.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "greeting": {
+              "description": "On top of Home: a greeting with the date, a clock and the weather.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "weather": {
+                  "description": "Where the weather comes from: weather entities, the first one that reports. Missing or an empty list means no weather.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
+            },
+            "summary": {
+              "description": "On top of Home: a tile for climate, media, security and energy. Climate and security open their page. Media and energy have no page yet, so they only say something. A home without such things has no tile for them.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "energy": {
+                  "description": "What the energy tile says: sensors with a number, the first one that reports. Missing or an empty list means no energy tile.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
+            },
+            "now": {
+              "description": "On top of Home: a list of only what is going on. Nothing takes part before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "lamps": {
+                  "description": "One line that says how many lamps are on.",
+                  "type": "boolean"
+                },
+                "rows_order": {
+                  "description": "Keys of rows that come first, in this order. The other rows follow as they were.",
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/row_key" },
+                  "uniqueItems": true
+                },
+                "rows": {
+                  "description": "The rows, each under a key that you choose. A key is never shown.",
+                  "type": "object",
+                  "propertyNames": { "$ref": "#/$defs/row_key" },
+                  "additionalProperties": { "$ref": "#/$defs/now_row" }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -137,6 +192,64 @@
           "maximum": 168
         }
       }
+    },
+    "now_row": {
+      "description": "One row of Now. It shows while its entity meets every condition that is given.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "description": "The entity that decides whether the row shows.",
+          "$ref": "#/$defs/entity_id"
+        },
+        "is": {
+          "description": "It shows while the state is one of these, exactly as Home Assistant has them. Without is, is_not, above and below it shows while the thing is on, open, playing, running and so on. A sensor or a select always needs a condition.",
+          "$ref": "#/$defs/states"
+        },
+        "is_not": {
+          "description": "It shows while the state is none of these.",
+          "$ref": "#/$defs/states"
+        },
+        "above": { "description": "It shows while the number is higher than this.", "type": "number" },
+        "below": { "description": "It shows while the number is lower than this.", "type": "number" },
+        "title": {
+          "description": "What the row is called. Missing means the name of the entity.",
+          "$ref": "#/$defs/name"
+        },
+        "text_from": {
+          "description": "The entity whose state the row says. Missing means the entity of the row.",
+          "$ref": "#/$defs/entity_id"
+        },
+        "open": {
+          "description": "What a tap opens: a room (the one of the entity, or the one in room), a page of Snugboard, or the history of the entity. Missing means nothing.",
+          "enum": ["room", "lamps", "climate", "security", "details"]
+        },
+        "room": {
+          "description": "With open room: which room, when it is not the one of the entity.",
+          "$ref": "#/$defs/area_id"
+        },
+        "hidden": {
+          "description": "Leave the row out. Does nothing to a row that the house always shows.",
+          "type": "boolean"
+        },
+        "always": {
+          "description": "Nobody can hide or change this row for themselves. Only in the layer of the house. This is no safety function: an alarm shows without it.",
+          "type": "boolean",
+          "x-house-only": true
+        }
+      }
+    },
+    "row_key": {
+      "description": "The key of a row of Now.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "x-visible": true
+    },
+    "states": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 80, "x-visible": true },
+      "uniqueItems": true
     },
     "area_id": {
       "description": "The id of an area of Home Assistant. One that does not exist is kept and ignored.",
