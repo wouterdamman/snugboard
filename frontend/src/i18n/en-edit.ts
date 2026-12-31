@@ -23,6 +23,7 @@ export const WORDS: EditWords = {
   skip: "Skip",
   further: "Next",
   before: "Back",
+  leaveSetup: "Leave the questions",
   leave: {
     title: "Keep what you changed?",
     text: "It is not saved yet.",

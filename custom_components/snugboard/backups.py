@@ -109,7 +109,8 @@ def _read(file: Path) -> Layout | None:
         if not 1 <= version <= SETTINGS_VERSION:
             return None
         layout, damaged = read_layout(migrate(version, envelope["data"]))
-    except OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError:
+    except Exception:
+        # Whatever is wrong with this copy, the next one may be good.
         return None
     return None if damaged else layout
 

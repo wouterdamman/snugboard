@@ -37,7 +37,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 import custom_components.snugboard as snugboard
-from custom_components.snugboard import backups, layout, saving
+from custom_components.snugboard import backups, layout, saving, validation
 from custom_components.snugboard import store as store_module
 from custom_components.snugboard.const import SETTINGS_VERSION as VERSION
 
@@ -1195,6 +1195,69 @@ class TheFile(Case):
             # The repaired file is good: the next start is a normal one.
             await self.reload()
             self.assertEqual(len(self.files("damaged")), 1)
+
+    async def test_m1_a_list_or_an_object_in_place_of_any_word_never_stops_the_start(self) -> None:
+        gate = {"deliberate": ["switch.gate"]}
+        await self.admin.save("house", {"theme": "white", "font": "round", "language": "nl"})
+        await self.admin.save("safety", gate)
+        good = self.path.read_bytes()
+        # What people may send is refused with a reason, and not with an error of ours.
+        for key in ("theme", "font", "language"):
+            for value in (["grey"], [], {}, {"a": 1}, None, 5):
+                self.fresh_pace()
+                refused = await self.guest.refused("user", {key: value})
+                self.assertEqual(refused["code"], "invalid_settings", (key, value))
+        for key in ("theme", "font", "language"):
+            for wrong in (["grey"], {"a": ["b"]}):
+                envelope = json.loads(good)
+                envelope["data"]["house"]["settings"] = {key: wrong}
+                await self.start_with(json.dumps(envelope))
+                answer = await self.admin.get()
+                self.assertEqual(answer["problem"], None, (key, wrong))
+                self.assertEqual(answer["house"].get("theme"), "white", (key, wrong))
+                self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, None))
+
+    async def test_m1_a_mistake_of_ours_never_stops_the_start(self) -> None:
+        """Whatever goes wrong while one file is read: the copies, or a start where everything
+        asks first."""
+        gate = {"deliberate": ["switch.gate"]}
+        await self.admin.save("house", {"theme": "white"})
+        await self.admin.save("safety", gate)
+        good = self.path.read_text()
+        bad = good.replace("switch.gate", "switch.bad")
+        self.assertNotEqual(good, bad)
+        real = validation.check_settings
+
+        def one_file(layer: str, settings: Any) -> Any:
+            if "switch.bad" in json.dumps(settings):
+                raise LookupError("switch.bad")
+            return real(layer, settings)
+
+        with patch.object(layout, "check_settings", one_file):
+            with self.assertLogs("custom_components.snugboard", "ERROR") as logs:
+                await self.start_with(bad)
+            # What is in the file is not in the log.
+            self.assertNotIn("switch.bad", "".join(logs.output))
+            answer = await self.guest.get()
+            self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, "from_copy"))
+            self.assertEqual(answer["house"], {"theme": "white"})
+            # A copy with the same mistake is no copy.
+            for file in [*self.files("backup"), *self.files("safety")]:
+                file.write_text(bad)
+            await self.start_with(bad)
+            answer = await self.guest.get()
+            self.assertEqual((answer["safety"], answer["safety_problem"]), (None, "lost"))
+            self.assertEqual(answer["house"], {"theme": "white"})
+        for where in ("newest_backup", "copy_aside"):
+            with patch.object(backups, where, side_effect=LookupError):
+                await self.start_with(bad.replace('"revision"', '"x"'))
+            answer = await self.guest.get()
+            self.assertEqual(
+                (answer["problem"], answer["house"], answer["safety"], answer["safety_problem"]),
+                ("unreadable", {}, None, "lost"),
+            )
+            self.assertEqual((await self.admin.refused("house", {}))["code"], "read_only")
+            self.assertIn("settings_unreadable", self.issues())
 
     async def test_a_file_that_is_put_back_while_running_is_used(self) -> None:
         # Home Assistant remembers which files there were when it started.

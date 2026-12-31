@@ -72,6 +72,8 @@ export interface EditWords {
   };
   /** The question before, in the setup. */
   readonly before: string;
+  /** The arrow at the top of the setup: out of all the questions. It has no visible word. */
+  readonly leaveSetup: string;
   /** The question about a change that makes the house less safe is on the page. */
   readonly asking: string;
   /** The button that makes the change for the other: the key is for whom it will be. */

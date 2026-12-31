@@ -187,7 +187,9 @@ export class Editor {
   /** The arrow next to the title. Null: the page keeps its own. */
   way(language: unknown): { readonly word: string; readonly act: () => void } | null {
     if (this.view === "pencil") return null;
-    return { word: editWords(language).before, act: () => this.leave() };
+    const t = editWords(language);
+    // In the setup "back" is the button in the bar: one question back.
+    return { word: this.view === "setup" ? t.leaveSetup : t.before, act: () => this.leave() };
   }
 
   get question(): Question | null {
