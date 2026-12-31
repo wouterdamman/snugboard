@@ -162,7 +162,7 @@ No high finding. One medium and the low ones that somebody could notice are repa
 | L2 | Home said nothing while lamp buttons did nothing | One calm line with the way to Security |
 | L3 | An agent could say that the house was set up | The action refuses it |
 | L5 | A long place in a file error filled the page | It is cut at 60 characters |
-| | The bar took 225 of 844 px on a phone, "Start again" had two names, and the question about doors did not say what a thing is | The bar is about half as high, one name, and the kind stands under each name |
+| | The bar took 225 of 844 px on a phone, "Start again" had two names, and the question about doors did not say what a thing is | The bar takes 136 px, one name, and the kind stands under each name |
 
 Left as it is: how often a look at a file may be asked (L4), and the end mark of the address exception.
 

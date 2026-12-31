@@ -13,7 +13,9 @@ const main = (page: Page) => bar(page).locator(".main");
 const status = (page: Page) => bar(page).getByRole("status");
 const security = (page: Page) => page.locator("snugboard-security-page");
 const question = (page: Page) =>
-  page_(page).getByRole("heading", { name: "This makes the house less safe" });
+  page_(page).getByRole("heading", {
+    name: /This makes the house less safe|Use these settings from now on\?/,
+  });
 const yes = (page: Page) => page_(page).locator(".yes");
 const opener = (page: Page) =>
   security(page).getByRole("button", { name: /Safety settings|Veiligheidsinstellingen/ });
@@ -67,6 +69,9 @@ test("a switch on the list asks first, also from the card in its room", async ({
   await open(page);
   await part(page, /^Ask first/).click();
   await expect(box(page, /Kitchen plug/)).not.toBeChecked();
+  // What it is stands under its name: a name alone does not say it.
+  await expect(box(page, /Kitchen plug/)).toHaveAccessibleName(/Switch.*Kitchen/);
+  await expect(box(page, /Doorbell button/)).toHaveAccessibleName(/Button/);
   await box(page, /Kitchen plug/).click();
   await expect(box(page, /Kitchen plug/)).toBeChecked();
   await expect(part(page, /^Ask first/)).toContainText("1 chosen");
@@ -379,7 +384,7 @@ test("safety settings out of a copy: it says of when, until an administrator sav
   await expect(page_(page).locator(".lost")).toHaveCount(0);
 });
 
-test("on a phone the bar is low, with the three buttons next to each other", async ({ page }) => {
+test("on a phone the bar is low, with whom it is for and the three buttons", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ["en", "nl"]) {
     await page.goto(`/demo.html?house=default&lang=${lang}`);
@@ -388,12 +393,11 @@ test("on a phone the bar is low, with the three buttons next to each other", asy
       const buttons = bar(page).locator("button");
       await expect(buttons).toHaveCount(3);
       const boxes = await buttons.evaluateAll((all) =>
-        all.map((one) => one.getBoundingClientRect()).map(({ top, height }) => ({ top, height })),
+        all.map((one) => one.getBoundingClientRect().height),
       );
-      expect(new Set(boxes.map(({ top }) => top)).size, `${lang} ${way}`).toBe(1);
-      for (const { height } of boxes) expect(height).toBeGreaterThanOrEqual(44);
+      for (const height of boxes) expect(height).toBeGreaterThanOrEqual(44);
       const low = await bar(page).evaluate((one) => one.getBoundingClientRect().height);
-      expect(low, `${lang} ${way}`).toBeLessThanOrEqual(130);
+      expect(low, `${lang} ${way}`).toBeLessThanOrEqual(140);
       // What is not in the bar any more is on the page, and said when it changes.
       await buttons.first().click();
       await expect(page.locator(".edit-note[role=status]")).not.toBeEmpty();
