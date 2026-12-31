@@ -19,7 +19,7 @@ set -eu
 # with the tokens) and the install guide (every command is run). A unit test
 # (ci-changed.test.ts) fails when code reads a document that is missing here.
 HARMLESS='^(docs/|[^/]+\.md$|(frontend|custom_components|scripts|tests)/([^/]+/)*README\.md$|\.github/(ISSUE_TEMPLATE/|PULL_REQUEST_TEMPLATE))'
-NOT_HARMLESS='^docs/(design-guide|install-private)\.md$'
+NOT_HARMLESS='^docs/(design-guide|install-private|settings)\.md$'
 
 mode=harmless
 pattern=

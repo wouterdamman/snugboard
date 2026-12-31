@@ -23,7 +23,7 @@ validate_settings:
   fields:
     layer:
       name: Layer
-      description: The layer the settings are for.
+      description: The layer the settings are for. Safety can only be checked here. No action saves it.
       required: true
       example: user
       selector:
@@ -68,7 +68,7 @@ save_settings:
       name: Base revision
       description: The revision of this layer that you started from. Get settings returns it.
       required: true
-      example: 3
+      example: 1798700000000
       selector:
         number:
           min: 0
@@ -148,7 +148,7 @@ import_settings:
         The revision of this layer that you started from. Without it nothing is stored, and the answer
         says what the layer would be.
       required: false
-      example: 3
+      example: 1798700000000
       selector:
         number:
           min: 0

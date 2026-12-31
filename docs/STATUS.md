@@ -1,16 +1,16 @@
 # Status
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Current phase
 
-**Phase 2, edit mode, has started with 2.1, the settings layers.** See [phase 2](phases/phase-2.md).
+**Phase 2, edit mode: steps 1 to 4 are built.** See [phase 2](phases/phase-2.md).
 
 | Phase | State |
 |---|---|
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
-| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Our own colour picker ([0038](decisions/0038-our-own-colour-picker.md)) is in it, approved by Wouter. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is built: the safety settings (2.5b), the pencil of a room (2.5a) and the setup (2.2), a few questions the first time. Fable checks it together with step 4 |
+| 2. Edit mode | Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Our own colour picker ([0038](decisions/0038-our-own-colour-picker.md)) is in it, approved by Wouter. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is built: the safety settings (2.5b), the pencil of a room (2.5a) and the setup (2.2), a few questions the first time. Fable checked step 3: no high finding, two medium and six low. Step 4 is built: [AGENTS.md](../AGENTS.md), [tried by two fresh agents](reviews/2026-12-31-agent-trial.md) (2.6b), and the page to save settings in a file or use one (2.7b) |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -40,7 +40,8 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Step 4 of the [plan for 2.2 to 2.7](phases/phase-2.md#plan-for-22-to-27): `AGENTS.md` with a trial (2.6b), and the screens of export and import (2.7b). Fable checks steps 3 and 4 together.
+1. The repairs of what Fable found in step 3: safety settings that were damaged must not look empty, and a person keeps their own size of text while they change something for everybody. Both come before the gate of phase 2.
+2. Fable checks step 4 and those repairs. Then Wouter judges phase 2.
 
 ## Not proven yet
 

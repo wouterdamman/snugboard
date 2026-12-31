@@ -23,6 +23,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
   "theme": "grey",
   "accent": "#4fb3e8",
   "text_scale": 120,
+  "high_contrast": false,
+  "extra_labels": true,
   "reduce_motion": true,
   "language": "nl",
   "rooms_order": ["kitchen", "hall"],
@@ -49,15 +51,15 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `language`: `en`, `nl`, or `home_assistant` for the language that each person chose in their profile, which is what you get without this key.
 - `setup_done`: `true` when the questions of the setup were answered or skipped, for this layer only. Leave it as you read it: without it the questions are offered again. It is never in a file.
 
-- `rooms_order`: these rooms come first on their floor, in this order. The other rooms follow as they were. Your list goes on top of the list of the house.
-- `rooms`, then the id of a room, `hidden`: the room is gone from Home, Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
+- `rooms_order`: these rooms come first on their floor, in this order, on Home, Lamps and Climate. The other rooms follow as they were. Your list comes first, then the list of the house, then the rest: with `[hall]` for you and `[kitchen, attic]` for the house you see hall, kitchen, attic. A room never leaves its floor. Floors come by level, then the ones without a level, then the rooms without a floor.
+- `rooms`, then the id of a room, `hidden`: the room is gone from Home, and it and everything in it from Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
 - `name` of a room or a thing: another name on every page, at most 80 characters. The question before a lock or a door opens also says the name in Home Assistant.
-- `items_order`: these things come first in their group on the page of the room, and on Lamps and Climate. Your list goes on top of the list of the house.
+- `items_order`: these things come first in their group on the page of the room, and on Lamps and Climate. Your list comes first, then the list of the house, then the rest.
 - `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off.
 - `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
 - `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
 
-The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. The check command warns about it.
+The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. `snugboard.validate_settings` warns about it.
 
 [settings.schema.json](../custom_components/snugboard/settings.schema.json) has every key. All of them work now. A later version can store a key before it does something: a save tells which ones those are, in `not_applied`.
 
@@ -67,7 +69,7 @@ An open dashboard shows a change within 30 seconds, or at once when it is opened
 
 An administrator finds them at the bottom of the page Security. They are for everybody, and only this screen can change them.
 
-- **Ask first:** a switch, button, script or blind that opens a door, gate or garage. Snugboard asks before it does something. It cannot see this by itself, so choose them. A scene or script does not say what it does: choose the scene or script too.
+- **Ask first:** a switch, button, script or blind that opens a door, gate or garage. Snugboard asks before it does something. That is all: the thing does not come on the page Security, and hiding its room does not change it. It cannot see this by itself, so choose them. A scene or script does not say what it does: choose the scene or script too.
 - **Doors and windows inside**, and **Off the Security page:** what no longer has to say that it is open or stopped reporting. An alarm, such as smoke, gas, water or carbon monoxide, always shows.
 - **Must be there:** the sensors that this house has to have. Home Assistant can forget a sensor completely when its integration is gone. Then Snugboard still says that it does not report.
 - **When is a state old?** After 24 hours, or what you choose.
@@ -80,9 +82,9 @@ These settings help against a wrong tap. They do not lock anything: somebody wit
 
 In Home Assistant, under Developer tools, Actions:
 
-1. `snugboard.get_settings` gives the layers and a `revisions` number for each.
-2. `snugboard.validate_settings` checks a layer and stores nothing. `errors` stop a save. `warnings` do not: they name the ids that Home Assistant does not have, often a typing mistake.
-3. `snugboard.save_settings` replaces one whole layer. Give the `base_revision` that you read. It is a long number, or 0 when nobody saved this layer yet.
+1. `snugboard.get_settings` gives the layers and a `revisions` number for each. `may_save_house` says whether you may change the house, `problem` why nothing can be saved now (or nothing), and `version` which version of the format this is.
+2. `snugboard.validate_settings`, with `layer` and `settings`, checks a layer and stores nothing. `errors` stop a save. `warnings` do not: they name the ids that Home Assistant does not have, often a typing mistake.
+3. `snugboard.save_settings` replaces one whole layer. Give the `base_revision` that you read. It is a long number, or 0 when nobody saved this layer yet. The answer has the new number as `revision`.
 
 ```yaml
 action: snugboard.save_settings
@@ -92,6 +94,8 @@ data:
   settings:
     rooms_order: [kitchen, hall]
 ```
+
+**To undo a change:** read again, put the old values back in what you read (leave out a key that was not there), and save. There is no list of old versions. On the screen: the pencil on Home, "For everybody" when it was for the house, "Show" at a hidden room and the arrows for the order. "Start again" behind the gear takes away everything of that layer.
 
 **For somebody else.** An administrator can read and save the layer of another person: add `user_id` to `get_settings` and `save_settings`. A `person` entity has it in its attribute `user_id`. So nobody needs the password or the token of another person. Home Assistant logs who changed whose settings, never what.
 

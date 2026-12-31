@@ -511,3 +511,15 @@ def test_the_text_of_a_file_is_read_in_one_place() -> None:
         with pytest.raises(exchange.NotAFile) as caught:
             exchange.read_text(text)
         assert caught.value.error["code"] == code
+
+
+def test_the_guide_has_every_key_with_an_example_that_is_right() -> None:
+    """2.6b: an agent has only docs/settings.md."""
+    text = (ROOT / "docs/settings.md").read_text(encoding="utf-8")
+    example = json.loads(text.split("```json\n")[1].split("```")[0])
+    assert validation.check_settings("user", example).errors == []
+    # `setup_done` is explained and never something to choose, so it is not in the example.
+    assert "`setup_done`" in text
+    assert set(example) == set(EVERY_KEY) - {"setup_done"}
+    assert set().union(*example["rooms"].values()) == set(EVERY_KEY["rooms"]["kitchen"])
+    assert set().union(*example["items"].values()) == set(EVERY_KEY["items"]["light.sink"])
