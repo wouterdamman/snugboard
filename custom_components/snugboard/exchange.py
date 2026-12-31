@@ -8,6 +8,7 @@ save.
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any, Final
 
 from .const import SETTINGS_VERSION
@@ -29,6 +30,8 @@ ACCESSIBILITY_KEYS: Final = ("text_scale", "high_contrast", "extra_labels", "red
 SETUP_DONE: Final = "setup_done"
 # The first version of the format that had files. A newer version only added keys since.
 _FIRST: Final = 3
+# The longest text of a file, in characters: the largest layer, with room for how it is written.
+MAX_FILE: Final = 256 * 1024
 # Where a name can be: in every entry of these.
 _NAMED: Final = ("rooms", "items")
 
@@ -63,6 +66,24 @@ def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> di
         LEFT_OUT: [part for part in PARTS if not asked[part]],
         SETTINGS: kept,
     }
+
+
+def read_text(text: str) -> Any:
+    """What a file says, from its text. Raises NotAFile. The reader stops at a number, a depth or a
+    word that is no JSON, so nothing strange comes further than this."""
+    if len(text) > MAX_FILE:
+        raise NotAFile("", "too_large", f"A file has at most {MAX_FILE} characters.")
+    try:
+        return json.loads(text, parse_constant=_no_constant)
+    except ValueError, RecursionError:
+        raise NotAFile(
+            "", "not_a_file", "This is not a file of Snugboard: it is no JSON."
+        ) from None
+
+
+def _no_constant(name: str) -> None:
+    """NaN and Infinity are not JSON, although Python reads them."""
+    raise ValueError(name)
 
 
 def from_file(file: Any) -> tuple[Any, list[str]]:

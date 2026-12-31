@@ -117,6 +117,10 @@ Limits: 64 KiB per layer, 2,000 keys and list entries, 256 characters per text, 
 
 ## Keep them in a file, or take them to another home
 
+**On the screen:** the gear, "Settings in a file". You choose whether names go along, and before a file is used you see what it changes.
+
+**With an action:**
+
 ```yaml
 action: snugboard.export_settings
 data:

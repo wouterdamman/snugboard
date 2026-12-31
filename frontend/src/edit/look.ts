@@ -278,22 +278,26 @@ export class EditLook extends LitElement {
     );
   }
 
-  /** The way back to the questions of the setup. A draft would be lost, so that is kept first. */
-  private questions(t: EditWords["look"], editor: Editor): TemplateResult {
-    const stop = !this.ready || editor.dirty;
+  /** The way to another page of the editor. A draft would be lost, so that is kept first. */
+  private way(
+    name: string,
+    legend: string,
+    note: string,
+    word: string,
+    act: () => void,
+  ): TemplateResult {
+    const stop = !this.ready || this.editor?.dirty === true;
     return html`<fieldset>
-      <legend>${t.questions}</legend>
-      <p>${t.questionsNote}</p>
+      <legend>${legend}</legend>
+      <p>${note}</p>
       <button
         type="button"
-        class="questions"
+        class=${name}
         aria-disabled=${stop ? "true" : nothing}
         @click=${() => {
-          if (stop) return;
-          editor.setup(editor.mayEditHouse ? "safety" : "user");
-          void editor.open();
+          if (!stop) act();
         }}
-      >${t.questionsDo}</button>
+      >${word}</button>
     </fieldset>`;
   }
 
@@ -368,7 +372,11 @@ export class EditLook extends LitElement {
         },
         html`<p>${t.screenNote}</p>`,
       )}
-      ${this.questions(t, editor)}
+      ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {
+        editor.setup(editor.mayEditHouse ? "safety" : "user");
+        void editor.open();
+      })}
+      ${this.way("files", t.files, t.filesNote, t.filesDo, () => editor.files())}
       ${this.reset(t, editor.layer === "house" ? "house" : "user")}`;
   }
 }

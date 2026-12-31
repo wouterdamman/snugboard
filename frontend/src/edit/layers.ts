@@ -11,8 +11,8 @@ export const isLayer = (value: unknown): value is Layer =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const has = (from: Layer, key: string): boolean => Object.prototype.hasOwnProperty.call(from, key);
-const own = (from: Layer, key: string): unknown => (has(from, key) ? from[key] : undefined);
-const mapOf = (value: unknown): Layer => (isLayer(value) ? value : {});
+export const own = (from: Layer, key: string): unknown => (has(from, key) ? from[key] : undefined);
+export const mapOf = (value: unknown): Layer => (isLayer(value) ? value : {});
 
 /** The same settings, whatever the order of the keys. */
 export function same(a: unknown, b: unknown): boolean {
@@ -100,7 +100,7 @@ export function withSetting(
 }
 
 /** The keys that are about how the dashboard looks. */
-const LOOK_KEYS: readonly string[] = [
+export const LOOK_KEYS: readonly string[] = [
   "theme",
   "accent",
   "text_scale",

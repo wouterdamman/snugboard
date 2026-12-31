@@ -13,6 +13,9 @@ export const ALLOWED_WS_TYPES = [
   "snugboard/settings/save_user",
   // Contract 2.5b. The integration lets only an administrator through.
   "snugboard/settings/save_safety",
+  // Contract 2.7b. Both store nothing.
+  "snugboard/settings/export",
+  "snugboard/settings/import",
 ] as const;
 
 export function sendWs(hass: Hass, message: WsMessage): Promise<unknown> {

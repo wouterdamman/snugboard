@@ -271,10 +271,12 @@ test("nothing of ours in a page keeps white space, or the shorter pages would lo
       /from "lit"/.test(readFileSync(join(root, path), "utf8")),
   );
   assert.ok(files.length > 30);
-  for (const path of files)
-    assert.doesNotMatch(
-      readFileSync(join(root, path), "utf8"),
-      /white-space:\s*(?:pre|break)|<pre|<textarea/,
-      path,
-    );
+  for (const path of files) {
+    const text = readFileSync(join(root, path), "utf8");
+    assert.doesNotMatch(text, /white-space:\s*(?:pre|break)|<pre/, path);
+    // A text area keeps what stands in the page between its tags: that must be nothing. Its text comes
+    // through a property.
+    const empty = text.split("></textarea>").length;
+    assert.equal(text.split("<textarea").length, empty, path);
+  }
 });

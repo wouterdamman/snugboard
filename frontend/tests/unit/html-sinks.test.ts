@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  DOWNLOAD_SOURCE,
   START_SOURCE,
   STORAGE_FILE,
   scan,
@@ -53,4 +54,15 @@ test("only the first file for an old browser may load a script, and only the pan
   assert.equal(scan(line, "frontend/src/panel.ts").length, 1);
   assert.equal(scan("script.src = src;", START_SOURCE).length, 1);
   assert.equal(scan("script.src = panelAddress(src) + name;", START_SOURCE).length, 1);
+});
+
+test("only the download gives the browser an address, and only for text with the type of JSON", () => {
+  const blob = 'new Blob([text], { type: "application/json" })';
+  const line = `link.href = URL.createObjectURL(${blob});`;
+  assert.deepEqual(scan(line, DOWNLOAD_SOURCE), []);
+  assert.equal(scan(line, "frontend/src/edit/file-page.ts").length, 1);
+  assert.equal(scan("link.href = text;", DOWNLOAD_SOURCE).length, 1);
+  const page = line.replace("application/json", "text/html");
+  assert.equal(scan(page, DOWNLOAD_SOURCE).length, 1);
+  assert.equal(scan(line.replace(");", ") + text;"), DOWNLOAD_SOURCE).length, 1);
 });
