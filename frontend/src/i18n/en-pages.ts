@@ -46,6 +46,9 @@ export const enPages: PageMessages = {
     settings: "Safety settings",
     lost: "The safety settings were damaged and are gone. Until they are chosen again, everything asks first, and nothing here says that a sensor is missing.",
     lostAsk: "An administrator can choose them again.",
+    copy: (when) =>
+      `The safety settings were damaged and came back from a copy of ${when}. What was chosen after that is not in it.`,
+    copyAsk: "An administrator can look whether they are still right.",
     groups: {
       locks: "Locks and alarm panels",
       entries: "Garage doors and gates",

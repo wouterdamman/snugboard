@@ -93,11 +93,11 @@ test("done saves it, and the next time it starts from there", async ({ page }) =
 
 test("the bar always says for whom it is, also after a switch", async ({ page }) => {
   await edit(page);
-  await expect(status(page)).toContainText("You are changing your own dashboard.");
+  await expect(status(page)).toContainText("Your own dashboard");
   await button(page, "living-room", "later").click();
   await bar(page).getByRole("button", { name: "For everybody" }).click();
-  await expect(status(page)).toContainText("You are changing the dashboard for everybody.");
-  await expect(status(page)).toContainText(
+  await expect(status(page)).toContainText("The dashboard for everybody");
+  await expect(page.locator(".edit-note")).toContainText(
     "What you moved or hid for yourself is not on the screen",
   );
   await expect.poll(() => rooms(page)).toEqual(MOVED);

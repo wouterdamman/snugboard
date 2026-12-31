@@ -15,7 +15,8 @@ export const LIMITS = {
   allFileBytes: 121_000,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
-  editFileBytes: 33_000,
+  // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
+  editFileBytes: 33_300,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
@@ -23,7 +24,8 @@ export const LIMITS = {
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the first question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
-    safety: 18_500,
+    // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
+    safety: 19_200,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
     setup: 19_500,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
@@ -58,6 +60,7 @@ export const ON_DEMAND = [
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
   /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
+  /^frontend\/src\/pages\/lost-line\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 

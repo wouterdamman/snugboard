@@ -281,7 +281,7 @@ test.describe("with a finger", () => {
     await page.touchscreen.tap(at.x, at.y);
     await page.waitForTimeout(400);
     await expect(page.locator("[data-held]")).toHaveCount(0);
-    await expect(status(page)).toContainText("Hold a room for a moment");
+    await expect(page.locator(".edit-note")).toContainText("Hold a room for a moment");
     expect(calls).toEqual([]);
   });
 

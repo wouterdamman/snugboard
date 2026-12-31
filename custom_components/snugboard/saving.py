@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, entity_registry
 
 from .const import DOMAIN, SETTINGS_VERSION
-from .exchange import NotAFile, from_file, keep_left_out, names_in, read_text, to_file
+from .exchange import SETUP_DONE, NotAFile, from_file, keep_left_out, names_in, read_text, to_file
 from .store import SaveError, SettingsStore
 from .validation import MAX_ERRORS, SettingsError, check_settings, shown
 
@@ -92,6 +92,19 @@ def check(hass: HomeAssistant, layer: str, settings: Any) -> dict[str, Any]:
     }
 
 
+def only_on_screen(hass: HomeAssistant, layer: str, settings: Any) -> list[SettingsError]:
+    """What an action may not do: say that the setup of the house was done.
+
+    That ends the question which switch opens a door, and only an administrator can answer it.
+    """
+    if layer != "house" or not isinstance(settings, dict) or settings.get(SETUP_DONE) is not True:
+        return []
+    if get_store(hass).settings("")["house"].get(SETUP_DONE) is True:
+        return []
+    message = "Only an administrator can say this, on the screen. Leave it as you read it."
+    return [{"path": f"/{SETUP_DONE}", "code": "only_on_screen", "message": message}]
+
+
 async def async_whose_layer(hass: HomeAssistant, user: User | None, user_id: str | None) -> User:
     """The user whose own layer an action is about: the caller, or somebody else.
 
@@ -119,12 +132,15 @@ def read_settings(hass: HomeAssistant, user: User, known: Any = None) -> dict[st
     if known == revisions:
         return {**answer, "unchanged": True}
     settings = store.settings(user.id)
+    when = store.safety_from_copy
     return {
         **answer,
         **settings,
         # Lost is not empty: whoever reads this must not think that nothing was chosen.
         "safety": None if store.safety_lost else settings["safety"],
-        "safety_problem": "lost" if store.safety_lost else None,
+        "safety_problem": "lost" if store.safety_lost else "from_copy" if when else None,
+        # The moment of that copy, in milliseconds since 1970.
+        "safety_copy_from": when,
         "may_save_house": store.problem is None and refusal(user, "house") is None,
     }
 
@@ -213,11 +229,12 @@ async def async_save_settings(
     store = get_store(hass)
     _keep_pace(hass, user.id)
     checked = check_settings(layer, settings)
-    if checked.errors:
+    errors = checked.errors or (only_on_screen(hass, layer, settings) if source == "action" else [])
+    if errors:
         raise SaveError(
             "invalid_settings",
             "Settings are not valid. Nothing was stored.",
-            errors=checked.errors,
+            errors=errors,
         )
     revision = await store.async_save(layer, owner.id, checked.settings, base_revision, weaker)
     if (layer != "user" or owner is not user) and revision != base_revision:

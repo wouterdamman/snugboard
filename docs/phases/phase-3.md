@@ -16,6 +16,23 @@ Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md
 | 3.4 | Rebuild and side-by-side | His house through settings only. Both dashboards run together for two weeks | 3.3 |
 | 3.5 | Switch | Only after Wouter's approval, with a tested way back | 3.4 |
 
+## Speed budget per package
+
+The first load has a limit per file. The pages after it had only the 2 seconds of the whole test, and most of that is used: the slowest page, a room in the huge house, takes 1,832 of 2,000 ms on GitHub. That leaves 168 ms for all of phase 3. So every package gets a part of it before it starts:
+
+| Package | May cost on the slowest page |
+|---|---|
+| 3.2 Module system, with no module on | 20 ms |
+| Each module of 3.3 that is on | 25 ms, and 75 ms for all modules on one page together |
+| 3.4 Settings for the rebuild | 25 ms |
+| Kept free | 48 ms |
+
+- Measured with `speed.spec.ts`, old against new on the same machine, in turns. The number and the page go into the pull request.
+- A module that is off costs nothing: no file and no code in the first load.
+- A package that needs more takes something out first, or asks the product owner before it is built.
+
+These numbers are a proposal of the phase owner of phase 2. The owner of phase 3 may divide them in another way within the 168 ms.
+
 ## Input for 3.1 and 3.3: a block at the top of Home
 
 Decided by Wouter on 2026-12-30: this comes in phase 3, as modules, and not in phase 1.

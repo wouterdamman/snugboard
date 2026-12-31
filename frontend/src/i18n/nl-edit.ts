@@ -4,13 +4,14 @@ import type { EditWords } from "./edit.ts";
 export const WORDS: EditWords = {
   bar: "Dashboard aanpassen",
   layer: {
-    user: "Je past je eigen dashboard aan.",
-    house:
-      "Je past het dashboard voor iedereen aan. Wat je voor jezelf hebt verplaatst of verborgen, zie je nu niet. Je eigen tekstgrootte en contrast wel.",
-    safety: "Je past de veiligheidsinstellingen aan. Die gelden voor iedereen.",
+    user: "Je eigen dashboard",
+    house: "Het dashboard voor iedereen",
+    safety: "Voor iedereen",
   },
+  houseNote:
+    "Wat je voor jezelf hebt verplaatst of verborgen, zie je nu niet. Je eigen tekstgrootte en contrast houd je.",
   everybodysLook:
-    "Je kiest hoe het er voor iedereen uitziet, en je ziet het zoals zij. Hoe jij het hebt, zoals grotere tekst, komt terug als je klaar bent.",
+    "Je ziet het nu zoals iedereen. Hoe jij het hebt, zoals grotere tekst, komt terug als je klaar bent.",
   safety: "Veiligheid",
   setup: "Een paar vragen",
   file: "Instellingen in een bestand",
@@ -144,8 +145,8 @@ export const WORDS: EditWords = {
         "Alle aanpassingen voor iedereen gaan weg: het uiterlijk, de volgorde van de kamers en wat verborgen is.",
     },
     resetDo: {
-      user: "Haal mijn aanpassingen weg",
-      house: "Haal de aanpassingen voor iedereen weg",
+      user: "Opnieuw beginnen",
+      house: "Opnieuw beginnen voor iedereen",
     },
     resetDone: "De aanpassingen zijn weg als je Klaar kiest.",
   },

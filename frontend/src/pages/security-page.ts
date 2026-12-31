@@ -24,6 +24,7 @@ import { leftOut, SECURITY_GROUPS, securityLine } from "../data/security-page.ts
 import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import { formatDateTime } from "../i18n/format.ts";
 import { messagesFor } from "../i18n/index.ts";
 import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
 import type { ScreenType } from "../layout/screen.ts";
@@ -309,15 +310,19 @@ export class SecurityPage extends LitElement {
         ? nothing
         : html`<button type="button" class="settings" @click=${this.edit}>${t.security.settings}</button>`;
     // Damaged settings: the way to repair them stands next to what is wrong.
-    const lost = home.settings?.safetyLost === true;
+    // Or they came back from a copy, and somebody has to look whether that is still right.
+    const { safetyLost, safetyFrom: from } = home.settings ?? {};
+    const repair = safetyLost || from !== undefined;
+    const ask =
+      this.edit !== null ? "" : ` ${safetyLost ? t.security.lostAsk : t.security.copyAsk}`;
     const known: readonly Section[] = ["attention", ...SECURITY_GROUPS];
     return html`<p class="summary" role="status" data-state=${summary.state}>
         ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, line)}</span>
       </p>
       ${
-        lost
+        repair
           ? html`<div class="lost"><p class="summary" data-state="attention">
-              ${firstIcon("attention")}<span>${t.security.lost}${this.edit === null ? ` ${t.security.lostAsk}` : ""}</span>
+              ${firstIcon("attention")}<span>${safetyLost ? t.security.lost : t.security.copy(formatDateTime(this.language, from ?? 0))}${ask}</span>
             </p>${button}</div>`
           : nothing
       }
@@ -327,7 +332,7 @@ export class SecurityPage extends LitElement {
       )}</div>
       ${hidden > 0 ? html`<p class="plain">${t.security.hiddenCalm(hidden)}</p>` : nothing}
       ${left > 0 ? html`<p class="plain">${t.security.leftOut(left)}</p>` : nothing}
-      ${lost ? nothing : button}`;
+      ${repair ? nothing : button}`;
   }
 }
 

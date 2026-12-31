@@ -55,7 +55,7 @@ function roomFor(house: DemoHouse): Layer {
  * that this house should have and does not. Found by what they are, so every house has its own.
  */
 function safetyFor(house: DemoHouse, wanted: DemoSettings): Layer {
-  if (wanted !== "safety") return {};
+  if (wanted !== "safety" && wanted !== "copy") return {};
   const first = (domain: string, ...classes: string[]) =>
     house.entities
       .filter(
@@ -119,10 +119,13 @@ export function createDemoSettings(
   const knows = wanted !== "unread";
   // "lost": they were damaged, until somebody saves them again.
   let lost = wanted === "lost";
+  // "copy": they were damaged and came back from a copy of two days ago.
+  let from = wanted === "copy" ? Date.now() - 2 * 24 * 60 * 60 * 1000 : null;
   const merged = (all: unknown, user: unknown, safety: unknown): HomeSettings => ({
     ...mergeSettings(all, user),
     safety: knows && !lost ? safetyOf(safety) : null,
     safetyLost: lost,
+    safetyFrom: from ?? undefined,
     admin: true,
     // Only "new" is a home where nobody answered the questions of the setup yet.
     setup: wanted === "new" ? setupOf(all, user, true) : null,
@@ -164,6 +167,7 @@ export function createDemoSettings(
       if (weaker.length > 0 && said.join() !== weaker.join())
         throw { code: "needs_confirmation", weaker };
       lost = false;
+      from = null;
     }
     layers[layer] = settings;
     revisions[layer] += 1;
@@ -199,7 +203,8 @@ export function createDemoSettings(
           house: layers.house,
           user: layers.user,
           safety: lost ? null : layers.safety,
-          safety_problem: lost ? "lost" : null,
+          safety_problem: lost ? "lost" : from === null ? null : "from_copy",
+          safety_copy_from: from,
           may_save_house: true,
           problem: null,
         };

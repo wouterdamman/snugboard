@@ -38,7 +38,7 @@ What comes with it:
 - Nobody is asked anything before the integration answered, nor when the settings cannot be saved.
 - "Start again" in the gear menu keeps it.
 - Skipped is not "there are no such switches". The safety settings keep saying "None chosen".
-- An agent sets it for the house only after the question about doors was really answered ([AGENTS.md](../../AGENTS.md)).
+- An agent sets it never for the house. Since 2026-12-31 the action refuses it (`only_on_screen`): asking an agent to be careful was not enough ([AGENTS.md](../../AGENTS.md)).
 
 ## To undo
 

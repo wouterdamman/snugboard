@@ -14,7 +14,14 @@ from pathlib import Path
 from typing import Any, Final
 
 from .const import SETTINGS_VERSION
-from .layout import Layout, migrate, read_layout
+from .layout import (
+    Layout,
+    Section,
+    empty_layout,
+    migrate,
+    read_layout,
+    section_from_copy,
+)
 
 KEEP: Final = 3
 KEEP_FOR: Final = timedelta(days=30)
@@ -94,20 +101,63 @@ def backup(path: Path, now: datetime, *, always: bool = False) -> None:
     tidy(path, now)
 
 
+def _read(file: Path) -> Layout | None:
+    """A copy that is completely good, in the layout of this version."""
+    try:
+        envelope: Any = json.loads(file.read_bytes())
+        version = envelope["version"]
+        if not 1 <= version <= SETTINGS_VERSION:
+            return None
+        layout, damaged = read_layout(migrate(version, envelope["data"]))
+    except OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError:
+        return None
+    return None if damaged else layout
+
+
+def keep_safety(path: Path, section: Section, now: datetime) -> None:
+    """Keep one copy of the safety settings as they are now, next to the daily ones.
+
+    The daily copy is of the first save of a day, so a choice of later that day is not in it. There
+    is one of these, and it is only written when it would be different. It has no layer of a person,
+    so it does not get too old.
+    """
+    if "lost" in section or section["revision"] == 0:
+        return
+    copies = _copies(path, "safety")
+    if copies:
+        kept = _read(copies[0][1])
+        if kept is not None and kept["safety"]["settings"] == section["settings"]:
+            return
+    target = path.with_name(f"{path.name}.safety.{now.astimezone(UTC).strftime(_STAMP)}")
+    half = target.with_name(f"{target.name}.tmp")
+    data = {**empty_layout(), "safety": section}
+    try:
+        half.write_text(json.dumps({"version": SETTINGS_VERSION, "data": data}), "utf-8")
+        os.replace(half, target)
+    finally:
+        half.unlink(missing_ok=True)
+    for _, file in copies:
+        if file != target:
+            file.unlink(missing_ok=True)
+
+
 def newest_backup(path: Path) -> Layout | None:
-    """The newest backup that is completely good, in the layout of this version."""
-    for _, file in _copies(path, "backup"):
-        try:
-            envelope: Any = json.loads(file.read_bytes())
-            version = envelope["version"]
-            if not 1 <= version <= SETTINGS_VERSION:
-                continue
-            layout, damaged = read_layout(migrate(version, envelope["data"]))
-        except OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError:
-            continue
-        if not damaged:
-            return layout
-    return None
+    """What damaged parts come back from: the newest good daily copy, and the newest copy of the
+    safety settings of both kinds, marked as a copy of that moment."""
+
+    def newest(kind: str) -> tuple[datetime, Layout] | None:
+        for when, file in _copies(path, kind):
+            if (layout := _read(file)) is not None:
+                return when, layout
+        return None
+
+    daily = newest("backup")
+    found = [copy for copy in (daily, newest("safety")) if copy is not None]
+    if not found:
+        return None
+    when, layout = max(found, key=lambda copy: copy[0])
+    safety = section_from_copy(layout["safety"], when.timestamp() * 1000)
+    return {**(daily[1] if daily else empty_layout()), "safety": safety}
 
 
 def holds(path: Path, layout: Layout) -> bool:

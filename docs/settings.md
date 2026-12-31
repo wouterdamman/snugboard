@@ -80,6 +80,8 @@ A change that makes the house less safe shows what changes, and asks. Until the 
 
 **After damage.** When these settings were damaged and there is no copy, everything asks first, and Security says so. An administrator chooses them again and presses Done, also when there is nothing to choose. An agent sees `safety: null` and `safety_problem: "lost"`.
 
+When there is a copy, Snugboard uses it. Security says of when the copy is, because what was chosen after that is not in it. An administrator looks at the parts and presses Done, also when nothing has to change. An agent sees the settings of the copy, `safety_problem: "from_copy"` and `safety_copy_from`, the moment in milliseconds.
+
 These settings help against a wrong tap. They do not lock anything: somebody with access to Home Assistant can still use a switch there.
 
 ## The actions
@@ -143,7 +145,7 @@ Only import a file from somebody you trust as much as you trust their taste: it 
 
 ## The settings file of Home Assistant, and what if it breaks
 
-The settings are in `.storage/snugboard.settings` of Home Assistant, so they are in its backups. Snugboard keeps up to three copies next to it, `snugboard.settings.backup.<time>`, one per day and one before an update of the format. Copies older than 30 days are removed.
+The settings are in `.storage/snugboard.settings` of Home Assistant, so they are in its backups. Snugboard keeps up to three copies next to it, `snugboard.settings.backup.<time>`, one per day and one before an update of the format. Copies older than 30 days are removed. One more file, `snugboard.settings.safety.<time>`, has the newest safety settings and nothing else.
 
 - **Damaged file:** Snugboard still starts. The damaged part comes from the newest copy, or is empty. For the safety settings, see After damage above. The damaged file is kept for 30 days, and Repairs says its name.
 - **File from a newer version:** it is not touched. The dashboard shows the automatic layout and nothing can be saved until the newer version is back.
