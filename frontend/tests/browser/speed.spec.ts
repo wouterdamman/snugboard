@@ -133,7 +133,8 @@ const reactionTo = (page: Page, selector: string, done: "switching" | "room") =>
 test.describe("the speed budget on a slowed-down browser", () => {
   test.skip(({ viewport }) => viewport?.width !== 820, "measured at the size of a tablet");
 
-  for (const house of ["default", "huge"]) {
+  // Also with every module on top of Home (contract 3.2).
+  for (const house of ["default", "huge", "default&settings=modules", "huge&settings=modules"]) {
     test(`the ${house} house is usable in time`, async ({ page }) => {
       test.setTimeout(60_000);
       await slowDown(page);

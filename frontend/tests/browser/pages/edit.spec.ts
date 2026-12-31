@@ -208,7 +208,7 @@ test.describe("the real panel", () => {
     window.hold = null;
     window.lose = 0;
     window.mayHouse = true;
-    window.version = 5;
+    window.version = 6;
     const areas = {};
     const states = {};
     const entities = {};
@@ -397,7 +397,7 @@ test.describe("the real panel", () => {
   }) => {
     await openPanel(page);
     await page.evaluate(() => {
-      (window as never as StandIn).version = 6;
+      (window as never as StandIn).version = 7;
     });
     await start(page);
     await expect(status(page)).toContainText("Snugboard was updated.");

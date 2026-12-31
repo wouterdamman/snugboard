@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: 3.2 and the block on top of Home are being built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
+Status: 3.2 and the block on top of Home are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -49,6 +49,30 @@ What to know before it is built:
 **Privacy:** facts about the current dashboard, its configuration, exports and screenshots never enter this repository. Treat the current dashboard as read-only reference.
 
 **Done when:** Wouter and his household use Snugboard for two weeks and miss nothing important.
+
+## What was done
+
+**3.2 and the block on top of Home** (2026-12-31, on the branch `phase-3`). [Contract](../contracts/3.2-modules.md), [decision](../decisions/0045-the-block-on-top-of-home.md).
+
+- Three modules: a greeting, a summary and Now. Each is off until somebody turns it on. A person does that with the gear, "Extras"; an agent with the actions ([AGENTS.md](../../AGENTS.md)).
+- Threats T58 to T61 in the [threat model](../security/threat-model.md).
+- The first load stays within its limit of 79,300 bytes.
+
+Speed, in the middle of 9 loads (17 for the room and Security), old and new in turns on one laptop with the slowed-down browser:
+
+| Page | Old | New |
+|---|---|---|
+| Home, default house | 1,157 ms | 1,164 ms, with all modules 1,166 ms |
+| Home, huge house | 1,215 ms | 1,223 ms, with all modules 1,221 ms |
+| Room, huge house | 1,829 ms | 1,842 ms |
+| Security, huge house | 1,786 ms | 1,798 ms |
+
+Known limits:
+
+- On a first visit over a slow network the block comes after the rooms (at about 1,850 ms in this measurement) and moves them down once. A press on a room does nothing for 0.8 seconds then. The next visit has the files already.
+- Another room as target of a tap, and more than one condition on a row, are only possible through the settings, not on the screen.
+- Media and energy have no page, so their tiles cannot be pressed.
+- Not tried with a real screen reader, on real devices or in a real home.
 
 ## Gate
 

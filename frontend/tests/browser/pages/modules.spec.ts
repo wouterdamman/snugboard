@@ -132,7 +132,7 @@ test("when the block gets another height the rooms take no press for a moment", 
     page.locator(".floors").evaluate((el) => (el as HTMLElement).style.pointerEvents);
   await expect.poll(press).toBe("");
   await block(page).evaluate((el) => {
-    (el as HTMLElement).style.paddingBottom = "50px";
+    (el as HTMLElement).style.height = `${el.clientHeight + 50}px`;
   });
   await expect.poll(press, { intervals: [20] }).toBe("none");
   await expect.poll(press).toBe("");
