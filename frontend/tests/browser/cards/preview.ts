@@ -6,13 +6,14 @@ import "../../words.ts";
 import { css, html, LitElement, nothing } from "lit";
 import { createDefaultHouse } from "../../../demo/houses/default.ts";
 import { createDemoSource } from "../../../demo/source.ts";
-import { type ActionOutcome, startAction } from "../../../src/cards/base/action.ts";
+import type { ActionOutcome } from "../../../src/cards/base/action.ts";
 import type {
   DeliberateDialog,
   DeliberateOpen,
   DeliberateOrigin,
   DeliberateResult,
 } from "../../../src/cards/base/deliberate-dialog.ts";
+import { startAction } from "../../../src/cards/base/start-action.ts";
 import "../../../src/cards/base/deliberate-dialog.ts";
 import { NOTICES, noticeStyles, renderNotice } from "../../../src/cards/base/notice.ts";
 import { nameStyles, renderName } from "../../../src/cards/base/text.ts";

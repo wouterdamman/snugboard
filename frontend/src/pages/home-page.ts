@@ -7,10 +7,13 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import "../cards/room-tile.ts";
 import type { Address } from "../app/address.ts";
+import { loadPart } from "../app/load-part.ts";
 import { modelOf } from "../data/cache.ts";
+import { meaning } from "../data/meaning.ts";
 import { securitySummary } from "../data/security.ts";
+import { merged } from "../data/settings.ts";
 import type { HomeModel, Item } from "../data/types.ts";
-import type { HomeSnapshot, HomeSource } from "../home/types.ts";
+import type { EntityState, HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import { securityLineWords } from "../i18n/security-line.ts";
@@ -25,6 +28,8 @@ export interface HomePageInput {
   readonly language: Language;
   readonly screen: ScreenType;
   readonly go: (address: Address) => void;
+  /** Draw the page again: a file did not arrive. */
+  readonly redraw: () => void;
 }
 
 /** Rooms shown as loading bars while the first data has not arrived. */
@@ -95,20 +100,96 @@ function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeo
   ></snugboard-lost-line>`;
 }
 
+/** Roughly what `goingOn` in modules/going-on.ts says is going on. Rare things are left out, for the size. */
+const GOES = /^(on$|open|closi|play|buff|clean|return|err|heati|preh|cooli|dryi)/;
+
+/**
+ * Room of about the size that the block will have, so the rooms do not move when its file arrives
+ * (contract 3.2, section 8). It only counts, and shows nothing of what it reads. The layers are hostile:
+ * another shape than ours ends in the catch, and gives no room. The file reads the options as it should.
+ */
+function waiting(
+  model: HomeModel,
+  layers: readonly unknown[],
+  screen: ScreenType,
+): TemplateResult | typeof nothing {
+  const phone = screen === "phone";
+  // At least `px`, and more with larger text: on a phone the words then take more lines.
+  const bars = (count: number, columns: string, px: number, em: number) =>
+    html`<div style="column-gap:0;columns:${columns}">${Array(count).fill(html`<p style="height:${px}px;min-height:${em}em"></p>`)}</div>`;
+  try {
+    const greeting = merged(layers, "greeting");
+    const summary = merged(layers, "summary");
+    const now = merged(layers, "now");
+    const items = Array.from(model.items.values());
+    let rows = now.lamps && items.some((i) => i.kind === "light" && meaning(i) === "on") ? 1 : 0;
+    let unknown = 0;
+    for (const key of Object.keys(merged(layers, "now", "rows"))) {
+      const row = merged(layers, "now", "rows", key);
+      const item = model.items.get(row.entity);
+      if (row.hidden) continue;
+      if (item === undefined || item.report !== "live") {
+        unknown = 1;
+        continue;
+      }
+      const { value, attributes } = item.entity.state as EntityState;
+      if (
+        (row.is || [value]).includes(value) &&
+        !(row.is_not || []).includes(value) &&
+        !(Number(value) <= row.above || Number(value) >= row.below) &&
+        (row.is ||
+          row.is_not ||
+          "above" in row ||
+          "below" in row ||
+          GOES.test((attributes.get("hvac_action") || value) as string))
+      )
+        rows += 1;
+    }
+    if (!now.on) rows = unknown = 0;
+    // The greeting, the heading of Now and the line of what does not report: their text and their margins.
+    const weather = (greeting.weather || "")[0];
+    const list = rows + unknown;
+    const em = (greeting.on ? (weather ? 4.27 : 3.07) : 0) + (list ? 1 : 0) + unknown * 1.2;
+    const px = (greeting.on ? 12 : 0) + (list ? 32 : 0) + unknown * 8;
+    return html`<div style="height:${em}em;margin-bottom:${px}px"></div>${
+      summary.on
+        ? bars(
+            2 +
+              (items.some((i) => i.kind === "media") ? 1 : 0) +
+              ((summary.energy || "")[0] ? 1 : 0),
+            "142px",
+            76,
+            phone ? 5.07 : 4.2,
+          )
+        : nothing
+    }${bars(Math.min(rows, 7), "2 22em", 49, phone ? 2.8 : 1.73)}`;
+  } catch {
+    return nothing;
+  }
+}
+
 let blockMissing = false;
+const importBlock = () => import("../modules/block.ts");
 
 /**
  * The modules that somebody turned on, above the rooms (contract 3.2). Only such a home fetches them. When
  * the file does not arrive the rooms are there all the same.
  */
-function block(input: HomePageInput): TemplateResult | typeof nothing {
-  if (!input.home?.settings?.modules) return nothing;
-  import("../modules/block.ts").catch(() => {
-    blockMissing = true;
-  });
-  // What stands inside shows only while the element does not exist.
+function block(input: HomePageInput, model?: HomeModel): TemplateResult | typeof nothing {
+  const layers = input.home?.settings?.modules;
+  if (!layers) return nothing;
+  if (!blockMissing)
+    void loadPart(importBlock, () => true).then((result) => {
+      if (result === "ready") return;
+      blockMissing = true;
+      input.redraw();
+    });
+  // What stands inside shows only while the element does not exist. `.wait` goes away only when the file
+  // does not come: then the rooms move, and the shell takes no press for a moment.
   return html`<snugboard-block .input=${input}>${
-    blockMissing ? firstMessagesFor(input.language).load.failed : nothing
+    blockMissing
+      ? firstMessagesFor(input.language).load.failed
+      : html`<div class="wait">${model && !customElements.get("snugboard-block") ? waiting(model, layers, input.screen) : nothing}</div>`
   }</snugboard-block>`;
 }
 
@@ -123,7 +204,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const model = modelOf(home);
   const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
   const loose = model.unassigned.length;
-  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}${block(input)}
+  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}${block(input, model)}
     ${
       floors.length === 0
         ? model.rooms.size > 0
@@ -176,6 +257,14 @@ export const homeStyles = css`
   .floors[data-columns] h2 {
     padding-bottom: var(--sb-space-1);
     border-bottom: var(--sb-line-hairline) solid var(--sb-line);
+  }
+  snugboard-block {
+    display: block;
+    font-size: var(--sb-font-size-body);
+  }
+  .wait p {
+    margin: 0;
+    break-inside: avoid;
   }
   .no-rooms {
     margin: var(--sb-space-2) 0;

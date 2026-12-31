@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { modelOf } from "../../src/data/cache.ts";
-import { mergeSettings, withSettings } from "../../src/data/settings.ts";
+import { mergeSettings } from "../../src/data/settings.ts";
 import type { Item } from "../../src/data/types.ts";
-import { type Layer, ownRows, rebase } from "../../src/edit/layers.ts";
+import { type Layer, ownRows, rebase, withSettings } from "../../src/edit/layers.ts";
 import {
   neverShows,
   statesFor,
@@ -227,12 +227,12 @@ test("the weather comes from the first one that reports, and from nothing that i
   const model = modelOf(
     homeOf([
       entity("weather.a", "unavailable"),
-      entity("weather.b", "rainy", { temperature: -0.4 }),
+      entity("weather.b", "rainy", { temperature: -0.4, temperature_unit: "\u00b0F" }),
       entity("weather.c", "constructor", { temperature: "7" }),
       entity("sensor.d", "sunny"),
     ]),
   );
-  assert.equal(weatherOf(model, ["weather.a", "weather.b"], "en"), "0\u00b0, rain");
+  assert.equal(weatherOf(model, ["weather.a", "weather.b"], "en"), "0\u00a0\u00b0F, rain");
   assert.equal(weatherOf(model, ["weather.c", "sensor.d", "weather.gone"], "en"), null);
 });
 

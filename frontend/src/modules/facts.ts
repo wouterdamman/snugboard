@@ -64,7 +64,7 @@ export function momentOf(language: Language, at: number, zone: unknown): Moment 
 export const greetingOf = (language: Language, hour: number): string =>
   MODULE_WORDS[language].greetings[Math.floor(hour / 6)] ?? MODULE_WORDS[language].hello;
 
-/** "7°, rain" of the first one that reports, or null when none does. */
+/** "7 °C, rain", with the unit of Home Assistant, of the first one that reports, or null when none does. */
 export function weatherOf(
   model: HomeModel,
   ids: readonly string[],
@@ -77,7 +77,13 @@ export function weatherOf(
     const state = item.entity.state?.value ?? "";
     const word = Object.prototype.hasOwnProperty.call(words, state) ? words[state] : undefined;
     const degrees = numberAttr(item, "temperature", { min: -100, max: 150 });
-    const parts = [degrees === null ? "" : `${Math.round(degrees) || 0}\u00b0`, word ?? ""];
+    const unit = cleanName(item.entity.state?.attributes.get("temperature_unit"));
+    const parts = [
+      degrees === null
+        ? ""
+        : `${Math.round(degrees) || 0}${unit === null ? "\u00b0" : `\u00a0${clip(unit, UNIT_LIMIT)}`}`,
+      word ?? "",
+    ];
     const text = parts.filter(Boolean).join(", ");
     if (text !== "") return text.charAt(0).toUpperCase() + text.slice(1);
   }

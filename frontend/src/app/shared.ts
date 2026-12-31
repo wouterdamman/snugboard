@@ -8,6 +8,7 @@
 import "./address.ts";
 import "./kept-editor.ts";
 import "../cards/base/action.ts";
+import "../cards/base/start-action.ts";
 import "../cards/base/notice.ts";
 import "../cards/base/text.ts";
 import "../cards/card-parts.ts";

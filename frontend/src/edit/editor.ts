@@ -5,7 +5,7 @@
 import { type Address, HOME } from "../app/address.ts";
 import { keepEditor, keptEditor } from "../app/kept-editor.ts";
 import { modelOf } from "../data/cache.ts";
-import { mergeSettings, SETTINGS_VERSION, withSettings } from "../data/settings.ts";
+import { mergeSettings, SETTINGS_VERSION } from "../data/settings.ts";
 import type { Look } from "../design/look.ts";
 import type {
   HomeSettings,
@@ -27,6 +27,7 @@ import {
   put,
   rebase,
   same,
+  withSettings,
 } from "./layers.ts";
 
 export type EditProblem =

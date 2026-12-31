@@ -2,6 +2,8 @@
 // Pure: every function gives a new layer and changes nothing. Ids are hostile, so a key is only read
 // when the object itself has it: `__proto__` is an id like any other.
 
+import type { HomeSettings, HomeSnapshot } from "../home/types.ts";
+
 export type Layer = Readonly<Record<string, unknown>>;
 
 /** The lists of the safety settings, by their key (contract 2.5b). */
@@ -164,3 +166,12 @@ export function otherChanges(base: Layer, mine: Layer, theirs: Layer, below: Lay
   if (rest) found.push({ what: "other", mine: false });
   return found;
 }
+
+/**
+ * The same home with other settings, for a preview: nothing is sent and nothing is stored. The safety
+ * settings stay: they are in no layer.
+ */
+export const withSettings = (home: HomeSnapshot, settings: HomeSettings): HomeSnapshot => ({
+  ...home,
+  settings: { ...home.settings, ...settings },
+});

@@ -3,10 +3,10 @@
 import { modelOf } from "../data/cache.ts";
 import { domainKey } from "../data/kinds.ts";
 import { type Group, groupsOf } from "../data/order.ts";
-import { mergeSettings, withSettings } from "../data/settings.ts";
+import { mergeSettings } from "../data/settings.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import type { HomeSnapshot } from "../home/types.ts";
-import { isLayer, type Layer, put, same } from "./layers.ts";
+import { isLayer, type Layer, put, same, withSettings } from "./layers.ts";
 
 /** As the integration checks it (`name` in settings.schema.json). */
 export const NAME_LIMIT = 80;

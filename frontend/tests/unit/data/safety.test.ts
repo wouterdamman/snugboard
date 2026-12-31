@@ -5,8 +5,9 @@ import { summariseRoom } from "../../../src/cards/room-state.ts";
 import { buildHome } from "../../../src/data/model.ts";
 import { counts, securitySummary, speaksOnTile } from "../../../src/data/security.ts";
 import { leftOut } from "../../../src/data/security-page.ts";
-import { mergeSettings, safetyOf, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings, safetyOf } from "../../../src/data/settings.ts";
 import type { HomeModel, Item } from "../../../src/data/types.ts";
+import { withSettings } from "../../../src/edit/layers.ts";
 import {
   assertDeliberate,
   createIntentLedger,

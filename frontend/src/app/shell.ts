@@ -176,7 +176,7 @@ export abstract class Shell extends LitElement {
     new KeepPlace(
       this,
       // The loading bars are tiles without a room.
-      'snugboard-room-tile:not([area-id=""])',
+      'snugboard-room-tile:not([area-id=""]), .wait',
       () => this.renderRoot.querySelector<HTMLElement>(".floors"),
       () => {
         if (this.focusNext === null) this.focusTitle();
@@ -706,6 +706,7 @@ export abstract class Shell extends LitElement {
         language,
         screen: this.screen.screen,
         go: (next) => this.go(next),
+        redraw: () => this.requestUpdate(),
       });
     const home = this.shownHome();
     if (address.page === "unknown" || this.known() === false) {

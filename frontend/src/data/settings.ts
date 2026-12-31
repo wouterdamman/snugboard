@@ -2,7 +2,7 @@
 // section 6). The only place that merges. Pure. Everything that comes in is hostile: what has the
 // wrong type is ignored, and ids live in Maps and Sets, so a name such as `__proto__` is plain data.
 import { lookOf } from "../design/look.ts";
-import type { HomeSettings, HomeSnapshot, RoomSettings, Safety } from "../home/types.ts";
+import type { HomeSettings, RoomSettings, Safety } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
 export const SETTINGS_VERSION = 6;
@@ -11,6 +11,11 @@ type Layer = Readonly<Record<string, unknown>> | null | undefined;
 
 /** One field of anything at all. */
 const field = (from: unknown, key: string): unknown => (from as Layer)?.[key];
+
+/** What all layers say at one place, the highest last. The values can still be anything. */
+// biome-ignore lint/suspicious/noExplicitAny: hostile, and who reads it checks
+export const merged = (layers: readonly unknown[], ...path: readonly string[]): any =>
+  Object.assign({}, ...layers.map((layer) => path.reduce(field, layer)));
 
 /** The texts of a list, or nothing when it is not a list. */
 const texts = (from: unknown, key: string): string[] | undefined => {
@@ -68,9 +73,7 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     // the house always shows counts also for who turned Now off.
     modules:
       /"on":true.*"always":true/.test(said) ||
-      ["greeting", "summary", "now"].some((name) =>
-        modules.reduce((below, all) => field(field(all, name), "on") ?? below, false as unknown),
-      )
+      ["greeting", "summary", "now"].some((name) => merged(modules, name).on)
         ? modules
         : undefined,
     roomsOrder: Array.from(new Set(order)),
@@ -107,12 +110,3 @@ export function safetyOf(raw: unknown): Safety {
     oldAfterHours: typeof hours === "number" && hours >= 1 && hours <= 168 ? hours : 24,
   };
 }
-
-/**
- * The same home with other settings, for a preview: nothing is sent and nothing is stored. The safety
- * settings stay: they are in no layer.
- */
-export const withSettings = (home: HomeSnapshot, settings: HomeSettings): HomeSnapshot => ({
-  ...home,
-  settings: { ...home.settings, ...settings },
-});

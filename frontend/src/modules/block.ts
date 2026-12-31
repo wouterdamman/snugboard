@@ -35,6 +35,8 @@ export type BlockInput = Omit<HomePageInput, "go" | "screen"> & {
   readonly go: ((address: Address) => void) | null;
 };
 
+/** Room that stood free for the block and is not used stays free up to this: about a row. More is a hole. */
+const SLACK_PX = 48;
 /** So many rows without a press on "more". */
 export const SHOWN = 6;
 /** So many names of things that do not report. The rest is a number. */
@@ -64,6 +66,8 @@ export class Block extends LitElement {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private observer: ResizeObserver | undefined;
   private height = -1;
+  /** The room that Home kept free while the file was on its way (`waiting` in pages/home-page.ts). */
+  private kept = 0;
   /** The rooms stood there already, and not only the loading bars. */
   private roomsWereHere = false;
   private shut: ReturnType<typeof setTimeout> | undefined;
@@ -82,6 +86,9 @@ export class Block extends LitElement {
       :host {
         display: block;
         font-size: var(--sb-font-size-body);
+      }
+      .all {
+        display: flow-root;
       }
       p,
       h2 {
@@ -236,11 +243,44 @@ export class Block extends LitElement {
   ];
 
   override connectedCallback(): void {
+    // Before our own content comes: what stands here now is the room that Home kept free.
+    this.kept = this.renderRoot === undefined ? this.getBoundingClientRect().height : 0;
+    if (this.kept > 0) {
+      this.style.setProperty("min-height", `${this.kept}px`);
+      this.height = this.kept;
+      this.roomsWereHere = true;
+    }
     super.connectedCallback();
+    // Before the first draw, or the rooms would jump once and back.
+    this.columns();
     document.addEventListener("visibilitychange", this.tick);
     if (typeof ResizeObserver !== "function") return;
     this.observer = new ResizeObserver(() => this.measured());
     this.observer.observe(this);
+    if (this.hasUpdated) this.observeAll();
+  }
+
+  protected override firstUpdated(): void {
+    this.observeAll();
+  }
+
+  private get content(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(".all");
+  }
+
+  private observeAll(): void {
+    const all = this.content;
+    if (all !== null) this.observer?.observe(all);
+  }
+
+  /** The kept room goes as soon as it is too small, or so large that it is a hole. */
+  private fit(): void {
+    const all = this.content;
+    if (this.kept === 0 || all === null || !this.hasUpdated) return;
+    const free = this.kept - all.getBoundingClientRect().height;
+    if (free >= 0 && free <= SLACK_PX) return;
+    this.kept = 0;
+    this.style.removeProperty("min-height");
   }
 
   override disconnectedCallback(): void {
@@ -275,14 +315,20 @@ export class Block extends LitElement {
     return (this.getRootNode() as Partial<ShadowRoot>).querySelector?.(".floors") ?? null;
   }
 
-  private measured(): void {
-    const { width, height } = this.getBoundingClientRect();
+  private columns(): void {
+    const { width } = this.getBoundingClientRect();
     const em = Number.parseFloat(getComputedStyle(this).fontSize) || 16;
     if (width >= COLUMNS_EM * em) this.dataset.columns = "";
     else delete this.dataset.columns;
+  }
+
+  private measured(): void {
+    this.columns();
+    this.fit();
+    const { height } = this.getBoundingClientRect();
     const was = this.height;
     this.height = height;
-    if (was === height || !this.roomsWereHere) return;
+    if (Math.abs(was - height) < 1 || !this.roomsWereHere) return;
     // The rooms moved: a finger on its way to one must not operate another (decision 0024).
     this.letGo();
     this.press("none");
@@ -454,11 +500,11 @@ export class Block extends LitElement {
     const t = MODULE_WORDS[language];
     const model = home === undefined || home.freshness === "loading" ? null : modelOf(home);
     const { greeting, summary, now } = moduleOptions(home?.settings?.modules ?? []);
-    return html`${
+    return html`<div class="all">${
       greeting === null ? nothing : this.safely(() => this.greeting(greeting, model, t), t)
     }${summary === null ? nothing : this.safely(() => this.summary(summary, model, t), t)}${
       now === null ? nothing : this.safely(() => this.now(now, model, t), t)
-    }`;
+    }</div>`;
   }
 }
 
