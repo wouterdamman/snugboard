@@ -30,6 +30,8 @@ export const choiceStyles = [
       display: flex;
       flex-wrap: wrap;
       margin: calc(var(--sb-space-2) * -1) 0 0 calc(var(--sb-space-2) * -1);
+      /* The name of a room can be one long word. */
+      overflow-wrap: anywhere;
     }
     .choices > * {
       position: relative;

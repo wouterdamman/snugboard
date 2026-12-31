@@ -1,7 +1,7 @@
 # 0041: Choices after step 3 of phase 2: the room tile and the setup
 
 - **Date:** 2026-12-31
-- **Status:** accepted
+- **Status:** accepted. The order of the setup is replaced by [0042](0042-order-of-the-setup-and-words-next-to-signs.md)
 - **Decided by:** Wouter answered the first four questions on 2026-12-30, passed on by the product owner. The rest: the product owner. No vote
 
 ## What Wouter chose

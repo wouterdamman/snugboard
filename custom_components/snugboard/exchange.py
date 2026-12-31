@@ -24,7 +24,13 @@ ACCESSIBILITY: Final = "accessibility"
 # What can be left out, in the order in which a file says it.
 PARTS: Final = (ACCESSIBILITY, NAMES)
 # What makes a dashboard easier to read says something about a person (T51).
-ACCESSIBILITY_KEYS: Final = ("text_scale", "high_contrast", "extra_labels", "reduce_motion")
+ACCESSIBILITY_KEYS: Final = (
+    "text_scale",
+    "font",
+    "high_contrast",
+    "extra_labels",
+    "reduce_motion",
+)
 # Whether somebody answered the questions of the setup is about this home and this person. A file
 # never says it: another home would then not be asked what opens a door (decision 0040).
 SETUP_DONE: Final = "setup_done"

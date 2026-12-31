@@ -1,0 +1,10 @@
+{
+  "version": 5,
+  "minor_version": 1,
+  "key": "snugboard.settings",
+  "data": {
+    "house": { "revision": 3, "settings": { "theme": "grey", "accent": "#3b82f6", "language": "nl", "setup_done": true, "rooms_order": ["kitchen"] } },
+    "safety": { "revision": 1, "settings": { "deliberate": ["switch.gate"] } },
+    "users": { "user-a": { "revision": 2, "settings": { "text_scale": 120, "font": "legible" } } }
+  }
+}

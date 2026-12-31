@@ -10,8 +10,13 @@ import { sendNavigate } from "./navigate.ts";
 import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.ts";
 import { stringsFor, type TileStrings } from "./strings.ts";
 
-/** The word of a sign that has none: for a screen reader, or for everybody with extra labels. */
-const wordOfSign = (word: string) => html`<span class="sr-only sign">${word}</span>`;
+/** The word of a sign that has none, for a screen reader. */
+const wordOfSign = (word: string) => html`<span class="sr-only">${word}</span>`;
+/** A sign with its word next to it, as one thing. */
+const unit = (sign: unknown, word: string) => html`<span class="unit">${sign}${word}</span>`;
+/** What stands in a tile while the room is loading. */
+const bar = (kind: string) => html`<span class="bar ${kind}" aria-hidden="true"></span>`;
+const DOT = html`<span class="dot" aria-hidden="true"></span>`;
 
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
@@ -126,6 +131,10 @@ export class RoomTile extends LitElement {
         color: var(--sb-text-primary);
         border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
+        /* The space between the edge and what is in the tile: every layer has the same. */
+        --up: var(--sb-space-4);
+        --aside: var(--sb-space-5);
+        --sb-icon-size: var(--sb-icon-size-small);
       }
       .main,
       .lamp {
@@ -143,22 +152,20 @@ export class RoomTile extends LitElement {
         appearance: none;
       }
       .main {
-        grid-row: 1;
-        grid-column: 1;
+        grid-area: 1 / 1;
         display: flex;
         flex-wrap: wrap;
         align-content: space-between;
         width: 100%;
         min-width: 0;
-        padding: var(--sb-space-4) var(--sb-space-5);
+        padding: var(--up) var(--aside);
         border-radius: inherit;
         text-align: start;
       }
       :host([compact]) .tile {
         min-height: var(--sb-height-tile-phone);
-      }
-      :host([compact]) .main {
-        padding: var(--sb-space-3);
+        --up: var(--sb-space-3);
+        --aside: var(--sb-space-3);
       }
       .temp {
         flex: none;
@@ -188,20 +195,17 @@ export class RoomTile extends LitElement {
         align-self: flex-start;
       }
       .top {
-        grid-row: 1;
-        grid-column: 1;
+        grid-area: 1 / 1;
         align-self: start;
         position: relative;
-        margin: var(--sb-space-4) var(--sb-space-5);
+        margin: var(--up) var(--aside);
         pointer-events: none;
-      }
-      :host([compact]) .top {
-        margin: var(--sb-space-3);
       }
       .ghost {
         visibility: hidden;
       }
-      .ghost-bar {
+      .ghost-bar,
+      .bar-temp {
         flex: none;
         width: var(--sb-space-7);
         margin-right: var(--sb-space-2);
@@ -230,13 +234,9 @@ export class RoomTile extends LitElement {
          nothing can lie under the glyph. The 44 by 44 px target reaches over the padding of the tile. */
       .corner {
         position: absolute;
-        right: var(--sb-space-5);
-        bottom: var(--sb-space-4);
+        right: var(--aside);
+        bottom: var(--up);
         display: flex;
-      }
-      :host([compact]) .corner {
-        right: var(--sb-space-3);
-        bottom: var(--sb-space-3);
       }
       .lamp-icon {
         flex: none;
@@ -263,7 +263,6 @@ export class RoomTile extends LitElement {
         box-shadow: 0 0 0 var(--sb-space-1) var(--sb-halo);
       }
       .signs > .sb-icon {
-        --sb-icon-size: var(--sb-icon-size-small);
         margin: var(--sb-space-1) 0 0 var(--sb-space-1);
       }
       .lamp-icon .sb-icon {
@@ -282,14 +281,8 @@ export class RoomTile extends LitElement {
         overflow-wrap: break-word;
         word-break: break-word;
       }
-      .pill-space {
-        visibility: hidden;
-      }
       .state-pill .sb-icon,
       .pill-space .sb-icon {
-        --sb-icon-size: var(--sb-icon-size-small);
-        display: inline-block;
-        vertical-align: middle;
         margin-right: var(--sb-space-1);
       }
       .name {
@@ -315,20 +308,17 @@ export class RoomTile extends LitElement {
         overflow-wrap: break-word;
       }
       .has-corner .meta {
-        max-width: calc(100% - var(--sb-icon-size-medium) - var(--sb-space-1));
         min-height: var(--sb-icon-size-medium);
         line-height: var(--sb-icon-size-medium);
         margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
       }
+      .state-pill .sb-icon,
+      .pill-space .sb-icon,
       .meta .sb-icon {
-        --sb-icon-size: var(--sb-icon-size-small);
         display: inline-block;
         vertical-align: middle;
       }
       .bar-temp {
-        flex: none;
-        margin-right: var(--sb-space-2);
-        width: var(--sb-space-7);
         height: var(--sb-font-size-number-small);
       }
       .bar-name {
@@ -336,13 +326,53 @@ export class RoomTile extends LitElement {
         width: 80%;
         height: var(--sb-font-size-row-title);
       }
-      /* The words of a sign that has none. With extra labels everybody sees them. */
-      .sign {
-        position: var(--sb-word-place, absolute);
-        width: var(--sb-word-size, var(--sb-line-hairline));
-        height: var(--sb-word-size, var(--sb-line-hairline));
-        margin-right: var(--sb-space-2);
-        font-size: var(--sb-font-size-meta);
+      /* "Words next to signs": each sign with its word, on a line of their own under the name. The name
+         comes right after the first line, so it has the same place on every tile. */
+      .worded .main {
+        align-content: flex-start;
+      }
+      .worded .first {
+        min-height: calc(var(--sb-font-size-number-small) + var(--sb-space-5));
+      }
+      .worded .name {
+        flex-basis: 100%;
+      }
+      /* The space between two of them is a real one, so it is gone at the end of a line. */
+      .worded .meta {
+        margin-left: 0;
+        padding-left: 0;
+        line-height: normal;
+        word-spacing: var(--sb-space-3);
+      }
+      .unit {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: top;
+        margin-top: var(--sb-space-1);
+        word-spacing: normal;
+      }
+      .unit > * {
+        margin: 0 var(--sb-space-1) 0 0;
+      }
+      /* The lamp in those rows. Its button may not be in the button of the tile, so a layer that nobody
+         sees repeats the rows, and has the button over that same place. */
+      .over {
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .over .unit {
+        position: relative;
+      }
+      .over .lamp {
+        visibility: visible;
+        position: absolute;
+        top: 50%;
+        left: calc(var(--sb-space-2) * -1);
+        right: 0;
+        margin: calc(var(--sb-height-tap-min) / -2) 0 0;
+      }
+      .unit .dot {
+        margin: 0 var(--sb-space-2) 0 var(--sb-space-1);
       }
     `,
   ];
@@ -426,19 +456,18 @@ export class RoomTile extends LitElement {
   }
 
   /** Humidity or a status word, plain text. The live announcement is the status element below. */
-  private meta(summary: RoomSummary): TemplateResult | typeof nothing {
+  private meta(summary: RoomSummary, worded: unknown): TemplateResult | typeof nothing {
     const t = stringsFor(this.language);
-    if (summary.connection === "offline") {
-      return html`<span class="meta">${firstIcon("unavailable")} ${t.offline}</span>`;
-    }
-    if (summary.freshness === "stale") {
-      return html`<span class="meta">${firstIcon("stale")} ${t.stale}</span>`;
-    }
-    if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
-    const outcome = this.outcome(summary, true);
-    if (outcome !== "") return html`<span class="meta lamp-message">${outcome}</span>`;
+    if (summary.connection === "offline") return html`${firstIcon("unavailable")} ${t.offline}`;
+    if (summary.freshness === "stale") return html`${firstIcon("stale")} ${t.stale}`;
+    const message = this.busy ? t.switching : this.outcome(summary, true);
+    if (message !== "") return html`<span class="lamp-message">${message}</span>`;
     if (summary.humidity === null) return nothing;
-    return html`<span class="meta">${wordOfSign(t.humidity)}${firstIcon("humidity")} ${Math.round(summary.humidity)}%</span>`;
+    const icon = firstIcon("humidity");
+    const value = `${Math.round(summary.humidity)}%`;
+    return worded
+      ? unit(icon, `${t.humidity} ${value}`)
+      : html`${wordOfSign(t.humidity)}${icon} ${value}`;
   }
 
   protected override render(): TemplateResult {
@@ -466,45 +495,68 @@ export class RoomTile extends LitElement {
               ? [t.lightsUnavailableLong(summary.lightsUnavailable)]
               : []),
           ].join(", ");
-    const lampOff = this.busy || this.lampBlocked(summary);
     // With the lamp icon in the corner the meta always exists, so that it keeps room for the glyph.
-    const meta = this.meta(summary);
-    const metaOrSpace =
-      meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
-    const pillContent = html`${firstIcon(STATE_ICONS[summary.state])}${word}`;
+    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
+    const meta = this.meta(summary, worded);
+    const pillOf = (kind: string) =>
+      word === ""
+        ? nothing
+        : html`<span class=${kind} title=${word}>${firstIcon(STATE_ICONS[summary.state])}${word}</span>`;
     // The ring is a colour, so each reason for it has a sign too: a word or a lamp for lights, a triangle
     // for media, and the dot for a sensor and for whatever else a person chose.
     const used =
       summary.motion ||
       (summary.inUse && !summary.playing && !(lit && (lamp !== "none" || summary.state === "on")));
-    const dot = html`${summary.playing ? firstIcon("play") : nothing}${used ? html`<span class="dot" aria-hidden="true"></span>` : nothing}`;
-    const pill =
-      word === "" ? nothing : html`<span class="state-pill" title=${word}>${pillContent}</span>`;
-    const space = word === "" ? nothing : html`<span class="pill-space">${pillContent}</span>`;
+    const sign = worded ? unit : (its: unknown, _word: string) => its;
+    const lampButton = (kind: "lamp-pill" | "lamp-icon", label: string, inside: unknown) =>
+      html`<button
+        class="lamp ${kind}"
+        ?data-lit=${lit && !old}
+        type="button"
+        aria-label=${label}
+        aria-busy=${this.busy}
+        aria-disabled=${this.busy || this.lampBlocked(summary)}
+        @click=${() => this.onLamp()}
+      >${inside}</button>`;
+    const lampIcon = lamp === "icon" ? firstIcon(lit ? "light-on" : "light") : nothing;
+    const signs = html`${summary.playing ? sign(firstIcon("play"), t.playing) : nothing} ${used ? sign(DOT, t.inUse) : nothing}`;
+    const lone = worded ? nothing : signs;
+    const pill = pillOf("state-pill");
+    const lampWord = lit
+      ? t.on(summary.lightsOn)
+      : switchableLights(summary).length === 0
+        ? t.lightsUnavailable(summary.lightsUnavailable)
+        : t.off;
+    const lampUnit = (over: boolean) =>
+      lamp === "icon"
+        ? html`<span class="unit" aria-hidden=${over ? nothing : "true"}>${lampIcon}${lampWord}${over ? lampButton("lamp-icon", lampLabel, nothing) : nothing}</span>`
+        : nothing;
     // The name of the main control comes from its content, in this order: the room, the state word, the
     // temperature, then humidity or status. The lamp is its sibling, so focus goes tile, then lamp.
-    return html`<div class="tile${lamp === "icon" ? " has-corner" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
-      <button
-        class="main"
-        type="button"
-        aria-disabled=${blockedOpen ? "true" : "false"}
-        aria-busy=${summary.state === "loading" ? "true" : "false"}
-        @click=${() => this.onOpen(summary)}
-      >
-        ${bars ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
-        ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
-        ${used ? wordOfSign(t.inUse) : nothing}
-        ${summary.playing ? wordOfSign(t.playing) : nothing}
-        ${!bars && summary.thermometer && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
+    const rows = (
+      over: boolean,
+    ) => html`${bars ? bar("bar-name") : renderName(room, t.unnamed, "name")}
+        ${word === "" ? nothing : wordOfSign(word)}
+        ${worded ? nothing : html`${used ? wordOfSign(t.inUse) : nothing} ${summary.playing ? wordOfSign(t.playing) : nothing}`}
+        ${!bars && summary.thermometer && summary.temperature === null ? wordOfSign(t.noTemperature) : nothing}
         <span class="first">
           ${
             bars
-              ? html`<span class="bar bar-temp" aria-hidden="true"></span>`
+              ? bar("bar-temp")
               : html`<span class="temp" aria-hidden=${summary.temperature === null ? "true" : nothing}>${this.temperature(summary)}</span>`
           }
-          <span class="signs ghost" aria-hidden="true">${space}${dot}</span>
+          <span class="signs ghost" aria-hidden="true">${pillOf("pill-space")}${lone}</span>
         </span>
-        ${metaOrSpace}
+        ${meta === nothing && lamp !== "icon" && !worded ? nothing : html`<span class="meta">${worded ? html`${signs} ${lampUnit(over)}` : nothing} ${meta}</span>`}`;
+    return html`<div class="tile${lamp === "icon" && !worded ? " has-corner" : ""}${worded ? " worded" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
+      <button
+        class="main"
+        type="button"
+        aria-disabled=${blockedOpen}
+        aria-busy=${bars}
+        @click=${() => this.onOpen(summary)}
+      >
+        ${rows(false)}
       </button>
       <span class="top">
         ${
@@ -513,31 +565,14 @@ export class RoomTile extends LitElement {
             : html`<span class="temp ghost" aria-hidden="true">${this.temperature(summary)}</span>`
         }
         <span class="signs">${
-          lamp === "pill"
-            ? html`<button
-                class="lamp lamp-pill"
-                type="button"
-                aria-label=${`${word}, ${lampLabel}`}
-                aria-busy=${this.busy ? "true" : "false"}
-                aria-disabled=${lampOff ? "true" : "false"}
-                @click=${() => this.onLamp()}
-              >${pill}</button>`
-            : pill
-        }${dot}</span>
+          lamp === "pill" ? lampButton("lamp-pill", `${word}, ${lampLabel}`, pill) : pill
+        }${lone}</span>
       </span>
       ${
         lamp === "icon"
-          ? html`<span class="corner">
-              <button
-                class="lamp lamp-icon"
-                ?data-lit=${lit && !old}
-                type="button"
-                aria-label=${lampLabel}
-                aria-busy=${this.busy ? "true" : "false"}
-                aria-disabled=${lampOff ? "true" : "false"}
-                @click=${() => this.onLamp()}
-              >${firstIcon(lit ? "light-on" : "light")}</button>
-            </span>`
+          ? worded
+            ? html`<span class="main over">${rows(true)}</span>`
+            : html`<span class="corner">${lampButton("lamp-icon", lampLabel, lampIcon)}</span>`
           : nothing
       }
       <span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>

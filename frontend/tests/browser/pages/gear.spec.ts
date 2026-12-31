@@ -118,14 +118,14 @@ test("easier to read: contrast, words next to signs, and nothing moves", async (
   const muted = await drawn(page, "--sb-text-muted");
   const signs = () =>
     page
-      .locator("snugboard-room-tile .sign")
+      .locator("snugboard-room-tile .unit")
       .evaluateAll((all) => all.filter((one) => one.getBoundingClientRect().width > 4).length);
   await choice(page, "Stronger contrast").click();
   await choice(page, "Words next to signs").click();
   await choice(page, "Less movement").click();
   await expect.poll(() => drawn(page, "--sb-text-muted")).not.toBe(muted);
   await done(page);
-  await expect(page.locator("snugboard-room-tile .sign").first()).toBeVisible();
+  await expect(page.locator("snugboard-room-tile .unit").first()).toBeVisible();
   expect(await signs()).toBeGreaterThan(0);
   // The pencil shakes the rooms, but not now.
   await page.locator(".pencil").click();

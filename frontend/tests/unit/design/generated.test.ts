@@ -20,6 +20,8 @@ const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
   "span",
   // How large a person wants the text (design/look.ts). Without it: 1.
   "scale",
+  // The font of the device, while a person chose another one (design/fonts.ts).
+  "font-standard",
 ]);
 
 function sourceFiles(dir: string): string[] {

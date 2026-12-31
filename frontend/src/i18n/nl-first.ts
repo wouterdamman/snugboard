@@ -5,7 +5,7 @@ import type { FirstMessages } from "./messages.ts";
 export const nlFirst: FirstMessages = {
   tile: {
     inUse: "In gebruik",
-    playing: "Media speelt",
+    playing: "Speelt",
     on: (count) => `${count} aan`,
     off: "Uit",
     attention: "Open",
@@ -33,7 +33,7 @@ export const nlFirst: FirstMessages = {
     noLights: (room) => `De lampen in ${room} zijn niet beschikbaar`,
     switching: "Schakelt",
     noTemperature: "Geen temperatuur",
-    humidity: "Luchtvochtigheid",
+    humidity: "Vocht",
     lightsOff: (room) => `Zet de lampen in ${room} uit`,
     lightsOn: (room) => `Zet de lampen in ${room} aan`,
     exceptAsking: "niet wat het eerst vraagt",

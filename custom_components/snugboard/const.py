@@ -19,4 +19,4 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 STORAGE_KEY = f"{DOMAIN}.settings"
 # One number for the format of the settings, the file and the answers. Every change of the format,
 # also a new key, raises it and adds a migration in layout.py.
-SETTINGS_VERSION = 4
+SETTINGS_VERSION = 5

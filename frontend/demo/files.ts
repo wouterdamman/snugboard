@@ -4,7 +4,7 @@ import { personal } from "../src/edit/file.ts";
 import { isLayer, type Layer, mapOf, put } from "../src/edit/layers.ts";
 import type { DemoHouse } from "./types.ts";
 
-const EASIER = ["text_scale", "high_contrast", "extra_labels", "reduce_motion"];
+const EASIER = ["text_scale", "font", "high_contrast", "extra_labels", "reduce_motion"];
 const KNOWN = [...EASIER, "theme", "accent", "language", "rooms_order", "rooms", "items"];
 const MAX = 256 * 1024;
 

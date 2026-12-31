@@ -21,6 +21,8 @@ function bundled(): Promise<string> {
     entryPoints: [ENTRY],
     bundle: true,
     write: false,
+    // Nobody chooses a font here.
+    loader: { ".woff2": "empty" },
     format: "esm",
     target: TARGETS,
     minify: false,
@@ -344,7 +346,7 @@ for (const language of ["en", "nl"]) {
                 const range = document.createRange();
                 range.selectNodeContents(el);
                 // Its word is for a screen reader and takes no place.
-                const word = el.querySelector(".sign");
+                const word = el.querySelector(".sr-only");
                 if (word) range.setStartAfter(word);
                 return range.getBoundingClientRect();
               };
@@ -1165,6 +1167,7 @@ test("each reason for the ring has a sign that is no colour, and the lamp says w
           });
         }
         const none = {
+          look: { wishes: [] },
           roomsOrder: [],
           hiddenRooms: new Set(),
           hiddenItems: new Set(),
@@ -1202,7 +1205,7 @@ test("each reason for the ring has a sign that is no colour, and the lamp says w
   expect(await face([])).toMatchObject({ ring: false, triangle: false, dot: false });
   const music = await face([["media_player.a", "playing"]]);
   expect(music).toMatchObject({ ring: true, triangle: true, dot: false });
-  expect(music.words).toContain("Media playing");
+  expect(music.words).toContain("Playing");
   const someone = await face([["binary_sensor.a", "on", "motion"]]);
   expect(someone).toMatchObject({ ring: true, triangle: false, dot: true });
   // Something that a person chose: neither a lamp nor media nor a sensor.

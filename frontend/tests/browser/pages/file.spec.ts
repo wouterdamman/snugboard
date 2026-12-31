@@ -19,7 +19,7 @@ async function open(page: Page, settings = "room", more = ""): Promise<void> {
 const forEverybody = (page: Page) => page.locator("snugboard-edit-bar .switch").click();
 
 const text = (settings: object, more: object = {}) =>
-  JSON.stringify({ snugboard_settings: 4, left_out: [], settings, ...more });
+  JSON.stringify({ snugboard_settings: 5, left_out: [], settings, ...more });
 
 async function paste(page: Page, what: string): Promise<void> {
   await file(page).locator(".paste").fill(what);
@@ -46,7 +46,7 @@ test("a file out has no names unless somebody asks, and says what that means", a
   };
   const without = await save();
   expect(JSON.parse(without)).toMatchObject({
-    snugboard_settings: 4,
+    snugboard_settings: 5,
     left_out: ["accessibility", "names"],
   });
   expect(without).not.toContain("The big room");

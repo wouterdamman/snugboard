@@ -20,6 +20,9 @@ export const PART_ENTRIES: Record<"rest" | "lamps" | "entries" | "climate" | "me
 export const PARTS_PLACEHOLDER: string;
 export const SHIPPED_NAME: RegExp;
 export const CHUNK_NAME: RegExp;
+export const FONT_NAME: RegExp;
+export const FONT_LICENCES: readonly string[];
+export const FONT_OPTIONS: { loader: { ".woff2": "file" }; assetNames: string };
 export function shippedNames(meta: { outputs: Record<string, unknown> }): string[];
 export function staticImports(outputs: BuildMeta["outputs"], start: string): Set<string>;
 export function filesForPart(meta: BuildMeta, entryName: string, entryPoint: string): string[];

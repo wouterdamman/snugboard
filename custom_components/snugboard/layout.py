@@ -64,12 +64,18 @@ def _from_3(data: Any) -> Any:
     return data
 
 
+def _from_4(data: Any) -> Any:
+    """Version 5 adds the font. Everything old stays good."""
+    return data
+
+
 # From this version to the next one. A migration keeps what it does not understand: reading the
 # result finds what is damaged.
 MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
     1: _from_1,
     2: _from_2,
     3: _from_3,
+    4: _from_4,
 }
 
 

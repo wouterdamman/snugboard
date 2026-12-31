@@ -59,10 +59,16 @@ export const PART_ENTRIES = {
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
 export const PARTS_PLACEHOLDER = "@@part-files@@";
 
-/** A file made by the build, by its name: the panel, a chunk (eight capitals or digits), or a licence file of one. */
+/** A file made by the build, by its name: the panel, a chunk (eight capitals or digits), a font, or a licence file of one. */
 export const SHIPPED_NAME =
-  /^(?:snugboard-panel|snugboard-start|chunk-[A-Z0-9]{8})\.js(?:\.LEGAL\.txt)?$/;
+  /^(?:(?:snugboard-panel|snugboard-start|chunk-[A-Z0-9]{8})\.js(?:\.LEGAL\.txt)?|font-[A-Z0-9]{8}\.woff2|font-(?:legible|round)-OFL\.txt)$/;
 export const CHUNK_NAME = /^chunk-[A-Z0-9]{8}\.js$/;
+/** A font, by the hash of what is in it (frontend/src/design/fonts.ts). */
+export const FONT_NAME = /^font-[A-Z0-9]{8}\.woff2$/;
+/** The licences of the fonts, from frontend/fonts/. They ship next to them. */
+export const FONT_LICENCES = ["legible-OFL.txt", "round-OFL.txt"];
+/** How esbuild treats a font, in both builds: a file next to the others, and its address in the code. */
+export const FONT_OPTIONS = { loader: { ".woff2": "file" }, assetNames: "font-[hash]" };
 
 const baseName = (path) => path.split("/").pop() ?? "";
 
@@ -290,6 +296,7 @@ export function panelOptions({ entry, outdir }, targets) {
     target: targets,
     minify: true,
     sourcemap: false,
+    ...FONT_OPTIONS,
     // Licence notices of bundled libraries go to separate files next to the file that holds them.
     legalComments: "external",
     metafile: true,

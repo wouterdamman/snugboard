@@ -5,7 +5,7 @@ import { lookOf } from "../design/look.ts";
 import type { HomeSettings, HomeSnapshot, RoomSettings, Safety } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 type Layer = Readonly<Record<string, unknown>> | null | undefined;
 
@@ -75,12 +75,10 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
  * Which questions of the setup are open, for whoever looks. Each layer speaks for itself: a person who is
  * done says nothing about the house (decision 0040).
  */
-export const setupOf = (house: unknown, user: unknown, admin: unknown): HomeSettings["setup"] =>
-  admin && field(house, "setup_done") !== true
-    ? "safety"
-    : field(user, "setup_done") !== true
-      ? "user"
-      : null;
+export const setupOf = (house: unknown, user: unknown, admin: unknown): HomeSettings["setup"] => {
+  const [all, own] = [house, user].map((layer) => field(layer, "setup_done") !== true);
+  return admin && all ? (own ? "all" : "house") : own ? "user" : null;
+};
 
 /**
  * The safety settings as the integration sends them. Ids are compared as Home Assistant writes them, so

@@ -15,19 +15,26 @@ export const LIMITS = {
   allFileBytes: 121_000,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
+  // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
+  // questions, and the house counts as set up only after its last one.
   // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
-  editFileBytes: 33_300,
+  // 6 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
+  // and the words of the fonts (decision 0043).
+  editFileBytes: 40_600,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
-    gear: 17_000,
+    // 1.1 kB more: the choice of a font, with its name in that font (decision 0043). The fonts are files of their own.
+    gear: 18_100,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
-    // 0.5 kB more for the first question of the setup: switches first, the rest folded away (decision 0041).
+    // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
     // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
     safety: 19_200,
-    /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
-    setup: 19_500,
+    /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
+    // 0.7 kB more: the language is a question of its own (decision 0042).
+    // 1.7 kB more: the choice of a font, and what the warnings about safety settings need.
+    setup: 22_000,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
@@ -59,6 +66,8 @@ export const ON_DEMAND = [
   /^frontend\/src\/i18n\/(?:index|en|nl|(?:en|nl)-(?:cards|pages|edit|safety|room|setup)|invite)\.ts$/,
   /^frontend\/src\/cards\/(?:items|history)\//,
   /^frontend\/src\/edit\//,
+  /^frontend\/src\/design\/fonts\.ts$/,
+  /^frontend\/fonts\//,
   /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
   /^frontend\/src\/pages\/lost-line\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,

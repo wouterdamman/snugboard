@@ -153,7 +153,7 @@ export interface Scales {
   /** `round` is the string "50%", the others are pixels. */
   readonly radius: Readonly<Record<RadiusName, number | string>>;
   readonly height: Readonly<Record<HeightName, number>>;
-  /** System fonts only (decision 0008). */
+  /** The font of the device; a person can choose another (decision 0043). */
   readonly fontFamily: string;
   readonly fontSize: Readonly<Record<FontSizeName, number>>;
   readonly fontWeight: Readonly<Record<FontWeightName, number>>;

@@ -56,7 +56,7 @@ data:
 - **Before you change the dashboard of another person** with `user_id`.
 - **Before you give a lock, a door or an alarm another name.** Somebody can take it for another one.
 - **When two rooms or things fit the name.** Say which ones there are.
-- **Before you store a file.** `snugboard.import_settings` without `base_revision` shows what would happen. Show that, and store it after a yes. Names and larger text stay out of a file unless the person asks for them.
+- **Before you store a file.** `snugboard.import_settings` without `base_revision` shows what would happen. Show that, and store it after a yes. Names, larger text and another font stay out of a file unless the person asks for them.
 
 ## What you cannot do
 

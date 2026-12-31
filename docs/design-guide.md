@@ -19,7 +19,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 - Focus is one shared plain `:focus` ring. Only `:focus:not(:focus-visible)` removes it.
 - Motion only inside `@media (prefers-reduced-motion: no-preference)`.
 - No flex `gap`, `inset` or `aspect-ratio` without a fallback.
-- System fonts only.
+- The font is the one of the device. A person can choose "Easy to read" or "Round", which come with the integration ([0043](decisions/0043-a-choice-of-font-and-a-way-back.md)). Never a font from outside, and never one that somebody did not choose.
 - Icons are Google's Material Symbols (Apache-2.0), and only the paths in `frontend/src/icons` are used.
 - Text-muted, alarm and the signal colours are never drawn on `surface-control`.
 - A colour pair may be used only if it has a rule in `CONTRAST_RULES`.
@@ -390,7 +390,8 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Breakpoints 600 and 1024 px | `breakpoint` in `first-scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
 | Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
-| System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
+| Without a choice the font of the device, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack |
+| Two fonts to choose, Atkinson Hyperlegible Next and Nunito, in the weights 300 to 600 | `FONTS` in `design/look.ts`, `design/fonts.ts`, `scripts/make_fonts.py` | See [0043](decisions/0043-a-choice-of-font-and-a-way-back.md) |
 | No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
 | Something that watches over the house (all that the Security page counts) and is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `silent` branch in `summariseRoom`; the room then reads as before |
 | The lamp icon of a tile whose pill is not the lamp (attention, alarm, unavailable) sits in the bottom right corner, in the row of the name and the humidity, and the name gives way to it | `.corner` and `.has-corner .meta` in `cards/room-tile.ts` | Remove the `corner` element and the `has-corner` rule; the lamp is then only the pill (on and off) and those rooms have no lamp button |
@@ -419,7 +420,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The history opens with a tap on the name, which has a chevron, or on a whole row. A screen reader hears "History of ..." ("Geschiedenis van ..."), and in a row "Show the history" ("Toon de geschiedenis") | `history` and `showHistory` in `i18n/en-cards.ts` and `nl-cards.ts` | Change the words |
 | The switch of a card is called "71%, switch Desk lamp on or off" ("71%, Bureaulamp aan- of uitzetten") for a screen reader | `toggle` in `i18n/en-cards.ts` and `nl-cards.ts` | Change the words |
 | A finger must move 8 px before the slider knows its direction | `SLOP_PX` in `cards/base/slider.ts` | Change the number |
-| Rooms with media that plays say "Media playing" ("Media speelt") to a screen reader | `playing` in `i18n/en-first.ts` and `nl-first.ts` | Change the words |
+| Rooms with media that plays say "Playing" ("Speelt") to a screen reader, and to everybody with "Words next to signs" | `playing` in `i18n/en-first.ts` and `nl-first.ts` | Change the words |
 | The words of all cards of 1.4 to 1.7, for example Dutch "Aan, thuis" for the alarm and "Niet laag" for a battery that reports only low or not low | `cards` in `i18n/en-cards.ts` and `i18n/nl-cards.ts` | Change the words; the unit test keeps them free of claims of security |
 | The demo code for the lock and alarm cards is 1234; any other code is rejected | `DEMO_CODE` in `demo/services.ts` | Change the number |
 | In the demo a lock takes 1.5 s, an alarm 2 s, a cover or valve 3 s to reach its state | `LOCK_MS`, `ARM_MS`, `MOVE_MS` in `demo/services.ts` | Change the numbers |
@@ -435,7 +436,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Something from another room does not count on the tile, and Lamps and Climate show it once, in its own room | `extrasOf` in `data/order.ts` | Add the extras to the items of the room |
 | The words of the pencil of a room, and that every thing is a line with buttons instead of its card | `i18n/en-room.ts` and `nl-room.ts`, `edit/room-page.ts` | Change the words, or draw the card |
 | A state is old after 6 hours, 12 hours, 1, 2, 3 or 7 days | `HOURS` in `edit/safety.ts` | Change the list |
-| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 33.3 kB for the edit mode, 17 kB more for the gear menu, 19.2 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 19.5 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 40.6 kB for the edit mode, 18.1 kB more for the gear menu, 19.2 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 22 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security-page.ts` | Change the words; the rule itself is a safety rule |
@@ -476,12 +477,13 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | What needs a look is orange in every theme, also in pastel, where it was pink ([0037](decisions/0037-a-colour-of-your-own.md)) | `attention` in `colors.ts` | Give it another value per theme; the check needs 4.5 on every plain surface |
 | A colour within 21 degrees of red is not accepted in the gear menu | `NEAR` in `edit/near-alarm.ts` | Change the number; a test measures the distance to the alarm colours |
 | The ten ready colours of the colour picker | `READY` in `design/schemes.ts` | Change a colour; a test keeps them away from red and from each other |
-| The setup is offered in a calm row above the navigation on Home, with "Start" and "Not now", in the order doors, house, you ([2.2](contracts/2.2-setup.md)) | `app/invite.ts`, `setup` in `edit/editor.ts` | Change the place in `app/shell.ts`, or the order in `setup` |
+| The setup is offered in a calm row above the navigation on Home, with "Start" and "Not now", in the order you, your language, house, doors ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md), [2.2](contracts/2.2-setup.md)) | `app/invite.ts`, `setup` in `edit/editor.ts` | Change the place in `app/shell.ts`, or the order in `setup` |
 
 ## Decision log
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D23 | 2026-12-31 | The setup starts with what is easy for the person, then the language, then the house and what opens a door. Home does not say that something is hidden. With "Words next to signs" every word stands next to its own sign, on lines under the name ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md)) | Every next question is shown the way that this person reads best, and loose words on a tile were ugly | The question that protects the house comes last. So the house counts as set up only after it | Wouter; the form by the phase owner |
 | D22 | 2026-12-30 | A hidden lamp does not count on the room tile, an open door that is marked as inside shows nothing there, the setup does not ask about colours that are hard to tell apart, and its words stay ([0041](decisions/0041-choices-after-step-3.md)) | What somebody hid or marked is tidied everywhere, and every state has a sign or a word | A hidden lamp that is on is not seen on Home. No state may be told by colour alone, else the third choice falls | Wouter |
 | D21 | 2026-12-30 | The five ready-made schemes and their names stay (Ember, Harbour, Paper, Meadow, Blossom), the pink of Blossom and of the pastel background is more purple, and the colour picker is our own ([0038](decisions/0038-our-own-colour-picker.md)) | The old pink had the hue of the alarm red, and the picker of the browser was ugly and different on every device | A picker of our own is more code to keep | Wouter; the form by the phase owner |
 | D20 | 2026-12-30 | An open door gives the label "Open" and no ring, a cover without a class keeps warning, and a hidden sensor without a class that is unavailable is not on the room tile ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)) | The ring means only that a room is in use, and what somebody put away must not ask for attention for good | A hidden smoke detector without a class can stop without a word on its tile; the Security page still says it | Wouter |

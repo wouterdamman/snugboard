@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Snugboard settings, version 4",
+  "title": "Snugboard settings, version 5",
   "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme.",
   "$defs": {
     "house": {
@@ -24,6 +24,10 @@
           "type": "integer",
           "minimum": 80,
           "maximum": 200
+        },
+        "font": {
+          "description": "The font of the text. standard is the one of the device, legible is Atkinson Hyperlegible Next and round is Nunito. Both come with Snugboard.",
+          "enum": ["standard", "legible", "round"]
         },
         "high_contrast": {
           "description": "Stronger contrast.",

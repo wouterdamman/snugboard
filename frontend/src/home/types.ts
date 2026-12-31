@@ -104,9 +104,11 @@ export interface HomeSettings {
   readonly safetyFrom?: number | undefined;
   /** The person may change the house and the safety settings. The server decides again at a save. */
   readonly admin?: boolean | undefined;
-  /** The questions of the setup that nobody answered or skipped yet (contract 2.2), the first of them. Missing: not known. */
-  readonly setup?: "safety" | "user" | null | undefined;
+  /** The questions of the setup that are still open: about the person, the house, or both (contract 2.2). Missing: not known. */
+  readonly setup?: SetupOpen | null | undefined;
 }
+
+export type SetupOpen = "all" | "house" | "user";
 
 export interface RoomSettings {
   readonly name?: string | undefined;

@@ -460,7 +460,7 @@ test("the ring says in use, and only a sensor makes it words and a dot", async (
   for (const [things, words, dots] of [
     [[ROOM[3]], /In use/, 1],
     [[lamp("one")], /1 on/, 0],
-    [[ROOM[2]], /Media playing/, 0],
+    [[ROOM[2]], /Playing/, 0],
   ] as [Thing[], RegExp, number][]) {
     await house(page, "", things);
     await expect(tile(page)).toHaveAttribute("data-in-use", "");

@@ -36,6 +36,7 @@ LOOK_KEYS: Final = (
     "theme",
     "accent",
     "text_scale",
+    "font",
     "high_contrast",
     "extra_labels",
     "reduce_motion",

@@ -105,7 +105,7 @@ test.describe("the real panel", () => {
       document.querySelector("snugboard-panel").replaceWith(panel);
     };
     window.answer = (house, user) => window.answers.pop()({
-      version: 4, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
+      version: 5, revisions: { house: window.answers.length + 1, user: 0, safety: 0 },
       house, user, safety: {}, may_save_house: true, problem: null, ...window.extra,
     });
   `;
@@ -153,10 +153,16 @@ test.describe("the real panel", () => {
   });
 
   for (const [who, extra, house, user, words] of [
-    ["an administrator of a new house", {}, {}, {}, /Three short questions/],
-    ["somebody else in it", { may_save_house: false }, {}, {}, /One short question/],
-    ["a new person", {}, { setup_done: true }, {}, /One short question/],
-    ["an administrator who is done alone", {}, {}, { setup_done: true }, /Three short questions/],
+    ["an administrator of a new house", {}, {}, {}, /first about you, then about the house/],
+    ["somebody else in it", { may_save_house: false }, {}, {}, /Two short questions about you/],
+    ["a new person", {}, { setup_done: true }, {}, /Two short questions about you/],
+    [
+      "an administrator who is done alone",
+      {},
+      {},
+      { setup_done: true },
+      /questions about the house/,
+    ],
     ["nobody when all is done", {}, { setup_done: true }, { setup_done: true }, null],
     ["nobody when nothing can be saved", { problem: "newer" }, {}, {}, null],
   ] as const)
@@ -248,6 +254,27 @@ test.describe("the real panel", () => {
     await answer(page, { theme: "white" }, {});
     await expect(page.locator("snugboard-panel")).toHaveAttribute("data-theme", "white");
     expect(await kept(page)).toBeNull();
+    expect(failed).toEqual([]);
+  });
+
+  test("the font of the person is there from the first draw too, without a file of another", async ({
+    page,
+  }) => {
+    const fonts: string[] = [];
+    page.on("request", (request) => {
+      if (/\.woff2$/.test(request.url())) fonts.push(request.url());
+    });
+    const failed = await openPanel(page, { font: "../../x" });
+    await answer(page, { font: "../../x" }, { font: "round" });
+    const panel = page.locator("snugboard-panel");
+    await expect(panel).toHaveAttribute("data-wishes", "round");
+    await expect.poll(() => fonts.length).toBe(1);
+    await openPanel(page, {});
+    await expect(panel).toHaveAttribute("data-wishes", "round");
+    await expect
+      .poll(() => panel.evaluate((one) => one.style.getPropertyValue("--sb-font-family")))
+      .toContain("Snugboard round");
+    expect(new Set(fonts).size).toBe(1);
     expect(failed).toEqual([]);
   });
 

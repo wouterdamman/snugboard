@@ -12,7 +12,7 @@ export interface Look {
   readonly textScale: number;
   /** Null: the language that the person chose in Home Assistant. */
   readonly language: string | null;
-  /** The keys of the settings that are on out of `WISHES`, for the styles (generated/theme-css.ts). */
+  /** The keys of the settings that are on out of `WISHES`, for the styles (generated/theme-css.ts), and the font. */
   readonly wishes: string;
 }
 
@@ -30,8 +30,12 @@ export const GROUNDS: ReadonlyMap<unknown, readonly [string, string, string]> = 
 /** What makes the dashboard easier to read: stronger contrast, words next to signs, less movement. */
 const WISHES = ["high_contrast", "extra_labels", "reduce_motion"];
 
+/** The fonts that a person can choose besides the one of the device (decision 0043). */
+export const FONTS = ["legible", "round"] as const;
+export type FontName = (typeof FONTS)[number];
+
 /** The keys of the settings that the look is made of. */
-export const LOOK_KEYS = ["theme", "accent", "text_scale", "language", ...WISHES];
+export const LOOK_KEYS = ["theme", "accent", "text_scale", "language", "font", ...WISHES];
 
 /** `get` gives the value of a key of the settings, merged. */
 export function lookOf(get: (key: string) => unknown): Look {
@@ -41,7 +45,10 @@ export function lookOf(get: (key: string) => unknown): Look {
     accent: /^#[0-9a-f]{6}$/i.test(accent as string) ? `${accent}` : null,
     textScale: typeof scale === "number" ? Math.min(Math.max(scale, 80), 200) / 100 : 1,
     language: ["en", "nl"].find((name) => name === get("language")) ?? null,
-    wishes: WISHES.filter((key) => get(key) === true).join(" "),
+    wishes: [
+      ...WISHES.filter((key) => get(key) === true),
+      ...FONTS.filter((name) => name === get("font")),
+    ].join(" "),
   };
 }
 
@@ -101,6 +108,9 @@ export const ACCENTS = ["accent", "accent-soft", "accent-text", "on-accent"];
 /** The look of a home without settings. */
 export const PLAIN = lookOf(() => undefined);
 
+/** A font was chosen since this page was opened: only then its file is fetched. */
+let worn = false;
+
 /** Draws an element, and everything in it, in this look. `device` is the theme when none is chosen. */
 export function dress(element: HTMLElement, look: Look, device: string): void {
   const { style } = element;
@@ -113,4 +123,12 @@ export function dress(element: HTMLElement, look: Look, device: string): void {
     style.setProperty(`--sb-${name}`, colors[index] ?? null);
   });
   style.setProperty("--sb-scale", `${look.textScale}`);
+  const font = FONTS.find((name) => look.wishes.includes(name));
+  if (font || worn) {
+    worn = true;
+    void import("./fonts.ts").then(
+      ({ wear }) => wear(element, font),
+      () => undefined,
+    );
+  }
 }

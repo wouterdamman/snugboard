@@ -23,6 +23,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
   "theme": "grey",
   "accent": "#4fb3e8",
   "text_scale": 120,
+  "font": "legible",
   "high_contrast": false,
   "extra_labels": true,
   "reduce_motion": true,
@@ -47,6 +48,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `theme`: `device`, `black`, `grey`, `white` or `pastel`. `device` is light or dark, as the device asks, and is what you get without this key.
 - `accent`: the colour of what is on, as `#rrggbb`, or `theme` for the one that belongs to the theme. Snugboard makes it lighter or darker where nobody could read it. What needs a look stays orange, an alarm stays red.
 - `text_scale`: the size of the text in percent, 80 to 200.
+- `font`: `standard` (the one of the device), `legible` (Atkinson Hyperlegible Next, made to tell letters apart) or `round` (Nunito). There are no others: a name or an address of another font is refused.
 - `high_contrast`, `extra_labels` (words next to signs), `reduce_motion`: `true` or `false`.
 - `language`: `en`, `nl`, or `home_assistant` for the language that each person chose in their profile, which is what you get without this key.
 - `setup_done`: `true` when the questions of the setup were answered or skipped, for this layer only. Leave it as you read it: without it the questions are offered again. It is never in a file.

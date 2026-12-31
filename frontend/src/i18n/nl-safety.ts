@@ -33,11 +33,11 @@ export const WORDS: SafetyWords = {
   },
   setup: {
     title: "Opent een schakelaar of knop een deur?",
-    text: "Een schakelaar, knop of script kan een deur, poort of garage openen, zonder dat Home Assistant dat zegt. Kies ze hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Heb je die niet, of weet je het niet zeker? Ga verder, je kunt ze later kiezen bij Beveiliging.",
+    text: "Een schakelaar, knop of script kan een deur, poort of garage openen. Home Assistant vertelt dat er niet bij. Vink aan welke dat doen, dan vraagt Snugboard eerst of je het zeker weet. Heb je die niet, of twijfel je? Ga dan verder. Je kunt ze later nog kiezen bij Beveiliging.",
     empty: "Er zijn geen schakelaars, knoppen of scripts in dit huis.",
     others: "Zonwering, lampen en ventilatoren",
     othersText:
-      "Opent een van deze een deur, poort of garage? Kies hem hier. Wat in Home Assistant een garagedeur of poort heet, staat niet in de lijst: dat vraagt het al.",
+      "Opent een hiervan een deur, poort of garage? Vink die dan aan. Een garagedeur of poort die Home Assistant als zodanig kent, staat er niet bij: daarbij vraagt Snugboard het al.",
   },
   lists: {
     deliberate: {

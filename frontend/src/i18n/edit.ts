@@ -1,5 +1,6 @@
 // The shape of the words of the edit mode. The words themselves are a file per language.
 
+import type { FontName } from "../design/look.ts";
 import type { SchemeId } from "../design/schemes.ts";
 import type { ThemeName } from "../design/tokens.ts";
 import type { EditProblem } from "../edit/editor.ts";
@@ -44,6 +45,8 @@ export interface EditWords {
   readonly bar: string;
   /** For whom the change is. Always on the screen, in the bar, so it is short. */
   readonly layer: Readonly<Record<SettingsPart, string>>;
+  /** The same in the setup, where every question has its own answer to it. */
+  readonly setupFor: Readonly<Record<SettingsPart, string>>;
   /** On top of the page while the change is for everybody: what of this person is not on the screen. */
   readonly houseNote: string;
   /** In its place while somebody chooses the look for everybody: their own look is away for a moment. */
@@ -59,6 +62,16 @@ export interface EditWords {
   readonly further: string;
   /** Above a question. */
   readonly step: (place: number, total: number) => string;
+  /** Leaving while something is not kept yet: a question on the page. */
+  readonly leave: {
+    readonly title: string;
+    readonly text: string;
+    readonly keep: string;
+    readonly discard: string;
+    readonly stay: string;
+  };
+  /** The question before, in the setup. */
+  readonly before: string;
   /** The question about a change that makes the house less safe is on the page. */
   readonly asking: string;
   /** The button that makes the change for the other: the key is for whom it will be. */
@@ -128,6 +141,9 @@ export interface EditWords {
     readonly smaller: string;
     readonly larger: string;
     readonly percent: (value: number) => string;
+    readonly font: string;
+    /** Each is drawn in its own font. The letters are in `scripts/make_fonts.py`. */
+    readonly fonts: Readonly<Record<"standard" | FontName, string>>;
     readonly easier: string;
     readonly contrast: string;
     readonly labels: string;

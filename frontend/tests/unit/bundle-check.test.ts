@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { bundleProblems, LONG_RANDOM_MIN } from "../../../scripts/bundle-check-lib.mjs";
+import {
+  bundleProblems,
+  FONT_SUMS,
+  fileProblems,
+  LONG_RANDOM_MIN,
+} from "../../../scripts/bundle-check-lib.mjs";
 import { buildEntries, verifyPackage, writeZip } from "../../../scripts/package-lib.mjs";
 
 const dot = (...p: (string | number)[]) => p.join(".");
@@ -72,4 +77,21 @@ test("the outline of one of our icons is no secret, a string next to it still is
   assert.deepEqual(joined("x.js", `a="${outline}"`), []);
   assert.match(run(`a="${outline}",b="${random}"`), /long random-looking string of 40/);
   assert.match(run(`a="${random}${outline}"`), /long random-looking string/);
+});
+
+test("the fonts are exactly the files that we looked at, with their licence", () => {
+  const folder = new URL("../../fonts/", import.meta.url);
+  const fonts = readdirSync(folder).filter((name) => name.endsWith(".woff2"));
+  assert.deepEqual(fonts.sort(), [...FONT_SUMS.keys()].sort());
+  for (const name of fonts) {
+    const data = readFileSync(new URL(name, folder));
+    assert.deepEqual(fileProblems(name, data), []);
+    data[data.length - 1] = (data[data.length - 1] ?? 0) ^ 1;
+    assert.match(fileProblems(name, data).join(), /not one of the fonts/);
+  }
+  for (const name of ["legible", "round"]) {
+    const licence = readFileSync(new URL(`${name}-OFL.txt`, folder), "utf8");
+    assert.match(licence, /^Copyright .+ Project Authors/);
+    assert.match(licence, /SIL OPEN FONT LICENSE Version 1\.1/i);
+  }
 });

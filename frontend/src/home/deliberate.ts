@@ -178,10 +178,8 @@ function between(min: number, max: number): DataRule {
   return (value) => typeof value === "number" && value >= min && value <= max;
 }
 
-/** The longest code of a lock or an alarm panel that is sent. */
-const MAX_CODE_LENGTH = 64;
-/** The longest preset name that is sent back to Home Assistant. */
-const MAX_LABEL_LENGTH = 64;
+/** The longest code of a lock or an alarm panel, and the longest preset name, that is sent. */
+const MAX_TEXT_LENGTH = 64;
 /** The modes of a thermostat, as Home Assistant names them (`HVACMode`). */
 const HVAC_MODES: readonly string[] = [
   "off",
@@ -195,46 +193,36 @@ const HVAC_MODES: readonly string[] = [
 /** Control and format characters (Unicode Cc and Cf), as `cleanName` removes them. */
 const INVISIBLE = /[\p{Cc}\p{Cf}]/u;
 
-const RULES = {
-  percent: between(0, 100),
-  percentInteger: (value: unknown) =>
-    typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100,
-  byte: between(0, 255),
-  kelvin: between(1000, 20_000),
-  seconds: between(0, 300),
-  degrees: between(-100, 400),
-  unit: between(0, 1),
-  flag: (value: unknown) => typeof value === "boolean",
-  code: (value: unknown) =>
-    typeof value === "string" && value.length > 0 && value.length <= MAX_CODE_LENGTH,
-  hvacMode: (value: unknown) => typeof value === "string" && HVAC_MODES.includes(value),
-  label: (value: unknown) =>
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= MAX_LABEL_LENGTH &&
-    !INVISIBLE.test(value),
-} as const satisfies Record<string, DataRule>;
+// Constants and not one object: the build gives them short names.
+const percent = between(0, 100);
+const wholePercent: DataRule = (value) => Number.isInteger(value) && percent(value);
+const kelvin = between(1000, 20_000);
+const seconds = between(0, 300);
+const degrees = between(-100, 400);
+const flag: DataRule = (value) => typeof value === "boolean";
+const code: DataRule = (value) =>
+  typeof value === "string" && value !== "" && value.length <= MAX_TEXT_LENGTH;
+const label: DataRule = (value) => code(value) && !INVISIBLE.test(value as string);
+const hvacMode: DataRule = (value) => HVAC_MODES.includes(value as string);
 
-type RuleName = keyof typeof RULES;
+const CODE = { code };
 
-const CODE = { code: "code" } as const;
-
-/** `domain`, then `service`, then the keys of that pair with the name of their value rule. */
+/** `domain`, then `service`, then the keys of that pair with their value rule. */
 const SERVICE_DATA_SOURCE: Readonly<
-  Record<string, Readonly<Record<string, Readonly<Record<string, RuleName>>>>>
+  Record<string, Readonly<Record<string, Readonly<Record<string, DataRule>>>>>
 > = {
   light: {
     turn_on: {
-      brightness: "byte",
-      brightness_pct: "percent",
-      color_temp_kelvin: "kelvin",
-      transition: "seconds",
+      brightness: between(0, 255),
+      brightness_pct: percent,
+      color_temp_kelvin: kelvin,
+      transition: seconds,
     },
-    turn_off: { transition: "seconds" },
+    turn_off: { transition: seconds },
   },
   cover: {
-    set_cover_position: { position: "percent" },
-    set_cover_tilt_position: { tilt_position: "percent" },
+    set_cover_position: { position: percent },
+    set_cover_tilt_position: { tilt_position: percent },
   },
   lock: { lock: CODE, unlock: CODE, open: CODE },
   alarm_control_panel: {
@@ -247,18 +235,18 @@ const SERVICE_DATA_SOURCE: Readonly<
   },
   climate: {
     set_temperature: {
-      temperature: "degrees",
-      target_temp_low: "degrees",
-      target_temp_high: "degrees",
-      hvac_mode: "hvacMode",
+      temperature: degrees,
+      target_temp_low: degrees,
+      target_temp_high: degrees,
+      hvac_mode: hvacMode,
     },
-    set_hvac_mode: { hvac_mode: "hvacMode" },
-    set_preset_mode: { preset_mode: "label" },
+    set_hvac_mode: { hvac_mode: hvacMode },
+    set_preset_mode: { preset_mode: label },
   },
-  fan: { set_percentage: { percentage: "percentInteger" }, oscillate: { oscillating: "flag" } },
+  fan: { set_percentage: { percentage: wholePercent }, oscillate: { oscillating: flag } },
   media_player: {
-    volume_set: { volume_level: "unit" },
-    volume_mute: { is_volume_muted: "flag" },
+    volume_set: { volume_level: between(0, 1) },
+    volume_mute: { is_volume_muted: flag },
   },
 };
 
@@ -273,10 +261,7 @@ export const ALLOWED_SERVICE_DATA: ReadonlyMap<
   Object.entries(SERVICE_DATA_SOURCE).map(([domain, services]) => [
     domain,
     new Map(
-      Object.entries(services).map(([service, keys]) => [
-        service,
-        new Map(Object.entries(keys).map(([key, rule]) => [key, RULES[rule]])),
-      ]),
+      Object.entries(services).map(([service, keys]) => [service, new Map(Object.entries(keys))]),
     ),
   ]),
 );
