@@ -49,11 +49,14 @@ export class EditBar extends LitElement {
         margin: calc(var(--sb-space-2) * -1) 0 0;
       }
       .status {
-        flex: 1 1 calc(var(--sb-height-tile-tablet) * 2);
+        flex: 1 1 calc(var(--sb-height-tile-tablet) * 1.4);
         min-width: 0;
         margin: var(--sb-space-2) var(--sb-space-3) 0 0;
         font-size: var(--sb-font-size-body);
         overflow-wrap: anywhere;
+      }
+      .short {
+        flex-basis: calc(var(--sb-height-control) * 2);
       }
       .status p {
         margin: 0;
@@ -64,7 +67,7 @@ export class EditBar extends LitElement {
       button {
         min-height: var(--sb-height-control);
         margin: var(--sb-space-2) 0 0 var(--sb-space-2);
-        padding: 0 var(--sb-space-6);
+        padding: 0 var(--sb-space-5);
         background: var(--sb-surface-control);
         color: var(--sb-text-primary);
         border: var(--sb-line-hairline) solid var(--sb-line);
@@ -166,8 +169,8 @@ export class EditBar extends LitElement {
     const { phase, problem } = editor;
     const reading = phase === "opening" && problem === null;
     return html`<div class="row" role="region" aria-label=${t.bar}>
-      <div class="status" role="status" aria-atomic="false">
-        <p>${reading ? t.opening : editor.everybodysLook ? t.everybodysLook : t.layer[editor.layer]}</p>
+      <div class="status ${editor.view === "setup" && problem === null && phase !== "asking" ? "short" : ""}" role="status" aria-atomic="false">
+        <p>${reading ? t.opening : editor.everybodysLook ? t.everybodysLook : (editor.view === "setup" ? t.setupFor : t.layer)[editor.layer]}</p>
         ${this.news(editor, t)}
       </div>
       ${this.other(editor, t)}

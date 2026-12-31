@@ -128,7 +128,7 @@ export class EditPage extends LitElement {
     if (editor === null) return nothing;
     const page = editor.address;
     const { view } = editor;
-    if (view === "safety" || (view === "setup" && editor.layer === "safety"))
+    if (view === "safety" || (view === "setup" && editor.question === "safety"))
       return this.page(
         "safety",
         (words: SafetyWords) => html`<snugboard-edit-safety

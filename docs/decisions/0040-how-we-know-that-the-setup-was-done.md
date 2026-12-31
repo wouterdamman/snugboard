@@ -1,7 +1,7 @@
 # 0040: How we know that the setup was done
 
 - **Date:** 2026-12-30
-- **Status:** accepted
+- **Status:** accepted. When the house counts as set up is more exact in [0042](0042-order-of-the-setup-and-words-next-to-signs.md)
 - **Decided by:** a vote of three, 3 to 0
 - **Adds to:** [0032](0032-choices-before-the-pencil.md)
 

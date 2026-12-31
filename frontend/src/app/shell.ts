@@ -227,7 +227,7 @@ export abstract class Shell extends LitElement {
   }
 
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
-  async startEditing(layer: SettingsPart, view: EditView = "pencil"): Promise<void> {
+  async startEditing(layer: SettingsPart | "all", view: EditView = "pencil"): Promise<void> {
     if (this.editor !== null) return;
     const state = worst(
       await Promise.all([

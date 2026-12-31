@@ -318,7 +318,7 @@ export class RoomTile extends LitElement {
       .has-corner .meta {
         min-height: var(--sb-icon-size-medium);
         line-height: var(--sb-icon-size-medium);
-        padding-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
+        margin-right: calc(var(--sb-icon-size-medium) + var(--sb-space-1));
       }
       .meta .sb-icon {
         --sb-icon-size: var(--sb-icon-size-small);
@@ -344,17 +344,19 @@ export class RoomTile extends LitElement {
       .worded .name {
         flex-basis: 100%;
       }
+      /* The space between two of them is a real one, so it is gone at the end of a line. */
       .worded .meta {
-        max-width: calc(100% + var(--sb-space-4));
-        margin: 0 calc(var(--sb-space-4) * -1) 0 0;
+        margin-left: 0;
         padding-left: 0;
         line-height: normal;
+        word-spacing: var(--sb-space-3);
       }
       .unit {
         display: inline-flex;
         align-items: center;
         vertical-align: top;
-        margin: var(--sb-space-1) var(--sb-space-4) 0 0;
+        margin-top: var(--sb-space-1);
+        word-spacing: normal;
       }
       .unit > * {
         margin: 0 var(--sb-space-1) 0 0;
@@ -494,7 +496,7 @@ export class RoomTile extends LitElement {
       summary.motion ||
       (summary.inUse && !summary.playing && !(lit && (lamp !== "none" || summary.state === "on")));
     const sign = worded ? unit : (its: unknown, _word: string) => its;
-    const signs = html`${summary.playing ? sign(firstIcon("play"), t.playing) : nothing}${used ? sign(DOT, t.inUse) : nothing}`;
+    const signs = html`${summary.playing ? sign(firstIcon("play"), t.playing) : nothing} ${used ? sign(DOT, t.inUse) : nothing}`;
     const lone = worded ? nothing : signs;
     const pill =
       word === "" ? nothing : html`<span class="state-pill" title=${word}>${pillContent}</span>`;
@@ -521,7 +523,7 @@ export class RoomTile extends LitElement {
           }
           <span class="signs ghost" aria-hidden="true">${space}${lone}</span>
         </span>
-        ${meta === nothing && lamp !== "icon" && !worded ? nothing : html`<span class="meta">${worded ? signs : nothing}${meta}</span>`}
+        ${meta === nothing && lamp !== "icon" && !worded ? nothing : html`<span class="meta">${worded ? signs : nothing} ${meta}</span>`}
       </button>
       <span class="top">
         ${

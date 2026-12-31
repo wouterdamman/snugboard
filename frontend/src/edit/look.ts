@@ -373,7 +373,7 @@ export class EditLook extends LitElement {
         html`<p>${t.screenNote}</p>`,
       )}
       ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {
-        editor.setup(editor.mayEditHouse ? "safety" : "user");
+        editor.setup(editor.mayEditHouse ? "all" : "user");
         void editor.open();
       })}
       ${this.way("files", t.files, t.filesNote, t.filesDo, () => editor.files())}

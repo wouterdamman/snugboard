@@ -31,7 +31,7 @@ const CAN_OPEN: readonly string[] = [...SWITCHES, "cover", "light", "fan"];
 /** Words in a name that make a thing likely. They only put it higher in the list. */
 const HINTS = /door|gate|garage|deur|poort|hek|slot|lock/i;
 
-/** A switch, button or script, and no blind or lamp: what the first question of the setup is about. */
+/** A switch, button or script, and no blind or lamp: what the last question of the setup is about. */
 export const isSwitch = (item: Item): boolean => SWITCHES.includes(domainKey(item.entity));
 
 const DETECTORS: readonly ItemKind[] = ["smoke", "co", "gas", "heat", "water_leak"];

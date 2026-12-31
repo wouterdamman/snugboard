@@ -68,7 +68,7 @@ test("the example settings fit the house: another order and one room less", () =
     admin: true,
     setup: null,
   });
-  assert.equal(demoSettings("new").setup, "safety");
+  assert.equal(demoSettings("new").setup, "all");
   assert.equal(demoSettings("unread").safety, null);
   assert.equal(demoSettings("lost").safety, null);
   assert.equal(demoSettings("lost").safetyLost, true);

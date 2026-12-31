@@ -273,7 +273,7 @@ export class EditSafety extends LitElement {
   }
 
   /**
-   * The first question of the setup: only the list of what asks first (threat T02). It is about switches,
+   * The last question of the setup: only the list of what asks first (threat T02). It is about switches,
    * buttons and scripts. Blinds, lamps and fans are folded away under it: nothing is left out.
    */
   private setup(editor: Editor, model: HomeModel): TemplateResult {

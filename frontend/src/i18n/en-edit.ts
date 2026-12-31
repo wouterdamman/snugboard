@@ -9,6 +9,11 @@ export const WORDS: EditWords = {
       "You are changing the dashboard for everybody. What you moved or hid for yourself is not on the screen now. You keep your own size of text and contrast.",
     safety: "You are changing the safety settings. They are for everybody.",
   },
+  setupFor: {
+    user: "Only for you",
+    house: "For everybody",
+    safety: "For everybody",
+  },
   everybodysLook:
     "You are choosing the look for everybody, and you see it as they do. Your own look, such as larger text, comes back when you are done.",
   safety: "Safety settings",
@@ -117,7 +122,7 @@ export const WORDS: EditWords = {
       en: "English",
       nl: "Nederlands",
     },
-    questions: "The questions of the start",
+    questions: "The first questions",
     questionsNote: "Go through them once more. What you chose before is filled in.",
     questionsDo: "Show the questions",
     files: "Settings in a file",

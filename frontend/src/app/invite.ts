@@ -4,7 +4,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import "./shared.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
-import type { SettingsRoute } from "../home/types.ts";
+import type { SettingsRoute, SetupOpen } from "../home/types.ts";
 import { INVITE_WORDS } from "../i18n/invite.ts";
 import type { Language } from "../i18n/messages.ts";
 import { notNow } from "./not-now.ts";
@@ -19,8 +19,8 @@ export class Invite extends LitElement {
   };
 
   declare language: Language;
-  /** The first questions: about the house, or only about the person. */
-  declare layer: "safety" | "user";
+  /** What the questions are about: the person, the house, or both. */
+  declare layer: SetupOpen;
   declare route: SettingsRoute | undefined;
   declare start: () => Promise<void>;
   declare private state: "asks" | "busy" | "failed";
@@ -46,7 +46,7 @@ export class Invite extends LitElement {
         border-bottom: var(--sb-line-hairline) solid var(--sb-line);
       }
       .text {
-        flex: 1 1 calc(var(--sb-height-tile-tablet) * 2);
+        flex: 1 1 calc(var(--sb-height-tile-tablet) * 3);
         min-width: 0;
         margin: var(--sb-space-2) var(--sb-space-3) 0 0;
         font-size: var(--sb-font-size-body);

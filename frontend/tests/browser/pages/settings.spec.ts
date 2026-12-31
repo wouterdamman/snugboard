@@ -153,10 +153,16 @@ test.describe("the real panel", () => {
   });
 
   for (const [who, extra, house, user, words] of [
-    ["an administrator of a new house", {}, {}, {}, /Three short questions/],
-    ["somebody else in it", { may_save_house: false }, {}, {}, /One short question/],
-    ["a new person", {}, { setup_done: true }, {}, /One short question/],
-    ["an administrator who is done alone", {}, {}, { setup_done: true }, /Three short questions/],
+    ["an administrator of a new house", {}, {}, {}, /first about you, then about the house/],
+    ["somebody else in it", { may_save_house: false }, {}, {}, /Two short questions about you/],
+    ["a new person", {}, { setup_done: true }, {}, /Two short questions about you/],
+    [
+      "an administrator who is done alone",
+      {},
+      {},
+      { setup_done: true },
+      /questions about the house/,
+    ],
     ["nobody when all is done", {}, { setup_done: true }, { setup_done: true }, null],
     ["nobody when nothing can be saved", { problem: "newer" }, {}, {}, null],
   ] as const)

@@ -4,6 +4,7 @@
 // element takes over with `attach`.
 import { type Address, HOME } from "../app/address.ts";
 import { keepEditor, keptEditor } from "../app/kept-editor.ts";
+import { modelOf } from "../data/cache.ts";
 import { mergeSettings, SETTINGS_VERSION, withSettings } from "../data/settings.ts";
 import type { Look } from "../design/look.ts";
 import type {
@@ -13,6 +14,7 @@ import type {
   SettingsCommand,
   SettingsLayer,
   SettingsPart,
+  SetupOpen,
 } from "../home/types.ts";
 import { editWords } from "../i18n/edit.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -90,6 +92,11 @@ export type EditView = "pencil" | "gear" | "safety" | "setup" | "file";
 /** Whether the questions of the setup were answered or skipped (decision 0040). In a layer, per layer. */
 export const SETUP_DONE = "setup_done";
 
+/** The questions of the setup, in their order (contract 2.2). */
+export type Question = "easy" | "language" | "house" | "safety";
+/** Of the setup's last question: only with one of these in the home there is something to ask. */
+const SWITCH = /^(?:switch|button|input_button|input_boolean|script|automation|scene)\./;
+
 export class Editor {
   phase: EditPhase = "opening";
   problem: EditProblem | null = null;
@@ -117,8 +124,11 @@ export class Editor {
   said: string | null = null;
   /** What somebody else saved in between, after a conflict. */
   theirs: readonly OtherChange[] = [];
-  /** The parts of the setup that are still to come, after this one. */
-  private next: readonly SettingsPart[] = [];
+  /** The question of the setup that is on the screen, and the ones after it. */
+  question: Question | null = null;
+  private next: readonly Question[] = [];
+  /** The question whose draft got a language beforehand: once, also when the page is built again. */
+  filled: Question | null = null;
   private total = 1;
   /** What had the focus when it started. */
   from: HTMLElement | null = null;
@@ -126,16 +136,16 @@ export class Editor {
 
   /** There is no default layer: whoever starts the editor says whose dashboard it is about. */
   constructor(
-    layer: SettingsPart,
+    layer: SettingsPart | "all",
     host: EditHost,
     view: EditView = "pencil",
     address: Address = HOME,
   ) {
-    this.layer = layer;
+    this.layer = layer === "all" ? "user" : layer;
     this.host = host;
     this.view = view;
     this.address = address;
-    if (view === "setup") this.setup(layer);
+    if (view === "setup") this.setup(layer as SetupOpen);
   }
 
   /** The title of the page while it is open. Null: the page keeps its own. */
@@ -163,6 +173,11 @@ export class Editor {
   /** What the layer under this one says. */
   get below(): Layer {
     return this.layer === "user" ? this.known.house : {};
+  }
+
+  /** What this person chose for themselves, as it was read. */
+  get own(): Layer {
+    return this.known.user;
   }
 
   get mayEditHouse(): boolean {
@@ -252,15 +267,36 @@ export class Editor {
     if (this.layer === "user" || this.everybodysLook) return next;
     const own = mergeSettings(this.known.house, this.known.user).look;
     if (this.view === "pencil") return own;
-    return { ...next, textScale: own.textScale, wishes: own.wishes };
+    // In the setup they chose their language a moment ago.
+    const spoken = this.view === "setup" && this.own.language !== undefined;
+    return {
+      ...next,
+      language: (spoken ? own : next).language,
+      textScale: own.textScale,
+      wishes: own.wishes,
+    };
   }
 
-  /** The questions of the setup: about the house, and then about the person. `open` reads and starts. */
-  setup(layer: SettingsPart): void {
+  /** The questions of the setup: about the person, and then about the house. `open` reads and starts. */
+  setup(open: SetupOpen): void {
     this.view = "setup";
-    this.layer = layer;
-    this.next = layer === "safety" ? ["house", "user"] : [];
-    this.total = this.next.length + 1;
+    const { home } = (this.host.page ?? {}) as { readonly home?: HomeSnapshot };
+    // Without a switch nothing can open a door in silence. It stays reachable under Security.
+    const doors =
+      home === undefined ||
+      home.settings?.safetyLost === true ||
+      Array.from(modelOf(home).items.keys()).some((id) => SWITCH.test(id));
+    const questions: Question[] = open === "house" ? [] : ["easy", "language"];
+    if (open !== "user") questions.push("house", ...(doors ? (["safety"] as const) : []));
+    this.total = questions.length;
+    this.ask(questions);
+  }
+
+  private ask(questions: readonly Question[]): void {
+    const [question = "easy", ...rest] = questions;
+    this.question = question;
+    this.next = rest;
+    this.layer = question === "house" || question === "safety" ? question : "user";
   }
 
   /** The page with the files, from the gear menu. */
@@ -282,20 +318,50 @@ export class Editor {
       return this.close();
     }
     // Skipping is no answer to what protects the house: nothing is saved.
-    if (this.layer === "safety") return this.close();
-    this.phase = "editing";
     this.setDraft(this.base);
+    if (this.layer === "safety") return this.over(false);
+    this.phase = "editing";
     await this.done();
   }
 
   /** Saves, and closes when it is certain that it was saved. */
   async done(): Promise<void> {
     if (this.phase !== "editing") return;
-    // The safety settings do not say it: they are no place for it, and skipping is no answer.
-    if (this.view === "setup" && this.layer !== "safety")
+    // The last question about the person, or about the house. The one about doors has no place for it.
+    const more = this.next[0] === "language" || this.next[0] === "safety";
+    if (this.view === "setup" && this.layer !== "safety" && !more)
       this.setDraft(put(this.draft, SETUP_DONE, true));
-    if (!this.dirty && !this.lost) return this.close();
+    if (!this.dirty && !this.lost) return this.over(false);
     await this.save([]);
+  }
+
+  /** Done with this page. The house is only set up after the question about doors was answered or skipped. */
+  private async over(saved: boolean): Promise<void> {
+    if (this.question === "safety" && this.known.house[SETUP_DONE] !== true) {
+      this.step("saving");
+      const problem = await this.houseIsDone();
+      // When the answer was kept there is nothing to repair here: the invitation comes back later.
+      if (problem !== null && !saved) return this.step("editing", problem);
+    }
+    this.close();
+  }
+
+  /** Stores only that, in the settings of the house as they are now. */
+  private async houseIsDone(): Promise<EditProblem | null> {
+    const known = await this.read();
+    if (known === null) return this.problem;
+    if (known.house[SETUP_DONE] === true) return null;
+    try {
+      await this.send("save_house", {
+        settings: put(known.house, SETUP_DONE, true),
+        base_revision: known.revisions.house,
+      });
+      // floor-ok: settings and use are our own HomeSource, not the browser one
+      this.host.source()?.settings?.use(await this.send("get"));
+      return null;
+    } catch (error) {
+      return problemOf(error) === "unsure" ? "unsure" : "failed";
+    }
   }
 
   /** The answer to "this makes the house less safe". Yes: save it, with the list that was on the screen. */
@@ -339,10 +405,8 @@ export class Editor {
   }
 
   private close(): void {
-    const [layer, ...rest] = this.next;
-    if (layer !== undefined) {
-      this.next = rest;
-      this.layer = layer;
+    if (this.next.length > 0) {
+      this.ask(this.next);
       this.said = null;
       void this.open();
       return;
@@ -450,7 +514,7 @@ export class Editor {
         [this.layer]: this.draft,
       });
     }
-    this.close();
+    void this.over(true);
   }
 }
 
@@ -472,7 +536,7 @@ export function problemOf(error: unknown): EditProblem {
 /** Opens the editor on a page. The first load has only the call. */
 export async function startEditor(
   host: EditHost & { readonly page: HTMLElement },
-  layer: SettingsPart,
+  layer: SettingsPart | "all",
   view: EditView,
   address: Address,
 ): Promise<void> {

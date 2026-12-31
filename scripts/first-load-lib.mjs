@@ -15,17 +15,20 @@ export const LIMITS = {
   allFileBytes: 121_000,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
-  editFileBytes: 33_000,
+  // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
+  // questions, and the house counts as set up only after its last one.
+  editFileBytes: 34_300,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     gear: 17_000,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
-    // 0.5 kB more for the first question of the setup: switches first, the rest folded away (decision 0041).
+    // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
     safety: 18_500,
-    /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The first question is the page of the safety settings. */
-    setup: 19_500,
+    /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
+    // 0.7 kB more: the language is a question of its own (decision 0042).
+    setup: 20_300,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
