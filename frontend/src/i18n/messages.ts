@@ -51,6 +51,8 @@ export interface TileMessages {
   /** The label of the lamp button: what it does, with the room name. */
   readonly lightsOff: (room: string) => string;
   readonly lightsOn: (room: string) => string;
+  /** Behind one of the two above, when a light of the room is not for the tile. */
+  readonly exceptAsking: string;
 }
 
 export interface DialogMessages {

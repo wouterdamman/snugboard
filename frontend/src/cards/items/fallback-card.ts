@@ -13,7 +13,6 @@ import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type Face, ItemCard, isWords } from "../base/item-card.ts";
 import { KIND_ICONS } from "../base/kind-icons.ts";
-import { NOTICE_ICONS } from "../base/notice.ts";
 import { stateText } from "../base/state-text.ts";
 
 export { STATE_LIMIT, stateText, UNIT_LIMIT } from "../base/state-text.ts";
@@ -36,7 +35,7 @@ export class FallbackCard extends ItemCard {
     const notice = this.currentNotice();
     if (item?.report !== "unused" || notice === "loading") return super.describe(item);
     return {
-      icon: NOTICE_ICONS.silent,
+      icon: "silent",
       word: messagesFor(this.language).cards.common.notUsed,
       tone: "idle",
     };

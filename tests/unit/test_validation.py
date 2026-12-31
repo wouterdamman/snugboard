@@ -357,14 +357,17 @@ def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
         "safety": spare["safety"],
         "users": {"a": good, "b": spare["users"]["b"]},
     }
-    assert layout.read_layout(raw)[0]["safety"] == {"revision": 0, "settings": {}}
+    # Without a backup the safety settings are lost. Empty would mean that nothing asks first.
+    lost = layout.read_layout(raw)[0]
+    assert lost["safety"] == {"revision": 0, "settings": {}, "lost": True}
+    assert layout.read_layout(lost) == (lost, [])
 
 
 @pytest.mark.parametrize("raw", [None, 5, "x", [], {}, {"house": {}}, {"users": []}])
 def test_reading_never_raises(raw: Any) -> None:
     result, damaged = layout.read_layout(raw)
     assert damaged
-    assert result == layout.empty_layout()
+    assert result == {**layout.empty_layout(), "safety": layout.lost_section()}
     assert layout.read_layout(layout.migrate(1, raw))[0]["safety"] == layout.empty_section()
 
 

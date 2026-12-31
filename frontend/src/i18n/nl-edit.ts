@@ -6,9 +6,11 @@ export const WORDS: EditWords = {
   layer: {
     user: "Je past je eigen dashboard aan.",
     house:
-      "Je past het dashboard voor iedereen aan. Wat je voor jezelf hebt aangepast, staat nu niet op het scherm.",
+      "Je past het dashboard voor iedereen aan. Wat je voor jezelf hebt verplaatst of verborgen, zie je nu niet. Je eigen tekstgrootte en contrast wel.",
     safety: "Je past de veiligheidsinstellingen aan. Die gelden voor iedereen.",
   },
+  everybodysLook:
+    "Je kiest hoe het er voor iedereen uitziet, en je ziet het zoals zij. Hoe jij het hebt, zoals grotere tekst, komt terug als je klaar bent.",
   safety: "Veiligheid",
   setup: "Een paar vragen",
   file: "Instellingen in een bestand",

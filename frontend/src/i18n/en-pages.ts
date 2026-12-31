@@ -44,6 +44,8 @@ export const enPages: PageMessages = {
         ? "1 thing is left out in the safety settings. An alarm of it still shows here."
         : `${count} things are left out in the safety settings. An alarm of them still shows here.`,
     settings: "Safety settings",
+    lost: "The safety settings were damaged and are gone. Until they are chosen again, everything asks first, and nothing here says that a sensor is missing.",
+    lostAsk: "An administrator can choose them again.",
     groups: {
       locks: "Locks and alarm panels",
       entries: "Garage doors and gates",

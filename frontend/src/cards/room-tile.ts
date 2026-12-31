@@ -4,7 +4,6 @@ import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { formatNumber } from "../i18n/format.ts";
 import { firstIcon, iconStyles } from "../icons/first.ts";
-import { NOTICE_ICONS } from "./base/notice.ts";
 import { nameStyles, renderName } from "./base/text.ts";
 import { LAMP_RESULT_MS, type LampResult, switchLights } from "./lamps.ts";
 import { sendNavigate } from "./navigate.ts";
@@ -263,6 +262,10 @@ export class RoomTile extends LitElement {
         border-radius: var(--sb-radius-round);
         box-shadow: 0 0 0 var(--sb-space-1) var(--sb-halo);
       }
+      .signs > .sb-icon {
+        --sb-icon-size: var(--sb-icon-size-small);
+        margin: var(--sb-space-1) 0 0 var(--sb-space-1);
+      }
       .lamp-icon .sb-icon {
         --sb-icon-size: var(--sb-icon-size-medium);
       }
@@ -429,7 +432,7 @@ export class RoomTile extends LitElement {
       return html`<span class="meta">${firstIcon("unavailable")} ${t.offline}</span>`;
     }
     if (summary.freshness === "stale") {
-      return html`<span class="meta">${firstIcon(NOTICE_ICONS.stale)} ${t.stale}</span>`;
+      return html`<span class="meta">${firstIcon("stale")} ${t.stale}</span>`;
     }
     if (this.busy) return html`<span class="meta lamp-message">${t.switching}</span>`;
     const outcome = this.outcome(summary, true);
@@ -458,6 +461,7 @@ export class RoomTile extends LitElement {
             // Next to a sign the lamp is an icon, so the name says how many are on.
             ...(lamp === "icon" ? [lit ? t.on(summary.lightsOn) : t.off] : []),
             lit ? t.lightsOff(room) : t.lightsOn(room),
+            ...(summary.someAsk ? [t.exceptAsking] : []),
             ...(summary.lightsUnavailable > 0
               ? [t.lightsUnavailableLong(summary.lightsUnavailable)]
               : []),
@@ -468,8 +472,12 @@ export class RoomTile extends LitElement {
     const metaOrSpace =
       meta === nothing && lamp === "icon" ? html`<span class="meta"></span>` : meta;
     const pillContent = html`${firstIcon(STATE_ICONS[summary.state])}${word}`;
-    // The dot is for a sensor only: a lamp or music does not say that somebody is there.
-    const dot = summary.motion ? html`<span class="dot" aria-hidden="true"></span>` : nothing;
+    // The ring is a colour, so each reason for it has a sign too: a word or a lamp for lights, a triangle
+    // for media, and the dot for a sensor and for whatever else a person chose.
+    const used =
+      summary.motion ||
+      (summary.inUse && !summary.playing && !(lit && (lamp !== "none" || summary.state === "on")));
+    const dot = html`${summary.playing ? firstIcon("play") : nothing}${used ? html`<span class="dot" aria-hidden="true"></span>` : nothing}`;
     const pill =
       word === "" ? nothing : html`<span class="state-pill" title=${word}>${pillContent}</span>`;
     const space = word === "" ? nothing : html`<span class="pill-space">${pillContent}</span>`;
@@ -485,7 +493,7 @@ export class RoomTile extends LitElement {
       >
         ${bars ? html`<span class="bar bar-name" aria-hidden="true"></span>` : renderName(room, t.unnamed, "name")}
         ${word === "" ? nothing : html`<span class="sr-only">${word}</span>`}
-        ${summary.motion ? wordOfSign(t.inUse) : nothing}
+        ${used ? wordOfSign(t.inUse) : nothing}
         ${summary.playing ? wordOfSign(t.playing) : nothing}
         ${!bars && summary.thermometer && summary.temperature === null ? html`<span class="sr-only">${t.noTemperature}</span>` : nothing}
         <span class="first">

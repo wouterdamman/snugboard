@@ -97,7 +97,9 @@ test("the bar always says for whom it is, also after a switch", async ({ page })
   await button(page, "living-room", "later").click();
   await bar(page).getByRole("button", { name: "For everybody" }).click();
   await expect(status(page)).toContainText("You are changing the dashboard for everybody.");
-  await expect(status(page)).toContainText("What you changed for yourself is not on the screen");
+  await expect(status(page)).toContainText(
+    "What you moved or hid for yourself is not on the screen",
+  );
   await expect.poll(() => rooms(page)).toEqual(MOVED);
   await main(page).click();
   await expect(bar(page)).toHaveCount(0);

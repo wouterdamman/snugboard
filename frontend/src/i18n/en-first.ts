@@ -34,6 +34,7 @@ export const enFirst: FirstMessages = {
     humidity: "Humidity",
     lightsOff: (room) => `Turn off the lights in ${room}`,
     lightsOn: (room) => `Turn on the lights in ${room}`,
+    exceptAsking: "not what asks first",
   },
   notice: {
     loading: "Loading",

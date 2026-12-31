@@ -102,7 +102,7 @@ The code knows types: room, lamp, door, temperature. It never knows an entity id
 The setup menu under Integrations runs once, for the administrator. It cannot ask other members of the household or a guest what they need. So:
 
 1. **House setup** in Snugboard itself, at the first visit of an administrator: language, rooms to include, default theme ([0032](decisions/0032-choices-before-the-pencil.md)). The menu of Home Assistant only adds the integration.
-2. **Personal setup** the first time each user opens the dashboard: text size, contrast, words next to signs and less movement. Built in 2.2 ([contract](contracts/2.2-setup.md)) without a question about colours ([0041](decisions/0041-choices-after-step-3.md)) or a screen reader: every state has a sign and a word, and every page works with a screen reader.
+2. **Personal setup** the first time each user opens the dashboard: text size, contrast, words next to signs and less movement. Built in 2.2 ([contract](contracts/2.2-setup.md)) without a question about colours ([0041](decisions/0041-choices-after-step-3.md)) or a screen reader: every state has a sign or a word next to its colour, and every page works with a screen reader.
 
 Ask about **needs, not conditions**. "Larger text", not "do you see badly?". Store only the resulting display settings, never a condition. Both steps can be skipped and run again from the gear menu.
 

@@ -30,6 +30,11 @@ async function open(page: Page, search = "") {
   await expect(page_(page).locator(".part")).toHaveCount(5);
   return seen;
 }
+const axe = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id)).toEqual([]);
+/** Something is wider than the screen. */
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 async function done(page: Page) {
   await main(page).click();
   await expect(bar(page)).toHaveCount(0);
@@ -299,6 +304,80 @@ test("a file that does not arrive: the page says so, and tries again", async ({ 
   await expect(page_(page).locator(".part")).toHaveCount(5);
 });
 
+test("lost safety settings: everything asks, Security says so, and a yes ends it", async ({
+  page,
+}) => {
+  await toSecurity(page, "&settings=lost");
+  await expect(security(page)).toContainText("The safety settings were damaged and are gone.");
+  await axe(page);
+  await opener(page).click();
+  await expect(page_(page).locator(".lost")).toContainText("also when there is nothing to choose");
+  await axe(page);
+  // Without a choice Done still asks: from now on much works with one tap again.
+  await main(page).click();
+  await expect(question(page)).toBeFocused();
+  await expect(page_(page).getByRole("listitem")).toHaveText([/^From now on only what you chose/]);
+  // Escape is no.
+  await page.keyboard.press("Escape");
+  await expect(question(page)).toHaveCount(0);
+  await expect(part(page, /^Ask first/)).toBeFocused();
+  await bar(page).locator(".cancel").click();
+  await expect(security(page)).toContainText("damaged");
+  await openDemoRoom(page, "Kitchen");
+  const plug = page.locator("snugboard-room-page").getByRole("switch", { name: /Kitchen plug/ });
+  await plug.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.locator('.nav-item[data-page="security"]').click();
+  await opener(page).click();
+  await main(page).click();
+  await agree(page);
+  await expect(bar(page)).toHaveCount(0);
+  await expect(security(page)).not.toContainText("damaged");
+  await openDemoRoom(page, "Kitchen");
+  const before = await plug.getAttribute("aria-checked");
+  await plug.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(plug).not.toHaveAttribute("aria-checked", before as string);
+});
+
+test("your own size of text and contrast stay, at twice the size, on every part", async ({
+  page,
+}) => {
+  await toSecurity(page, "&settings=safety");
+  await page.locator('.nav-item[data-page="home"]').click();
+  await page.locator(".gear").click();
+  const larger = page.getByRole("button", { name: "Larger text" });
+  while ((await larger.getAttribute("aria-disabled")) !== "true") await larger.click();
+  await page.getByRole("checkbox", { name: "Stronger contrast" }).check();
+  await done(page);
+  await page.locator('.nav-item[data-page="security"]').click();
+  const size = () =>
+    security(page)
+      .locator(".settings")
+      .evaluate((it) => getComputedStyle(it).fontSize);
+  const wanted = await size();
+  await opener(page).click();
+  await expect(page_(page).locator(".part")).toHaveCount(5);
+  for (const one of await page_(page).locator(".part").all()) await one.click();
+  expect(
+    await page_(page)
+      .locator("p")
+      .first()
+      .evaluate((it) => getComputedStyle(it).fontSize),
+  ).toBe(wanted);
+  expect(await sideways(page)).toBe(false);
+  await axe(page);
+  await box(page, /Kitchen plug/)
+    .first()
+    .click();
+  await main(page).click();
+  await expect(question(page)).toBeVisible();
+  expect(await sideways(page)).toBe(false);
+  await axe(page);
+});
+
 test.describe("the real panel", () => {
   const STAND_IN = `
     window.sent = [];
@@ -311,11 +390,12 @@ test.describe("the real panel", () => {
       callWS: async (message) => {
         if (!message.type.startsWith("snugboard/")) return;
         if (message.type.endsWith("/get")) return {
-          version: 4, revisions: { house: 0, user: 0, safety: 0 }, house: {}, user: {},
-          safety: { expected: ["binary_sensor.smoke"] }, may_save_house: window.admin, problem: null,
+          version: 4, revisions: { house: 0, user: 0, safety: window.revision || 0 }, house: {}, user: {},
+          safety: { expected: window.revision ? ["binary_sensor.smoke", "binary_sensor.gas"] : ["binary_sensor.smoke"] }, may_save_house: window.admin, problem: null,
         };
         window.sent.push(message);
         if (!message.weaker) throw { code: "needs_confirmation", message: "x", weaker: ["expected/binary_sensor.smoke"] };
+        if (window.other) { window.other = false; window.revision = 5; throw { code: "conflict", message: "x" }; }
         return { version: 4, revision: 1, not_applied: [] };
       },
     };
@@ -354,5 +434,21 @@ test.describe("the real panel", () => {
       save,
       { ...save, weaker: ["expected/binary_sensor.smoke"] },
     ]);
+  });
+
+  test("somebody else saved during the question: the focus is on the lists", async ({ page }) => {
+    await openPanel(page, true);
+    await page.evaluate(() => Object.assign(window, { other: true }));
+    await opener(page).click();
+    await part(page, /^Must be there/).click();
+    await box(page, /Smoke/).click();
+    await main(page).click();
+    await expect(question(page)).toBeFocused();
+    await agree(page);
+    await expect(status(page)).toContainText("on top of that now");
+    await expect(part(page, /^Ask first/)).toBeFocused();
+    // What the other one added stays.
+    await expect(box(page, /binary_sensor\.gas/)).toBeChecked();
+    await expect(box(page, /Smoke/)).not.toBeChecked();
   });
 });

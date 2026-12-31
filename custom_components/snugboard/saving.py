@@ -118,9 +118,13 @@ def read_settings(hass: HomeAssistant, user: User, known: Any = None) -> dict[st
     answer = {"version": SETTINGS_VERSION, "revisions": revisions, "problem": store.problem}
     if known == revisions:
         return {**answer, "unchanged": True}
+    settings = store.settings(user.id)
     return {
         **answer,
-        **store.settings(user.id),
+        **settings,
+        # Lost is not empty: whoever reads this must not think that nothing was chosen.
+        "safety": None if store.safety_lost else settings["safety"],
+        "safety_problem": "lost" if store.safety_lost else None,
         "may_save_house": store.problem is None and refusal(user, "house") is None,
     }
 

@@ -168,6 +168,12 @@ export class SecurityPage extends LitElement {
         font-size: var(--sb-font-size-meta);
         overflow-wrap: anywhere;
       }
+      .lost {
+        margin-bottom: var(--sb-space-5);
+      }
+      .lost .settings {
+        margin-top: 0;
+      }
       .settings {
         min-height: var(--sb-height-control);
         margin: var(--sb-space-4) 0 0;
@@ -298,21 +304,30 @@ export class SecurityPage extends LitElement {
             ),
           )}</div>`;
     };
+    const button =
+      this.edit === null
+        ? nothing
+        : html`<button type="button" class="settings" @click=${this.edit}>${t.security.settings}</button>`;
+    // Damaged settings: the way to repair them stands next to what is wrong.
+    const lost = home.settings?.safetyLost === true;
     const known: readonly Section[] = ["attention", ...SECURITY_GROUPS];
     return html`<p class="summary" role="status" data-state=${summary.state}>
         ${firstIcon(SUMMARY_ICONS[summary.state] ?? "home")}<span>${securityLine(summary, line)}</span>
       </p>
+      ${
+        lost
+          ? html`<div class="lost"><p class="summary" data-state="attention">
+              ${firstIcon("attention")}<span>${t.security.lost}${this.edit === null ? ` ${t.security.lostAsk}` : ""}</span>
+            </p>${button}</div>`
+          : nothing
+      }
       ${summary.state === "none" ? html`<p class="plain">${t.security.empty}</p>` : nothing}
       <div class="columns">${column(known.filter((name) => LEFT.includes(name)))}${column(
         known.filter((name) => !LEFT.includes(name)),
       )}</div>
       ${hidden > 0 ? html`<p class="plain">${t.security.hiddenCalm(hidden)}</p>` : nothing}
       ${left > 0 ? html`<p class="plain">${t.security.leftOut(left)}</p>` : nothing}
-      ${
-        this.edit === null
-          ? nothing
-          : html`<button type="button" class="settings" @click=${this.edit}>${t.security.settings}</button>`
-      }`;
+      ${lost ? nothing : button}`;
   }
 }
 

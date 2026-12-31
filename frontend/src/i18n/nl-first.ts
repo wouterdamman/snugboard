@@ -36,6 +36,7 @@ export const nlFirst: FirstMessages = {
     humidity: "Luchtvochtigheid",
     lightsOff: (room) => `Zet de lampen in ${room} uit`,
     lightsOn: (room) => `Zet de lampen in ${room} aan`,
+    exceptAsking: "niet wat het eerst vraagt",
   },
   notice: {
     loading: "Laden",

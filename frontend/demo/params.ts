@@ -23,6 +23,7 @@ const SETTINGS: readonly DemoSettings[] = [
   "hidden",
   "safety",
   "unread",
+  "lost",
   "room",
   "new",
 ];

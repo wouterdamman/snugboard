@@ -1128,3 +1128,92 @@ test("old data on a tile has the icon of the shared notice, and sits next to the
   await page.waitForTimeout(200);
   await expect(page.locator(`${root("stale")} .main.below`)).toHaveCount(0);
 });
+
+test("each reason for the ring has a sign that is no colour, and the lamp says what it leaves alone", async ({
+  page,
+  baseURL,
+}) => {
+  await openPreview(page, baseURL, "black");
+  /** The tile "off" with these things added to its room. */
+  const face = (
+    added: readonly (readonly [id: string, state: string, cls?: string])[],
+    over = {},
+  ) =>
+    page.evaluate(
+      async ([extra, settings]) => {
+        const tile = window.__tile("off") as HTMLElement & {
+          home: HomeSnapshot;
+          areaId: string;
+          calm?: HomeSnapshot;
+          updateComplete: Promise<unknown>;
+        };
+        tile.calm ??= tile.home;
+        const home = tile.calm;
+        const entities = new Map(home.entities);
+        const lamp = Array.from(entities.values()).find((one) => one.domain === "light") as Entity;
+        for (const [id, state, cls] of extra) {
+          entities.set(id, {
+            ...lamp,
+            id,
+            domain: id.split(".")[0] as string,
+            areaId: tile.areaId,
+            state: {
+              ...(lamp.state as EntityState),
+              value: state,
+              attributes: new Map(cls === undefined ? [] : [["device_class", cls]]),
+            },
+          });
+        }
+        const none = {
+          roomsOrder: [],
+          hiddenRooms: new Set(),
+          hiddenItems: new Set(),
+          itemNames: new Map(),
+        };
+        const rooms = new Map(
+          settings.by ? [[tile.areaId, { order: [], extra: [], inUseBy: settings.by }]] : [],
+        );
+        const safety = {
+          deliberate: new Set(settings.ask ?? []),
+          inside: new Set(),
+          notWatched: new Set(),
+          expected: new Set(),
+          oldAfterHours: 24,
+        };
+        tile.home = {
+          ...home,
+          entities,
+          settings: { ...home.settings, ...none, rooms, safety },
+        } as unknown as HomeSnapshot;
+        await tile.updateComplete;
+        const root = tile.shadowRoot as ShadowRoot;
+        const top = root.querySelector(".top .signs") as Element;
+        const shown = (one: Element | null) => (one?.getBoundingClientRect().width ?? 0) > 0;
+        return {
+          ring: root.querySelector(".tile")?.hasAttribute("data-in-use"),
+          triangle: shown(top.querySelector(":scope > .sb-icon")),
+          dot: shown(top.querySelector(".dot")),
+          words: root.querySelector(".main")?.textContent?.replace(/\s+/g, " "),
+          lamp: root.querySelector(".lamp")?.getAttribute("aria-label"),
+        };
+      },
+      [added, over as { by?: string[]; ask?: string[] }] as const,
+    );
+  expect(await face([])).toMatchObject({ ring: false, triangle: false, dot: false });
+  const music = await face([["media_player.a", "playing"]]);
+  expect(music).toMatchObject({ ring: true, triangle: true, dot: false });
+  expect(music.words).toContain("Media playing");
+  const someone = await face([["binary_sensor.a", "on", "motion"]]);
+  expect(someone).toMatchObject({ ring: true, triangle: false, dot: true });
+  // Something that a person chose: neither a lamp nor media nor a sensor.
+  const chosen = await face([["switch.a", "on"]], { by: ["switch.a"] });
+  expect(chosen).toMatchObject({ ring: true, triangle: false, dot: true });
+  expect(chosen.words).toContain("In use");
+  const lit = await face([["light.a", "on"]]);
+  expect(lit).toMatchObject({ ring: true, triangle: false, dot: false });
+  expect(lit.words).toContain("1 on");
+  expect(lit.lamp).not.toContain("asks first");
+  expect((await face([["light.a", "on"]], { ask: ["light.a"] })).lamp).toMatch(
+    /Turn off the lights in .*, not what asks first$/,
+  );
+});

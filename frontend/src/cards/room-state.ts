@@ -34,6 +34,8 @@ export interface RoomSummary {
   readonly inUse: boolean;
   /** The lights that the tile may switch: with a state that is not "unavailable", and none that asks first. */
   readonly lightIds: readonly string[];
+  /** A light that could be switched asks first, so a tap on the tile leaves it alone. */
+  readonly someAsk: boolean;
   /** Lights that are unavailable or have no state. They get no call, and the tile says so. */
   readonly lightsUnavailable: number;
   /** Why: something is open, something else needs a look, or what is watched does not report. */
@@ -107,6 +109,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     playing: false,
     inUse: false,
     lightIds: [] as readonly string[],
+    someAsk: false,
     lightsUnavailable: 0,
     attention: null,
     notKnown: false,
@@ -153,6 +156,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     // One that asks first is not for the tile, and neither is any until we know which those are.
     lightIds:
       home.settings?.safety === null ? [] : callable.filter((i) => !i.deliberate).map((i) => i.id),
+    someAsk: callable.some((i) => i.deliberate),
     lightsUnavailable: lights.length - callable.length,
     connection: home.connection,
     freshness: home.freshness,

@@ -3,6 +3,8 @@ import type { SafetyList } from "../edit/safety.ts";
 
 export interface SafetyWords {
   readonly intro: string;
+  /** They were damaged: what to do, and the line in the list of what gets less safe. */
+  readonly lost: { readonly text: string; readonly less: string };
   /** The first list as a question of the setup (contract 2.2). */
   readonly setup: {
     readonly title: string;

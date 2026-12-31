@@ -10,14 +10,16 @@ import { type FirstIconName, firstIcon, iconStyles } from "../../icons/first.ts"
 
 export type Notice = NoticeName;
 
-export const NOTICES: readonly Notice[] = ["loading", "offline", "stale", "silent", "empty"];
+/** What is said about a whole page or card. A card says itself that its thing is silent, with an icon of its own. */
+export type PageNotice = Exclude<Notice, "silent">;
+
+export const NOTICES: readonly PageNotice[] = ["loading", "offline", "stale", "empty"];
 
 /** One icon each, and no two alike. */
-export const NOTICE_ICONS: Readonly<Record<Notice, FirstIconName>> = {
+export const NOTICE_ICONS: Readonly<Record<PageNotice, FirstIconName>> = {
   loading: "loading",
   offline: "unavailable",
   stale: "stale",
-  silent: "silent",
   empty: "home",
 };
 
@@ -46,7 +48,7 @@ export function noticeOf(input: NoticeInput): Notice | null {
 }
 
 /** The icon and the word of a notice, in an element of its own. */
-export function renderNotice(notice: Notice, language: string): TemplateResult {
+export function renderNotice(notice: PageNotice, language: string): TemplateResult {
   const word = firstMessagesFor(language).notice[notice];
   return html`<span class="sb-notice" data-notice=${notice}>${firstIcon(NOTICE_ICONS[notice])}${word}</span>`;
 }
@@ -68,7 +70,6 @@ export const noticeStyles = [
       vertical-align: middle;
       margin-right: var(--sb-space-1);
     }
-    .sb-notice[data-notice="silent"],
     .sb-notice[data-notice="offline"] {
       border-bottom: var(--sb-line-hairline) dashed var(--sb-text-secondary);
     }

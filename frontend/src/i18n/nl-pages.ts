@@ -49,6 +49,8 @@ export const nlPages: PageMessages = {
         ? "1 ding is weggelaten in de veiligheidsinstellingen. Een alarm ervan staat hier wel."
         : `${count} dingen zijn weggelaten in de veiligheidsinstellingen. Een alarm ervan staat hier wel.`,
     settings: "Veiligheidsinstellingen",
+    lost: "De veiligheidsinstellingen waren beschadigd en zijn weg. Tot ze opnieuw zijn gekozen, wordt alles eerst gevraagd, en staat hier niet of er een sensor ontbreekt.",
+    lostAsk: "Een beheerder kan ze opnieuw kiezen.",
     groups: {
       locks: "Sloten en alarmpanelen",
       entries: "Garagedeuren en poorten",

@@ -216,3 +216,39 @@ test("a room with a hostile name is text, and double text fits", async ({ page }
   await expect(page.locator("snugboard-edit-setup .size")).toHaveText("200%");
   expect(await wide()).toBeLessThanOrEqual(0);
 });
+
+test("your own size of text and contrast stay in the questions for everybody, at twice the size", async ({
+  page,
+}) => {
+  await page.goto(NEW);
+  await page.locator(".gear").click();
+  const larger = page.getByRole("button", { name: "Larger text" });
+  for (let press = 0; press < 10; press += 1) await larger.click();
+  await page.getByRole("checkbox", { name: "Stronger contrast" }).check();
+  await further(page).click();
+  await expect(further(page)).toHaveCount(0);
+  const root = page.locator("snugboard-demo-root");
+  const look = async () => [
+    await page.locator(".page-title").evaluate((one) => getComputedStyle(one).fontSize),
+    await root.getAttribute("data-wishes"),
+  ];
+  const own = await look();
+  expect(own[1]).toBe("high_contrast");
+  const fits = async () => {
+    expect(await look()).toEqual(own);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await axe(page);
+  };
+  await invite(page).locator(".start").click();
+  for (const question of [/^Question 1/, /^Question 2/, /^Question 3/]) {
+    await expect(step(page)).toHaveText(question);
+    await fits();
+    if (question.source.includes("2")) await page.getByRole("radio", { name: "White" }).check();
+    await fits();
+    await skip(page).click();
+  }
+});
