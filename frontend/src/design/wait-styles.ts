@@ -18,13 +18,13 @@ export const waitStyles = css`
     columns: 2 22em;
     column-gap: 0;
   }
-  .wait .hello {
+  .wait .first {
     height: 3.87em;
   }
-  .wait .tiles {
+  .wait .cells {
     columns: 142px;
   }
-  .wait .tiles p {
+  .wait .cells p {
     height: 5.07em;
   }
 `;

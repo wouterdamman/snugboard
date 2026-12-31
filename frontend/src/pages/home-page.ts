@@ -145,11 +145,11 @@ function waiting(model: HomeModel, layers: readonly unknown[]): TemplateResult |
     const bars = (count: number) => Array(count).fill(html`<p></p>`);
     return html`${
       greeting.on
-        ? html`<p class="hello"></p>${(greeting.weather || "")[0] ? html`<br />` : nothing}`
+        ? html`<p class="first"></p>${(greeting.weather || "")[0] ? html`<br />` : nothing}`
         : nothing
     }${
       summary.on
-        ? html`<div class="tiles">${bars(
+        ? html`<div class="cells">${bars(
             2 +
               (items.some((i) => i.kind === "media") ? 1 : 0) +
               ((summary.energy || "")[0] ? 1 : 0),
