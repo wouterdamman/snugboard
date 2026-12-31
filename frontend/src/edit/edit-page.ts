@@ -17,6 +17,7 @@ import { worst } from "../i18n/words.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
 import type { Editor } from "./editor.ts";
 import "./home.ts";
+import "./leave.ts";
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const PAGES = {
@@ -127,7 +128,8 @@ export class EditPage extends LitElement {
   /** What a person has to know here. On the page and not in the bar, which must stay low on a phone. */
   private note({ phase, view, layer, address, everybodysLook }: Editor): string {
     const t = editWords(this.language);
-    if (phase === "opening" || view === "setup" || view === "safety") return "";
+    if (phase === "opening" || phase === "leaving" || view === "setup" || view === "safety")
+      return "";
     const touch = window.matchMedia("(pointer: coarse)").matches;
     const parts = [
       everybodysLook ? t.everybodysLook : layer === "house" ? t.houseNote : "",
@@ -140,8 +142,26 @@ export class EditPage extends LitElement {
     const { editor } = this;
     if (editor === null) return nothing;
     // Always there, so that a screen reader hears it when "For everybody" changes it.
-    return html`<p class="edit-note no-rooms" role="status">${this.note(editor)}</p>${this.content()}`;
+    const leaving = editor.phase === "leaving";
+    return html`<p class="edit-note no-rooms" role="status">${this.note(editor)}</p>
+      ${
+        leaving
+          ? html`<snugboard-edit-leave .editor=${editor} language=${this.language}></snugboard-edit-leave>`
+          : nothing
+      }
+      <div ?hidden=${leaving}>${this.content()}</div>`;
   }
+
+  /** After "Stay here" the title gets the focus: the buttons are gone. */
+  protected override updated(): void {
+    const leaving = this.editor?.phase === "leaving";
+    if (leaving === this.left) return;
+    this.left = leaving;
+    const { phase } = this.editor ?? {};
+    if (phase === "editing" || phase === "asking")
+      (this.getRootNode() as ShadowRoot).querySelector<HTMLElement>(".page-title")?.focus();
+  }
+  private left = false;
 
   private content(): TemplateResult | typeof nothing {
     const { home, editor, device, language } = this;

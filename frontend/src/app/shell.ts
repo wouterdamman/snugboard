@@ -338,11 +338,11 @@ export abstract class Shell extends LitElement {
       }
       const model = modelOf(home);
       const items =
-        address.page === "security"
+        page === "security"
           ? securityItems(model)
           : address.page === "room"
             ? model.rooms.get(address.areaId)?.items
-            : address.page === "climate"
+            : page === "climate"
               ? climateItems(model)
               : model.unassigned;
       for (const item of items ?? []) {
@@ -581,7 +581,7 @@ export abstract class Shell extends LitElement {
     const current = here === "room" || here === "loose" ? "home" : here;
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
-    const sign = state === "alarm" ? "alarm" : state === "attention" ? "attention" : null;
+    const sign = state === "alarm" || state === "attention" ? state : null;
     const wide = this.screen.screen === "phone" ? "" : "wide-bar";
     return html`<div slot="nav" class="nav-items ${wide}">
       ${NAV.map(
@@ -624,9 +624,17 @@ export abstract class Shell extends LitElement {
   private top(t: ShellMessages): TemplateResult {
     const { page } = this.address;
     const inside = page === "room" || page === "loose";
+    const way =
+      this.editorHere()?.way(this.languageNow()) ??
+      (inside ? { word: t.back, act: () => this.go(HOME) } : null);
     return html`<div class="top">
-      ${this.openMenu !== null && !inside ? this.round("menu", t.menu, this.openMenu) : nothing}
-      ${inside ? this.round("back", t.back, () => this.go(HOME)) : nothing}
+      ${
+        way
+          ? this.round("back", way.word, way.act)
+          : this.openMenu
+            ? this.round("menu", t.menu, this.openMenu)
+            : nothing
+      }
       <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
       ${
         // The rooms, or the things of one page. Without rooms there is still a look to choose.
@@ -720,9 +728,10 @@ export abstract class Shell extends LitElement {
   /** Draws `page` when its files are here, and until then says what is going on. */
   protected withRest(page: () => TemplateResult): TemplateResult {
     const language = this.languageNow();
-    if (this.rest === "failed") return renderLoadFailure(language, () => this.loadRest());
-    if (this.rest === "broken") return renderLoadFailure(language, null);
-    if (this.rest === "ready") return this.withCards(page);
+    const { rest } = this;
+    if (rest === "ready") return this.withCards(page);
+    if (rest === "failed" || rest === "broken")
+      return renderLoadFailure(language, rest === "broken" ? null : () => this.loadRest());
     return html`<p>${renderNotice("loading", language)}</p>`;
   }
 

@@ -17,7 +17,7 @@ import {
   shippedNames,
   WORD_ENTRIES,
 } from "./build-lib.mjs";
-import { bundleProblems } from "./bundle-check-lib.mjs";
+import { fileProblems } from "./bundle-check-lib.mjs";
 import { firstLoad, LIMITS, onDemandBytes, sizeProblems, wordBytes } from "./first-load-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -37,7 +37,7 @@ const problems = folderProblems(readdirSync(dir), files);
 problems.push(
   ...files
     .filter((name) => !problems.some((p) => p.startsWith(`${name} `)))
-    .flatMap((name) => bundleProblems(name, readFileSync(join(dir, name), "utf8"))),
+    .flatMap((name) => fileProblems(name, readFileSync(join(dir, name)))),
 );
 // What the panel loads before it can draw: the file and what it imports with a plain import.
 // With one file that is the size of the file, as before.

@@ -5,7 +5,7 @@ import { lookOf } from "../design/look.ts";
 import type { HomeSettings, HomeSnapshot, RoomSettings, Safety } from "../home/types.ts";
 
 /** The version of the format, the same as SETTINGS_VERSION of the integration (a test compares them). */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 type Layer = Readonly<Record<string, unknown>> | null | undefined;
 

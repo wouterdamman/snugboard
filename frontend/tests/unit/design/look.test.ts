@@ -1,6 +1,7 @@
 // The look from the settings (docs/contracts/2.3b-gear-menu.md): hostile values, and an accent colour of
 // a person's own that stays readable everywhere.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { mergeSettings } from "../../../src/data/settings.ts";
 import { colors } from "../../../src/design/colors.ts";
@@ -104,6 +105,34 @@ test("what is not a theme, a colour, a number or true is as if it was not there"
   assert.equal(typeof look({ accent: ["#112233"] }).accent, "string");
   assert.equal(look({ text_scale: 1e9 }).textScale, 2);
   assert.equal(look({ text_scale: -5 }).textScale, 0.8);
+});
+
+test("a font is one of the names on the list, and part of how a person reads", () => {
+  assert.equal(look({ font: "legible", high_contrast: true }).wishes, "high_contrast legible");
+  assert.equal(look({ font: "round" }).wishes, "round");
+  // A person can go back to the font of the device, over a choice of the house.
+  assert.deepEqual(look({ font: "round" }, { font: "standard" }), PLAIN);
+  for (const value of [
+    "Arial",
+    "legible, serif",
+    "url(https://x/y.woff2)",
+    "Round",
+    "",
+    true,
+    ["round"],
+    {},
+  ])
+    assert.deepEqual(look({ font: value }), PLAIN);
+});
+
+test("no press while a font arrives, as long as when tiles move", () => {
+  const read = (path: string) =>
+    readFileSync(new URL(`../../../src/${path}`, import.meta.url), "utf8");
+  const number = (text: string, name: string) =>
+    new RegExp(`export const ${name} = (\\d+);`).exec(text)?.[1];
+  const hold = number(read("design/fonts.ts"), "HOLD_MS");
+  assert.ok(hold);
+  assert.equal(hold, number(read("pages/keep-place.ts"), "MOVED_MS"));
 });
 
 test("red says alarm, so it is no colour for what is on, and orange and pink are", () => {

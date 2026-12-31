@@ -1,5 +1,5 @@
 // The scales of the design system (contract 0.6, section 1). The same in every theme.
-// Numbers are CSS pixels unless the name says otherwise. System fonts only (decision 0008).
+// Numbers are CSS pixels unless the name says otherwise. The font is the one of the device (decision 0043).
 import { breakpoint, ring, widest } from "./first-scales.ts";
 import type { Scales } from "./tokens.ts";
 

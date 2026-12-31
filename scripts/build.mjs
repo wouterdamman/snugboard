@@ -3,12 +3,15 @@
 // gives the same bytes.
 
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import {
+  FONT_LICENCES,
+  FONT_OPTIONS,
   filesForPart,
   fillPlaceholder,
+  PANEL_DIR,
   PANEL_META,
   PART_ENTRIES,
   PARTS_PLACEHOLDER,
@@ -53,6 +56,12 @@ await writeFile(panelEntryFile, panelFilled);
 for (const [path, output] of Object.entries(panel.metafile.outputs)) {
   if (path.endsWith("/snugboard-panel.js")) output.bytes = Buffer.byteLength(panelFilled);
 }
+for (const name of FONT_LICENCES) {
+  const to = `font-${name}`;
+  await copyFile(`${root}frontend/fonts/${name}`, `${outdir}/${to}`);
+  const bytes = (await readFile(`${outdir}/${to}`)).length;
+  panel.metafile.outputs[`${PANEL_DIR}/${to}`] = { bytes, inputs: {}, imports: [], exports: [] };
+}
 shippedNames(panel.metafile);
 await mkdir(`${root}dist`, { recursive: true });
 await writeFile(`${root}${PANEL_META}`, JSON.stringify(panel.metafile));
@@ -79,6 +88,7 @@ const demo = await build({
   outdir: demoOut,
   entryNames: "demo",
   chunkNames: "chunk-[hash]",
+  ...FONT_OPTIONS,
   splitting: true,
   bundle: true,
   format: "esm",

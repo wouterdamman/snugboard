@@ -1,5 +1,6 @@
 // The shape of the words of the edit mode. The words themselves are a file per language.
 
+import type { FontName } from "../design/look.ts";
 import type { SchemeId } from "../design/schemes.ts";
 import type { ThemeName } from "../design/tokens.ts";
 import type { EditProblem } from "../edit/editor.ts";
@@ -61,6 +62,16 @@ export interface EditWords {
   readonly further: string;
   /** Above a question. */
   readonly step: (place: number, total: number) => string;
+  /** Leaving while something is not kept yet: a question on the page. */
+  readonly leave: {
+    readonly title: string;
+    readonly text: string;
+    readonly keep: string;
+    readonly discard: string;
+    readonly stay: string;
+  };
+  /** The question before, in the setup. */
+  readonly before: string;
   /** The question about a change that makes the house less safe is on the page. */
   readonly asking: string;
   /** The button that makes the change for the other: the key is for whom it will be. */
@@ -130,6 +141,9 @@ export interface EditWords {
     readonly smaller: string;
     readonly larger: string;
     readonly percent: (value: number) => string;
+    readonly font: string;
+    /** Each is drawn in its own font. The letters are in `scripts/make_fonts.py`. */
+    readonly fonts: Readonly<Record<"standard" | FontName, string>>;
     readonly easier: string;
     readonly contrast: string;
     readonly labels: string;

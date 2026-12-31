@@ -244,3 +244,130 @@ test("not now saves nothing on top of settings that it could not read", async ()
   }
   assert.equal(await notNow(undefined, "user"), false);
 });
+
+test("back shows the answer that was kept, and forward the one that was not kept yet", async () => {
+  const server = integration();
+  const editor = await begin(server);
+  editor.back();
+  assert.equal(editor.question, "easy", "there is nothing before the first question");
+
+  editor.change((settings) => ({ ...settings, text_scale: 150 }));
+  await editor.done();
+  await rest();
+  editor.fill((settings) => ({ ...settings, language: "en" }));
+  await editor.done();
+  await rest();
+  editor.change((settings) => ({ ...settings, theme: "paper" }));
+  editor.back();
+  await rest();
+  assert.equal(editor.question, "language");
+  assert.equal(editor.settings.language, "en");
+  editor.back();
+  await rest();
+  assert.equal(editor.question, "easy");
+  assert.equal(editor.settings.text_scale, 150);
+  assert.deepEqual(server.layers.house, {}, "going back saves nothing");
+
+  await editor.done();
+  await rest();
+  await editor.done();
+  await rest();
+  assert.equal(editor.question, "house");
+  assert.equal(editor.settings.theme, "paper");
+  await editor.done();
+  assert.equal(server.layers.house.theme, "paper");
+});
+
+test("an answer that was not kept goes on top of what somebody else saved in the meantime", async () => {
+  const server = integration();
+  const editor = await begin(server);
+  await editor.done();
+  await rest();
+  editor.change((settings) => ({ ...settings, language: "nl" }));
+  editor.back();
+  await rest();
+  server.layers.user = { theme: "paper" };
+  server.revisions.user += 1;
+  await editor.skip();
+  await rest();
+  assert.deepEqual(editor.settings, { theme: "paper", language: "nl" });
+});
+
+test("leaving asks only about what the person changed", async () => {
+  const server = integration();
+  const editor = await begin(server);
+  await editor.done();
+  await rest();
+  editor.fill((settings) => ({ ...settings, language: "en" }));
+  editor.leave();
+  assert.equal(editor.phase, "closed", "what was filled in beforehand is not lost by leaving");
+  assert.deepEqual(server.layers.user, {});
+});
+
+test("leaving keeps the answers of every question, and does not say that the setup is done", async () => {
+  const server = integration();
+  const editor = await begin(server);
+  await editor.done();
+  await rest();
+  editor.change((settings) => ({ ...settings, language: "nl" }));
+  editor.back();
+  await rest();
+  editor.change((settings) => ({ ...settings, text_scale: 150 }));
+  editor.leave();
+  assert.equal(editor.phase, "leaving");
+  editor.stay();
+  assert.equal(editor.phase, "editing");
+  assert.equal(editor.settings.text_scale, 150);
+  editor.leave();
+  await editor.keep();
+  await rest();
+  assert.equal(editor.phase, "closed");
+  assert.deepEqual(server.layers.user, { text_scale: 150, language: "nl" });
+});
+
+test("throwing away saves nothing, and leaving with a refused answer stays on its question", async () => {
+  const server = integration();
+  let editor = await begin(server);
+  editor.change((settings) => ({ ...settings, text_scale: 150 }));
+  editor.leave();
+  editor.discard();
+  assert.equal(editor.phase, "closed");
+  assert.deepEqual(server.layers.user, {});
+
+  const refusing = {
+    ...server,
+    route: {
+      ...server.route,
+      send: (command: string, data?: object) =>
+        command === "save_user"
+          ? Promise.reject({ code: "write_failed" })
+          : server.route.send(command as never, data),
+    },
+  };
+  editor = await begin(refusing);
+  editor.change((settings) => ({ ...settings, text_scale: 150 }));
+  editor.leave();
+  await editor.keep();
+  assert.deepEqual([editor.phase, editor.problem], ["editing", "disk"]);
+  assert.equal(editor.settings.text_scale, 150);
+});
+
+test("the files and the questions go back to the gear menu that they were opened from", async () => {
+  const server = integration();
+  const source = { settings: server.route } as unknown as HomeSource;
+  const editor = new Editor("user", { source: () => source, redraw: () => undefined }, "gear");
+  await editor.open();
+  editor.setLayer("house");
+  editor.files();
+  await rest();
+  editor.leave();
+  await rest();
+  assert.deepEqual([editor.view, editor.layer, editor.phase], ["gear", "house", "editing"]);
+  editor.setup("all");
+  await editor.open();
+  editor.leave();
+  await rest();
+  assert.deepEqual([editor.view, editor.layer, editor.question], ["gear", "user", null]);
+  editor.leave();
+  assert.equal(editor.phase, "closed");
+});

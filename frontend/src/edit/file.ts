@@ -6,6 +6,7 @@ import { HOURS_KEY } from "./safety.ts";
 /** What makes a dashboard easier to read says something about a person (threat T51). */
 const EASIER_KEYS: readonly string[] = [
   "text_scale",
+  "font",
   "high_contrast",
   "extra_labels",
   "reduce_motion",

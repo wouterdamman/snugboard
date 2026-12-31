@@ -184,6 +184,13 @@ test("a build that makes a file of another shape, or no panel, is refused", () =
     () => shippedNames(meta("snugboard-panel.js.map", "snugboard-panel.js")),
     /unknown shape/,
   );
+  for (const font of [
+    "font-AAAAAAAA.woff",
+    "font-aaaaaaaa.woff2",
+    "legible.woff2",
+    "font-x-OFL.txt",
+  ])
+    assert.throws(() => shippedNames(meta("snugboard-panel.js", font)), /unknown shape/, font);
   assert.deepEqual(
     shippedNames(meta("snugboard-panel.js.LEGAL.txt", "snugboard-panel.js", "chunk-AAAAAAAA.js")),
     ["chunk-AAAAAAAA.js", "snugboard-panel.js", "snugboard-panel.js.LEGAL.txt"],

@@ -1,12 +1,14 @@
 // <snugboard-edit-bar>: takes the place of the navigation while somebody changes the dashboard. It
 // says for whom the change is and what went wrong, and has the two ways out: Cancel and Done.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { keptEditor } from "../app/kept-editor.ts";
 import { modelOf } from "../data/cache.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Editor } from "./editor.ts";
+import { keepSteps } from "./steps.ts";
 
 /** So many things of somebody else are named; the rest is a number. */
 const SHOWN = 3;
@@ -58,6 +60,10 @@ export class EditBar extends LitElement {
       .short {
         flex-basis: calc(var(--sb-height-control) * 2);
       }
+      /* With three buttons after it: on a phone they stay together on the next line. */
+      .apart {
+        flex-basis: calc(var(--sb-height-control) * 6);
+      }
       .status p {
         margin: 0;
       }
@@ -93,6 +99,16 @@ export class EditBar extends LitElement {
     `,
   ];
 
+  protected override updated(): void {
+    keepSteps(this.editor);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Built again by Home Assistant, or over.
+    if (keptEditor() === null) keepSteps(null);
+  }
+
   /** The button on the right: what helps now. */
   private main(editor: Editor): TemplateResult {
     const t = editWords(this.language);
@@ -123,7 +139,7 @@ export class EditBar extends LitElement {
     const { phase, problem } = editor;
     if (problem !== null)
       return html`<p class="problem">${problem === "conflict" ? `${this.others(editor, t)} ` : ""}${t.problems[problem]}</p>`;
-    if (phase === "asking") return html`<p class="problem">${t.asking}</p>`;
+    if (phase === "asking" || phase === "leaving") return html`<p class="problem">${t.asking}</p>`;
     if (phase !== "editing") return nothing;
     return html`<p>${editor.said ?? ""}</p>`;
   }
@@ -164,21 +180,35 @@ export class EditBar extends LitElement {
     if (editor === null) return nothing;
     const t = editWords(this.language);
     const { phase, problem } = editor;
+    const setup = editor.view === "setup";
+    const calm = problem === null && phase !== "asking" && phase !== "leaving";
     const reading = phase === "opening" && problem === null;
     return html`<div class="row" role="region" aria-label=${t.bar}>
-      <div class="status ${editor.view === "setup" && problem === null && phase !== "asking" ? "short" : ""}" role="status" aria-atomic="false">
-        <p>${reading ? t.opening : (editor.view === "setup" ? t.setupFor : t.layer)[editor.layer]}</p>
+      <div class="status ${setup && calm ? (editor.step > 0 ? "apart" : "short") : ""}" role="status" aria-atomic="false">
+        <p>${reading ? t.opening : (setup ? t.setupFor : t.layer)[editor.layer]}</p>
         ${this.news(editor, t)}
       </div>
-      ${this.other(editor, t)}
+      ${phase === "leaving" ? nothing : this.ways(editor, t)}
+    </div>`;
+  }
+
+  /** The ways out of this screen. Not while the page asks what has to happen with the changes. */
+  private ways(editor: Editor, t: EditWords): TemplateResult {
+    const setup = editor.view === "setup";
+    const wait = editor.phase === "saving" ? "true" : nothing;
+    return html`${this.other(editor, t)}
+      ${
+        editor.step > 0
+          ? html`<button type="button" class="before" aria-disabled=${wait} @click=${() => editor.back()}>${t.before}</button>`
+          : nothing
+      }
       <button
         type="button"
         class="cancel"
-        aria-disabled=${phase === "saving" ? "true" : nothing}
-        @click=${() => (editor.view === "setup" ? void editor.skip() : editor.cancel())}
-      >${editor.view === "setup" ? t.skip : t.cancel}</button>
-      ${this.main(editor)}
-    </div>`;
+        aria-disabled=${wait}
+        @click=${() => (setup ? void editor.skip() : editor.cancel())}
+      >${setup ? t.skip : t.cancel}</button>
+      ${this.main(editor)}`;
   }
 }
 

@@ -6,7 +6,7 @@
 
 ## Question
 
-Where do the icons come from? The panel must work offline, so nothing is fetched at run time. Fonts are system fonts only (plan review G6).
+Where do the icons come from? The panel must work offline, so nothing is fetched at run time. Fonts are system fonts only (plan review G6; since 2026-12-31 a person can choose one of two fonts that come with the integration, [0043](0043-a-choice-of-font-and-a-way-back.md)).
 
 ## Facts
 

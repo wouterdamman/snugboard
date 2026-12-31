@@ -36,7 +36,7 @@ export function pickRun(pr, runs, repo) {
   return green.id;
 }
 
-const CHUNK_NAME = /^chunk-[A-Z0-9]{8}\.js$/;
+const CHUNK_NAME = /^(?:chunk-[A-Z0-9]{8}\.js|font-[A-Z0-9]{8}\.woff2)$/;
 const MAX_CHUNKS = 50;
 
 /**

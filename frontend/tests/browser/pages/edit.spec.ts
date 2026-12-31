@@ -208,7 +208,7 @@ test.describe("the real panel", () => {
     window.hold = null;
     window.lose = 0;
     window.mayHouse = true;
-    window.version = 4;
+    window.version = 5;
     const areas = {};
     const states = {};
     const entities = {};
@@ -243,7 +243,7 @@ test.describe("the real panel", () => {
         window.layers = { ...window.layers, [layer]: message.settings };
         window.revisions[layer] += 1;
         if (window.hold) await window.hold;
-        return { version: 4, revision: window.revisions[layer], not_applied: [] };
+        return { version: 5, revision: window.revisions[layer], not_applied: [] };
       },
     };
     window.build = () => {

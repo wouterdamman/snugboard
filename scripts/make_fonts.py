@@ -42,6 +42,12 @@ LETTERS: Final = [
     *(0x2022, 0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122, 0x2212, 0x2248, 0x2264, 0x2265),
 ]
 FEATURES: Final = ["kern", "mark", "mkmk", "ccmp", "locl", "calt", "liga"]
+# The names on the buttons where a font is chosen, in English and Dutch: a tiny file per font, so that
+# nobody downloads a font to look at its name.
+NAMES: Final = {
+    "legible": sorted({ord(letter) for letter in "Easy to read Goed leesbaar"}),
+    "round": sorted({ord(letter) for letter in "Round Rond"}),
+}
 OUT: Final = Path(__file__).resolve().parent.parent / "frontend" / "fonts"
 
 
@@ -64,6 +70,11 @@ def same_width(font: Any) -> None:
 
 
 def make(name: str, folder: Path) -> None:
+    write(name, name, LETTERS, folder)
+    write(name, f"{name}-name", NAMES[name], folder)
+
+
+def write(name: str, to: str, letters: list[int], folder: Path) -> None:
     source = folder / f"{name}.ttf"
     if hashlib.sha256(source.read_bytes()).hexdigest() != SOURCES[name]:
         raise SystemExit(f"{source} is not the file that we looked at")
@@ -80,10 +91,10 @@ def make(name: str, folder: Path) -> None:
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
     options.notdef_outline = True
     cutter = subset.Subsetter(options)
-    cutter.populate(unicodes=LETTERS)
+    cutter.populate(unicodes=letters)
     cutter.subset(font)
     font.flavor = "woff2"
-    out = OUT / f"{name}.woff2"
+    out = OUT / f"{to}.woff2"
     font.save(out)
     print(f"{out.name}: {out.stat().st_size} bytes, {hashlib.sha256(out.read_bytes()).hexdigest()}")
 

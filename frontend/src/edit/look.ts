@@ -5,7 +5,8 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import "../app/shared.ts";
 import { modelOf } from "../data/cache.ts";
-import { ACCENTS, accentColors } from "../design/look.ts";
+import { showNames } from "../design/fonts.ts";
+import { ACCENTS, accentColors, FONTS } from "../design/look.ts";
 import { THEME_NAMES, type ThemeName } from "../design/tokens.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
@@ -48,9 +49,24 @@ export class EditLook extends LitElement {
     this.language = "en";
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    showNames();
+  }
+
   static override styles = [
     ...choiceStyles,
     css`
+      /* Each font writes its own name. */
+      [data-value="standard"] {
+        font-family: var(--sb-font-standard, var(--sb-font-family));
+      }
+      [data-value="legible"] {
+        font-family: "Snugboard legible name", var(--sb-font-family);
+      }
+      [data-value="round"] {
+        font-family: "Snugboard round name", var(--sb-font-family);
+      }
       :host {
         max-width: calc(var(--sb-height-tile-tablet) * 6);
       }
@@ -148,7 +164,7 @@ export class EditLook extends LitElement {
       <legend>${legend}</legend>
       ${note}
       <div class="choices">${options.map(
-        ([value, word]) => html`<label>
+        ([value, word]) => html`<label data-value=${value}>
           <input type="radio" name=${name} .checked=${value === now} @change=${() => pick(value)}>
           <span class="face">${word}</span>
         </label>`,
@@ -233,6 +249,16 @@ export class EditLook extends LitElement {
         ${button("larger", t.larger, "+", now + STEP)}
       </div>
     </fieldset>`;
+  }
+
+  protected fonts(t: EditWords["look"]): TemplateResult {
+    return this.radios(
+      "font",
+      t.font,
+      (["standard", ...FONTS] as const).map((name) => [name, t.fonts[name]] as const),
+      String(this.value("font") ?? "standard"),
+      (value) => this.set("font", value, "standard"),
+    );
   }
 
   protected easier(t: EditWords["look"]): TemplateResult {
@@ -359,6 +385,7 @@ export class EditLook extends LitElement {
       ${this.themes(t)}
       ${this.accent(t, accent)}
       ${this.size(t)}
+      ${this.fonts(t)}
       ${this.easier(t)}
       ${this.languages(t)}
       ${this.radios(

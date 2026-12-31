@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { FONT_OPTIONS } from "../../../scripts/build-lib.mjs";
 import {
   isUnsupportedAtFloor,
   nodeOnlyLeaks,
@@ -189,6 +190,8 @@ test("no node-only file is bundled into the browser entry", async () => {
     write: false,
     metafile: true,
     format: "esm",
+    outdir: "unused",
+    ...FONT_OPTIONS,
     logLevel: "silent",
   });
   if (!result.metafile) throw new Error("esbuild returned no metafile");

@@ -5,6 +5,7 @@
 // - a long random-looking string: a run of at least LONG_RANDOM_MIN characters from
 //   [A-Za-z0-9+/_=-] that holds both a letter and a digit. Ordinary code, class names and
 //   words have no such run; a key or a hash has.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { findInText } from "./private-patterns-lib.mjs";
 
@@ -21,6 +22,11 @@ export const ALLOWED_URLS = new Set([
   "https://www.apache.org/licenses/LICENSE-2.0",
   "https://opensource.org/licenses/BSD-3-Clause",
   "https://opensource.org/licenses/MIT",
+  // In the licences of the two fonts.
+  "https://openfontlicense.org",
+  "http://scripts.sil.org/OFL",
+  "https://github.com/googlefonts/atkinson-hyperlegible-next",
+  "https://github.com/googlefonts/nunito",
 ]);
 
 const URL_RE = /\b(?:https?|wss?|ftp):\/\/[^\s"'`<>)\]\\}{,;]+/gi;
@@ -37,6 +43,23 @@ const ICON_OUTLINES = ["first-paths.ts", "paths.ts", "edit-paths.ts"].flatMap((n
     (match) => match[1],
   ),
 );
+
+/** The fonts that we looked at, as scripts/make_fonts.py made them. Nothing else ships as a font. */
+export const FONT_SUMS = new Map([
+  ["legible.woff2", "2bec1e97fa97cf67a847822068f9658ae9907a4a9bb275a728475018159efec9"],
+  ["legible-name.woff2", "0183fab75e21a5da3630129230c14e8caf3e423b89a80fbbd1aedb3f2e366f9b"],
+  ["round.woff2", "bdb85fe1d1fdb7ce09854f9e81233d8caf74361ec12e72f0fc6d504c58cc6d08"],
+  ["round-name.woff2", "014509d10e6c41a9927c9683d8da950797381cbd73a89faef591f66c132fdd15"],
+]);
+
+/** The problems of a file of the build: of a font its checksum, of anything else its text. */
+export function fileProblems(name, data) {
+  if (!name.endsWith(".woff2")) return bundleProblems(name, data.toString("utf8"));
+  const sum = createHash("sha256").update(data).digest("hex");
+  return [...FONT_SUMS.values()].includes(sum)
+    ? []
+    : [`${name}: not one of the fonts we looked at`];
+}
 
 /**
  * @param {string} name file name for the messages

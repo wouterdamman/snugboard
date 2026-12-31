@@ -8,8 +8,8 @@
 
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
-import { CHUNK_NAME, PANEL_FILE, SHIPPED_NAME } from "./build-lib.mjs";
-import { bundleProblems } from "./bundle-check-lib.mjs";
+import { CHUNK_NAME, FONT_NAME, PANEL_FILE, SHIPPED_NAME } from "./build-lib.mjs";
+import { fileProblems } from "./bundle-check-lib.mjs";
 
 export const INFO_NAME = "package-info.json";
 // 1980-01-01 00:00:00, the earliest time a zip can hold.
@@ -207,7 +207,9 @@ export function selectFiles({ tracked, onDisk, build, exclude, ignoredDirs }) {
     if (ignoredDirs.some((dir) => path.split("/").includes(dir))) continue;
     const name = path.startsWith("frontend/") ? path.slice("frontend/".length) : "";
     problems.push(
-      CHUNK_NAME.test(name) || /^chunk-[A-Z0-9]{8}\.js\.LEGAL\.txt$/.test(name)
+      CHUNK_NAME.test(name) ||
+        FONT_NAME.test(name) ||
+        /^chunk-[A-Z0-9]{8}\.js\.LEGAL\.txt$/.test(name)
         ? `left over from an older build, not in the list of this build: ${path}`
         : `not tracked by git and not build output: ${path}`,
     );
@@ -284,7 +286,7 @@ export function verifyPackage(buf, options = {}) {
         problems.push(`not a file of the build in frontend/: ${f.path}`);
     }
   }
-  for (const f of built) problems.push(...bundleProblems(f.path, f.data.toString("utf8")));
+  for (const f of built) problems.push(...fileProblems(f.path, f.data));
   problems.push(...chunkProblems(built));
   const panel = files.find((f) => f.path === `frontend/${PANEL_FILE}`);
   if (panel && panel.data.length < 1000) problems.push("the panel bundle is suspiciously small");

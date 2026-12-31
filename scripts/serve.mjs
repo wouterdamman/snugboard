@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { CHUNK_NAME, PANEL_DIR, PANEL_META, shippedNames } from "./build-lib.mjs";
+import { CHUNK_NAME, FONT_NAME, PANEL_DIR, PANEL_META, shippedNames } from "./build-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const HTML = "text/html; charset=utf-8";
@@ -33,15 +33,17 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self'",
+  "font-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
 
 // The demo's other files, fetched on demand (see scripts/build.mjs): chunk-<hash>.js, where the hash
-// is eight capital letters and digits. Only this exact shape is served, so no path of the
+// is eight capital letters and digits, and the fonts, named in the same way. Only this exact shape is served, so no path of the
 // working tree can be asked for through it.
-export const CHUNK = /^\/chunk-[A-Z0-9]{8}\.js$/;
+export const CHUNK = /^\/(?:chunk-[A-Z0-9]{8}\.js|font-[A-Z0-9]{8}\.woff2)$/;
+const typeOf = (name) => (name.endsWith(".woff2") ? "font/woff2" : JS);
 
 /**
  * The chunks of the panel, from the list of the last build (dist/panel-meta.json). Only a name on
@@ -51,7 +53,9 @@ export const CHUNK = /^\/chunk-[A-Z0-9]{8}\.js$/;
 export async function panelChunks(base = root) {
   try {
     const meta = JSON.parse(await readFile(`${base}${PANEL_META}`, "utf8"));
-    return new Set(shippedNames(meta).filter((name) => CHUNK_NAME.test(name)));
+    return new Set(
+      shippedNames(meta).filter((name) => CHUNK_NAME.test(name) || FONT_NAME.test(name)),
+    );
   } catch {
     return new Set();
   }
@@ -85,9 +89,9 @@ export function startServer(port, demo) {
         ? undefined
         : (files.get(pathname) ??
           (panelChunk
-            ? [`${PANEL_DIR}${pathname}`, JS, false]
+            ? [`${PANEL_DIR}${pathname}`, typeOf(pathname), false]
             : CHUNK.test(pathname)
-              ? [`dist/demo${pathname}`, JS, true]
+              ? [`dist/demo${pathname}`, typeOf(pathname), true]
               : undefined));
     const headers = {
       "x-content-type-options": "nosniff",

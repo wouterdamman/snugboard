@@ -104,6 +104,7 @@ export const LOOK_KEYS: readonly string[] = [
   "theme",
   "accent",
   "text_scale",
+  "font",
   "language",
   "high_contrast",
   "extra_labels",

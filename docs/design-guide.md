@@ -19,7 +19,7 @@ Four themes: Black (default), Grey, White and Pastel. A theme is applied with `d
 - Focus is one shared plain `:focus` ring. Only `:focus:not(:focus-visible)` removes it.
 - Motion only inside `@media (prefers-reduced-motion: no-preference)`.
 - No flex `gap`, `inset` or `aspect-ratio` without a fallback.
-- System fonts only.
+- The font is the one of the device. A person can choose "Easy to read" or "Round", which come with the integration ([0043](decisions/0043-a-choice-of-font-and-a-way-back.md)). Never a font from outside, and never one that somebody did not choose.
 - Icons are Google's Material Symbols (Apache-2.0), and only the paths in `frontend/src/icons` are used.
 - Text-muted, alarm and the signal colours are never drawn on `surface-control`.
 - A colour pair may be used only if it has a rule in `CONTRAST_RULES`.
@@ -390,7 +390,8 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Breakpoints 600 and 1024 px | `breakpoint` in `first-scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
 | Icon sizes 16, 20 and 24 px | `iconSize` in `scales.ts` | Change the numbers |
-| System fonts only, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack; never a web font |
+| Without a choice the font of the device, without the extra font the reference lists | `fontFamily` in `scales.ts` | Add a system font name to the stack |
+| Two fonts to choose, Atkinson Hyperlegible Next and Nunito, in the weights 300 to 600 | `FONTS` in `design/look.ts`, `design/fonts.ts`, `scripts/make_fonts.py` | See [0043](decisions/0043-a-choice-of-font-and-a-way-back.md) |
 | No alarm, signal or muted text on a button surface | `CONTRAST_RULES` in `tokens.ts` | Add rules for those pairs; colours that fail are then shifted again |
 | Something that watches over the house (all that the Security page counts) and is unavailable or unknown shows the attention look with the word "Check sensor", never "Off" or "2 on" | `summariseRoom` in `cards/room-state.ts` and `checkSensor` in `cards/strings.ts` | Remove the `silent` branch in `summariseRoom`; the room then reads as before |
 | The lamp icon of a tile whose pill is not the lamp (attention, alarm, unavailable) sits in the bottom right corner, in the row of the name and the humidity, and the name gives way to it | `.corner` and `.has-corner .meta` in `cards/room-tile.ts` | Remove the `corner` element and the `has-corner` rule; the lamp is then only the pill (on and off) and those rooms have no lamp button |
@@ -435,7 +436,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | Something from another room does not count on the tile, and Lamps and Climate show it once, in its own room | `extrasOf` in `data/order.ts` | Add the extras to the items of the room |
 | The words of the pencil of a room, and that every thing is a line with buttons instead of its card | `i18n/en-room.ts` and `nl-room.ts`, `edit/room-page.ts` | Change the words, or draw the card |
 | A state is old after 6 hours, 12 hours, 1, 2, 3 or 7 days | `HOURS` in `edit/safety.ts` | Change the list |
-| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 34.6 kB for the edit mode, 17 kB more for the gear menu, 19.2 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 20.3 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
+| The size limits: 116.5 kB for the first load of the panel, 71.5 kB for a page after it, 40.5 kB for the edit mode, 18.1 kB more for the gear menu, 19.2 kB more for the safety settings, 22 kB more for the pencil of a room, 17 kB more for the page with the files, 22 kB more for the setup, 121 kB for the pages with every card, 79.3 kB for our own code in the first load of the demo page | `LIMITS` in `scripts/first-load-lib.mjs` | Change the numbers |
 | A garage door or gate that is open (or opening, or closing) or silent makes the room ask for attention like a door, as a binary sensor and as a cover. This changes the approved room tile: such a room no longer looks fine | `securityLevel` in `data/security.ts` | This is one rule with the Security page now ([0026](decisions/0026-one-rule-for-what-watches.md)); a change there changes the page too |
 | On old data a room with a door, a window or a detector says "Not known" instead of "Off" or "2 on", in the look of "Unavailable". A door that is open and an alarm stay as they are. This changes the approved room tile | `notKnown` in `cards/room-state.ts` | Leave out the three lines with `notKnown` |
 | On old data a calm lock, door, detector, alarm panel or battery says "Not known" with the last known state under it | `describe` in `cards/base/item-card.ts`, `isReliedOn` in `data/security-page.ts` | Change the words; the rule itself is a safety rule |

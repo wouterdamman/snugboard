@@ -8,7 +8,7 @@ import { modelOf } from "../data/cache.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
 import { firstMessagesFor, LANGUAGES } from "../i18n/first.ts";
 import type { SetupWords } from "../i18n/setup.ts";
-import { type Editor, type Question, SETUP_DONE } from "./editor.ts";
+import type { Editor, Question } from "./editor.ts";
 import { put, withRoomHidden } from "./layers.ts";
 import { EditLook } from "./look.ts";
 import { focusStep, renderStep, stepStyles } from "./step.ts";
@@ -101,12 +101,13 @@ export class EditSetup extends EditLook {
     if (question === "language") return this.ownLanguage(t);
     return question === "house"
       ? html`${this.houseLanguage(t)}${this.themes(t)}${this.rooms()}`
-      : html`${this.size(t)}${this.easier(t)}`;
+      : html`${this.size(t)}${this.fonts(t)}${this.easier(t)}`;
   }
 
   /**
    * The language that this person sees now is chosen beforehand, in the draft, so that Next keeps what
    * the screen says. Not when the setup was done before: then the absence of a language is a choice.
+   * It is not a change of the person: whoever leaves here is not asked about it.
    * The house has nothing beforehand: somebody with another language keeps that of their own profile.
    */
   private fill(editor: Editor): void {
@@ -114,11 +115,11 @@ export class EditSetup extends EditLook {
     editor.filled = true;
     const { language } = this;
     if (
-      editor.stored[SETUP_DONE] !== true &&
+      editor.first &&
       LANGUAGES.every((name) => name !== editor.settings.language) &&
       LANGUAGES.some((name) => name === language)
     )
-      editor.change((settings) => put(settings, "language", language));
+      editor.fill((settings) => put(settings, "language", language));
   }
 
   protected override updated(changed: PropertyValues): void {

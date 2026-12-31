@@ -37,6 +37,7 @@ EVERY_KEY: dict[str, Any] = {
     "theme": "white",
     "accent": "#3B82f6",
     "text_scale": 120,
+    "font": "legible",
     "high_contrast": True,
     "extra_labels": False,
     "reduce_motion": True,
@@ -322,7 +323,13 @@ def test_a_file_that_holds_what_it_says_it_left_out_wins() -> None:
 
 def test_less_movement_is_an_accessibility_choice_of_a_file() -> None:
     """Written out, so that a key that is taken off the list is noticed (T51)."""
-    easier = {"text_scale": 90, "high_contrast": True, "extra_labels": True, "reduce_motion": True}
+    easier = {
+        "text_scale": 90,
+        "font": "round",
+        "high_contrast": True,
+        "extra_labels": True,
+        "reduce_motion": True,
+    }
     for key, value in easier.items():
         file = exchange.to_file({"theme": "grey", key: value}, names=True, accessibility=False)
         assert file["settings"] == {"theme": "grey"}, key
