@@ -4,11 +4,14 @@ section 5). Pure functions without Home Assistant, so every old version has a fi
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from .const import SETTINGS_VERSION
 from .validation import check_settings
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 MAX_REVISION: Final = 2**53
 
@@ -98,7 +101,13 @@ def _read_section(layer: str, raw: Any) -> Section | None:
         or not 0 <= revision < MAX_REVISION
     ):
         return None
-    checked = check_settings(layer, raw.get("settings"))
+    try:
+        checked = check_settings(layer, raw.get("settings"))
+    except Exception as err:
+        # A mistake of ours. It costs this section, and the copies are tried: never the start of the
+        # integration. Only the kind of error is logged, because its text may hold a name.
+        _LOGGER.error("The %s settings could not be checked: %s", layer, type(err).__name__)
+        return None
     if checked.errors:
         return None
     section: Section = {"revision": revision, "settings": checked.settings}

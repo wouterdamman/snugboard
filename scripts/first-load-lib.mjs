@@ -20,7 +20,8 @@ export const LIMITS = {
   // 0.3 kB more: safety settings that came back from a copy are saved without a change too.
   // 6 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
   // and the words of the fonts (decision 0043).
-  editFileBytes: 40_600,
+  // 0.1 kB more: a name of its own for the arrow that leaves the setup.
+  editFileBytes: 40_700,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */

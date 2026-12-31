@@ -1,7 +1,9 @@
 // A choice of font, and the way back out of every screen (docs/decisions/0043-a-choice-of-font-and-a-way-back.md),
 // in the demo.
+import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { FONT_SUMS } from "../../../../scripts/bundle-check-lib.mjs";
 import { openDemo, problems } from "../demo-page.ts";
 import { expect, test } from "../fixtures.ts";
 
@@ -102,6 +104,28 @@ test.describe("the font", () => {
     expect(await width(page, "Bedroom 21.5")).not.toBeCloseTo(standard, 0);
   });
 
+  for (const [name, label] of [
+    ["legible", "Easy to read"],
+    ["round", "Round"],
+  ] as const)
+    test(`${label} is drawn with its own file, and so is its button`, async ({ page }) => {
+      const own = [FONT_SUMS.get(`${name}.woff2`), FONT_SUMS.get(`${name}-name.woff2`)];
+      // Only the files of this font arrive. If the names were swapped, the other one would load.
+      await page.route(/\.woff2$/, async (route) => {
+        const response = await route.fetch();
+        const sum = createHash("sha256")
+          .update(await response.body())
+          .digest("hex");
+        await (own.includes(sum) ? route.fulfill({ response }) : route.abort());
+      });
+      await page.goto("/demo.html?house=default&lang=en");
+      await gear(page);
+      await choice(page, label).check();
+      await expect
+        .poll(() => loaded(page))
+        .toEqual([`Snugboard ${name}`, `Snugboard ${name} name`]);
+    });
+
   test("a font that does not arrive leaves the one of the device, without an error", async ({
     page,
   }) => {
@@ -180,7 +204,9 @@ test.describe("back in the setup", () => {
     page,
   }) => {
     await setup(page);
-    const back = bar(page).getByRole("button", { name: "Back", exact: true });
+    // The arrow leaves the questions, and says so: only one button is called "Back".
+    await expect(arrow(page)).toHaveAccessibleName("Leave the questions");
+    const back = page.getByRole("button", { name: "Back", exact: true });
     await expect(back).toHaveCount(0);
     await choice(page, "Easy to read").check();
     await bar(page).locator(".main").click();

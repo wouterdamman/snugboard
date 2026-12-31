@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 and 2 of the plan below are built and checked. Step 3 is built: 2.5b, the safety settings, 2.5a, the pencil of a room, and 2.2, the setup. Fable checks it together with step 4.
+Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 to 4 of the plan below are built and checked. The repairs of the last check (#117) and what Wouter asked for after he tried the demo (#116) are merged. Fable checks both now. The gate is open.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -145,15 +145,15 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 79.1 of 79.3 kB. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79,290 of 79,300 bytes. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 40.6 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 18.1 kB, the safety settings 19.2 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 22 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
+- `frontend/src/edit/` has a limit of its own, 40.7 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 18.1 kB, the safety settings 19.2 kB, the pencil of a room 22 kB, the page with the files 17 kB and the setup 22 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
 
 ## Found by Fable in the last check
 
-No high finding. One medium and the low ones that somebody could notice are repaired in one package.
+No high finding. One medium and the low ones that somebody could notice are repaired in one package (#117).
 
 | # | What | Now |
 |---|---|---|
@@ -165,6 +165,35 @@ No high finding. One medium and the low ones that somebody could notice are repa
 | | The bar took 225 of 844 px on a phone, "Start again" had two names, and the question about doors did not say what a thing is | The bar takes 136 px, one name, and the kind stands under each name |
 
 Left as it is: how often a look at a file may be asked (L4), and the end mark of the address exception.
+
+## Asked by Wouter after he tried the demo
+
+Merged on 2026-12-31 after his yes (#116).
+
+| What | Now |
+|---|---|
+| The words next to signs stood loose on the tile | Each word stands next to its own sign ([0042](../decisions/0042-order-of-the-setup-and-words-next-to-signs.md)) |
+| The setup has to start with the person | First what is easy for you, then the language, then the house ([0042](../decisions/0042-order-of-the-setup-and-words-next-to-signs.md)) |
+| There was no way back | "Back" in the setup, and an arrow on every screen behind the gear. With a change that is not kept yet the page asks ([0043](../decisions/0043-a-choice-of-font-and-a-way-back.md)) |
+| There was no choice of font | Standard, "Easy to read" and "Round". The files come with the integration ([0043](../decisions/0043-a-choice-of-font-and-a-way-back.md)) |
+
+## Found by Fable in the check of #116 and #117
+
+Ready for the gate. No high finding. The medium one and two low ones are repaired in one package.
+
+| # | What | Now |
+|---|---|---|
+| M1 | A list in place of a word, such as `"theme": ["grey"]`, gave an error of ours. A settings file with one kept the integration from starting, and a person who is logged in could cause it with four commands | It is refused with `wrong_type`, and every place in the settings is tested with every wrong shape. A second lock: whatever goes wrong while a file is read, the copies are used, or the start is a safe one where every switch asks first |
+| L2 | From the second question of the setup two buttons were called "Back" | The arrow is called "Leave the questions" |
+| L4 | Three planted mistakes were not noticed by a test | Tests for the list of fonts, for which file belongs to which font, and for "Back" while an answer is being saved |
+
+Not now, and why:
+
+- **Tiles move 27 to 46 px when a chosen font arrives late** (L1), at a text size of 150 to 200 % and after 3 seconds. The room of a word is taken by a font that is only nearly as wide, so a line can break in another place. No press lands wrong: the page takes none for 0.8 seconds.
+- **Back of the browser does nothing for a few presses** (L3) after the page was loaded again in the setup. The old entries stay in the browser, and the arrow and the button work.
+- **There are 10 bytes left under the limit of our own code in the first load** (L5). The next thing that has to be there needs a smaller part elsewhere, or a higher limit with a reason.
+- **Question 1 after "Back" is in the language that was just chosen** and not kept yet. That is the look at a choice, as with colours.
+- **Looking at a file over the WebSocket has no pace.** It stores nothing, takes about 1 ms and needs a person who is logged in.
 
 ## Points from reviews of phase 1
 

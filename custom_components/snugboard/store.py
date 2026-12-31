@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store, get_internal_store_manager
 
 from . import backups
 from .const import DOMAIN, SETTINGS_VERSION, STORAGE_KEY
-from .layout import Layout, Section, empty_layout, empty_section, migrate, read_layout
+from .layout import Layout, Section, empty_layout, empty_section, lost_section, migrate, read_layout
 from .validation import weaker_safety
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -153,7 +153,14 @@ class SettingsStore:
         if self.problem is not None:
             self._layout = empty_layout()
         elif existed or raw is not None:
-            await self._async_take(raw, lost)
+            try:
+                await self._async_take(raw, lost)
+            except Exception as err:
+                # A mistake of ours. Start without settings, leave the file alone, and never say
+                # that nothing asks first. The text of the error may hold a name: not logged.
+                _LOGGER.error("The settings file could not be used: %s", type(err).__name__)
+                self._layout = {**empty_layout(), "safety": lost_section()}
+                self.problem = "unreadable"
         self._show_problem()
         self._fill_first()
 
