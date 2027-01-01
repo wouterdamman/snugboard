@@ -39,8 +39,8 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. #122, with the repairs after the last check, goes to main. Then phase 2 is finished.
-2. Phase 3 comes to main. It was built on a branch of its own while the gate of phase 2 was open.
+1. Wouter sees the new Home in the demo, on the branch `phase-3`. Then Fable checks the controls, the remote, the compression and Home together, and they go to main.
+2. The Media page, as its contract ([3.3c](contracts/3.3c-media.md)) says.
 
 ## Not proven yet
 

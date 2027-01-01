@@ -177,9 +177,9 @@ test("a wall tablet shows the whole house, Now and the controls without scrollin
   expect(pencil.y).toBeGreaterThan(nav.y - 10);
 });
 
-for (const [width, height, beside] of [
-  [1728, 1117, 4],
-  [1920, 1080, 4],
+for (const [width, height, beside, lower] of [
+  [1728, 1117, 4, 800],
+  [1920, 1080, 4, 640],
 ] as const)
   test(`the tiles grow until the house fills ${width} by ${height}`, async ({ page }) => {
     await withoutBar(page);
@@ -199,7 +199,7 @@ for (const [width, height, beside] of [
     expect(floors.bottom).toBeLessThan(nav.y);
     expect(nav.y - floors.bottom).toBeLessThan(height / 8);
     // Shorter: they give back what they took, and nothing scrolls.
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height: lower });
     await expect.poll(async () => Math.max(...(await sizes()).high)).toBeLessThan(150);
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
