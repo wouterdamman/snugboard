@@ -141,7 +141,6 @@ export const pickStyles = css`
     display: flex;
     align-items: center;
     min-height: var(--sb-space-7);
-    margin-bottom: var(--sb-space-1);
     font-size: var(--sb-font-size-number-small);
     line-height: 1;
   }
