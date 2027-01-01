@@ -21,9 +21,32 @@ export const helloStyles = css`
     order: 1;
     flex-basis: 100%;
     margin: var(--sb-space-2) 0 0;
+    font-size: calc(11px + 15.5px * var(--sb-scale, 1));
+  }
+  @media (max-width: 359px) {
+    .hello > .page-title {
+      font-size: var(--sb-font-size-number-small);
+    }
+    .hello.tight > .page-title {
+      font-size: calc(18px * var(--sb-scale, 1));
+    }
+    .hello.stack > .page-title {
+      font-size: calc(9px + 12.5px * var(--sb-scale, 1));
+    }
   }
   .hello.stack > .pencil {
     margin-left: auto;
+  }
+`;
+
+/** The sides of every page (layout/frame.ts): on the smallest phones the words need the room. */
+export const smallPhoneSides = css`
+  @media (max-width: 359px) {
+    .header,
+    .page {
+      padding-left: var(--sb-space-4);
+      padding-right: var(--sb-space-4);
+    }
   }
 `;
 

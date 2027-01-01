@@ -224,31 +224,38 @@ test("without a clock or without Now there is one column, and no empty place", a
   await expect(block(page).locator(".left")).toHaveCount(0);
 });
 
-for (const text of [1, 2])
+for (const width of [320, 360, 390])
   for (const menu of [false, true])
-    test(`the title does not break and the line is on the first screen, text ${text}, menu ${menu}`, async ({
+    test(`the title does not break and the line is on the first screen, ${width} px, menu ${menu}`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width, height: 844 });
       await page.goto("/demo.html?house=default&settings=modules&lang=nl");
       await expect(title(page)).toHaveText("Thuis: Goedemorgen");
+      // Wider than the fonts of Android and of an iPhone.
+      await page
+        .locator("snugboard-demo-root")
+        .evaluate((root) => (root as HTMLElement).style.setProperty("--sb-font-family", "Arial"));
       const layer = { greeting: { on: true, weather: ["weather.home"] }, summary: TILES, now: NOW };
-      await choose(page, layer, { textScale: text }, menu);
-      await expect(page.locator(".round.menu")).toHaveCount(menu ? 1 : 0);
-      const lines = await title(page).evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const tops = Array.from(range.getClientRects())
-          .filter(({ width }) => width > 2)
-          .map(({ top }) => Math.round(top));
-        return { lines: new Set(tops).size, wide: el.scrollWidth - el.clientWidth };
-      });
-      expect(lines).toEqual({ lines: 1, wide: 0 });
-      // The demo has a bar above the page. Without it the line stands this far from the top.
-      const top = await box(page, ".top");
-      const strip = await box(page, ".strip");
-      const nav = await box(page, ".nav-items");
-      expect(strip.bottom - top.y + 16).toBeLessThan(844 - nav.height);
+      for (const textScale of [0.85, 1, 1.15, 1.5, 2]) {
+        await choose(page, layer, { textScale }, menu);
+        await expect(page.locator(".round.menu")).toHaveCount(menu ? 1 : 0);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+        const lines = await title(page).evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = Array.from(range.getClientRects())
+            .filter(({ width }) => width > 2)
+            .map(({ top }) => Math.round(top));
+          return { lines: new Set(tops).size, wide: el.scrollWidth - el.clientWidth };
+        });
+        expect(lines, `text ${textScale}`).toEqual({ lines: 1, wide: 0 });
+        // The demo has a bar above the page. Without it the line stands this far from the top.
+        const top = await box(page, ".top");
+        const strip = await box(page, ".strip");
+        const nav = await box(page, ".nav-items");
+        expect(strip.bottom - top.y + 16, `text ${textScale}`).toBeLessThan(844 - nav.height);
+      }
     });
 
 test("an alarm stands straight under the title, above the date and the clock", async ({ page }) => {

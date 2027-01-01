@@ -652,7 +652,7 @@ export abstract class Shell extends LitElement {
       (inside ? { word: t.back, act: () => this.go(HOME) } : null);
     const hello = this.hello();
     const phone = this.screen.screen === "phone";
-    const large = phone && (this.shownHome()?.settings?.look.textScale ?? 1) > 1.2;
+    const large = phone && (this.shownHome()?.settings?.look.textScale ?? 1) > 1;
     return html`<div class="top ${hello === null ? "" : "hello"} ${phone && this.openMenu ? "tight" : ""} ${large ? "tight stack" : ""}">
       ${
         way
