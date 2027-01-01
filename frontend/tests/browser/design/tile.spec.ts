@@ -710,6 +710,7 @@ for (const language of ["en", "nl"]) {
             if (
               glyph &&
               message.right > glyph.left &&
+              message.left < glyph.right &&
               message.bottom > glyph.top &&
               message.top < glyph.bottom
             )
