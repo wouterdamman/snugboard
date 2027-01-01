@@ -48,7 +48,8 @@ export class Invite extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         min-height: calc(var(--sb-height-tile-tablet) - var(--sb-space-2));
-        padding: var(--sb-space-4) var(--sb-space-5) var(--sb-space-5);
+        /* Low enough for three lines of text in the place that the page keeps. */
+        padding: var(--sb-space-3) var(--sb-space-5);
         background: var(--sb-surface-card);
         border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
@@ -57,7 +58,7 @@ export class Invite extends LitElement {
       .text {
         flex: 99 1 calc(var(--sb-height-tile-tablet) * 3);
         min-width: 0;
-        margin: var(--sb-space-1) var(--sb-space-5) 0 0;
+        margin: 0 var(--sb-space-5) 0 0;
         color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-body);
         overflow-wrap: anywhere;
@@ -76,7 +77,8 @@ export class Invite extends LitElement {
         flex: 1 1 auto;
         display: flex;
         flex-wrap: wrap;
-        margin: var(--sb-space-1) 0 0 calc(var(--sb-space-3) * -1);
+        /* As much under the buttons as they have above them, so they stand in the middle. */
+        margin: 0 0 var(--sb-space-2) calc(var(--sb-space-3) * -1);
       }
       button {
         flex: 1 1 auto;
