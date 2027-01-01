@@ -51,8 +51,8 @@ test.describe("sets its own widths, once is enough", () => {
           for (const language of ["en", "nl"] as const) {
             await house(page, { words, scale, language });
             for (const width of WIDTHS) {
-              // There the temperature alone is wider than the tile.
-              if (scale === 2 && font !== null && width < 160) continue;
+              // There the temperature alone is wider than the tile, so only the rest is measured.
+              const tooWide = scale === 2 && font !== null && width < 160;
               await row(page, width, font);
               const all = await tiles(page);
               expect(all.length).toBe(Object.keys(ROOMS).length);
@@ -103,6 +103,7 @@ test.describe("sets its own widths, once is enough", () => {
                   ...units.map(({ sign, lines }) => [sign, ...lines]),
                 ];
                 things.forEach((mine, index) => {
+                  if (tooWide && mine === temp) return;
                   for (const a of mine) {
                     expect(a.left, what).toBeGreaterThanOrEqual(tile.left + edge - 1.5);
                     // At the largest size a wide font may come nearer to the edge.

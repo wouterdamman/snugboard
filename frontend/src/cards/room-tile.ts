@@ -350,6 +350,7 @@ export class RoomTile extends LitElement {
         display: flex;
         flex: 0 0 100%;
         flex-wrap: wrap;
+        min-width: 0;
         max-width: none;
         margin: var(--sb-space-1) 0 0;
       }
@@ -358,6 +359,9 @@ export class RoomTile extends LitElement {
         align-items: center;
         min-width: 0;
         margin: var(--sb-space-1) 0 0 var(--sb-space-2);
+      }
+      .unit > span {
+        min-width: 0;
       }
       .unit > .sb-icon,
       .unit > .dot {
