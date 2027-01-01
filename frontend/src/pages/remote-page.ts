@@ -45,6 +45,8 @@ interface Key {
   readonly service: string;
   readonly data?: ActionData;
   readonly repeats?: boolean;
+  /** What it does is done already: the sound is off. */
+  readonly on?: boolean;
 }
 
 const idOf = (input: RemoteInput | undefined): string =>
@@ -149,6 +151,11 @@ export class RemotePage extends LitElement {
       }
       .pad .key[data-key="ok"] {
         background: var(--sb-surface-control);
+      }
+      /* The sound is off: the key stays pressed, as the button for it on the card does. */
+      .key[data-on] {
+        background: var(--sb-surface-selected);
+        border: var(--sb-line-strong) solid var(--sb-text-primary);
       }
       .key:active {
         border-color: var(--sb-accent);
@@ -345,7 +352,7 @@ export class RemotePage extends LitElement {
   }
 
   private renderKey(key: Key, usable: boolean): TemplateResult {
-    const { name, label, face, entity, service, data, repeats = false } = key;
+    const { name, label, face, entity, service, data, repeats = false, on = false } = key;
     const press = (held: boolean) => {
       // Asked again at every repeat: the connection can be gone by now.
       const go = async () =>
@@ -357,6 +364,7 @@ export class RemotePage extends LitElement {
       class="key"
       data-key=${name}
       ?data-repeats=${repeats}
+      ?data-on=${on}
       aria-label=${label}
       aria-disabled=${usable ? "false" : "true"}
       @pointerdown=${(event: PointerEvent) => {
@@ -460,7 +468,7 @@ export class RemotePage extends LitElement {
       }</p>
       <div class="keys">
         <div role="group" aria-label=${t.ways}>
-          ${command("back", firstIcon("back"))}${command("home", firstIcon("home"))}
+          ${command("back", t.keys.back)}${command("home", firstIcon("home"))}
         </div>
         <div class="pad" ?data-off=${!usable} role="group" aria-label=${t.arrows}>
           ${arrow("up")}${arrow("left")}${command("ok", "OK")}${arrow("right")}${arrow("down")}
@@ -475,7 +483,8 @@ export class RemotePage extends LitElement {
                         {
                           name: "mute",
                           label: `${t.mute}${muted ? `, ${t.muted}` : ""}`,
-                          face: icon(muted ? "volume-off" : "volume"),
+                          face: icon("volume-off"),
+                          on: muted,
                           entity: tv,
                           service: "volume_mute",
                           data: { is_volume_muted: !muted },

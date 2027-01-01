@@ -80,6 +80,10 @@ for (const [width, address] of [
     await page.goto(`${address}&lang=nl`);
     await expect(page.locator("snugboard-control-card")).toHaveCount(address === ROOM ? 11 : 5);
     await expect(control(page, "House mode").locator(".open")).toBeVisible();
+    // As wide as the font of a phone. The one of a test machine is much wider than any.
+    await page
+      .locator("snugboard-demo-root")
+      .evaluate((root) => (root as HTMLElement).style.setProperty("--sb-font-family", "Arial"));
     const rows = await page.locator("snugboard-control-card").evaluateAll((cards) =>
       cards.map((card) => {
         const row = card.getBoundingClientRect();
