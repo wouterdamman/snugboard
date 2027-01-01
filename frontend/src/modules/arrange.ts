@@ -76,6 +76,8 @@ const LARGE_SCREEN = 1500;
 const TILE_SIDES = 22;
 /** Between two parts that stand under each other. */
 const AIR = 12;
+/** What the page keeps free under it, and a pixel for what is rounded. */
+const PAGE_END = 17;
 const EVERYTHING: Shown = { now: Number.POSITIVE_INFINITY, controls: Number.POSITIVE_INFINITY };
 /** What a thing itself calls wrong. */
 const TROUBLE: readonly unknown[] = ["problem", "error"];
@@ -383,7 +385,7 @@ export class Arrange extends LitElement {
     const [now, controls] = pieces as [Pieces, Pieces];
     const next = fit({
       columns: this.columns,
-      height: height - top - bar - 24,
+      height: height - top - bar - PAGE_END,
       // With the air between the parts.
       rooms: inside + (this.columns < 3 ? AIR * (3 - this.columns) : 0),
       now,

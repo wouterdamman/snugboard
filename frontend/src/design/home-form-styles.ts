@@ -149,7 +149,7 @@ export const homeFormStyles = [
     }
     .form:not([data-columns="1"]) {
       grid-column-gap: var(--sb-space-7);
-      padding-top: var(--sb-space-4);
+      padding-top: var(--sb-space-3);
     }
     .form:not([data-columns="1"]) > .rooms {
       margin-top: 0;

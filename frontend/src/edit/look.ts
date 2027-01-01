@@ -397,6 +397,10 @@ export class EditLook extends LitElement {
       shown === undefined || shown.freshness === "loading"
         ? []
         : modelOf(shown).floors.reduce<string[]>((all, floor) => all.concat(floor.roomIds), []);
+    // On top while nothing of it is on: else nobody finds what Home can be (decision 0056).
+    const extras = this.way("modules", t.modules, t.modulesNote, t.modulesDo, () =>
+      editor.visit("modules"),
+    );
     return html`<p>${t.hint}</p>
       <snugboard-grid class="examples">${rooms.slice(0, EXAMPLES).map(
         (id) => html`<snugboard-still-tile
@@ -406,6 +410,7 @@ export class EditLook extends LitElement {
           ?compact=${device?.screen === "phone"}
         ></snugboard-still-tile>`,
       )}</snugboard-grid>
+      ${shown?.settings?.modules ? nothing : extras}
       ${this.schemes(t, theme, accent)}
       ${this.themes(t)}
       ${this.accent(t, accent)}
@@ -426,7 +431,7 @@ export class EditLook extends LitElement {
         ),
         t.screenNote,
       )}
-      ${this.way("modules", t.modules, t.modulesNote, t.modulesDo, () => editor.visit("modules"))}
+      ${shown?.settings?.modules ? extras : nothing}
       ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {
         editor.setup(editor.mayEditHouse ? "all" : "user");
         void editor.open();

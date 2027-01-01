@@ -44,7 +44,6 @@ Everybody who signs in can read the settings of the house. An administrator of H
   },
   "modules": {
     "greeting": { "on": true, "weather": ["weather.home"] },
-    "summary": { "on": true, "energy": ["sensor.power_now"] },
     "now": {
       "on": true,
       "lamps": true,
@@ -62,7 +61,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
         "power": { "entity": "sensor.power_now", "above": 3000, "open": "room", "room": "hall" }
       }
     },
-    "controls": { "on": true, "items": ["script.water_the_garden", "input_number.evening_temperature"] },
+    "controls": { "on": true, "items": ["climate.living_room", "media_player.kitchen", "cover.garage", "script.water_the_garden"], "lamps": true },
     "remote": { "on": true, "items": ["media_player.living_room_tv"] }
   }
 }
@@ -84,10 +83,9 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
 - `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
 
-**Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. They stand on top of Home, with the line that says what needs attention. On a wide screen the clock and the list of what goes on stand at the left of the rooms, when both are on.
+**Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. With one on, Home has another form. On a wide screen the clock and the list of what goes on stand at the left, the rooms in the middle and the controls at the right. On a narrower one you see one floor at a time, with tabs. Home shows as much as fits on the screen and folds the rest under a heading that says how many more there are. A tap on that heading is your choice, and this device remembers it. A warning never folds.
 
-- `modules.greeting`: a greeting as the title of Home, with the date and a clock, in the time of Home Assistant. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
-- `modules.summary`: tiles that say in a few words how the home is. Climate and security open their page. Media and energy have no page yet: their tiles say something and cannot be pressed. A home without media players has no media tile. `energy`: the sensors with a number for the energy tile. The first one that reports is used. Without it there is no energy tile.
+- `modules.greeting`: a clock with the date, in the time of Home Assistant, and a greeting on a phone. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
 - `modules.now`: a list of only what is going on. When nothing is, there is no list. Nothing takes part before somebody says so.
   - `lamps`: one row that says how many lamps are on.
   - `rows`: the rows, each under a key that you choose. `rows_order` has the keys that come first.
@@ -99,7 +97,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - **For whom.** `hidden: true` in your own layer takes a row away for you. `always: true`, only in the layer of the house, means that nobody can hide or change that row for themselves, and it stands first. It is no safety function.
   - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
-- `modules.controls`: a few things to operate on Home, straight above the rooms. `items`: which ones, in this order. Without it, or with `[]`, there are none.
+- `modules.controls`: a few things to operate on Home. When room is short the last ones fold first. `items`: which ones, in this order: a thermostat (`climate`), a media player, a blind, a garage door, a gate, a plug (`switch`), or one of [these](#controls). Without it, or with `[]`, there are none. `lamps`: a last line to turn all the lamps off. It leaves a lamp that asks first as it is.
 - `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
 
 ### The remote of a TV
@@ -115,7 +113,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 
 A thing that is in `extra_items` of a room, or in `modules.controls.items` while that module is on, can be operated. Nothing becomes a control by itself, and never because of its name.
 
-- **Which kinds:** `input_boolean`, `automation`, `script`, `scene`, `button`, `input_button`, `number`, `input_number`, `select` and `input_select`. Another kind in `modules.controls.items` shows nothing. Dates, times and texts cannot be changed from Snugboard.
+- **Which kinds:** `input_boolean`, `automation`, `script`, `scene`, `button`, `input_button`, `number`, `input_number`, `select` and `input_select`. In `modules.controls.items` also `climate`, `media_player`, `cover` and `switch`, with their own card in a short form. Another kind there, such as a lock, shows nothing. Dates, times and texts cannot be changed from Snugboard.
 - **What it sends:** on and off, run and stop, press, one number between `min` and `max`, or one option that the thing lists. A script gets no fields.
 - **It asks first** for a script, scene, button or automation, because one of those can open a door. Only an administrator can take that away for one thing, on the screen: Security, "Safety settings", "Need not ask". No action and no file can.
 - **What it says after a press:** "Sent. Home Assistant took it." for a script, scene or button. That is not proof that the work was done.

@@ -1282,10 +1282,10 @@ class TheFile(Case):
         def wrong_ones() -> Any:
             for value in shapes:
                 yield {"modules": value}
-                for name in ("greeting", "summary", "now", "controls"):
+                for name in ("greeting", "now", "controls"):
                     yield {"modules": {name: value}}
                 yield {"modules": {"greeting": {"weather": value}}}
-                yield {"modules": {"summary": {"energy": value}}}
+                yield {"modules": {"controls": {"lamps": value}}}
                 yield {"modules": {"controls": {"items": value}}}
                 yield {"modules": {"now": {"rows_order": {"a": value}}}}
                 yield {"modules": {"now": {"rows": value}}}

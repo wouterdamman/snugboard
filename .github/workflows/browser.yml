@@ -24,7 +24,9 @@ jobs:
   part:
     name: Browser part ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The tests take about 8 minutes. The fonts for the browser come from the servers of Ubuntu, and one slow day
+    # that took 7 minutes more and the tests were stopped halfway.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

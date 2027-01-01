@@ -1,11 +1,11 @@
-// The settings of the demo with everything on top of Home. Fetched only when the address asks for it.
+// The settings of the demo with every module of Home. Fetched only when the address asks for it.
 import { FAMILY_MODULES } from "./houses/family.ts";
 import type { DemoHouse } from "./types.ts";
 
 type Layer = Record<string, unknown>;
 
 /**
- * "modules": everything on top of Home, with rows of every form. Found by what things are, so every house
+ * "modules": every module of Home, with rows of every form. Found by what things are, so every house
  * has its own: what cleans and plays, a select with a state that counts, a number, and a thing that is gone.
  */
 export function modulesFor(house: DemoHouse): Layer {

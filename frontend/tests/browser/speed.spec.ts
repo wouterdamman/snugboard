@@ -13,6 +13,8 @@ import { SPEED_BUDGET, SPEED_PROFILE, slowDown } from "./speed-profile.ts";
 const LOADS = 3;
 /** The condition of an exception (docs/phases/phase-3.md): stricter than the budget, in milliseconds. */
 const WITH_MODULES_MS = 1800;
+/** A room with controls: 1,196 ms on GitHub since the files travel compressed (decision 0054). It was 2,070. */
+const WITH_CONTROLS_MS = 1600;
 
 function middle(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
@@ -46,10 +48,11 @@ async function layerAhead(page: Page, query: string): Promise<void> {
 const usableAfter = (page: Page) =>
   page.evaluate(async () => {
     const live = () => {
+      const page = document.querySelector("snugboard-demo-root")?.shadowRoot;
+      // A Home with modules has its rooms in an element of its own.
+      const inside = page?.querySelector("snugboard-arrange")?.shadowRoot;
       const tiles = Array.from(
-        document
-          .querySelector("snugboard-demo-root")
-          ?.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? [],
+        (inside ?? page)?.querySelectorAll("snugboard-room-tile, snugboard-small-tile") ?? [],
       );
       return (
         tiles.length > 0 &&
@@ -236,7 +239,9 @@ test.describe("the speed budget on a slowed-down browser", () => {
             `${runs[0]?.onScreen} cards on the screen`,
         );
         for (const run of runs) expect(run.worked).toBe(true);
-        expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
+        expect(middle(runs.map((r) => r.usable))).toBeLessThan(
+          house.includes("controls") ? WITH_CONTROLS_MS : SPEED_BUDGET.usableMs,
+        );
       });
     }
   }

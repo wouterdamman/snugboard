@@ -193,7 +193,7 @@ export class MediaCard extends ItemCard {
       ${
         hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
           ? html`<snugboard-slider
-              label=${t.volume}
+              label=${brief ? `${t.volume}: ${item.name}` : t.volume}
               .min=${0}
               .max=${100}
               .step=${1}

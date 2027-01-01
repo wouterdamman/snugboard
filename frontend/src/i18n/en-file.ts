@@ -58,7 +58,7 @@ export const WORDS: FileWords = {
     },
     look: "How it looks. You see it on this page already.",
     order: "The order of the rooms.",
-    modules: "What stands on top of Home: the greeting, the summary and Now.",
+    modules: "What stands on Home besides the rooms: the clock, Now and the controls.",
     hidden: { rooms: "Rooms that go away:", items: "Things that go away:" },
     shown: { rooms: "Rooms that come back:", items: "Things that come back:" },
     renamed: "Other names:",

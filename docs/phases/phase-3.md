@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: 3.2, the block on top of Home in its new form and the controls are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
+Status: 3.2 with Home in its new form ([0056](../decisions/0056-home-on-one-screen.md)), the controls and the remote of a TV are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). Parts go to `main` one by one, each after Fable checked it, and the first one after Wouter has seen Home.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -162,6 +162,27 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - The choice of a control is an element of its own now, `<snugboard-choice>`, which the remote has too.
 
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.
+
+It did, in the run of 2027-01-01 on 50d473c (the middle of three loads on the machine of GitHub): **1,196 ms** instead of 1,950 to 2,070, so the limit is 1,600 now. The other pages in the same run:
+
+| First visit | Demo house | Huge house |
+|---|---|---|
+| Home, no module | 726 ms | 860 ms |
+| Home with every module, the form of 0049 | 928 ms | 1,016 ms |
+| The Cards view | 873 ms | 1,074 ms |
+| A room | 1,120 ms | 1,167 ms |
+| Lamps | 1,024 ms | 1,181 ms |
+| Climate | 1,042 ms | 1,139 ms |
+| Security | 1,056 ms | 1,178 ms |
+
+**Home on one screen** (2027-01-01, on the branch `phase-3`). Wouter chose it from a second sketch ([0056](../decisions/0056-home-on-one-screen.md)). [Contract](../contracts/3.2-modules.md). It takes the place of the form above, which was never on `main`.
+
+- Three columns on a wide screen, tabs for the floors on a narrower one, three rooms beside each other on a phone. What does not fit folds under a heading, the controls first. Warnings never fold.
+- The module Summary is gone. The controls can hold a thermostat, a media player, blinds, a garage door and a plug too, and a line for all lamps off.
+- A new invented house in the demo, "family" (`?house=family`), with sixteen rooms on three floors and Dutch names.
+- The first load did not get a higher limit: the greeting went out of it.
+- Speed, measured on one laptop: Home with every module 1,146 ms in the demo house and 1,161 in the huge one, and a home without a module 644 and 693 ms. The rooms are in the file of the modules now, so they come about 0.2 seconds later than in the form before, in one go with the rest.
+- Not built yet: the volume of a group of speakers, and Media in the bar. Both come with the Media page.
 
 ## Gate
 

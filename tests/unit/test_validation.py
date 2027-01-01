@@ -65,8 +65,7 @@ EVERY_KEY: dict[str, Any] = {
     "items": {"light.sink": {"hidden": True, "name": "Sink"}},
     "modules": {
         "greeting": {"on": True, "weather": ["weather.home"]},
-        "summary": {"on": False, "energy": ["sensor.power"]},
-        "controls": {"on": True, "items": ["script.water", "input_number.evening"]},
+        "controls": {"on": True, "items": ["script.water", "climate.hall"], "lamps": True},
         "remote": {"on": True, "items": ["media_player.tv"]},
         "now": {
             "on": True,
