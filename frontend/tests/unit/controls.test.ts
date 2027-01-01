@@ -72,7 +72,13 @@ test("the row on Home counts only while the module is on, and the highest layer 
   assert.equal(mergeSettings(house, off).modules, undefined);
   const mine = { modules: { controls: { items: ["scene.c"] } } };
   assert.deepEqual(Array.from(mergeSettings(house, mine).controls), ["scene.c"]);
-  assert.deepEqual(moduleOptions([house.modules, mine.modules]).controls, { items: ["scene.c"] });
+  const shown = (...layers: readonly unknown[]) => moduleOptions(layers).controls;
+  assert.deepEqual(shown(house.modules, mine.modules), { items: ["scene.c"], lamps: false });
+  // A layer that says nothing about the lamps leaves what the layer under it says, also when it chose other things.
+  const lamps = (on: boolean) => ({ controls: { on: true, lamps: on } });
+  assert.deepEqual(shown(lamps(true), mine.modules), { items: ["scene.c"], lamps: true });
+  assert.equal(shown(lamps(true), lamps(false))?.lamps, false);
+  assert.equal(shown(lamps(false), lamps(true))?.lamps, true);
   for (const strange of [null, 4, "on", { on: true, items: "script.a" }, { on: true }, []])
     assert.equal(mergeSettings({ modules: { controls: strange } }).controls.size, 0);
 });
