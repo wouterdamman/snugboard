@@ -226,3 +226,33 @@ for (const lang of ["en", "nl"])
       expect(found.filter((one) => !/element\(s\) built from data/.test(one))).toEqual([]);
     });
   }
+
+test("the tick of a chosen picture has a place of its own, in every group of pictures", async ({
+  page,
+}) => {
+  await page.goto("/demo.html?house=default&lang=en&theme=black");
+  await page.locator(".round.gear").click();
+  const look = page.locator("snugboard-edit-look");
+  await expect(look.locator(".text_scale")).toBeVisible();
+  // The largest letters come nearest.
+  await look.locator('.text_scale [data-value="200"] input').first().check();
+  const groups = await look.locator(".grid").evaluateAll((grids) =>
+    grids.map((grid) => ({
+      name: grid.className,
+      faces: Array.from(grid.querySelectorAll(".face")).map((face) => {
+        const picture = face.querySelector(".letters, .mini") as Element;
+        // The tick is drawn by the style, so its place is read there.
+        const tick = getComputedStyle(face, "::after");
+        const top = face.getBoundingClientRect().top + Number.parseFloat(tick.top);
+        return {
+          chosen: face.parentElement?.querySelector("input")?.checked === true,
+          room: picture.getBoundingClientRect().top - top - Number.parseFloat(tick.height),
+        };
+      }),
+    })),
+  );
+  expect(groups.length).toBe(4);
+  const chosen = groups.flatMap(({ faces }) => faces.filter((face) => face.chosen));
+  expect(chosen.length).toBeGreaterThanOrEqual(3);
+  for (const { room } of chosen) expect(room, JSON.stringify(groups)).toBeGreaterThanOrEqual(4);
+});

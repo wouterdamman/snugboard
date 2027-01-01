@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 to 4 of the plan below are built and checked. The repairs of the last check (#117) and what Wouter asked for after he tried the demo (#116) are merged. Fable checks both now. The gate is open.
+Status: Wouter passed the gate on 2027-01-01 ([0055](../decisions/0055-the-gate-of-phase-2.md)). The phase started on 2026-12-30, and everything in the plan below is built. It is finished when Fable has checked #120 and #121 and the faults from that check are repaired.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -217,6 +217,8 @@ Question for Wouter: **Is changing something a pleasure?**
 
 The gate opens only after an independent report from Fable and Wouter's explicit approval. Phase 3 does not start before that.
 
+**Passed by Wouter on 2027-01-01** ([0055](../decisions/0055-the-gate-of-phase-2.md)).
+
 ## Before the gate: the setup looked odd
 
 On 2027-01-01 Wouter looked at the setup. He did not pass the gate yet: he wanted this first. He chose from two designs: a card with an example beside it on a tablet and a computer, and the card alone on a phone ([0046](../decisions/0046-the-setup-is-one-card.md)).
@@ -235,5 +237,7 @@ He looked again on the same day and did not approve it yet. Two things are repai
 |---|---|
 | A room tile with the pill of the lamp at the left, against the name | The pill is always at the right, and the small signs stand in the row of the name |
 | No text smaller than normal | Small, 85 %, as the first of five equal pictures |
+
+He approved it after that, and passed the gate. The tick in the pictures of a choice has a line of its own since.
 
 Found on the way: a room that was hidden already was missing in the question about rooms, so the setup could not bring it back.

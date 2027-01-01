@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: Not started. Blocked by the gate of phase 2.
+Status: started on a branch of its own. Wouter passed the gate of phase 2 on 2027-01-01 ([0055](../decisions/0055-the-gate-of-phase-2.md)), so it no longer waits for that.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 

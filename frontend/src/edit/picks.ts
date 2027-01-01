@@ -99,17 +99,14 @@ export const pickStyles = css`
     justify-content: flex-start;
     min-width: 0;
     min-height: var(--sb-height-row-large);
-    padding: var(--sb-space-3) var(--sb-space-2);
+    /* The line at the top is the place of the tick: it never stands beside or over the picture. */
+    padding: calc(var(--sb-space-6) + var(--sb-space-1)) var(--sb-space-1) var(--sb-space-2);
     font-size: var(--sb-font-size-meta);
     text-align: center;
   }
   .grid .word {
     max-width: 100%;
     overflow-wrap: anywhere;
-  }
-  .font .face,
-  .text_scale .face {
-    padding: var(--sb-space-3) var(--sb-space-1);
   }
   .font .word,
   .text_scale .word {
