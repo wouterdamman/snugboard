@@ -155,9 +155,15 @@ test("two rooms beside each other on a phone keep the pill next to the temperatu
         const all = await tiles(page);
         const what = `${width} px, ${scale}, ${language}`;
         expect(new Set(all.map(({ tile }) => Math.round(tile.left))).size, what).toBe(2);
-        // "Check sensor" and the like have no place there: see the test of the widths.
-        for (const { room, temp, pill } of all.filter(({ room }) => room !== ""))
+        // With the fonts of phones all of them fit, at 360 px too: measured with Roboto and the font of Apple.
+        // A device with a wider font can have less room than the two need: only then the pill goes lower.
+        const wide = (boxes: readonly Box[]) => around(boxes).right - around(boxes).left;
+        for (const { room, tile, temp, pill } of all.filter(({ room }) => room !== ""))
           if (temp.length > 0 && pill.length > 0)
-            expect(level(temp[0] as Box, pill[0] as Box), `${room}, ${what}`).toBe(true);
+            expect(
+              level(temp[0] as Box, pill[0] as Box) ||
+                wide(temp) + wide(pill) + 8 > tile.right - tile.left - 2 * 13,
+              `${room}, ${what}`,
+            ).toBe(true);
       }
 });
