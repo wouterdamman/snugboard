@@ -1,0 +1,32 @@
+// The part of shared.ts that is in the first load too. A file on demand that needs nothing else imports this
+// one, or the build would cut the first load in two: what that file uses, and the rest.
+import "./address.ts";
+import "./kept-editor.ts";
+import "../cards/base/action.ts";
+import "../cards/base/notice.ts";
+import "../cards/base/text.ts";
+import "../cards/card-parts.ts";
+import "../cards/lamps.ts";
+import "../cards/load-failure.ts";
+import "../cards/room-state.ts";
+import "../cards/room-tile.ts";
+import "../data/cache.ts";
+import "../data/meaning.ts";
+import "../data/number-attr.ts";
+import "../data/security.ts";
+import "../data/settings.ts";
+import "../design/look.ts";
+import "../design/styles.ts";
+import "../home/deliberate.ts";
+import "../i18n/first.ts";
+import "../i18n/format.ts";
+import "../i18n/security-line.ts";
+import "../i18n/words.ts";
+import "../icons/first.ts";
+import "../layout/frame.ts";
+import "../layout/grid.ts";
+import "../layout/screen.ts";
+import "../pages/heading.ts";
+import "../pages/home-page.ts";
+import "../pages/keep-place.ts";
+import "lit/directives/repeat.js";

@@ -14,6 +14,8 @@ const REGENERATE = "node frontend/src/design/generate.ts";
 // Components may set --sb-icon-size locally (frontend/src/icons/icons.ts reads it with a fallback).
 // The slider writes how far its fill reaches into --sb-slider-fill, from a number it worked out.
 const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
+  // How far the tiles of a grid stand apart (layout/grid.ts), with a fallback. Small cards on a phone: closer.
+  "grid-gap",
   "grid-min",
   "icon-size",
   "slider-fill",

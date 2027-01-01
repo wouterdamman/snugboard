@@ -1,6 +1,7 @@
 // The modules (docs/contracts/3.2-modules.md): their options as hostile input, what counts as going on, and
 // what the tiles and the list say. Invented names only.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { modelOf } from "../../src/data/cache.ts";
 import { mergeSettings } from "../../src/data/settings.ts";
@@ -19,9 +20,10 @@ import {
   withWhen,
 } from "../../src/edit/modules.ts";
 import type { Entity } from "../../src/home/types.ts";
-import { greetingOf, momentOf, nowOf, tilesOf, weatherOf } from "../../src/modules/facts.ts";
+import { momentOf, nowOf, tilesOf, weatherOf } from "../../src/modules/facts.ts";
 import { canTakePart, GOING_ON, goingOn } from "../../src/modules/going-on.ts";
-import { MAX_ROWS, moduleOptions, rowsOf } from "../../src/modules/options.ts";
+import { greetingOf } from "../../src/modules/greeting.ts";
+import { MAX_ROWS, moduleOptions, rowsOf, SIGNS } from "../../src/modules/options.ts";
 import { MODULE_WORDS } from "../../src/modules/words.ts";
 import { area, entity, snapshotOf } from "./data/support/snapshots.ts";
 
@@ -90,6 +92,7 @@ test("options that are not ours or of a wrong type are as if they were not there
     textFrom: undefined,
     open: undefined,
     room: undefined,
+    icon: undefined,
     always: false,
     hidden: false,
   });
@@ -214,13 +217,14 @@ test("the greeting follows the time of Home Assistant in its zone", () => {
   assert.deepEqual(momentOf("en", at, "Europe/Amsterdam"), {
     clock: "00:05",
     date: "Wednesday 30 December",
-    hour: 0,
   });
   assert.equal(momentOf("nl", at, "UTC").date, "Dinsdag 29 december");
   // A zone that nobody knows never breaks it.
   assert.match(momentOf("en", at, "<img>").clock, /^\d\d:\d\d$/);
   assert.deepEqual(
-    [0, 5, 6, 11, 12, 17, 18, 23].map((hour) => greetingOf("en", hour)),
+    [0, 5, 6, 11, 12, 17, 18, 23].map((hour) =>
+      greetingOf("en", Date.UTC(2026, 11, 29, hour, 30), "UTC"),
+    ),
     ["Good night", "Good night", "Good morning", "Good morning"].concat([
       "Good afternoon",
       "Good afternoon",
@@ -228,6 +232,7 @@ test("the greeting follows the time of Home Assistant in its zone", () => {
       "Good evening",
     ]),
   );
+  assert.equal(greetingOf("nl", null, "UTC"), "Hallo");
 });
 
 test("the weather comes from the first one that reports, and from nothing that is no weather", () => {
@@ -239,7 +244,10 @@ test("the weather comes from the first one that reports, and from nothing that i
       entity("sensor.d", "sunny"),
     ]),
   );
-  assert.equal(weatherOf(model, ["weather.a", "weather.b"], "en"), "0\u00a0\u00b0F, rain");
+  assert.deepEqual(weatherOf(model, ["weather.a", "weather.b"], "en"), {
+    text: "0\u00b0 rain",
+    sky: "rainy",
+  });
   assert.equal(weatherOf(model, ["weather.c", "sensor.d", "weather.gone"], "en"), null);
 });
 
@@ -249,15 +257,15 @@ test("a tile is only there when the home has it, and never says more than is kno
       ({ name, page, text }) => `${name} ${page}: ${text}`,
     );
   assert.deepEqual(tiles([]), []);
-  const heat = entity("climate.a", "heat", { hvac_action: "heating" }, inRoom);
+  const heat = entity("climate.a", "heat", { current_temperature: 20.8 }, inRoom);
   const player = entity("media_player.a", "playing", {}, inRoom);
   const lock = entity("lock.a", "locked", {}, inRoom);
   const meter = entity("sensor.p", "1.20", { unit_of_measurement: "kW" });
   assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.gone", "sensor.p"]), [
-    "climate climate: 1 heating",
-    "media null: 1 playing",
-    "security security: Nothing needs attention",
-    "energy null: 1.20 kW",
+    "climate climate: 20.8\u00b0",
+    "media null: Playing",
+    "security security: No alarm",
+    "energy null: 1.2\u00a0kW",
   ]);
   assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.p"], "stale"), [
     "climate climate: Old data",
@@ -266,8 +274,18 @@ test("a tile is only there when the home has it, and never says more than is kno
     "energy null: Old data",
   ]);
   assert.deepEqual(tiles([entity("lock.a", "unavailable", {}, inRoom)]), [
-    "security security: 1 needs attention",
+    "security security: Look: 1",
   ]);
+  const door = (state: string) =>
+    entity("binary_sensor.d", state, { device_class: "door" }, inRoom);
+  assert.deepEqual(tiles([door("off")]), ["security security: 0 open"]);
+  assert.deepEqual(tiles([door("on")]), ["security security: 1 open"]);
+  // A lock that is not locked does not stand open.
+  assert.deepEqual(tiles([door("on"), entity("lock.a", "unlocked", {}, inRoom)]), [
+    "security security: Look: 2",
+  ]);
+  const cold = entity("climate.b", "heat", { current_temperature: 17.6 }, inRoom);
+  assert.deepEqual(tiles([heat, cold]), ["climate climate: 18\u201321\u00b0"]);
   assert.deepEqual(tiles([entity("climate.a", "heat", {}, inRoom)]), [
     "climate climate: 1 thermostat",
   ]);
@@ -361,4 +379,27 @@ test("the settings of the modules never reach the safety settings", () => {
   const model = modelOf(withSettings(home, mergeSettings(layer)));
   assert.equal(tilesOf(model, "en", []).length, 1);
   assert.equal(model.snapshot.settings?.safety, undefined);
+});
+
+test("the sign of a row is the chosen one, else its own, else that of its kind, and never from a name", () => {
+  const sign = (one: Entity, icon?: unknown) =>
+    said([one], now({ a: { entity: one.id, icon, is: [one.state?.value] } })).all[0]?.sign;
+  const washer = { ...entity("sensor.a", "run"), iconName: "mdi:washing-machine" };
+  assert.equal(sign(washer), "washer");
+  assert.equal(sign(washer, "car"), "car");
+  for (const bad of ["mdi:car", "constructor", 5, null]) assert.equal(sign(washer, bad), "washer");
+  assert.equal(sign({ ...entity("sensor.a", "run"), name: "Washing machine" }), "other");
+  assert.equal(sign({ ...entity("sensor.a", "run"), iconName: "https://x/mdi:car" }), "other");
+  assert.equal(sign(entity("media_player.a", "playing")), "music");
+  assert.equal(sign(entity("sensor.a", "5", { device_class: "power" })), "power");
+});
+
+test("the format and the page know the same signs", () => {
+  const schema = JSON.parse(
+    readFileSync(
+      new URL("../../../custom_components/snugboard/settings.schema.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(schema.$defs.now_row.properties.icon.enum, [...SIGNS]);
 });

@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: 3.2, the block on top of Home and the controls are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
+Status: 3.2, the block on top of Home in its new form and the controls are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -91,18 +91,12 @@ So the cost is real: 15 to 22 ms before, and 7 to 14 ms now, within the 20 ms. T
 
 Known limits:
 
-- The kept room is an estimate: long names of rows, large text, and rare kinds of things can make the rooms move once ([contract](../contracts/3.2-modules.md)).
+- The kept room is an estimate: large text and rare kinds of things can make the rooms move once ([contract](../contracts/3.2-modules.md)).
 - Another room as target of a tap, and more than one condition on a row, are only possible through the settings, not on the screen.
 - Media and energy have no page, so their tiles cannot be pressed.
-- At 150 and 200 % text the rooms still move once when the block arrives, up to 99 px (the table above).
+- At 150 and 200 % text the rooms still move once on a phone when the block arrives (the newer table below).
 - The first load is nearly full: 35 bytes are left under the limit. Something has to come out before another module can add to it.
 - Not tried with a real screen reader, on real devices or in a real home.
-
-## Gate
-
-Question for Wouter: **Can the old one go?**
-
-The gate opens only after an independent report from Fable and Wouter's explicit approval. Phase 4 does not start before that.
 
 **3.3a, controls** (2027-01-01, on the branch `phase-3`). Wouter chose the modules of 3.3 and their order ([0047](../decisions/0047-the-modules-of-phase-3.md)). [Contract](../contracts/3.3a-controls.md), [form](../decisions/0048-the-form-of-the-controls.md).
 
@@ -120,4 +114,35 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (a3efa5a) an
 | Home, huge house, the other modules | 1,377 ms | 1,372 ms |
 | Room, default house, with ten controls | none | about 50 ms more than without |
 
-So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The browser keeps it after that.
+So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The 12 ms without a control are not accepted as they are: the part of the product is measured next, and taken out when it is over 5 ms.
+
+**The new form of Home** (2027-01-01, on the branch `phase-3`). Wouter chose it from a sketch ([0049](../decisions/0049-the-new-form-of-home.md)). [Contract](../contracts/3.2-modules.md), sections 3 to 7.
+
+- The greeting is the title, two columns from 900 px, tiles as equal cards, signs in Now, and two rooms beside each other on a phone for every home.
+- A row of Now can have a sign of its own, from a list of sixteen.
+- An alarm stands straight under the title. The line of what needs attention is on the first screen of a phone of 390 by 844, also at 200 %.
+
+How far the first room moves when the file of the block arrives late, demo house and huge house, English and Dutch:
+
+| Width | 85 % | 100 % | 120 % | 150 % | 200 % |
+|---|---|---|---|---|---|
+| 390 | 5 px | 3 px | 2 px, 85 px up in the huge house in English | 50 px up, 26 px down | 13 px up to 122 px down |
+| 820 | 0 px | 1 px | 2 px | 7 px | 15 px |
+| 1280 | 0 px | 0 px | 0 px | 7 px | 15 px |
+
+Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) and after:
+
+| Page, first visit | Before | After |
+|---|---|---|
+| Home, huge house, no module | 1,217 ms | 1,209 ms |
+| Room, huge house | 1,891 ms | 1,886 ms |
+| Home, huge house, with the modules | 1,355 ms | 1,565 ms |
+| Home, demo house, with the modules | 1,295 ms | 1,531 ms |
+
+**Open, for the product owner: Home with modules is 210 to 235 ms slower on a first visit**, over the 75 ms for all modules. The title, the line of what needs attention and the loading bars do not wait; the rooms do, because their place depends on one small file that is asked for when the settings are known. It stays under the 2 seconds, and a home without modules pays nothing. Putting that file in the first load costs every home 4.3 kB, and there is 0.7 kB left. Better: the integration knows at the start whether the house has modules, and can name a second entry of the panel that brings the file along.
+
+## Gate
+
+Question for Wouter: **Can the old one go?**
+
+The gate opens only after an independent report from Fable and Wouter's explicit approval. Phase 4 does not start before that.

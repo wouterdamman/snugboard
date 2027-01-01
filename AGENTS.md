@@ -61,6 +61,7 @@ modules:
 
 - **Write `"on"` with quotes in YAML.** Without them some readers make `true` of it.
 - **Do not guess from a name.** When you do not know which entity or which states, ask. The check warns with `never_shows` when a row can never show, with `state_differs` when a state is written in another way than Home Assistant does, and with `state_not_listed` when the entity does not have or list it now. Repair the first two; for the third, ask or look it up.
+- **The sign follows from the thing.** `icon` is there when that is not clear, such as `dishwasher` for a sensor ([the list](docs/settings.md)).
 - **An alarm does not belong here.** Smoke, water and gas have the line above it, always.
 - `always: true` on a row of the house means that nobody can hide it. Only when an administrator asks for it.
 

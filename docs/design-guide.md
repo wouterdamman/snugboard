@@ -264,6 +264,8 @@ The screen type, the page frame and the grid (contract 1.8, `frontend/src/layout
 - `<snugboard-frame>`: regions `header`, `nav` and the page. One `main` landmark. A region without content takes no room and gives no landmark. The order of the elements is the order on the screen, so the order of focus is too.
 - The navigation is at the bottom of every screen ([0025](decisions/0025-the-new-look.md)). On a phone each item has its icon above its word; on a wider screen they stand side by side in the middle of a bar of 84 px. It floats over the page while it scrolls. A control that gets the focus under it is scrolled into view (WCAG 2.4.11), also when the focus moves inside one page or card.
 - `<snugboard-grid>`: equal columns of at least 177 px (1.5 times the tablet tile height, over the 150 px of the contract), so one column at 320 px. Tiles in one row are equally high.
+- **The sides** of a page are 20 px on a phone and 32 px on a wider screen. Small cards stand 8 px apart. A small heading has 24 px above it and 8 px below.
+- **Rooms on a phone** ([0049](decisions/0049-the-new-form-of-home.md)): two beside each other, 8 px apart, from 150 px in the size of the text. One per row on a phone of 320 px, with large text, or when a room has a word of 15 letters or more, which does not fit in half the width. Each floor starts on a row of its own, and a last room alone keeps its width. The state, the humidity and the lamp go to a line of their own when they do not fit; nothing is cut.
 - **The one exception to equal columns**: a tile with many controls takes two columns. Which kinds do is decided in one place, `spanOf` in `cards/card-for.ts`: the thermostat and the media player, nothing else. The owner of the grid puts `data-span="2"` on the child of those kinds. The grid measures its own columns (before the first paint and on every width change) and spans only when it has two or more, so a one-column grid, never gets a second column or scrolls sideways. There is no dense packing: a hole in the grid is accepted, because the order on the screen is the order of focus.
 - **Floors on the home** share a row when they fit. A floor is as many columns wide as it has rooms, on the same columns as every tile, so all tiles are equally wide. Columns that no row uses are left out, so the tiles fill the width. The order stays the order of Home Assistant. With more than one column a hairline under the heading shows which rooms belong to it; a long name grows upwards.
 - Safe areas of a phone with a notch: `env(safe-area-inset-*)`, each with a plain line before it for browsers without it.
@@ -272,7 +274,7 @@ The screen type, the page frame and the grid (contract 1.8, `frontend/src/layout
 
 Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the demo share one shell, so the demo shows what the panel shows.
 
-- **Every page** has one `h1` in the page title size, light. It gets the focus when a person opens the page. Below it stands the notice about old data or no connection, once for the whole page.
+- **Every page** has one `h1` in the page title size, light. Only the greeting of Home is strong. It gets the focus when a person opens the page. Below it stands the notice about old data or no connection, once for the whole page.
 - **Sections** have a small `h2` label like the floors on the home: secondary text, capitals. A room with one section has no heading.
 - **Cards and rows** (`pages/cells.ts`). What a person operates is a card. What only tells something or only switches is a row of at least 48 px, and the rows of a section share one card with hairlines between them. A row has the name at the left and the value at the right; when they do not fit, the value goes under the name and no word is broken. What needs attention keeps its order, the worst first.
 - **Two columns** on the room page and the Security page when two of 22 em of body text fit, else one, in the same order. So double text gives one column again.
@@ -281,12 +283,14 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **The thick slider** (`cards/base/slider.ts`) is 44 px high. A finger up or down scrolls, sideways slides, a tap sets the value.
 - **Old data** is never drawn as lit: no ring, no accent pill, no filled slider, and no control works. A room tile without a warning keeps its word in the colour of secondary text ([0026](decisions/0026-one-rule-for-what-watches.md)).
 - **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
-- **The block on top of Home** ([contract 3.2](contracts/3.2-modules.md)) is there only when somebody turned a part of it on. It stands under the line and above the floors.
-  - *Greeting*: under the title, light, in the size of a small number, with the date and the weather in secondary text under it. The clock stands at the right in the size of the page title. Every line has its place from the start.
-  - *Summary*: tiles of at least 56 px next to each other. A tile that opens a page is a card. A tile that opens nothing has no surface and no border, so it does not look like something to press.
-  - *Now*: rows in one card as on every page, the name left and the state right. Six rows, then "more". Two columns when two of 22 em fit. What does not report is named in one line of secondary text under it.
+- **The modules on Home** ([contract 3.2](contracts/3.2-modules.md), [0049](decisions/0049-the-new-form-of-home.md)) are there only when somebody turned a part of them on.
+  - *The greeting is the title*: 30 px, strong, 24 px next to the button of the menu on a phone. The only page title that is strong.
+  - *One column*: under the title one line of body text in secondary colour with a sign of the weather, the date and the weather, and at the right a light clock of 30 px. Then the line of what needs attention, the tiles, Now, the controls and the rooms. An alarm goes above the date.
+  - *Two columns from 900 px*: left 290 px with a light clock of 84 px, the date and Now in one card; 32 px; right the tiles in one row, the controls and the rooms. Both widths grow with the text, and when they do not fit together it is one column. Only with a clock and a Now, or the left column is a hole.
+  - *Tiles*: equal cards in one row, 8 px apart, at least 66 px high. A small label in secondary text (12 px on a phone, 13 px else), and under it the value in strong body text. A word that does not fit makes it two in a row, then one. No word breaks.
+  - *Now*: cards of at least 66 px, two beside each other, 8 px apart. A sign of 20 px in a square of 36 px with the soft accent, the name in small secondary text and the value under it in strong accent text. In two columns the same as rows of at least 54 px in one card, with hairlines, the name in body text and the value at the right, or under the name when they do not fit. Six, then "more". What does not report is named in one line of secondary text under it.
+  - *Accent* is for what is on, *attention* for what needs a look, and both always stand with a word that says so.
   - *Controls*: the last part, straight above the floors, with its own heading. Lines in one card as in a room, two columns when two of 22 em fit ([contract 3.3a](contracts/3.3a-controls.md)).
-  - *Tiles* are as many next to each other as have room for a word of 10 em, so one under the other on a phone with large text. No word breaks.
   - *Now does not announce its changes to a screen reader.* It would talk all day. It is a list that somebody reads when they want, and an alarm is announced in the line above it. Decided by the product owner, 2026-12-31.
 - **The navigation** has four items, each an icon with a word of at least 44 by 44 px. The current one has a surface and `aria-current`. Security has a sign when something needs attention: a triangle for an alarm, an exclamation mark otherwise.
 - **The edit bar** stands in the place of the navigation while a person changes the dashboard: for whom it is at the left, Cancel and Done at the right, a problem in strong text under it ([contract 2.3a](contracts/2.3a-edit-base.md)).
@@ -377,6 +381,22 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `visible` | `symbols/web/visibility/materialsymbolsoutlined/visibility_24px.svg` |
 | `hidden` | `symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_24px.svg` |
 | `gear` | `symbols/web/settings/materialsymbolsoutlined/settings_24px.svg` |
+| `washer` | `symbols/web/local_laundry_service/materialsymbolsoutlined/local_laundry_service_24px.svg` |
+| `dishwasher` | `symbols/web/dishwasher_gen/materialsymbolsoutlined/dishwasher_gen_24px.svg` |
+| `car` | `symbols/web/directions_car/materialsymbolsoutlined/directions_car_24px.svg` |
+| `bin` | `symbols/web/delete/materialsymbolsoutlined/delete_24px.svg` |
+| `tv` | `symbols/web/tv/materialsymbolsoutlined/tv_24px.svg` |
+| `print` | `symbols/web/print/materialsymbolsoutlined/print_24px.svg` |
+| `clock` | `symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg` |
+| `cloudy` | `symbols/web/cloud/materialsymbolsoutlined/cloud_24px.svg` |
+| `sunny` | `symbols/web/sunny/materialsymbolsoutlined/sunny_24px.svg` |
+| `partly` | `symbols/web/partly_cloudy_day/materialsymbolsoutlined/partly_cloudy_day_24px.svg` |
+| `rainy` | `symbols/web/rainy/materialsymbolsoutlined/rainy_24px.svg` |
+| `snowy` | `symbols/web/weather_snowy/materialsymbolsoutlined/weather_snowy_24px.svg` |
+| `thunder` | `symbols/web/thunderstorm/materialsymbolsoutlined/thunderstorm_24px.svg` |
+| `foggy` | `symbols/web/foggy/materialsymbolsoutlined/foggy_24px.svg` |
+| `windy` | `symbols/web/air/materialsymbolsoutlined/air_24px.svg` |
+| `night` | `symbols/web/bedtime/materialsymbolsoutlined/bedtime_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -394,7 +414,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 | The dialog waits 800 ms before the confirm control works, swaps the buttons when the first tap is within 24 px of it, and puts focus on Cancel | `CONFIRM_DELAY_MS`, `NEAR_TAP_PX` in `cards/base/deliberate-plan.ts`; the layout in `cards/base/deliberate-dialog.ts` | Change the numbers or the styles; the tests use the constants |
 | A hold is 500 ms and may move 10 px | `HOLD_MS`, `HOLD_MOVE_PX` in `cards/base/tap-hold.ts` | Change the numbers |
 | A picture whose file name has anything but plain letters, digits and `. _ ~ - /` is not shown (the icon shows instead), also when the name is fine for Home Assistant | `PATH` in `cards/base/url.ts` | Widen the pattern; the url tests must still pass |
-| The block on top of Home ([0045](decisions/0045-the-block-on-top-of-home.md)): the greetings and their hours (0, 6, 12 and 18 o'clock), a clock of 24 hours in both languages, tiles for media and energy that cannot be pressed until there are such pages, six rows before "more", the line "Not known now" ("Nu niet bekend"), and "Extras" ("Extra's") as the name in the gear menu | `modules/words.ts`, `modules/facts.ts`, `SHOWN` in `modules/block.ts`, `modules` in `i18n/en-edit.ts` and `i18n/nl-edit.ts` | Change the words or the number; a tile gets a page in `tilesOf` |
+| The block on top of Home ([0045](decisions/0045-the-block-on-top-of-home.md)): the greetings and their hours (0, 6, 12 and 18 o'clock), a clock of 24 hours in both languages, the words of the tiles ("Quiet", "0 open", "Look: 3", "No alarm"), the list of sixteen signs, tiles for media and energy that cannot be pressed until there are such pages, six rows before "more", the line "Not known now" ("Nu niet bekend"), and "Extras" ("Extra's") as the name in the gear menu | `modules/words.ts`, `modules/greeting.ts`, `modules/facts.ts`, `SIGNS` in `modules/options.ts`, `SHOWN` in `modules/block.ts`, `modules` in `i18n/en-edit.ts` and `i18n/nl-edit.ts` | Change the words or the number; a tile gets a page in `tilesOf` |
 | Label letter-spacing 0.04 em | `tracking.label` in `scales.ts` | Change the number |
 | Breakpoints 600 and 1024 px | `breakpoint` in `first-scales.ts` | Change the numbers |
 | Loading shows pulsing placeholder bars, still when motion is reduced | `states.ts`, `skeleton` cue | Change the `loading` cue and the bar style in `stateStyles` |
@@ -492,6 +512,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D26 | 2027-01-01 | The greeting is the title of Home, the clock and Now stand at the left of a wide screen, Now has signs, every tile is the same card, and a phone has two rooms beside each other ([0049](decisions/0049-the-new-form-of-home.md)). It replaces the form in D24 | Shorter on a phone, and closer to what Wouter knows | The title is not the name of the page any more, and two of the tiles do nothing yet | Wouter |
 | D25 | 2027-01-01 | Helpers, scripts, scenes, buttons, numbers and choices that somebody chose are lines with the control at the right, in a room and straight above the floors on Home. A choice is a native select, the one exception to "a native select is not used" ([0048](decisions/0048-the-form-of-the-controls.md)) | A line is the smallest form that still has the name, and a list can have 200 options | What a person operates is a card elsewhere, and a select hides its options | Wouter that they come ([0047](decisions/0047-the-modules-of-phase-3.md)); the form a vote, three times 2-1 |
 | D24 | 2026-12-31 | On top of Home can stand a greeting, a summary and a list of what is going on, each off until somebody turns it on ([0045](decisions/0045-the-block-on-top-of-home.md)). It replaces "no fixed row above the floors" of [0018](decisions/0018-form-of-home-and-room.md) for a home that wants it | Wouter wants to see at a glance what goes on, and rows in one card are what the pages already have | It is tall: the rooms move down on a phone | Wouter that it comes; its form a vote, 3-0; tiles without a page and rows with a condition: the product owner |
 | D23 | 2026-12-31 | The setup starts with what is easy for the person, then the language, then the house and what opens a door. Home does not say that something is hidden. With "Words next to signs" every word stands next to its own sign, on lines under the name ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md)) | Every next question is shown the way that this person reads best, and loose words on a tile were ugly | The question that protects the house comes last. So the house counts as set up only after it | Wouter; the form by the phase owner |

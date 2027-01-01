@@ -80,6 +80,7 @@ EVERY_KEY: dict[str, Any] = {
                     "below": 100,
                     "title": "Dishwasher",
                     "text_from": "sensor.dishwasher_text",
+                    "icon": "dishwasher",
                     "open": "room",
                     "room": "kitchen",
                     "hidden": False,

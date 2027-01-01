@@ -1,6 +1,6 @@
 // The shape of the words of the page "Extras". They come with that page, a file per language.
 import type { When } from "../edit/modules.ts";
-import type { ModuleName, Opens } from "../modules/options.ts";
+import type { ModuleName, Opens, Sign } from "../modules/options.ts";
 
 export interface ModulesWords {
   readonly intro: string;
@@ -42,6 +42,8 @@ export interface ModulesWords {
     readonly saysOther: string;
     readonly tap: string;
     readonly taps: Readonly<Record<Opens | "nothing", string>>;
+    readonly sign: string;
+    readonly signs: Readonly<Record<Sign | "byItself", string>>;
     readonly always: string;
     readonly alwaysNote: string;
     readonly alwaysHere: string;

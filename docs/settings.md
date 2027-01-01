@@ -55,7 +55,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
           "is": ["run", "finished"],
           "title": "Dishwasher",
           "text_from": "sensor.dishwasher_time_left",
-          "open": "details"
+          "open": "details",
+          "icon": "dishwasher"
         },
         "robot": { "entity": "vacuum.downstairs", "open": "room" },
         "power": { "entity": "sensor.power_now", "above": 3000, "open": "room", "room": "hall" }
@@ -82,9 +83,9 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
 - `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
 
-**Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. They stand on top of Home, under the line that says what needs attention.
+**Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. They stand on top of Home, with the line that says what needs attention. On a wide screen the clock and the list of what goes on stand at the left of the rooms, when both are on.
 
-- `modules.greeting`: a greeting with the date and a clock, in the time of Home Assistant. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
+- `modules.greeting`: a greeting as the title of Home, with the date and a clock, in the time of Home Assistant. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
 - `modules.summary`: tiles that say in a few words how the home is. Climate and security open their page. Media and energy have no page yet: their tiles say something and cannot be pressed. A home without media players has no media tile. `energy`: the sensors with a number for the energy tile. The first one that reports is used. Without it there is no energy tile.
 - `modules.now`: a list of only what is going on. When nothing is, there is no list. Nothing takes part before somebody says so.
   - `lamps`: one row that says how many lamps are on.
@@ -92,6 +93,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - One row of `rows`:
   - **When it shows.** `entity` decides. Without a condition the row shows while that thing is on, open, playing, cleaning, heating or running, and for a `weather` entity while it rains, snows or storms. With `is` it shows while the state is one of a list, with `is_not` while it is none of a list, with `above` and `below` while the number is higher or lower. More than one: all of them must be true. States are written exactly as Home Assistant has them under Developer tools, States. A `sensor` or a `select` always says something, so it needs a condition. The check command warns with `never_shows` when it has none. `Run` is not `run`: the check warns with `state_differs` when only capitals, spaces, `_` or `-` differ from a state that the entity has or lists, and names the right one. With `state_not_listed` it says that the entity does not have or list that state now, so it only counts when Home Assistant ever writes it exactly so.
   - **What it says.** `title`, or else the name of the entity. After it stands the state of `text_from`, or else that of the entity.
+  - **Its sign.** `icon` is `washer`, `dishwasher`, `car`, `bin`, `tv`, `music`, `light`, `power`, `heat`, `water`, `vacuum`, `door`, `motion`, `print`, `clock` or `other`. Without it the sign follows from the icon of the entity in Home Assistant, or else from what it is.
   - **What a tap opens.** `open` is `room` (the room of the entity, or the one in `room`), `lamps`, `climate`, `security` or `details` (the history, for things that have one). Without it the row cannot be pressed. A link or an action is not possible.
   - **For whom.** `hidden: true` in your own layer takes a row away for you. `always: true`, only in the layer of the house, means that nobody can hide or change that row for themselves, and it stands first. It is no safety function.
   - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.

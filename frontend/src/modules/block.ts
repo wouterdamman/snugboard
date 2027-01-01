@@ -1,7 +1,7 @@
-// <snugboard-block>: the modules on top of Home, under the line that says what needs attention: a greeting,
-// a row of summary tiles and the list Now (docs/contracts/3.2-modules.md). One file, that only a home
-// with a module that is on fetches. Each part stands by itself: one that fails says so in its place, and
-// the rooms below never notice. Only the controls operate something (modules/controls.ts). Names and states are hostile input and go in as text.
+// <snugboard-block>: the modules on top of Home: the date, the weather and the clock, a row of summary tiles,
+// the list Now and the controls (docs/contracts/3.2-modules.md). Home says with `parts` which of them an
+// element draws, because they stand in two places. One file, that only a home with a module that is on
+// fetches. Each part stands by itself: one that fails says so in its place, and the rooms never notice. Only the controls operate something (modules/controls.ts). Names and states are hostile input and go in as text.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import "../app/shared.ts";
@@ -12,31 +12,33 @@ import { sendHistory } from "../cards/history-event.ts";
 import { modelOf } from "../data/cache.ts";
 import { isLive } from "../data/security.ts";
 import type { HomeModel } from "../data/types.ts";
+import { blockStyles } from "../design/block-styles.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
-import { tileStyles } from "../design/tile-styles.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { firstIcon, iconStyles } from "../icons/first.ts";
-import { icon } from "../icons/icons.ts";
+import { iconStyles } from "../icons/first.ts";
+import { homeIcon } from "../icons/home-paths.ts";
 import type { HomePageInput } from "../pages/home-page.ts";
 import { MOVED_MS } from "../pages/keep-place.ts";
+// With the file around it: then what they share is no file of its own.
+import "./arrange.ts";
+import type { BlockPart } from "./arrange.ts";
 import { controlsOf } from "./controls.ts";
-import {
-  greetingOf,
-  momentOf,
-  type NowLine,
-  nowOf,
-  type Tile,
-  tilesOf,
-  weatherOf,
-} from "./facts.ts";
+import { momentOf, type NowLine, nowOf, type Tile, tilesOf, weatherOf } from "./facts.ts";
+import { greetingOf } from "./greeting.ts";
 import { type ModuleOptions, moduleOptions } from "./options.ts";
+import { drawSign } from "./signs.ts";
 import { MODULE_WORDS, type ModuleWords } from "./words.ts";
 
-/** Without `go` it is an example: it shows the same and leads nowhere. */
-export type BlockInput = Omit<HomePageInput, "go" | "screen" | "dialog"> &
-  Partial<Pick<HomePageInput, "dialog">> & {
+/** Without `go` it is an example: it shows every part and leads nowhere. */
+export type BlockInput = Omit<
+  HomePageInput,
+  "go" | "screen" | "wide" | "dialog" | "redraw" | "preload"
+> &
+  Partial<Pick<HomePageInput, "screen" | "dialog" | "redraw">> & {
     readonly go: ((address: Address) => void) | null;
+    readonly parts?: readonly BlockPart[];
   };
+const EVERY: readonly BlockPart[] = ["line", "summary", "now", "controls"];
 
 /** Room that stood free for the block and is not used stays free up to this: about a row. More is a hole. */
 const SLACK_PX = 48;
@@ -49,13 +51,6 @@ const COLUMNS_EM = 44;
 const MINUTE_MS = 60_000;
 /** How soon we look again for the time of Home Assistant, which comes a moment after the first data. */
 const TIME_WAIT_MS = 1000;
-
-const ICONS: Readonly<Record<Tile["name"], () => TemplateResult>> = {
-  climate: () => firstIcon("temperature"),
-  media: () => firstIcon("play"),
-  security: () => firstIcon("shield"),
-  energy: () => icon("bolt"),
-};
 
 export class Block extends LitElement {
   static override properties = {
@@ -74,6 +69,10 @@ export class Block extends LitElement {
   /** The rooms stood there already, and not only the loading bars. */
   private roomsWereHere = false;
   private shut: ReturnType<typeof setTimeout> | undefined;
+  /** What the title of Home says now, as far as we know. */
+  private hello = "";
+  /** The texts of the tiles that were measured. */
+  private said = "";
 
   constructor() {
     super();
@@ -85,7 +84,6 @@ export class Block extends LitElement {
     focusStyles,
     iconStyles,
     nameStyles,
-    tileStyles,
     css`
       :host {
         display: block;
@@ -98,43 +96,55 @@ export class Block extends LitElement {
       h2 {
         margin: 0;
       }
-      .greeting {
+      .title {
+        font-size: var(--sb-font-size-number-small);
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .line {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        margin: var(--sb-space-3) calc(var(--sb-space-4) * -1) 0 0;
       }
-      .greeting > * {
-        margin-right: var(--sb-space-4);
+      .line > .moment {
+        margin-right: var(--sb-space-3);
       }
-      .hello {
-        font-size: var(--sb-font-size-number-small);
-        font-weight: var(--sb-font-weight-light);
+      .moment {
+        display: flex;
+        align-items: center;
+      }
+      .moment > .sb-icon {
+        margin-right: var(--sb-space-2);
       }
       .soft {
         color: var(--sb-text-secondary);
         overflow-wrap: anywhere;
       }
       .clock {
-        font-size: var(--sb-font-size-page-title);
         font-weight: var(--sb-font-weight-light);
         font-variant-numeric: tabular-nums;
         letter-spacing: var(--sb-tracking-number);
-        line-height: 1.2;
       }
-      /* How wide a tile is at least: design/tile-styles.ts. */
+      /* One row of equal tiles. When a word does not fit: two in a row, or one. */
       .tiles {
-        display: flex;
-        flex-wrap: wrap;
-        margin-right: calc(var(--sb-space-3) * -1);
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-gap: var(--sb-space-2);
+        margin-top: var(--sb-space-4);
       }
-      .tiles > * {
-        display: flex;
-        max-width: calc(100% - var(--sb-space-3));
-        margin: var(--sb-space-3) var(--sb-space-3) 0 0;
+      .tiles[data-form] {
+        grid-auto-flow: row;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .tiles[data-form="two"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tiles[data-form="two"] > :last-child:nth-child(odd) {
+        grid-column: span 2;
       }
       .tile,
+      .card,
       .row,
       .more {
         display: flex;
@@ -142,7 +152,6 @@ export class Block extends LitElement {
         box-sizing: border-box;
         width: 100%;
         margin: 0;
-        padding: var(--sb-space-2) var(--sb-space-4);
         background: none;
         color: var(--sb-text-primary);
         border: 0;
@@ -152,43 +161,52 @@ export class Block extends LitElement {
       button {
         cursor: pointer;
       }
-      .tile {
-        height: 100%;
-        min-height: var(--sb-height-row-large);
-        border: var(--sb-line-hairline) solid transparent;
+      .tile,
+      .card,
+      .list,
+      .pairs + .more {
+        background: var(--sb-surface-card);
+        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
       }
-      /* Only what can be pressed looks like a card. */
-      button.tile {
-        background: var(--sb-surface-card);
-        border-color: var(--sb-line);
+      .tile,
+      .card {
+        height: 100%;
       }
-      .tile .sb-icon {
-        --sb-icon-size: var(--sb-icon-size-large);
-        margin-right: var(--sb-space-3);
+      .tile {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: space-between;
+      }
+      .word,
+      .card .sb-name {
+        display: block;
+        font-size: var(--sb-font-size-meta);
         color: var(--sb-text-secondary);
       }
-      .tile[data-state="attention"] .sb-icon {
-        color: var(--sb-attention);
+      .phone .word {
+        font-size: var(--sb-font-size-label);
+      }
+      .says {
+        display: block;
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .tiles[data-form="one"] .tile > * {
+        overflow-wrap: anywhere;
       }
       .tile[data-state="alarm"] {
         border-color: var(--sb-alarm);
       }
-      .tile[data-state="alarm"] .sb-icon {
+      .says[data-state="on"],
+      .card .says,
+      .row .says {
+        color: var(--sb-accent-text);
+      }
+      .says[data-state="attention"] {
+        color: var(--sb-attention);
+      }
+      .says[data-state="alarm"] {
         color: var(--sb-alarm);
-      }
-      .tile > span {
-        flex: 1 1 0;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      .word {
-        display: block;
-        font-weight: var(--sb-font-weight-strong);
-      }
-      .tile .soft {
-        display: block;
-        font-size: var(--sb-font-size-meta);
       }
       h2 {
         margin: var(--sb-space-6) 0 var(--sb-space-2);
@@ -198,57 +216,76 @@ export class Block extends LitElement {
         text-transform: uppercase;
         color: var(--sb-text-secondary);
       }
+      .sign {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sb-accent-soft);
+        color: var(--sb-accent-text);
+        border-radius: var(--sb-radius-inner);
+      }
+      .card > :last-child {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      /* The name and the value, the value at the right, or under the name when they do not both fit. */
+      .both {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .both > * {
+        max-width: 100%;
+      }
+      .both .sb-name {
+        margin-right: var(--sb-space-3);
+      }
+      .says {
+        overflow-wrap: break-word;
+      }
+      .card .says,
+      .row .says {
+        overflow-wrap: anywhere;
+      }
       .list {
         overflow: hidden;
-        background: var(--sb-surface-card);
-        border: var(--sb-line-hairline) solid var(--sb-line);
-        border-radius: var(--sb-radius-card);
       }
-      .list + .unknown {
+      .rows > * + *::before {
+        content: "";
+        display: block;
+        border-top: var(--sb-line-hairline) solid var(--sb-line);
+      }
+      .list + .unknown,
+      .pairs + .unknown,
+      .more + .unknown {
         margin-top: var(--sb-space-2);
       }
       :host([data-columns]) snugboard-controls {
         --columns: 2;
-      }
-      .rows {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-      }
-      :host([data-columns]) .rows {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-column-gap: var(--sb-space-6);
-      }
-      /* The first line of each column has its hairline under the edge of the card. */
-      .rows,
-      .more {
-        margin-top: calc(var(--sb-line-hairline) * -1);
-      }
-      .rows > div,
-      .more {
-        border-top: var(--sb-line-hairline) solid var(--sb-line);
-      }
-      .row {
-        min-height: var(--sb-height-row);
-        flex-wrap: wrap;
-      }
-      .row .sb-name {
-        flex: 1 1 auto;
-        max-width: 100%;
-        margin-right: var(--sb-space-3);
-      }
-      .state {
-        color: var(--sb-text-soft);
-        overflow-wrap: anywhere;
       }
       /* The ring of a row stays inside the card, which cuts off what sticks out. */
       .list button:focus {
         outline-offset: calc(var(--sb-line-ring-width) * -1);
       }
       .more {
-        min-height: var(--sb-height-row);
+        justify-content: center;
+        min-height: var(--sb-height-tap-min);
+        padding: var(--sb-space-2) var(--sb-space-4);
         color: var(--sb-text-secondary);
       }
+      .list > .more {
+        border-top: var(--sb-line-hairline) solid var(--sb-line);
+      }
+      .pairs + .more {
+        margin-top: var(--sb-space-2);
+      }
     `,
+    // After the rest: what it says goes before the sizes above.
+    blockStyles,
   ];
 
   override connectedCallback(): void {
@@ -321,7 +358,16 @@ export class Block extends LitElement {
 
   /** The rooms, which are not ours: they only move because of us. */
   private rooms(): HTMLElement | null {
-    return (this.getRootNode() as Partial<ShadowRoot>).querySelector?.(".floors") ?? null;
+    const around = (this.getRootNode() as Partial<ShadowRoot>).host;
+    return around?.querySelector<HTMLElement>(".floors") ?? null;
+  }
+
+  /** Next to the rooms, and not above them: then they stay where they are. */
+  private beside(): boolean {
+    const rooms = this.rooms();
+    return (
+      rooms !== null && rooms.getBoundingClientRect().left >= this.getBoundingClientRect().right
+    );
   }
 
   private columns(): void {
@@ -331,13 +377,33 @@ export class Block extends LitElement {
     else delete this.dataset.columns;
   }
 
+  /** Whether every word of the tiles fits, in the fewest rows that it does in. */
+  private fitTiles(): void {
+    const tiles = this.renderRoot.querySelector<HTMLElement>(".tiles");
+    if (tiles === null) return;
+    const words = Array.from(tiles.querySelectorAll(".word, .says"));
+    for (const form of ["", "two", "one"]) {
+      if (form === "") delete tiles.dataset.form;
+      else tiles.dataset.form = form;
+      if (words.every((word) => word.scrollWidth <= word.clientWidth)) return;
+    }
+  }
+
+  protected override updated(): void {
+    const said = this.renderRoot.querySelector(".tiles")?.textContent ?? "";
+    if (said === this.said) return;
+    this.said = said;
+    this.fitTiles();
+  }
+
   private measured(): void {
     this.columns();
+    this.fitTiles();
     this.fit();
     const { height } = this.getBoundingClientRect();
     const was = this.height;
     this.height = height;
-    if (Math.abs(was - height) < 1 || !this.roomsWereHere) return;
+    if (Math.abs(was - height) < 1 || !this.roomsWereHere || this.beside()) return;
     // The rooms moved: a finger on its way to one must not operate another (decision 0024).
     this.letGo();
     this.press("none");
@@ -366,37 +432,47 @@ export class Block extends LitElement {
       });
   }
 
-  private greeting(
+  private line(
     options: NonNullable<ModuleOptions["greeting"]>,
     model: HomeModel | null,
     t: ModuleWords,
+    part: BlockPart,
   ): TemplateResult {
-    const { source, language, home } = this.input as BlockInput;
+    const { source, language, home, go, redraw } = this.input as BlockInput;
     // floor-ok: serverNow is our own HomeSource method, not the browser one
     const now = source?.serverNow() ?? null;
     this.nextMinute(now);
     // Without the time nobody knows whether it is morning, and the clock of the device can be wrong.
     const moment = now === null ? null : momentOf(language, now, home?.timeZone);
+    const hello = greetingOf(language, now, home?.timeZone);
+    // The title of Home says it, and the page draws that.
+    if (hello !== this.hello) setTimeout(() => redraw?.());
+    this.hello = hello;
     const weather =
-      model === null
-        ? "\u00a0"
-        : ((isLive(model) ? weatherOf(model, options.weather, language) : null) ?? t.noWeather);
-    return html`<div class="greeting">
-      <div>
-        <p class="hello">${moment === null ? t.hello : greetingOf(language, moment.hour)}</p>
-        <p class="soft">${moment?.date ?? "\u00a0"}</p>
-        ${options.weather.length === 0 ? nothing : html`<p class="soft weather">${weather}</p>`}
-      </div>
-      <p class="clock">${moment?.clock ?? "\u00a0"}</p>
-    </div>`;
+      model === null || !isLive(model) ? null : weatherOf(model, options.weather, language);
+    const words =
+      options.weather.length === 0 || model === null
+        ? ""
+        : `${moment === null ? "" : " \u00b7 "}${weather?.text ?? t.noWeather}`;
+    const clock = html`<p class="clock">${moment?.clock ?? "\u00a0"}</p>`;
+    const line = html`<p class="moment soft">${
+      weather?.sky === undefined ? nothing : homeIcon(weather.sky)
+    }<span>${moment?.date}${words}</span></p>`;
+    return part === "clock"
+      ? html`<div class="left">${clock}${line}</div>`
+      : html`${go === null ? html`<p class="title">${hello}</p>` : nothing}
+        <div class="line">${line}${clock}</div>`;
   }
 
   private renderTile({ name, page, text, state }: Tile, t: ModuleWords): TemplateResult {
     const { language, go } = this.input as BlockInput;
     const word =
       name === "media" || name === "energy" ? t[name] : firstMessagesFor(language).shell[name];
-    const inside = html`${state === null ? ICONS[name]() : firstIcon(state)}<span
-      ><span class="word">${word}</span><span class="soft" dir="auto">${text}</span></span>`;
+    const inside = html`<span class="word">${word}</span> <span
+        class="says"
+        data-state=${state ?? nothing}
+        dir="auto"
+      >${text}</span>`;
     return html`<div role="listitem">${
       page === null || go === null
         ? html`<div class="tile" data-name=${name} data-state=${state ?? nothing}>${inside}</div>`
@@ -428,20 +504,25 @@ export class Block extends LitElement {
 
   /** The history pop-up is one of the page. Nothing else asked it to listen when only Home was open. */
   private openHistory(event: Event, entityId: string): void {
-    const page = (this.getRootNode() as Partial<ShadowRoot>).host;
+    const around = (this.getRootNode() as Partial<ShadowRoot>).host;
+    const page = (around?.getRootNode() as Partial<ShadowRoot> | undefined)?.host;
     if (page !== undefined) hearHistory(page as HTMLElement & HistoryHost);
     sendHistory(event.currentTarget as HTMLElement, { entityId });
   }
 
-  private line({ key, name, text, to, details }: NowLine): TemplateResult {
+  private thing(
+    { key, name, text, to, details, sign }: NowLine,
+    form: "card" | "row",
+  ): TemplateResult {
     const { go } = this.input as BlockInput;
-    const inside = html`${renderName(name, "")} <span class="state" dir="auto">${text}</span>`;
+    const inside = html`<span class="sign">${drawSign(sign)}</span
+      ><span class=${form === "row" ? "both" : ""}>${renderName(name, "")} <span class="says" dir="auto">${text}</span></span>`;
     return html`<div role="listitem">${
       go === null || (to === null && details === null)
-        ? html`<div class="row" data-key=${key}>${inside}</div>`
+        ? html`<div class=${form} data-key=${key}>${inside}</div>`
         : html`<button
             type="button"
-            class="row"
+            class=${form}
             data-key=${key}
             aria-haspopup=${details === null ? nothing : "dialog"}
             @click=${(event: Event) => (to === null ? this.openHistory(event, details ?? "") : go(to))}
@@ -453,35 +534,40 @@ export class Block extends LitElement {
     options: NonNullable<ModuleOptions["now"]>,
     model: HomeModel | null,
     t: ModuleWords,
+    beside: boolean,
   ): TemplateResult | typeof nothing {
     if (model === null || (!options.lamps && options.rows.length === 0)) return nothing;
     const title = html`<h2 id="now">${t.now}</h2>`;
     if (!isLive(model)) return html`${title}<p class="soft">${t.notNow}</p>`;
     const { going, unknown } = nowOf(options, model, this.input?.language ?? "en");
-    if (going.length + unknown.length === 0) return nothing;
+    // Its column stands there all the same, and says why it is empty.
+    if (going.length + unknown.length === 0)
+      return beside ? html`${title}<p class="soft">${t.nothing}</p>` : nothing;
     const rest = going.length - SHOWN;
     const more = unknown.length - NAMES;
+    const { screen = "phone" } = this.input as BlockInput;
+    const list = html`<div
+        class=${beside ? "rows" : screen === "phone" ? "pairs" : "pairs roomy"}
+        role="list"
+        aria-labelledby="now"
+      >${repeat(
+        this.all ? going : going.slice(0, SHOWN),
+        ({ key }) => key,
+        (line) => this.thing(line, beside ? "row" : "card"),
+      )}</div>${
+        rest <= 0
+          ? nothing
+          : html`<button
+              type="button"
+              class="more"
+              aria-expanded=${this.all ? "true" : "false"}
+              @click=${() => {
+                this.all = !this.all;
+              }}
+            >${this.all ? t.fewer : t.more(rest)}</button>`
+      }`;
     return html`${title}${
-      going.length === 0
-        ? nothing
-        : html`<div class="list">
-          <div class="rows" role="list" aria-labelledby="now">${repeat(
-            this.all ? going : going.slice(0, SHOWN),
-            ({ key }) => key,
-            (line) => this.line(line),
-          )}</div>${
-            rest <= 0
-              ? nothing
-              : html`<button
-                  type="button"
-                  class="more"
-                  aria-expanded=${this.all ? "true" : "false"}
-                  @click=${() => {
-                    this.all = !this.all;
-                  }}
-                >${this.all ? t.fewer : t.more(rest)}</button>`
-          }
-        </div>`
+      going.length === 0 ? nothing : beside ? html`<div class="list">${list}</div>` : list
     }${
       unknown.length === 0
         ? nothing
@@ -535,13 +621,16 @@ export class Block extends LitElement {
     const t = MODULE_WORDS[language];
     const model = home === undefined || home.freshness === "loading" ? null : modelOf(home);
     const { greeting, summary, now, controls } = moduleOptions(home?.settings?.modules ?? []);
-    return html`<div class="all">${
-      greeting === null ? nothing : this.safely(() => this.greeting(greeting, model, t), t)
-    }${summary === null ? nothing : this.safely(() => this.summary(summary, model, t), t)}${
-      now === null ? nothing : this.safely(() => this.now(now, model, t), t)
-    }${
-      controls === null ? nothing : this.safely(() => this.controls(controls, model, t), t)
-    }</div>`;
+    const { parts = EVERY, screen = "phone" } = input;
+    const beside = parts.includes("clock");
+    const draw: Readonly<Record<BlockPart, () => TemplateResult | typeof nothing>> = {
+      line: () => (greeting === null ? nothing : this.line(greeting, model, t, "line")),
+      clock: () => (greeting === null ? nothing : this.line(greeting, model, t, "clock")),
+      summary: () => (summary === null ? nothing : this.summary(summary, model, t)),
+      now: () => (now === null ? nothing : this.now(now, model, t, beside)),
+      controls: () => (controls === null ? nothing : this.controls(controls, model, t)),
+    };
+    return html`<div class="all ${screen}">${parts.map((part) => this.safely(draw[part], t))}</div>`;
   }
 }
 

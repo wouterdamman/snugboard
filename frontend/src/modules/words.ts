@@ -4,30 +4,23 @@ import type { Language } from "../i18n/messages.ts";
 import type { GoingOn } from "./going-on.ts";
 
 export interface ModuleWords {
-  /** From midnight, 6, 12 and 18 o'clock, and while the time is not known. */
-  readonly greetings: readonly [night: string, morning: string, afternoon: string, evening: string];
-  readonly hello: string;
   /** By the state that Home Assistant has for the weather. */
   readonly weather: Readonly<Record<string, string>>;
   readonly noWeather: string;
   readonly summary: string;
   readonly media: string;
-  readonly heating: (count: number) => string;
-  readonly cooling: (count: number) => string;
-  readonly drying: (count: number) => string;
   readonly thermostats: (count: number) => string;
-  readonly noAction: string;
   readonly measures: string;
-  readonly playing: (count: number) => string;
   readonly nothingPlays: string;
+  readonly open: (count: number) => string;
   readonly looks: (count: number) => string;
-  readonly calm: string;
+  readonly noAlarm: string;
   readonly silent: string;
   readonly energy: string;
   readonly off: string;
   readonly now: string;
-  readonly lamps: (count: number) => string;
-  readonly on: string;
+  readonly lampsOn: (count: number) => string;
+  readonly nothing: string;
   readonly more: (count: number) => string;
   readonly fewer: string;
   /** Before the names of things that do not report. */
@@ -40,8 +33,6 @@ export interface ModuleWords {
 
 export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
   en: {
-    greetings: ["Good night", "Good morning", "Good afternoon", "Good evening"],
-    hello: "Hello",
     weather: {
       "clear-night": "clear",
       cloudy: "cloudy",
@@ -62,22 +53,18 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
     noWeather: "Weather not known",
     summary: "Summary",
     media: "Media",
-    heating: (count) => `${count} heating`,
-    cooling: (count) => `${count} cooling`,
-    drying: (count) => `${count} drying`,
     thermostats: (count) => (count === 1 ? "1 thermostat" : `${count} thermostats`),
-    noAction: "No heating or cooling",
     measures: "Measurements",
-    playing: (count) => `${count} playing`,
-    nothingPlays: "Nothing plays",
-    looks: (count) => (count === 1 ? "1 needs attention" : `${count} need attention`),
-    calm: "Nothing needs attention",
+    nothingPlays: "Quiet",
+    open: (count) => `${count} open`,
+    looks: (count) => `Look: ${count}`,
+    noAlarm: "No alarm",
     silent: "Not reporting",
     energy: "Energy",
     off: "Off",
     now: "Now",
-    lamps: (count) => (count === 1 ? "1 lamp" : `${count} lamps`),
-    on: "On",
+    lampsOn: (count) => `${count} on`,
+    nothing: "Nothing is going on now.",
     more: (count) => `${count} more`,
     fewer: "Show fewer",
     notKnown: "Not known now",
@@ -119,8 +106,6 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
     },
   },
   nl: {
-    greetings: ["Goedenacht", "Goedemorgen", "Goedemiddag", "Goedenavond"],
-    hello: "Hallo",
     weather: {
       "clear-night": "helder",
       cloudy: "bewolkt",
@@ -141,22 +126,18 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
     noWeather: "Weer niet bekend",
     summary: "Overzicht",
     media: "Media",
-    heating: (count) => `${count} verwarmt`,
-    cooling: (count) => `${count} koelt`,
-    drying: (count) => `${count} ontvochtigt`,
     thermostats: (count) => (count === 1 ? "1 thermostaat" : `${count} thermostaten`),
-    noAction: "Geen verwarming of koeling",
     measures: "Metingen",
-    playing: (count) => `${count} speelt`,
-    nothingPlays: "Er speelt niets",
-    looks: (count) => (count === 1 ? "1 vraagt aandacht" : `${count} vragen aandacht`),
-    calm: "Niets vraagt aandacht",
+    nothingPlays: "Stil",
+    open: (count) => `${count} open`,
+    looks: (count) => `Kijk: ${count}`,
+    noAlarm: "Geen alarm",
     silent: "Meldt niet",
     energy: "Energie",
     off: "Uit",
     now: "Nu",
-    lamps: (count) => (count === 1 ? "1 lamp" : `${count} lampen`),
-    on: "Aan",
+    lampsOn: (count) => `${count} aan`,
+    nothing: "Er is nu niets bezig.",
     more: (count) => `Nog ${count}`,
     fewer: "Minder tonen",
     notKnown: "Nu niet bekend",

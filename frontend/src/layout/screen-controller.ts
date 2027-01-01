@@ -8,6 +8,7 @@ import {
   SETTLE_MARGIN,
   screenTypeFor,
   settleScreenType,
+  TWO_COLUMNS,
 } from "./screen.ts";
 
 export interface ScreenControllerOptions {
@@ -23,6 +24,7 @@ export class ScreenController implements ReactiveController {
   private readonly persist: boolean;
   private detected: ScreenType = "phone";
   private current: ScreenChoice = "auto";
+  private room = 0;
   private stopObserving: (() => void) | null = null;
   private stopWatching: (() => void) | null = null;
 
@@ -35,6 +37,11 @@ export class ScreenController implements ReactiveController {
   /** What the layout uses: the choice, or the type of the width when the choice is `auto`. */
   get screen(): ScreenType {
     return this.current === "auto" ? this.detected : this.current;
+  }
+
+  /** Room for two columns on Home (contract 3.2, section 3a), also with the sidebar of Home Assistant. */
+  wide(textScale = 1): boolean {
+    return this.room >= TWO_COLUMNS * textScale && this.screen !== "phone";
   }
 
   get choice(): ScreenChoice {
@@ -87,8 +94,11 @@ export class ScreenController implements ReactiveController {
     const next = first
       ? screenTypeFor(width)
       : settleScreenType(this.detected, width, SETTLE_MARGIN);
-    if (next === this.detected) return;
+    // The same band as for the kind of screen: a scroll bar that comes and goes changes nothing.
+    const moved = first || Math.abs(width - this.room) >= SETTLE_MARGIN;
+    if (moved) this.room = width;
+    const same = next === this.detected;
     this.detected = next;
-    this.host.requestUpdate();
+    if (!same || moved) this.host.requestUpdate();
   }
 }

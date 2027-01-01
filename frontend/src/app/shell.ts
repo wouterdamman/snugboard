@@ -28,6 +28,7 @@ import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { securityItems, securitySummary } from "../data/security.ts";
 import type { HomeModel, Item } from "../data/types.ts";
+import { helloStyles } from "../design/home-styles.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { Editor, EditView } from "../edit/editor.ts";
@@ -39,7 +40,7 @@ import { type FirstIconName, firstIcon } from "../icons/first.ts";
 import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
-import { homeStyles, renderHome } from "../pages/home-page.ts";
+import { greetingOn, homeStyles, renderHome } from "../pages/home-page.ts";
 import { KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { keptEditor } from "./kept-editor.ts";
@@ -178,7 +179,7 @@ export abstract class Shell extends LitElement {
     new KeepPlace(
       this,
       // The loading bars are tiles without a room.
-      'snugboard-room-tile:not([area-id=""]), .wait',
+      'snugboard-room-tile:not([area-id=""])',
       () => this.renderRoot.querySelector<HTMLElement>(".floors"),
       () => {
         if (this.focusNext === null) this.focusTitle();
@@ -448,6 +449,7 @@ export abstract class Shell extends LitElement {
     loadFailureStyles,
     noticeStyles,
     homeStyles,
+    helloStyles,
     css`
       :host {
         display: flex;
@@ -624,6 +626,17 @@ export abstract class Shell extends LitElement {
     return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
   }
 
+  /** The greeting in the place of "Home". The page keeps that name for a screen reader and for the tab. */
+  private hello(): string | null {
+    return this.address.page !== "home" || this.editorHere() !== null
+      ? null
+      : greetingOn({
+          home: this.shownHome(),
+          source: this.sourceNow(),
+          language: this.languageNow(),
+        });
+  }
+
   /** Whether the room of the address exists. Null while nobody knows. */
   private known(): boolean | null {
     const { address, home } = this;
@@ -637,7 +650,10 @@ export abstract class Shell extends LitElement {
     const way =
       this.editorHere()?.way(this.languageNow()) ??
       (inside ? { word: t.back, act: () => this.go(HOME) } : null);
-    return html`<div class="top">
+    const hello = this.hello();
+    const phone = this.screen.screen === "phone";
+    const large = phone && (this.shownHome()?.settings?.look.textScale ?? 1) > 1.2;
+    return html`<div class="top ${hello === null ? "" : "hello"} ${phone && this.openMenu ? "tight" : ""} ${large ? "tight stack" : ""}">
       ${
         way
           ? this.round("back", way.word, way.act)
@@ -645,7 +661,11 @@ export abstract class Shell extends LitElement {
             ? this.round("menu", t.menu, this.openMenu)
             : nothing
       }
-      <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
+      <h1 class="page-title" tabindex="-1" dir="auto">${
+        hello === null
+          ? this.pageTitle(t)
+          : html`<span class="sr-only">${this.pageTitle(t)}: </span>${hello}`
+      }</h1>
       ${
         // The rooms, or the things of one page. Without rooms there is still a look to choose.
         (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
@@ -709,17 +729,19 @@ export abstract class Shell extends LitElement {
         .device=${this.screen}
         language=${language}
       ></snugboard-edit-page>`;
+    const home = this.shownHome();
     if (address.page === "home")
       return renderHome({
-        home: this.shownHome(),
+        home,
         source: this.sourceNow(),
         language,
         screen: this.screen.screen,
+        wide: this.screen.wide(home?.settings?.look.textScale),
         go: (next) => this.go(next),
         dialog: this.dialog,
         redraw: () => this.requestUpdate(),
+        preload: preloadFiles,
       });
-    const home = this.shownHome();
     if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
     }

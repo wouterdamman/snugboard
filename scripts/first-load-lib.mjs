@@ -42,8 +42,8 @@ export const LIMITS = {
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     // 0.2 kB more: the tile of the example knows a control (contract 3.3a).
     file: 17_200,
-    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. 5 kB more: the controls on Home, with the list of what can be one, and what Home says when a file of theirs does not come (contract 3.3a). */
-    modules: 60_000,
+    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. 5 kB more: the controls on Home, with the list of what can be one, and what Home says when a file of theirs does not come (contract 3.3a). 16.5 kB more with the new form of Home (decision 0049): 7.5 kB are the outlines of the signs, 4.7 kB the file that puts the modules in their places, which was partly in the first load, and the rest the small cards, the signs and their choice. */
+    modules: 76_700,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     room: 22_200,
@@ -155,7 +155,9 @@ export function onDemandBytes(meta, entryName) {
     return [...staticImports(start)].filter((path) => !already.has(path));
   };
   const bytesOf = (paths) => paths.reduce((sum, path) => sum + meta.outputs[path].bytes, 0);
-  const parts = Object.values(PART_ENTRIES).filter((entryPoint) =>
+  // The modules of Home are no card.
+  const { extras: _extras, ...cardEntries } = PART_ENTRIES;
+  const parts = Object.values(cardEntries).filter((entryPoint) =>
     Object.values(meta.outputs).some((output) => output.entryPoint === entryPoint),
   );
   // The view itself, and the files of the cards that it asks for.

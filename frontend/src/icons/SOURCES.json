@@ -303,6 +303,86 @@
       "name": "gear",
       "upstream": "symbols/web/settings/materialsymbolsoutlined/settings_24px.svg",
       "sha256": "17e7a754e088c18e0395e1d05f76b070dd9214d010713f59ce813feefd379994"
+    },
+    {
+      "name": "washer",
+      "upstream": "symbols/web/local_laundry_service/materialsymbolsoutlined/local_laundry_service_24px.svg",
+      "sha256": "3513e193def79662f704b000c388239981c6e4b40d6023568c4e2f16bf15b464"
+    },
+    {
+      "name": "dishwasher",
+      "upstream": "symbols/web/dishwasher_gen/materialsymbolsoutlined/dishwasher_gen_24px.svg",
+      "sha256": "06139ce5c77778ad9bfdeb5a86f072a984d203d6bce5f4504abeb0109767a2fa"
+    },
+    {
+      "name": "car",
+      "upstream": "symbols/web/directions_car/materialsymbolsoutlined/directions_car_24px.svg",
+      "sha256": "23c70a887519afedfa5439949c762b84ff197bef636c0353b8729a0dcf10c628"
+    },
+    {
+      "name": "bin",
+      "upstream": "symbols/web/delete/materialsymbolsoutlined/delete_24px.svg",
+      "sha256": "eecc33e20fd234261ab77b3ff520bbf40c565367c473db76b14ab0d3794d4df6"
+    },
+    {
+      "name": "tv",
+      "upstream": "symbols/web/tv/materialsymbolsoutlined/tv_24px.svg",
+      "sha256": "abdb6a3f2e0f05ce6b9624254cb0b166a6980d7effe60e43f072cdff89bb5196"
+    },
+    {
+      "name": "print",
+      "upstream": "symbols/web/print/materialsymbolsoutlined/print_24px.svg",
+      "sha256": "4074f31a325e205f9ed4837d62ac92f65f50524377c8579f11467c21d21f56e4"
+    },
+    {
+      "name": "clock",
+      "upstream": "symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg",
+      "sha256": "fd5f29e027e05d30e4fd834e9e73866f36c45c4754d7922c95fb48f45eb6d1b7"
+    },
+    {
+      "name": "cloudy",
+      "upstream": "symbols/web/cloud/materialsymbolsoutlined/cloud_24px.svg",
+      "sha256": "0580946392f77d33f0ab7605145a469ed2cf36420f173c3ff2e20eafd937ad06"
+    },
+    {
+      "name": "sunny",
+      "upstream": "symbols/web/sunny/materialsymbolsoutlined/sunny_24px.svg",
+      "sha256": "77764f7b4592aa9d5f7292a7194df5f8f2262424c2f5bd03a0a143ae666ac73f"
+    },
+    {
+      "name": "partly",
+      "upstream": "symbols/web/partly_cloudy_day/materialsymbolsoutlined/partly_cloudy_day_24px.svg",
+      "sha256": "1b41886919dedeb9c44acb612d638c2eab617c57e38c6e92a5a9d2bdf00df11b"
+    },
+    {
+      "name": "rainy",
+      "upstream": "symbols/web/rainy/materialsymbolsoutlined/rainy_24px.svg",
+      "sha256": "27e01da4c1d9965556f05e6c7f86e0f89d02e44292587f0ae34aeb19acd559b3"
+    },
+    {
+      "name": "snowy",
+      "upstream": "symbols/web/weather_snowy/materialsymbolsoutlined/weather_snowy_24px.svg",
+      "sha256": "e3851affc1135b831036de5c2662e6d2ba781677e99ad29bd495e78dd2b8f8ef"
+    },
+    {
+      "name": "thunder",
+      "upstream": "symbols/web/thunderstorm/materialsymbolsoutlined/thunderstorm_24px.svg",
+      "sha256": "ff98a83d25127beafbf02e93cc8d8ad7987eed2583163857481d53d56ce9fc31"
+    },
+    {
+      "name": "foggy",
+      "upstream": "symbols/web/foggy/materialsymbolsoutlined/foggy_24px.svg",
+      "sha256": "545fba0231185aa93edf73c112fa1411b056071295bfb7fba88f86d2d6a6f1da"
+    },
+    {
+      "name": "windy",
+      "upstream": "symbols/web/air/materialsymbolsoutlined/air_24px.svg",
+      "sha256": "245a1a05c747f49aa379e0569fed0d6549ccb7d68d399d4343cbaec22829fb50"
+    },
+    {
+      "name": "night",
+      "upstream": "symbols/web/bedtime/materialsymbolsoutlined/bedtime_24px.svg",
+      "sha256": "649320c3a08ab0a1b63b9675602360fdfa4fa7e37645532afb8b6be5b5d8c78b"
     }
   ]
 }

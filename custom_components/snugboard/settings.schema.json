@@ -240,6 +240,10 @@
           "description": "What a tap opens: a room (the one of the entity, or the one in room), a page of Snugboard, or the history of the entity. Missing means nothing.",
           "enum": ["room", "lamps", "climate", "security", "details"]
         },
+        "icon": {
+          "description": "The sign in front of the row. Missing means: by the icon of the entity in Home Assistant, or else by what it is.",
+          "enum": ["washer", "dishwasher", "car", "bin", "tv", "music", "light", "power", "heat", "water", "vacuum", "door", "motion", "print", "clock", "other"]
+        },
         "room": {
           "description": "With open room: which room, when it is not the one of the entity.",
           "$ref": "#/$defs/area_id"

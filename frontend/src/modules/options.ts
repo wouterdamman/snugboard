@@ -8,6 +8,27 @@ export type ModuleName = (typeof MODULES)[number];
 export const OPENS = ["room", "lamps", "climate", "security", "details"] as const;
 export type Opens = (typeof OPENS)[number];
 
+/** The signs that a row can have. A person chooses one, or it follows from the thing (modules/signs.ts). */
+export const SIGNS = [
+  "washer",
+  "dishwasher",
+  "car",
+  "bin",
+  "tv",
+  "music",
+  "light",
+  "power",
+  "heat",
+  "water",
+  "vacuum",
+  "door",
+  "motion",
+  "print",
+  "clock",
+  "other",
+] as const;
+export type Sign = (typeof SIGNS)[number];
+
 export interface NowRow {
   readonly key: string;
   readonly entity: string;
@@ -19,6 +40,7 @@ export interface NowRow {
   readonly textFrom: string | undefined;
   readonly open: Opens | undefined;
   readonly room: string | undefined;
+  readonly icon: Sign | undefined;
   readonly always: boolean;
 }
 
@@ -75,6 +97,7 @@ function rowOf(key: string, layers: readonly unknown[]): (NowRow & { hidden: boo
     textFrom: last(said, "text_from", text),
     open: last(said, "open", (value) => OPENS.find((name) => name === value)),
     room: last(said, "room", text),
+    icon: last(said, "icon", (value) => SIGNS.find((name) => name === value)),
     always: at >= 0,
     hidden: at < 0 && last(said, "hidden", yes) === true,
   };

@@ -8,14 +8,14 @@ import { repeat } from "lit/directives/repeat.js";
 import type { CardContext } from "../cards/card-for.ts";
 import "../cards/room-tile.ts";
 import type { Address } from "../app/address.ts";
+// So that the build keeps what a file on demand shares with the first load in one file.
+import "../app/shared-first.ts";
 import { loadPart } from "../app/load-part.ts";
 import { modelOf } from "../data/cache.ts";
-import { meaning } from "../data/meaning.ts";
 import { securitySummary } from "../data/security.ts";
-import { merged } from "../data/settings.ts";
 import type { HomeModel, Item } from "../data/types.ts";
-import { waitStyles } from "../design/wait-styles.ts";
-import type { EntityState, HomeSnapshot, HomeSource } from "../home/types.ts";
+import { phoneStyles } from "../design/home-styles.ts";
+import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import { securityLineWords } from "../i18n/security-line.ts";
@@ -29,11 +29,15 @@ export interface HomePageInput {
   readonly source: HomeSource | undefined;
   readonly language: Language;
   readonly screen: ScreenType;
+  /** There is room for two columns. */
+  readonly wide: boolean;
   readonly go: (address: Address) => void;
   /** For the controls of the block: the one dialog of the panel. */
   readonly dialog: CardContext["dialog"];
   /** Draw the page again: a file did not arrive. */
   readonly redraw: () => void;
+  /** Ask for all the files of a part at once. */
+  readonly preload: (part: string) => void;
 }
 
 /** Rooms shown as loading bars while the first data has not arrived. */
@@ -104,119 +108,85 @@ function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeo
   ></snugboard-lost-line>`;
 }
 
-/** Roughly what `goingOn` in modules/going-on.ts says is going on. Rare things are left out, for the size. */
-const GOES = /^(on$|open|closi|play|buff|clean|return|heati|preh|cooli|dryi)/;
+type Modules = typeof import("../modules/arrange.ts");
+/** The file that puts the modules in their places, or why it is not here. */
+let modules: Modules | "asked" | "missing" | undefined;
+const importModules = () => import("../modules/arrange.ts");
+/** The rooms wait so long for the file, which comes together with the first data. Then they go first. */
+const HOLD_MS = 3000;
 
-/**
- * Room of about the size that the block will have, so the rooms do not move when its file arrives
- * (contract 3.2, section 7). It only counts, and shows nothing of what it reads. The layers are hostile:
- * another shape than ours ends in the catch, and gives no room. The file reads the options as it should.
- */
-function waiting(model: HomeModel, layers: readonly unknown[]): TemplateResult | typeof nothing {
-  try {
-    const greeting = merged(layers, "greeting");
-    const summary = merged(layers, "summary");
-    const now = merged(layers, "now");
-    const controls = merged(layers, "controls");
-    const items = Array.from(model.items.values());
-    let rows = now.lamps && items.some((i) => i.kind === "light" && meaning(i) === "on") ? 1 : 0;
-    let unknown = 0;
-    for (const key of Object.keys(merged(layers, "now", "rows"))) {
-      const row = merged(layers, "now", "rows", key);
-      const item = model.items.get(row.entity);
-      if (row.hidden) continue;
-      if (item === undefined || item.report !== "live") {
-        unknown = 1;
-        continue;
-      }
-      // A text next to a number compares as a number, and as nothing when it is none.
-      const { value, attributes } = item.entity.state as EntityState;
-      if (
-        (row.is || [value]).includes(value) &&
-        !(row.is_not || []).includes(value) &&
-        !(value <= row.above || value >= row.below) &&
-        (row.is ||
-          row.is_not ||
-          "above" in row ||
-          "below" in row ||
-          GOES.test((attributes.get("hvac_action") || value) as string))
-      )
-        rows += 1;
-    }
-    if (!now.on) rows = unknown = 0;
-    // The parts of modules/block.ts: the greeting and its weather, the tiles, the heading of Now, its rows and
-    // the line under it. Their sizes are in design/wait-styles.ts.
-    const bars = (count: number) => Array(count).fill(html`<p></p>`);
-    return html`${
-      greeting.on
-        ? html`<p class="first"></p>${(greeting.weather || "")[0] ? html`<br />` : nothing}`
-        : nothing
-    }${
-      summary.on
-        ? html`<div class="cells">${bars(
-            2 +
-              (items.some((i) => i.kind === "media") ? 1 : 0) +
-              ((summary.energy || "")[0] ? 1 : 0),
-          )}</div>`
-        : nothing
-    }${bars(rows + unknown ? 1 : 0)}<div>${bars(Math.min(rows, 7))}</div>${unknown ? html`<br /><br />` : nothing}${
-      controls.on ? html`${bars(1)}<div>${bars(controls.items.length)}</div>` : nothing
-    }`;
-  } catch {
-    return nothing;
-  }
-}
-
-let blockMissing = false;
-const importBlock = () => import("../modules/block.ts");
-
-/**
- * The modules that somebody turned on, above the rooms (contract 3.2). Only such a home fetches them. When
- * the file does not arrive the rooms are there all the same.
- */
-function block(input: HomePageInput, model?: HomeModel): TemplateResult | typeof nothing {
-  const layers = input.home?.settings?.modules;
-  if (!layers) return nothing;
-  if (!blockMissing)
-    void loadPart(importBlock, () => true).then((result) => {
-      if (result === "ready") return;
-      blockMissing = true;
-      input.redraw();
+/** The modules that somebody turned on (contract 3.2). Only such a home fetches them, as soon as it is known. */
+function modulesOf({ home, redraw, preload }: HomePageInput): typeof modules {
+  if (!home?.settings?.modules) return undefined;
+  if (modules === undefined) {
+    modules = "asked";
+    preload("extras");
+    const right = (file: Modules) => {
+      modules = file;
+      return true;
+    };
+    void loadPart(importModules, right, HOLD_MS, { onLate: redraw }).then((result) => {
+      if (result !== "ready") modules = "missing";
+      redraw();
     });
-  // What stands inside shows only while the element does not exist. `.wait` goes away only when the file
-  // does not come: then the rooms move, and the shell takes no press for a moment.
-  return html`<snugboard-block .input=${input}>${
-    blockMissing
-      ? firstMessagesFor(input.language).load.failed
-      : html`<div class="wait ${input.screen}">${model && !customElements.get("snugboard-block") ? waiting(model, layers) : nothing}</div>`
-  }</snugboard-block>`;
+  }
+  return modules;
 }
+
+/** The greeting in the place of the title "Home", or null. */
+export function greetingOn(input: Pick<HomePageInput, "home" | "source" | "language">) {
+  return typeof modules === "object" && input.home?.settings?.modules
+    ? modules.greetingOn(input)
+    : null;
+}
+
+/** No word of a name may break in a tile that has half the width of a phone: then each has a row of its own. */
+const LONG_WORD = /[^\s-]{15}/;
 
 export function renderHome(input: HomePageInput): TemplateResult {
   const home = input.home;
-  if (home === undefined || home.freshness === "loading") {
+  const phone = input.screen === "phone";
+  const its = modulesOf(input);
+  const arrange = (top: unknown, rooms: unknown) =>
+    typeof its === "object"
+      ? html`<snugboard-arrange .input=${input}><div slot="top">${top}</div>${rooms}</snugboard-arrange>`
+      : html`${top}${its === "missing" ? html`<p class="no-rooms">${firstMessagesFor(input.language).load.failed}</p>` : nothing}${rooms}`;
+  const known = home !== undefined && home.freshness !== "loading";
+  // What needs attention never waits for the file of the modules.
+  const top = known
+    ? html`${securityStrip(modelOf(home), input.language, input.go)}${lostLine(input)}`
+    : nothing;
+  if (!known || its === "asked") {
+    const waits = { ...input, home: home && { ...home, freshness: "loading" as const } };
     // No rooms are known yet: loading bars, so the page shows that it waits.
-    const bars = Array.from({ length: PLACEHOLDER_TILES }, () => tile(input, ""));
-    return html`${block(input)}<snugboard-grid role="list">${bars}</snugboard-grid>`;
+    const bars = Array.from({ length: PLACEHOLDER_TILES }, () => tile(waits, ""));
+    return arrange(
+      top,
+      html`<div class=${input.screen}><snugboard-grid class="two" role="list">${bars}</snugboard-grid></div>`,
+    );
   }
   const t = firstMessagesFor(input.language).shell;
   const model = modelOf(home);
   const floors = model.floors.filter((floor) => floor.roomIds.length > 0);
   const loose = model.unassigned.length;
-  return html`${securityStrip(model, input.language, input.go)}${lostLine(input)}${block(input, model)}
-    ${
+  const two = !floors.some(({ roomIds }) =>
+    roomIds.some((id) => LONG_WORD.test(model.rooms.get(id)?.name ?? "")),
+  );
+  return arrange(
+    top,
+    html`${
       floors.length === 0
         ? model.rooms.size > 0
           ? html`<p class="no-rooms">${t.allHidden}</p>`
           : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
         : nothing
     }
-    <snugboard-grid class="floors" spans=${floors.map((floor) => floor.roomIds.length).join()}>${repeat(
+    <snugboard-grid class="floors ${input.screen}" spans=${phone ? nothing : floors.map((floor) => floor.roomIds.length).join()}>${repeat(
       floors,
       (floor) => floor.id,
       (floor) => html`<section data-span=${floor.roomIds.length}>
           <h2 dir="auto">${floorHeading(floor, model, t)}</h2>
-          <snugboard-grid role="list" spans=${floor.roomIds.length}>${repeat(floor.roomIds, String, (id) => tile(input, id))}</snugboard-grid>
+          <snugboard-grid class=${two ? "two" : ""} role="list" spans=${phone ? nothing : floor.roomIds.length}>${repeat(floor.roomIds, String, (id) => tile(input, id))}</snugboard-grid>
         </section>`,
     )}</snugboard-grid>
     ${
@@ -225,11 +195,12 @@ export function renderHome(input: HomePageInput): TemplateResult {
         : html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
           ${t.looseCount(loose)}
         </button>`
-    }`;
+    }`,
+  );
 }
 
 export const homeStyles = css`
-  ${waitStyles}
+  ${phoneStyles}
   h2 {
     margin: var(--sb-space-6) 0 var(--sb-space-2);
     font-size: var(--sb-font-size-label);
@@ -258,10 +229,6 @@ export const homeStyles = css`
     padding-bottom: var(--sb-space-1);
     border-bottom: var(--sb-line-hairline) solid var(--sb-line);
   }
-  snugboard-block {
-    display: block;
-    font-size: var(--sb-font-size-body);
-  }
   .no-rooms {
     margin: var(--sb-space-2) 0;
     font-size: var(--sb-font-size-body);
@@ -275,7 +242,7 @@ export const homeStyles = css`
     padding: var(--sb-space-2) var(--sb-space-4);
     background: var(--sb-surface-card);
     border: var(--sb-line-hairline) solid var(--sb-line);
-    border-radius: var(--sb-radius-control);
+    border-radius: var(--sb-radius-card);
     font-size: var(--sb-font-size-body);
     text-align: start;
   }

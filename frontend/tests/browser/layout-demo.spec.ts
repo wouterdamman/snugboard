@@ -73,7 +73,7 @@ test("the room tiles have the size and the place that were agreed", async ({ pag
   // share a row at 1440. Since decision 0025 the navigation is at the bottom,
   // and the tiles fill the width: columns that no floor uses are left out.
   const expected = [
-    { width: 390, columns: 1, tileWidth: 358, height: 88, compact: true, left: 16 },
+    { width: 390, columns: 2, tileWidth: 171, height: 88, compact: true, left: 20 },
     { width: 820, columns: 4, tileWidth: 180, height: 126, compact: false, left: 32 },
     { width: 1440, columns: 7, tileWidth: 186.29, height: 126, compact: false, left: 32 },
   ];
@@ -87,7 +87,9 @@ test("the room tiles have the size and the place that were agreed", async ({ pag
     );
     for (const tile of all) {
       expect(tile.width).toBeCloseTo(want.tileWidth, 1);
-      expect(tile.height).toBe(want.height);
+      // Two rooms beside each other on a phone (decision 0049): a room with much to say has a line more.
+      if (want.compact) expect(tile.height).toBeGreaterThanOrEqual(want.height);
+      else expect(tile.height).toBe(want.height);
       expect(tile.compact).toBe(want.compact);
     }
     expect(Math.min(...all.map((tile) => tile.x))).toBe(want.left);

@@ -58,7 +58,10 @@ const allBytes =
   words +
   bytesOf([
     ...new Set(
-      Object.values(PART_ENTRIES).flatMap((entry) => filesForPart(panelMeta, PANEL_FILE, entry)),
+      Object.entries(PART_ENTRIES)
+        // The modules of Home are no card: the page "Extras" counts them.
+        .filter(([name]) => name !== "extras")
+        .flatMap(([, entry]) => filesForPart(panelMeta, PANEL_FILE, entry)),
     ),
   ]);
 if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)

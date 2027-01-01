@@ -26,7 +26,7 @@ export function modulesFor(house: DemoHouse): Layer {
   row("heating", of("climate")[0], { open: "climate" });
   const [select] = of("select");
   const state = house.entities.find(({ id }) => id === select)?.state?.value;
-  row("program", select, { is: [state ?? "on"], title: "Washing machine" });
+  row("program", select, { is: [state ?? "on"], title: "Washing machine", icon: "washer" });
   row("warm", of("sensor", "temperature")[0], { above: 0, open: "details" });
   row("door", of("binary_sensor", "door", "window", "opening")[0], { open: "security" });
   row("gone", "sensor.demo_that_is_gone", { is: ["run"], title: "Dishwasher" });

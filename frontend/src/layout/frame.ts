@@ -79,7 +79,7 @@ export class SnugboardFrame extends LitElement {
         padding-right: env(safe-area-inset-right); /* floor-ok: the line before is the fallback */
       }
       .header {
-        padding: var(--sb-space-4) var(--sb-space-4) 0;
+        padding: var(--sb-space-4) var(--sb-space-5) 0;
       }
       .body {
         display: flex;
@@ -89,7 +89,7 @@ export class SnugboardFrame extends LitElement {
       .page {
         flex: 1 0 auto;
         min-width: 0;
-        padding: 0 var(--sb-space-4) var(--sb-space-4);
+        padding: 0 var(--sb-space-5) var(--sb-space-4);
       }
       .nav {
         background: var(--sb-surface-card);

@@ -19,7 +19,7 @@ export class SnugboardGrid extends LitElement {
           auto-fill,
           minmax(var(--sb-grid-min, calc(var(--sb-height-tile-tablet) * 1.5)), 1fr)
         );
-        grid-gap: var(--sb-space-3);
+        grid-gap: var(--sb-grid-gap, var(--sb-space-3));
       }
       ::slotted(*) {
         display: grid;

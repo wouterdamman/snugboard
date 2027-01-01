@@ -167,6 +167,10 @@ export class RoomTile extends LitElement {
         --up: var(--sb-space-3);
         --aside: var(--sb-space-3);
       }
+      /* Half the width of a phone: the name can have the state above it and the humidity under it. */
+      :host([compact]) .name {
+        margin-top: var(--sb-space-1);
+      }
       .temp {
         flex: none;
         margin-right: var(--sb-space-2);

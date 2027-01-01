@@ -71,6 +71,8 @@ test("Tab on the panel throws no page error", async ({ page }) => {
 // projects (phone, tablet, desktop).
 for (const theme of ["black", "grey", "white", "pastel"]) {
   test(`the demo page has no accessibility violations (${theme})`, async ({ page }) => {
+    // So high that nothing lies half under the navigation: axe does not know that a person can scroll.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 2400 });
     await page.goto(`/demo.html?theme=${theme}`);
     await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
     await expect(page.locator("snugboard-room-tile .tile").first()).toBeVisible();

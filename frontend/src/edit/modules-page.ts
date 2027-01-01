@@ -24,6 +24,8 @@ import {
   type Opens,
   own,
   rowsOf,
+  SIGNS,
+  type Sign,
 } from "../modules/options.ts";
 import { MODULE_WORDS } from "../modules/words.ts";
 import { choiceStyles } from "./choice-styles.ts";
@@ -551,6 +553,20 @@ export class EditModules extends LitElement {
     );
   }
 
+  private sign(row: Row): TemplateResult {
+    const t = this.words.row;
+    return this.radios<Sign | "byItself">(
+      `sign-${row.key}`,
+      t.sign,
+      (["byItself", ...SIGNS] as const).map((name) => [name, t.signs[name]] as const),
+      row.icon ?? "byItself",
+      (value) =>
+        this.change((settings) =>
+          withRow(settings, row.key, { icon: value === "byItself" ? undefined : value }),
+        ),
+    );
+  }
+
   private rowBody(model: HomeModel, row: Row, keys: readonly string[]): TemplateResult {
     const t = this.words.row;
     const editor = this.editor as Editor;
@@ -594,6 +610,7 @@ export class EditModules extends LitElement {
             }}
           ></label>
           <p>${t.nameNote}</p>
+          ${this.sign(row)}
           ${this.says(model, row)}
           ${this.tap(row, item)}
           ${
