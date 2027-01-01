@@ -105,6 +105,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 ### The remote of a TV
 
 - **Which TVs:** those of the integrations Android TV Remote (`androidtv_remote`), Apple TV (`apple_tv`), LG webOS (`webostv`), Philips (`philips_js`), Roku (`roku`), Samsung (`samsungtv`) and Sony Bravia (`braviatv`). Except for LG, Home Assistant has to have a `remote` entity of the same device and the same integration, and it has to be enabled. Another TV gets a page that says that there is no remote for it.
+- **Nobody tried it on a real TV yet**, of any brand. The names of the keys come from the documentation of Home Assistant ([per brand](contracts/3.3b-remote.md#1-which-tvs)).
 - **What it can do:** arrows, OK, back and home, and when the TV can: louder, softer, mute, on and off, and its sources or apps. The names of the keys are fixed. Nothing in the settings can add a command.
 - **Holding** an arrow or the volume repeats it, until you let go and never longer than 10 seconds.
 - **A TV that is in `deliberate`** has no keys: it would ask at every one. Turn on "Ask first" for a TV or a remote, and this page says so.

@@ -114,7 +114,7 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (a3efa5a) an
 | Home, huge house, the other modules | 1,377 ms | 1,372 ms |
 | Room, default house, with ten controls | none | about 50 ms more than without |
 
-So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The speed test fails above that. **A room where nobody chose a control is 12 to 18 ms slower than before the controls, and the cause is not found.** Excluded, by measuring: the time of the processor (158 and 159 ms), and the bytes that arrive before the room is drawn (0.4 kB more, about 2 ms; the demo itself is 0.9 kB of what grew). The file with the questions and the rules for data comes after the page is drawn. What is left is how the build divides the code over files: the first files end 8 ms later with fewer bytes, the rest 7 ms. That is a suspicion and was not shown. The product owner decided to leave it there: the page stays under 2 seconds.
+So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition then: the slowest page with controls under 1,920 ms in the middle of the loads on GitHub. It did not hold: see "The speed of a room with controls" below. **A room where nobody chose a control is 12 to 18 ms slower than before the controls, and the cause is not found.** Excluded, by measuring: the time of the processor (158 and 159 ms), and the bytes that arrive before the room is drawn (0.4 kB more, about 2 ms; the demo itself is 0.9 kB of what grew). The file with the questions and the rules for data comes after the page is drawn. What is left is how the build divides the code over files: the first files end 8 ms later with fewer bytes, the rest 7 ms. That is a suspicion and was not shown. The product owner decided to leave it there: the page stays under 2 seconds.
 
 **The new form of Home** (2027-01-01, on the branch `phase-3`). Wouter chose it from a sketch ([0049](../decisions/0049-the-new-form-of-home.md)). [Contract](../contracts/3.2-modules.md), sections 3 to 7.
 
@@ -152,7 +152,7 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) an
 | Home, huge house, all modules | 1,141 ms | 1,386 ms | 245 ms |
 | A room with ten controls that somebody chose | 1,764 ms | 1,847 ms | 83 ms, with nine more cards on the screen |
 
-The controls were accepted at about 50 ms; with ten of them it is 83 now. The condition of 1,920 ms on GitHub stays.
+The controls were accepted at about 50 ms; with ten of them it is 83 now. The condition of 1,920 ms on GitHub did not hold: see below.
 
 **3.3b, the remote of a TV** (2027-01-01, on the branch `phase-3`). [Contract](../contracts/3.3b-remote.md), form by a vote ([0051](../decisions/0051-the-form-of-the-tv-remote.md)).
 
@@ -161,7 +161,7 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - Speed: nothing on Home and in a room, except for one button on the card of that TV. The page is 17.5 kB, fetched when it opens. The camera and the vacuum cleaner have a file of their own now, so a room with only a media player waits for 3.6 kB less: measured locally, the button costs such a room nothing (1,792 ms with it, 1,800 before). The first load did not get a higher limit: the address of the page cost about 0.6 kB, and the list of files in the panel got that much shorter.
 - The choice of a control is an element of its own now, `<snugboard-choice>`, which the remote has too.
 
-**Open: the speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), over the 1,920 that the product owner set, and 117 ms after the same room without them. Nearly all of it is the time of the line: about 12 kB more.
+**The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return a package comes before the Media page that takes 6 to 9 kB out of every page (signs and styles), without a change of how things look. Its target: this room under 1,920 ms in the middle on GitHub, and no other page slower.
 
 ## Gate
 

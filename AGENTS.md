@@ -78,6 +78,7 @@ Put the entity in `extra_items` of a room, or in `modules.controls.items` with `
 Put the `media_player` of the TV in `modules.remote.items` with `"on": true`. [Which TVs, and what it can do](docs/settings.md#the-remote-of-a-tv).
 
 - **Look at the integration, not at the name.** Other brands, infrared senders and Android TV over ADB have no remote here. Say so, do not try another entity.
+- **Nobody tried it on a real TV yet**, of any brand. Say that when you set it up, and ask the person to try the keys.
 - One TV can have two media players, for example one of Android TV Remote and one of Google Cast. Take the one of an integration in the list.
 
 ## What somebody will really see
