@@ -143,7 +143,7 @@ export interface EditWords {
     readonly smaller: string;
     readonly larger: string;
     readonly percent: (value: number) => string;
-    /** From normal to the largest: the sizes that are a choice of their own. */
+    /** From small to the largest: the sizes that are a choice of their own. */
     readonly sizes: readonly string[];
     readonly font: string;
     /** Each is drawn in its own font. The letters are in `scripts/make_fonts.py`. */

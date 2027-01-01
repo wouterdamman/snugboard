@@ -28,16 +28,30 @@ B on a tablet and a computer, A on a phone.
   - rows with a switch and a short explanation, for on and off.
 
   A chosen picture has a border, a soft fill and a tick in a circle, so never colour alone.
-- **Four sizes of text**: 100, 120, 150 and 200 %. The gear menu keeps the steps of 10 % under them. Another size that somebody stored stands between the four as a percentage.
+- **Five sizes of text**: 85 (Small), 100, 120, 150 and 200 %. They stand on one line, or in rows of three, or under each other: the first where every word fits. So no picture is alone on a line. The gear menu keeps the steps of 10 % under them. Another size that somebody stored stands between the five as a percentage. The two smallest kinds of text stop at 92 %, so no text is under 11 px.
 - **The invitation is a card above the rooms**, under the line for what needs attention. The page keeps a place of 118 px for it from the moment that it knows that the questions are open. On a phone the card is higher than that. When the rooms move, the page takes no press for 0.8 seconds, as in [0024](0024-focus-and-presses-when-cards-move.md).
 - **Escape leaves the setup**, as the cross does, with the question about what is not kept yet. In a search box it empties the box.
 
 The files with the names of the two fonts also have "Aa" now. They are 3.3 and 2.1 kB.
 
+## The room tile, after his second look
+
+On the same day Wouter looked again. The tile in the example, and on Home, was ugly when the pill of the lamp did not fit beside the temperature with its signs: the pill went to the left and touched the name. The product owner decided the form for every room tile:
+
+- **The top line has the temperature at the left and the pill at the right**, and nothing else. Where the text is too large for both, the pill goes under the temperature, still at the right, and on tiles of one width this happens at once for the usual words.
+- **The name is at the bottom left, and the small signs are at the right in its row**: media, in use, and the lamp when a warning has the place of the pill. The lamp sign stays a button of 44 px. The humidity closes the row.
+- **On a narrow tile the humidity goes first**, to a line under the name. In a house with a humidity somewhere, every narrow tile keeps that line, so the names of a row stand at one height. Then the name wraps. Signs that leave no room for the longest word of the name go down to the line of the humidity: a word is never broken for a sign.
+- **With "Words next to signs"** the name comes right after the top line, at one height on every tile, and the lines under it have the same distances.
+- At least 8 px between a sign and the name or the temperature.
+
+The button of the tile now lies under everything and says the whole tile in its name. Before, the content was drawn twice to keep the two buttons apart.
+
 ## Reason
 
 Somebody who sets up a home sees at once what an answer does, and the eye finds one thing per screen. A phone has no room for an example, and there the whole page shows the answer anyway.
 
-Against it: the setup is 9.9 kB larger and the gear menu 4.3 kB, and a fifth question is one more tap. Only who opens them downloads them, and the first load did not grow. The invitation also takes room above the rooms until somebody answers it.
+Against the form of the tile: a narrow tile without a humidity has an empty line at the bottom when another room has one, and at 150 px "Open" and "Alarm" do not fit beside the temperature.
 
-To undo it: `edit/setup-page.ts` for the card and the example, `edit/picks.ts` for the forms of a choice, `setup` in `edit/editor.ts` for the questions.
+Against the setup: it is 10.6 kB larger and the gear menu 4.9 kB, and a fifth question is one more tap. Only who opens them downloads them, and the first load did not grow. The invitation also takes room above the rooms until somebody answers it.
+
+To undo it: `edit/setup-page.ts` for the card and the example, `edit/picks.ts` for the forms of a choice, `setup` in `edit/editor.ts` for the questions, `cards/room-tile.ts` for the tile.

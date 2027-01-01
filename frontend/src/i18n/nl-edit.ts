@@ -139,7 +139,7 @@ export const WORDS: EditWords = {
     smaller: "Kleinere tekst",
     larger: "Grotere tekst",
     percent: (value) => `${value}%`,
-    sizes: ["Normaal", "Groot", "Groter", "Grootst"],
+    sizes: ["Klein", "Normaal", "Groot", "Groter", "Grootst"],
     font: "Lettertype",
     fonts: { standard: "Standaard", legible: "Goed leesbaar", round: "Rond" },
     easier: "Makkelijker lezen",

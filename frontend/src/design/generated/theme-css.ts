@@ -22,8 +22,8 @@ export const themeStyles = css`
   --sb-height-tile-phone: 88px;
   --sb-height-tile-tablet: 118px;
   --sb-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
-  --sb-font-size-label: calc(12px * var(--sb-scale, 1));
-  --sb-font-size-meta: calc(13px * var(--sb-scale, 1));
+  --sb-font-size-label: calc(12px * var(--sb-small, var(--sb-scale, 1)));
+  --sb-font-size-meta: calc(13px * var(--sb-small, var(--sb-scale, 1)));
   --sb-font-size-body: calc(15px * var(--sb-scale, 1));
   --sb-font-size-row-title: calc(16px * var(--sb-scale, 1));
   --sb-font-size-number-small: calc(24px * var(--sb-scale, 1));

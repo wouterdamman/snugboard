@@ -195,7 +195,7 @@ export class EditSetup extends EditLook {
         background: var(--sb-surface-page);
       }
       .example {
-        padding: var(--sb-space-5);
+        padding: var(--sb-space-5) var(--sb-space-4);
         border-left: var(--sb-line-hairline) solid var(--sb-line);
       }
       .example > p {
@@ -208,7 +208,7 @@ export class EditSetup extends EditLook {
         position: sticky;
         top: var(--sb-space-4);
         max-height: calc(100vh - var(--sb-height-tile-tablet) * 1.5);
-        padding: var(--sb-space-4);
+        padding: var(--sb-space-4) var(--sb-space-3);
         overflow: hidden;
         background: var(--sb-surface-page);
         border: var(--sb-line-hairline) solid var(--sb-line);

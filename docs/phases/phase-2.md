@@ -145,10 +145,10 @@ Answered on 2026-12-30. The first four by Wouter ([0032](../decisions/0032-choic
 ### Speed
 
 - What reads settings is in the first load already. Editing, the words of errors and every menu are on demand, so a visit without editing gets nothing extra except the button.
-- Our own code in the first load is 79,297 of 79,300 bytes. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
+- Our own code in the first load is 79,090 of 79,300 bytes. With 2.5b the words and rules that only the Security page needs moved out of it, with 2.5a the code that opens the history of a card, and with 2.2 the code that opens and closes the editor. The product owner allowed more for the last look of a person on the device ([0039](../decisions/0039-the-last-look-on-the-device.md)): without it the page jumps under a finger. Nothing more fits: a later package that needs the first load has to take something out first.
 - **The files of the cards** have 2.1 kB left since 2.3a. The code that keeps things on their own element moved from them to the first load, so `panelBytes` went up by 2.2 kB (and by 0.8 kB more for M2 below) and `restFileBytes` down by 2.1 kB. The limits of the cards did not change.
 - A page fetches the words of one language ([0035](../decisions/0035-words-of-one-language.md)). That and shorter files saved 3.8 kB in the first load and 8.2 kB in a page after it. All icons of the cards are one part of 12.5 kB; it could be split per kind of card.
-- `frontend/src/edit/` has a limit of its own, 42 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 22.5 kB, the safety settings 19.4 kB, the pencil of a room 22.2 kB, the page with the files 17 kB and the setup 31.5 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
+- `frontend/src/edit/` has a limit of its own, 42 kB with the pencil on the home. Only who edits downloads it. Every other screen is a file of its own on top: the gear menu with our own colour picker ([0038](../decisions/0038-our-own-colour-picker.md)) may be 23.2 kB, the safety settings 19.4 kB, the pencil of a room 22.2 kB, the page with the files 17 kB and the setup 32.3 kB (`editPageBytes`). The setup shares the file of the gear menu. A page after the first load may be 71.5 kB, 0.5 kB more for the sign of a silent thing, which left the first load, and 2 kB more for the history code that moved there and for the own order.
 - Every package measures old against new on the same machine before it merges.
 
 ## Found by Fable in the last check
@@ -228,5 +228,12 @@ On 2027-01-01 Wouter looked at the setup. He did not pass the gate yet: he wante
 | Loose choices of different widths, and a tiny tick | Equal pictures, rows with a round mark and rows with a switch, in the gear menu too |
 | A bar far below the choices | One wide button at the end of the card, always in sight |
 | The invitation as a second bar on the menu | A card above the rooms |
+
+He looked again on the same day and did not approve it yet. Two things are repaired since:
+
+| What he saw | Now |
+|---|---|
+| A room tile with the pill of the lamp at the left, against the name | The pill is always at the right, and the small signs stand in the row of the name |
+| No text smaller than normal | Small, 85 %, as the first of five equal pictures |
 
 Found on the way: a room that was hidden already was missing in the question about rooms, so the setup could not bring it back.

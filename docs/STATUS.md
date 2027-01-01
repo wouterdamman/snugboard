@@ -38,7 +38,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Wouter looks at the new form of the setup. After his yes it goes to main, and then he judges phase 2: is changing something a pleasure?
+1. Wouter looks again at the new form of the setup, now with a repaired room tile and a smaller size of text. After his yes it goes to main, and then he judges phase 2: is changing something a pleasure?
 2. Phase 3 is built on a branch of its own in the meantime. It does not go to main before his yes on phase 2.
 
 ## Not proven yet

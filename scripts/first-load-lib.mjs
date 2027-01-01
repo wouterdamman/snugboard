@@ -29,7 +29,8 @@ export const LIMITS = {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     // 1.1 kB more: the choice of a font, with its name in that font (decision 0043). The fonts are files of their own.
     // 4.4 kB more: choices are equal pictures, rows with a round mark and rows with a switch (decision 0046).
-    gear: 22_500,
+    // 0.6 kB more: five sizes of text, in as many columns as every word fits in (decision 0046).
+    gear: 23_200,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
@@ -41,7 +42,8 @@ export const LIMITS = {
     // 1.7 kB more: the choice of a font, and what the warnings about safety settings need.
     // 9.9 kB more: the questions are a card of their own with a small Home beside it, and share the
     // pictures, the rows and the switches of the gear menu (decision 0046).
-    setup: 31_500,
+    // 0.7 kB more with the same file: the sizes of text.
+    setup: 32_300,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */

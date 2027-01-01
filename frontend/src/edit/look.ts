@@ -29,7 +29,7 @@ const [SMALLEST, LARGEST, STEP] = [80, 200, 10];
 const EXAMPLES = 2;
 
 /** The sizes of text to choose from, in percent. Another one that somebody stored is one more choice. */
-const SIZES = [100, 120, 150, 200];
+const SIZES = [85, 100, 120, 150, 200];
 
 /** A background as a small picture. Its colours are set after the draw: they are of that theme, not of the page. */
 const mini = (...papers: readonly [theme: ThemeName, accent: string][]) =>
@@ -62,7 +62,19 @@ export class EditLook extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     showNames();
+    this.resized?.observe(this);
   }
+
+  override disconnectedCallback(): void {
+    this.resized?.disconnect();
+    super.disconnectedCallback();
+  }
+
+  /** Another width, or another size of text: then the pictures are counted again. */
+  private readonly resized =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => this.requestUpdate())
+      : undefined;
 
   static override styles = [
     ...choiceStyles,
@@ -215,7 +227,7 @@ export class EditLook extends LitElement {
     );
   }
 
-  /** The same in small steps, for who wants something in between. */
+  /** The same in small steps, on tens, for who wants something in between. */
   private size(t: EditWords["look"]): TemplateResult {
     const now = this.percent;
     const button = (name: string, label: string, sign: string, to: number) => {
@@ -234,9 +246,9 @@ export class EditLook extends LitElement {
       t.text,
       html`${this.sizes(t)}
       <div class="choices steps">
-        ${button("smaller", t.smaller, "\u2212", now - STEP)}
+        ${button("smaller", t.smaller, "\u2212", Math.ceil(now / STEP) * STEP - STEP)}
         <span class="face size" role="status">${t.percent(now)}</span>
-        ${button("larger", t.larger, "+", now + STEP)}
+        ${button("larger", t.larger, "+", Math.floor(now / STEP) * STEP + STEP)}
       </div>`,
     );
   }
@@ -362,6 +374,16 @@ export class EditLook extends LitElement {
       this.renderRoot.querySelectorAll<HTMLElement>(".text_scale > label"),
     ))
       label.style.setProperty("--times", `${Number(label.dataset.value) / 100}`);
+    // All on one line, else three, else one: the first where every word fits.
+    for (const grid of Array.from(
+      this.renderRoot.querySelectorAll<HTMLElement>(".grid.font, .grid.text_scale"),
+    )) {
+      const faces = Array.from(grid.querySelectorAll(".face"));
+      for (const columns of [faces.length, 3, 1]) {
+        grid.style.setProperty("--columns", `${columns}`);
+        if (faces.every((face) => face.scrollWidth <= face.clientWidth)) break;
+      }
+    }
   }
 
   protected override render(): TemplateResult | typeof nothing {

@@ -83,6 +83,11 @@ export const pickStyles = css`
       minmax(calc(var(--sb-font-size-meta) * 7.2), 1fr)
     );
   }
+  /* So many as look.ts counted, so that no word breaks and no picture is alone on a line. */
+  .grid.font,
+  .grid.text_scale {
+    grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  }
   .grid > label {
     position: relative;
     display: grid;
@@ -92,7 +97,7 @@ export const pickStyles = css`
     flex-direction: column;
     justify-content: center;
     min-width: 0;
-    min-height: calc(var(--sb-height-tap-min) * 2);
+    min-height: var(--sb-height-row-large);
     padding: var(--sb-space-3) var(--sb-space-2);
     font-size: var(--sb-font-size-meta);
     text-align: center;
@@ -100,6 +105,14 @@ export const pickStyles = css`
   .grid .word {
     max-width: 100%;
     overflow-wrap: anywhere;
+  }
+  .font .face,
+  .text_scale .face {
+    padding: var(--sb-space-3) var(--sb-space-1);
+  }
+  .font .word,
+  .text_scale .word {
+    overflow-wrap: normal;
   }
   .grid input:checked + .face {
     background: var(--sb-accent-soft);

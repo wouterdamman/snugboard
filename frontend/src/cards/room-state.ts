@@ -25,6 +25,8 @@ export interface RoomSummary {
   /** Something in the room measures the temperature, also when it says nothing now. */
   readonly thermometer: boolean;
   readonly humidity: number | null;
+  /** Some room of the house has a humidity: then every narrow tile keeps a line for it. */
+  readonly damp: boolean;
   readonly lightsOn: number;
   /** A motion, occupancy or presence sensor reports it now, on live data. False says nothing. */
   readonly motion: boolean;
@@ -104,6 +106,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     kelvin: false,
     thermometer: false,
     humidity: null,
+    damp: false,
     lightsOn: 0,
     motion: false,
     playing: false,
@@ -146,6 +149,7 @@ export function summariseRoom(home: HomeSnapshot | undefined, areaId: string): R
     thermometer:
       room?.temperature.item != null || home.areas.get(areaId)?.temperatureEntityId != null,
     humidity: numberOf(room?.humidity.item?.entity, HUMIDITY_LIMITS),
+    damp: Array.from(model.rooms.values()).some((its) => its.humidity.item !== null),
     lightsOn: lightsOn.length,
     motion,
     playing,

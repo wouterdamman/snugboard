@@ -569,3 +569,90 @@ if (FOLDER !== undefined)
             await further(page).click();
           }
         });
+
+test.describe("the sizes of text", () => {
+  for (const [width, height] of [
+    [320, 700],
+    [390, 844],
+    [1280, 800],
+  ] as const)
+    for (const language of ["en", "nl"] as const)
+      test(`five equal pictures, never one alone on a line (${width}, ${language})`, async ({
+        page,
+      }, info) => {
+        test.skip(info.project.name !== "desktop", "sets its own width");
+        await page.setViewportSize({ width, height });
+        await begin(page, NEW.replace("lang=en", `lang=${language}`));
+        const choices = page.locator("snugboard-edit-setup .text_scale > label");
+        await expect(choices).toHaveText(
+          language === "en"
+            ? [/Small/, /Normal/, /Large/, /Larger/, /Largest/]
+            : [/Klein/, /Normaal/, /Groot/, /Groter/, /Grootst/],
+        );
+        for (const size of ["85", "100", "150", "200"]) {
+          await page.locator(`snugboard-edit-setup [data-value="${size}"] input`).first().check();
+          await expect(page.locator("snugboard-demo-root")).toHaveAttribute(
+            "style",
+            new RegExp(`--sb-scale: ${Number(size) / 100};`),
+          );
+          for (const grid of ["text_scale", "font"]) {
+            const all = await page
+              .locator(`snugboard-edit-setup .${grid} > label`)
+              .evaluateAll((labels) =>
+                labels.map((label) => {
+                  const { top, width, height } = label.getBoundingClientRect();
+                  const word = label.querySelector(".word") as HTMLElement;
+                  const range = document.createRange();
+                  range.selectNodeContents(word);
+                  const lines = new Set(
+                    Array.from(range.getClientRects()).map((rect) => Math.round(rect.top)),
+                  );
+                  return {
+                    top: Math.round(top),
+                    width,
+                    height,
+                    lines: lines.size,
+                    words: (word.textContent ?? "").trim().split(/\s+/).length,
+                    small: Number.parseFloat(getComputedStyle(word).fontSize),
+                  };
+                }),
+              );
+            const what = `${grid} at ${size}: ${JSON.stringify(all)}`;
+            const widths = all.map((one) => one.width);
+            expect(Math.max(...widths) - Math.min(...widths), what).toBeLessThan(1);
+            const rows = Array.from(new Set(all.map(({ top }) => top))).map(
+              (row) => all.filter(({ top }) => top === row).length,
+            );
+            // All on one line, or lines of three and two, or each on a line of its own.
+            expect(rows.length === all.length || !rows.includes(1), what).toBe(true);
+            for (const one of all) {
+              expect(Math.min(one.width, one.height), what).toBeGreaterThanOrEqual(44);
+              expect(one.small, what).toBeGreaterThanOrEqual(11);
+              // A word is never broken in the middle.
+              expect(one.lines, what).toBeLessThanOrEqual(one.words);
+            }
+          }
+        }
+      });
+});
+
+test("the first question fits on a laptop, with its button, without a scroll", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "sets its own width");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(NEW.replace("lang=en", "lang=nl"));
+  // The bar of the demo is not there in Home Assistant.
+  await page.locator("[slot=header]").evaluate((bar: HTMLElement) => {
+    bar.style.display = "none";
+  });
+  await invite(page).locator(".start").click();
+  await expect(step(page)).toBeFocused();
+  const ends = () =>
+    page.evaluate(() => (document.scrollingElement as Element).scrollHeight - window.innerHeight);
+  await expect.poll(ends).toBeLessThanOrEqual(0);
+  const body = await page.locator("snugboard-edit-setup .rows").last().boundingBox();
+  const bar = await further(page).boundingBox();
+  expect((body?.y ?? 0) + (body?.height ?? 0)).toBeLessThan(bar?.y ?? 0);
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThan(800);
+});

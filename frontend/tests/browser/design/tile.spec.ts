@@ -274,7 +274,7 @@ test("a tap on the pill opens the room when the pill is not the lamp; a tap on t
     window.__navigations.length = 0;
     window.__calls.length = 0;
   });
-  await tapCentre('snugboard-room-tile[data-scene="on"] .lamp-pill');
+  await tapCentre('snugboard-room-tile[data-scene="on"] .lamp.pill');
   expect(await page.evaluate(() => window.__navigations.length)).toBe(0);
   expect((await page.evaluate(() => window.__calls)).length).toBeGreaterThan(0);
 });
@@ -420,7 +420,7 @@ for (const language of ["en", "nl"]) {
           main && tileEl
             ? Math.round(
                 parseFloat(getComputedStyle(tileEl).borderTopWidth) +
-                  parseFloat(getComputedStyle(main).paddingTop),
+                  parseFloat(getComputedStyle(tileEl).paddingTop),
               )
             : null;
         return {
@@ -507,9 +507,9 @@ for (const language of ["en", "nl"]) {
                 temperatureRight: Math.round(t.right),
                 overlap:
                   p.left < t.right && p.right > t.left && p.top < t.bottom && p.bottom > t.top,
-                nameHasWord: (root.querySelector(".main")?.textContent ?? "").includes(
-                  pill.getAttribute("title") ?? "\u0000",
-                ),
+                nameHasWord: (
+                  root.querySelector(".main")?.getAttribute("aria-label") ?? ""
+                ).includes(pill.getAttribute("title") ?? "\u0000"),
               };
               tile.home = original;
               return result;
@@ -702,12 +702,17 @@ for (const language of ["en", "nl"]) {
             const message = text.getBoundingClientRect();
             const name = (root.querySelector(".name") as Element).getBoundingClientRect();
             const box = (root.querySelector(".tile") as Element).getBoundingClientRect();
-            const glyph = root.querySelector(".corner .sb-icon")?.getBoundingClientRect();
+            const glyph = root.querySelector(".lamp-icon .sb-icon")?.getBoundingClientRect();
             const where = `${scene} ${width} px "${text.toString().trim()}"`;
             if (name.width < 70) found.push(`${where}: the name has ${name.width} px`);
             if (message.right > box.right || message.left < box.left || message.bottom > box.bottom)
               found.push(`${where}: the message leaves the tile`);
-            if (glyph && message.right > glyph.left && message.bottom > glyph.top)
+            if (
+              glyph &&
+              message.right > glyph.left &&
+              message.bottom > glyph.top &&
+              message.top < glyph.bottom
+            )
               found.push(`${where}: the message lies under the lamp`);
           }
           // Without a message everything is back in one row.
@@ -1021,7 +1026,7 @@ test("no answer is not a failure, the button is free again in time, and the mess
   expect(facts.status).toBe(`No answer from ${calls} of ${calls} lights, they may have switched`);
   await page.clock.runFor(21_000);
   await expect.poll(async () => (await lampFacts(page, "on")).status).toBe("");
-  expect((await lampFacts(page, "on")).meta).toMatch(/^Humidity \d+%$/);
+  expect((await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
 });
 
 test("a failure message does not stay for ever", async ({ page, baseURL }) => {
@@ -1034,7 +1039,7 @@ test("a failure message does not stay for ever", async ({ page, baseURL }) => {
   await page.clock.runFor(19_000);
   expect((await lampFacts(page, "on")).meta).toBe("Could not switch");
   await page.clock.runFor(2_000);
-  await expect.poll(async () => (await lampFacts(page, "on")).meta).toMatch(/^Humidity \d+%$/);
+  await expect.poll(async () => (await lampFacts(page, "on")).meta).toMatch(/^\d+%$/);
 });
 
 test("when the tile gets another room, the old room gets no more calls", async ({
@@ -1190,13 +1195,13 @@ test("each reason for the ring has a sign that is no colour, and the lamp says w
         } as unknown as HomeSnapshot;
         await tile.updateComplete;
         const root = tile.shadowRoot as ShadowRoot;
-        const top = root.querySelector(".top .signs") as Element;
+        const top = root.querySelector(".signs") as Element;
         const shown = (one: Element | null) => (one?.getBoundingClientRect().width ?? 0) > 0;
         return {
           ring: root.querySelector(".tile")?.hasAttribute("data-in-use"),
           triangle: shown(top.querySelector(":scope > .sb-icon")),
           dot: shown(top.querySelector(".dot")),
-          words: root.querySelector(".main")?.textContent?.replace(/\s+/g, " "),
+          words: root.querySelector(".main")?.getAttribute("aria-label"),
           lamp: root.querySelector(".lamp")?.getAttribute("aria-label"),
         };
       },
