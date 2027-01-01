@@ -8,6 +8,7 @@ import { flagAttr, hasFeature, textAttr } from "../../data/features.ts";
 import { meaning } from "../../data/meaning.ts";
 import { MEDIA_FEATURES, volumeOf } from "../../data/media.ts";
 import type { Item } from "../../data/types.ts";
+import type { ActionData } from "../../home/types.ts";
 import { languageOf } from "../../i18n/first.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
@@ -27,6 +28,8 @@ export function pictureOf(item: Item): string | null {
 
 /** The word of its one button that not every home has. */
 const REMOTE = { en: "Remote", nl: "Afstandsbediening" } as const;
+
+type Shown = Omit<ButtonSpec, "onPress" | "disabled">;
 
 export class MediaCard extends ItemCard {
   static override properties = { ...ItemCard.properties, pictureFailed: { state: true } };
@@ -63,11 +66,10 @@ export class MediaCard extends ItemCard {
       }
       .brief > .buttons-compact {
         grid-column: 2;
-        margin-top: 0;
-        margin-left: var(--sb-space-3);
+        margin: 0 0 0 var(--sb-space-3);
       }
       .lines {
-        flex: 1 1 auto;
+        flex: auto;
         min-width: 0;
       }
       .title {
@@ -164,35 +166,21 @@ export class MediaCard extends ItemCard {
       : nothing;
   }
 
-  protected override controls(item: Item, usable: boolean): TemplateResult {
+  private key(spec: Shown, usable: boolean, service: string, data?: ActionData): ButtonSpec {
+    return { ...spec, disabled: !usable, onPress: (event) => this.act(event, service, data) };
+  }
+
+  /** The buttons for what plays, or the one that turns it on. */
+  protected keys(item: Item, usable: boolean): ButtonSpec[] {
     const t = messagesFor(this.language).cards.media;
-    const brief = this.form === "brief";
     const state = meaning(item);
-    const off = state === "off";
-    // Somebody gave this TV a remote (contract 3.3b). Opening it does nothing in the home.
-    const remote =
-      !brief && this.home?.settings?.remotes?.has(item.id)
-        ? renderButtonRow([
-            {
-              label: REMOTE[languageOf(this.language)],
-              onPress: () => sendNavigate(this, { page: "remote", id: item.id }),
-            },
-          ])
-        : nothing;
     const playing = state === "playing" || state === "buffering";
     const specs: ButtonSpec[] = [];
-    const add = (spec: Omit<ButtonSpec, "onPress" | "disabled">, service: string) =>
-      specs.push({
-        ...spec,
-        disabled: !usable,
-        onPress: (event) => this.act(event, service),
-      });
-
-    if (off) {
-      if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
+    const add = (spec: Shown, service: string) => specs.push(this.key(spec, usable, service));
+    if (state === "off") {
+      if (hasFeature(item, MEDIA_FEATURES.turnOn))
         add({ label: t.turnOn, icon: "power" }, "turn_on");
-      }
-      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}${remote}</div>`;
+      return specs;
     }
     if (!this.small && hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
@@ -205,31 +193,45 @@ export class MediaCard extends ItemCard {
     if (!this.small && hasFeature(item, MEDIA_FEATURES.nextTrack)) {
       add({ label: t.next, icon: "next", iconOnly: true }, "media_next_track");
     }
+    return specs;
+  }
+
+  protected override controls(item: Item, usable: boolean): TemplateResult {
+    const t = messagesFor(this.language).cards.media;
+    const brief = this.form === "brief";
+    const off = meaning(item) === "off";
+    const specs = this.keys(item, usable);
+    // Somebody gave this TV a remote (contract 3.3b). Opening it does nothing in the home.
+    const remote =
+      !brief && this.home?.settings?.remotes?.has(item.id)
+        ? renderButtonRow([
+            {
+              label: REMOTE[languageOf(this.language)],
+              onPress: () => sendNavigate(this, { page: "remote", id: item.id }),
+            },
+          ])
+        : nothing;
     const muted = flagAttr(item, "is_volume_muted");
     const extra: ButtonSpec[] = [];
-    if (!brief && hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
-      extra.push({
-        // One name for the button; `pressed` says that it is muted, and so does the icon.
-        label: t.mute,
-        icon: muted ? "volume-off" : "volume",
-        pressed: muted,
-        disabled: !usable,
-        onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
-      });
+    const more = (feature: number) => !brief && !off && hasFeature(item, feature);
+    if (more(MEDIA_FEATURES.volumeMute) && muted !== null) {
+      // One name for the button; `pressed` says that it is muted, and so does the icon.
+      extra.push(
+        this.key(
+          { label: t.mute, icon: muted ? "volume-off" : "volume", pressed: muted },
+          usable,
+          "volume_mute",
+          { is_volume_muted: !muted },
+        ),
+      );
     }
-    if (!brief && hasFeature(item, MEDIA_FEATURES.turnOff)) {
-      extra.push({
-        label: t.turnOff,
-        icon: "power",
-        disabled: !usable,
-        onPress: (event) => this.act(event, "turn_off"),
-      });
-    }
+    if (more(MEDIA_FEATURES.turnOff))
+      extra.push(this.key({ label: t.turnOff, icon: "power" }, usable, "turn_off"));
     return html`
       <div class="side ${this.small ? "brief" : ""}">
         ${this.renderNow(item)}
-        ${specs.length === 0 ? nothing : renderButtonRow(specs, "icons")}
-      ${this.volume(item, usable)}
+        ${specs.length === 0 ? nothing : renderButtonRow(specs, off ? undefined : "icons")}
+      ${off ? nothing : this.volume(item, usable)}
       ${extra.length === 0 ? nothing : renderButtonRow(extra, "apart")}
       ${remote}
       </div>

@@ -58,6 +58,67 @@ for (const [width, theme, lang] of [
       await axe(page);
     });
 
+test("the cover is a square, and each screen shows what it can", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "sets its own size");
+  const open = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/demo.html?house=family&settings=modules&page=media&lang=nl");
+    await expect(page.getByRole("button", { name: "Alles pauzeren" })).toBeVisible();
+    await expect(page.locator("snugboard-speaker-card .cover").first()).toBeVisible();
+  };
+  const boxes = (selector: string) =>
+    page.locator(selector).evaluateAll((all) =>
+      all.map((one) => {
+        const { left, right, top, bottom, width, height } = one.getBoundingClientRect();
+        return { left, right, top, bottom, width, height };
+      }),
+    );
+  for (const [width, height] of [
+    [390, 844],
+    [820, 1180],
+    [1280, 800],
+    [1920, 1080],
+  ] as const) {
+    await open(width, height);
+    const covers = await boxes("snugboard-speaker-card .cover");
+    for (const cover of covers) expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
+    // The song and the buttons stand beside it, and never over it.
+    const [cover] = covers;
+    for (const other of await boxes("snugboard-speaker-card[large] :is(.lines, .pill, .buttons)"))
+      expect(other.left).toBeGreaterThan(cover?.right ?? Number.POSITIVE_INFINITY);
+    const cards = await boxes("snugboard-speaker-card");
+    expect(cards).toHaveLength(2);
+    expect(cards[1]?.height).toBeLessThan(150);
+    // The small one under the group, and beside it on a large screen.
+    expect((cards[1]?.top ?? 0) < (cards[0]?.bottom ?? 0)).toBe(width === 1920);
+  }
+  // A group of two, another speaker and the buttons, without scrolling.
+  await open(1280, 800);
+  const [bar] = await boxes(".nav-item");
+  const [demo] = await boxes(".bar");
+  const buttons = await boxes("snugboard-media-page .buttons .btn");
+  const last = Math.max(...buttons.map(({ bottom }) => bottom));
+  expect(last - (demo?.height ?? 0)).toBeLessThan(bar?.top ?? 0);
+});
+
+test("the volume of one speaker follows the finger, under its name", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "with a mouse");
+  await page.goto(`${MEDIA}&lang=en`);
+  const bath = cardOf(page, "bath");
+  await expect(bath.locator(".who").first()).toContainText("Volume 30%");
+  await level(bath, "Bathroom").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 200));
+  const box = await level(bath, "Bathroom").boundingBox();
+  if (box === null) throw new Error("no slider");
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 4 });
+  await expect(bath.locator(".who").first()).toContainText("will be");
+  await page.mouse.up();
+  await expect(bath.locator(".who").first()).not.toContainText("will be");
+  await expect(bath.locator(".who").first()).not.toContainText("30%");
+});
+
 test("every situation is said in words", async ({ page }) => {
   await page.goto(`${MEDIA}&lang=en`);
   const big = cardOf(page, "big");

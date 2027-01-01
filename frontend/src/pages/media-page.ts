@@ -82,6 +82,25 @@ export class MediaPage extends LitElement {
       .cards > [large] {
         flex-basis: 100%;
       }
+      /* Two groups or three small cards in a row; the small ones stand beside a group that is the only one. */
+      @media (min-width: 1500px) {
+        .cards {
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          grid-auto-flow: dense;
+          align-items: start;
+        }
+        .cards > * {
+          grid-column: span 2;
+          min-width: 0;
+        }
+        .cards > [large] {
+          grid-column: span 3;
+        }
+        .one > [large] {
+          grid-area: span 3 / span 4;
+        }
+      }
       .soft {
         margin: var(--sb-space-3) 0 0;
         color: var(--sb-text-secondary);
@@ -299,7 +318,7 @@ export class MediaPage extends LitElement {
     const { speakers, tvs } = playersOf(home, modelOf(home), options.items);
     if (speakers.length + tvs.length === 0) return html`<p class="soft">${this.t.none}</p>`;
     const groups = groupsOf(speakers);
-    return html`<div class="cards">${repeat(
+    return html`<div class="cards ${groups.filter((group) => isLarge(group, speakers)).length === 1 ? "one" : ""}">${repeat(
       groups,
       ({ leader }) => leader.id,
       (group) => html`<snugboard-speaker-card

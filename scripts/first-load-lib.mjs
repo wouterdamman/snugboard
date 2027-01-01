@@ -26,7 +26,8 @@ export const LIMITS = {
   // 0.3 kB more: the button of the remote is shared with the Media page (contract 3.3c).
   remoteBytes: 18_200,
   /** The Media page, on top of the other pages (contract 3.3c): the card of a media player and of a group, the volume of a group, the words in two languages. Only a home that turned Media on fetches it. */
-  speakerBytes: 38_700,
+  // 2.1 kB more: the square cover with what plays beside it, the small card in two lines, and the widths of a large screen.
+  speakerBytes: 40_800,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
   groupBytes: 14_400,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -73,7 +74,7 @@ export const LIMITS = {
     // 3.7 kB more: the new form of Home (decision 0056). The example on this page is that same element, from the same file: nothing is there twice.
     // 0.6 kB more: Home keeps what fitted the last time, so that nothing comes or goes while it loads.
     // 3.1 kB more: the choices for the Media page, with the radio (contract 3.3c).
-    modules: 92_300,
+    modules: 92_500,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).

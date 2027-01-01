@@ -52,7 +52,7 @@ export class GroupCard extends MediaCard {
   private running = false;
   private saidTimer: ReturnType<typeof setTimeout> | undefined;
   /** The slider shows the whole group. Under a finger it never becomes the other one. */
-  private whole = false;
+  protected whole = false;
   private held = false;
 
   constructor() {
@@ -255,8 +255,6 @@ export class GroupCard extends MediaCard {
   protected override volume(item: Item, usable: boolean): TemplateResult | typeof nothing {
     const { t, group } = this;
     const volumes = this.volumes();
-    // With the list beside it, its own slider and its sound stand there.
-    if (this.list && (group?.members.length ?? 0) > 1 && !this.whole) return nothing;
     if (group === undefined || !this.whole)
       return html`${super.volume(item, usable)}${this.sound(item, usable)}`;
     const rest = group.members.filter(({ id }) => !volumes.has(id));

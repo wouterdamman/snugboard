@@ -384,7 +384,7 @@ export abstract class ItemCard extends LitElement {
   }
 
   /** The value at the right end of the line: a switch, or the state with its icon. */
-  private renderValue(item: Item, face: Face): TemplateResult {
+  protected renderValue(item: Item, face: Face): TemplateResult {
     const words = messagesFor(this.language).cards.common;
     const toggle = this.isSilent(item) ? null : this.toggle(item);
     if (toggle === null) return html`<span class="pill">${icon(face.icon)}${face.word}</span>`;

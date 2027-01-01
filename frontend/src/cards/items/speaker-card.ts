@@ -14,6 +14,8 @@ import { messagesFor } from "../../i18n/index.ts";
 import { icon } from "../../icons/icons.ts";
 import { MEDIA_WORDS, type MediaWords } from "../../modules/media-words.ts";
 import { canJoin, type Group, groupsOf } from "../../modules/speakers.ts";
+import { type ButtonSpec, renderButton } from "../base/controls.ts";
+import type { Face } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { GroupCard } from "./group-card.ts";
 
@@ -69,26 +71,65 @@ export class SpeakerCard extends GroupCard {
         margin-top: var(--sb-space-3);
         padding-right: var(--sb-space-6);
       }
+      /* A square at the left, over the sign that is there without a cover. Beside it what plays and the buttons. */
+      :host([large]) .side {
+        --cover: calc(var(--sb-height-row-large) * 1.5);
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto auto 1fr;
+        align-self: start;
+      }
+      .side > snugboard-slider,
+      .side > .soft {
+        grid-column: 1 / -1;
+      }
+      :host([large][data-wide]) .side {
+        --cover: calc(var(--sb-height-row-large) * 2);
+      }
+      @media (min-width: 1200px) {
+        :host([large][data-wide]) .side {
+          --cover: calc(var(--sb-height-row-large) * 2.5);
+        }
+      }
       :host([large]) .now {
-        display: block;
+        display: contents;
       }
       :host([large]) .cover {
-        display: block;
-        width: 100%;
-        height: calc(var(--sb-height-row-large) * 3);
-        margin: 0 0 var(--sb-space-3);
+        grid-area: 1 / 1 / 6 / 2;
+        align-self: center;
+        width: var(--cover);
+        height: var(--cover);
+      }
+      .place {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--sb-text-secondary);
+      }
+      .side > .pill {
+        grid-area: 2 / 2;
+        justify-self: start;
+        margin: 0 0 var(--sb-space-1);
+      }
+      :host([large]) .lines {
+        grid-area: 3 / 2;
+      }
+      :host([large]) .side > .buttons {
+        grid-area: 4 / 2;
+        justify-content: flex-start;
+        margin: var(--sb-space-2) 0 0;
       }
       /* Previous and next at the sides of play or pause, which stands out. */
-      :host([large]) .buttons-compact {
-        justify-content: center;
-      }
       :host([large]) .buttons-compact > .btn {
         flex: none;
       }
       :host([large]) .buttons-compact > [aria-disabled="false"]:not(:first-child):not(:last-child) {
-        min-width: calc(var(--sb-height-row-large) * 1.5);
+        flex: 0 1 calc(var(--sb-height-row-large) * 1.5);
         background: var(--sb-accent);
         color: var(--sb-on-accent);
+      }
+      :host(:not([large])) .more {
+        margin: 0;
       }
       .heading {
         margin: 0;
@@ -105,8 +146,17 @@ export class SpeakerCard extends GroupCard {
       .speaker:first-child {
         border-top: 0;
       }
-      .speaker > .line > .name {
-        padding: 0 var(--sb-space-2) 0 0;
+      .who {
+        flex: 1 1 calc(var(--sb-height-row-large) * 2);
+        min-width: 0;
+        padding-right: var(--sb-space-2);
+      }
+      .who > .soft {
+        margin: 0;
+      }
+      .right > .btn {
+        flex: none;
+        margin-left: var(--sb-space-2);
       }
       .right {
         display: flex;
@@ -131,6 +181,52 @@ export class SpeakerCard extends GroupCard {
 
   protected override get small(): boolean {
     return !this.large;
+  }
+
+  protected override renderTitle(item: Item): TemplateResult {
+    const title = super.renderTitle(item);
+    return this.large || this.isSilent(item)
+      ? title
+      : html`<div class="who">${title}<div class="soft">${this.face(item).word} \u00b7 ${this.level(item)}</div></div>`;
+  }
+
+  protected override renderValue(item: Item, face: Face): TemplateResult {
+    if (this.isSilent(item) || (this.large && this.currentNotice() !== null))
+      return super.renderValue(item, face);
+    // It stands beside the song.
+    if (this.large) return html``;
+    return html`<span class="right">${
+      this.group !== undefined && this.rows(this.group).length > 1
+        ? html`<button
+            type="button"
+            class="btn unfold"
+            aria-expanded=${this.open ? "true" : "false"}
+            aria-label=${`${this.words.speakers}: ${item.name}`}
+            @click=${() => {
+              this.open = !this.open;
+            }}
+          ><span class="label">${this.words.speakers}</span>${icon("forward")}</button>`
+        : nothing
+    }${super.keys(item, this.canAct()).map((spec) => renderButton({ ...spec, iconOnly: true }))}</span>`;
+  }
+
+  protected override renderNow(item: Item): TemplateResult | typeof nothing {
+    const song = PLAYS.includes(meaning(item)) ? super.renderNow(item) : nothing;
+    if (!this.large || this.currentNotice() !== null) return song;
+    const face = this.face(item);
+    return html`<div class="cover place">${icon("music")}</div>
+      <span class="pill">${icon(face.icon)}${face.word}</span>${song}`;
+  }
+
+  protected override volume(item: Item, usable: boolean): TemplateResult | typeof nothing {
+    // The list beside a large card has the slider of each speaker, and its sound.
+    if (this.whole) return super.volume(item, usable);
+    return this.large ? nothing : this.own(item, usable);
+  }
+
+  /** A small card has them in its head. */
+  protected override keys(item: Item, usable: boolean): ButtonSpec[] {
+    return this.large ? super.keys(item, usable) : [];
   }
 
   private get words(): MediaWords {
@@ -191,7 +287,7 @@ export class SpeakerCard extends GroupCard {
   }
 
   private speaker(item: Item, group: Group): TemplateResult {
-    const { words: t, draft } = this;
+    const { words: t } = this;
     const member = group.members.includes(item);
     const live = item.report === "live";
     const usable = live && this.home?.freshness === "live" && this.home.connection === "connected";
@@ -216,10 +312,11 @@ export class SpeakerCard extends GroupCard {
               : meaning(item) === "playing"
                 ? t.plays
                 : t.apart;
-    const volume = volumeOf(item);
-    const level = draft?.get(item.id);
+    const mine = live && member && this.large;
     return html`<div class="speaker" role="listitem" data-id=${item.id}>
-      <div class="line">${renderName(item.name, "", "name")}<span class="right"><span class="soft">${says}</span>${
+      <div class="line"><div class="who">${renderName(item.name, "", "name")}${
+        mine ? html`<div class="soft">${this.level(item)}</div>` : nothing
+      }</div><span class="right"><span class="soft">${says}</span>${
         item === group.leader || !live
           ? nothing
           : html`<button
@@ -235,66 +332,70 @@ export class SpeakerCard extends GroupCard {
               }}
             ><span class="flip"></span></button>`
       }</span></div>
-      ${
-        !live || !member || group.members.length < 2
-          ? nothing
-          : volume === null || !hasFeature(item, MEDIA_FEATURES.volumeSet)
-            ? html`<p class="soft">${t.noVolume}</p>`
-            : html`<div class="level" aria-hidden="true"><span>${t.volume}</span><span>${
-                level === undefined ? this.percent(volume) : t.willBe(this.percent(level))
-              }</span></div>
-              <snugboard-slider
-                plain
-                label=${t.volumeOf(item.name)}
-                .min=${0}
-                .max=${100}
-                .step=${1}
-                .value=${volume}
-                .format=${(value: number) => this.percent(value)}
-                language=${this.language}
-                ?disabled=${!usable}
-                @slider-commit=${(event: CustomEvent<{ value: number }>) =>
-                  void this.one(
-                    item,
-                    "volume_set",
-                    { volume_level: event.detail.value / 100 },
-                    event,
-                  )}
-              ></snugboard-slider>`
-      }
-      ${live && member && group.members.length > 1 ? this.sound(item, usable) : nothing}
+      ${mine ? this.own(item, usable) : nothing}
     </div>`;
   }
 
+  private sets(item: Item): boolean {
+    return volumeOf(item) !== null && hasFeature(item, MEDIA_FEATURES.volumeSet);
+  }
+
+  /** "Volume 34%", or what it will be. The slider tells it to a screen reader. */
+  private level(item: Item): TemplateResult {
+    const { words: t } = this;
+    if (!this.sets(item)) return html`${t.noVolume}`;
+    const to = this.draft?.get(item.id);
+    return html`<span aria-hidden="true">${t.volume} ${
+      to === undefined ? this.percent(volumeOf(item) ?? 0) : t.willBe(this.percent(to))
+    }</span>`;
+  }
+
+  /** The slider of one speaker, and that it is muted. */
+  private own(item: Item, usable: boolean): TemplateResult {
+    return html`${
+      this.sets(item)
+        ? html`<snugboard-slider
+            plain
+            label=${this.words.volumeOf(item.name)}
+            .min=${0}
+            .max=${100}
+            .step=${1}
+            .value=${volumeOf(item)}
+            .format=${(value: number) => this.percent(value)}
+            language=${this.language}
+            ?disabled=${!usable}
+            @slider-draft=${({ detail }: CustomEvent<number | null>) => {
+              this.draft = detail === null ? null : new Map([[item.id, detail]]);
+            }}
+            @slider-commit=${(event: CustomEvent<{ value: number }>) =>
+              void this.one(item, "volume_set", { volume_level: event.detail.value / 100 }, event)}
+          ></snugboard-slider>`
+        : nothing
+    }${this.sound(item, usable)}`;
+  }
+
   /** The speakers of the page that can play along with this one, and those that do. */
-  private speakersList(group: Group): TemplateResult | typeof nothing {
-    const { words: t, speakers } = this;
-    const { leader, members, others } = group;
-    const rows = [
+  private rows({ leader, members }: Group): Item[] {
+    return [
       leader,
-      ...speakers.filter(
+      ...this.speakers.filter(
         (item) =>
           item !== leader && (members.includes(item) || belongTogether(leader.entity, item.entity)),
       ),
     ];
-    const outside = others > 0 ? html`<p class="soft">${t.outside(others)}</p>` : nothing;
+  }
+
+  private speakersList(group: Group): TemplateResult | typeof nothing {
+    const { words: t, speakers } = this;
+    const rows = this.rows(group);
+    const outside =
+      group.others > 0 ? html`<p class="soft">${t.outside(group.others)}</p>` : nothing;
     if (rows.length < 2) {
       const pairs = speakers.some((one) => speakers.some((other) => canJoin(one, other)));
-      return html`${outside}${pairs && others === 0 ? html`<p class="soft">${t.alone}</p>` : nothing}`;
+      return html`${outside}${pairs && group.others === 0 ? html`<p class="soft">${t.alone}</p>` : nothing}`;
     }
     // One template for both sizes, so that a card that grows under a hand keeps the switch and its focus.
-    const head = this.large
-      ? html`<h2 class="heading">${t.speakers}</h2>`
-      : html`<div class="buttons"><button
-          type="button"
-          class="btn unfold"
-          aria-expanded=${this.open ? "true" : "false"}
-          aria-label=${`${t.speakers}: ${leader.name}`}
-          @click=${() => {
-            this.open = !this.open;
-          }}
-        ><span class="label">${t.speakers}</span>${icon("forward")}</button></div>`;
-    return html`${head}${
+    return html`${this.large ? html`<h2 class="heading">${t.speakers}</h2>` : nothing}${
       this.large || this.open
         ? html`<div role="list" aria-label=${t.speakers}>${repeat(
             rows,
