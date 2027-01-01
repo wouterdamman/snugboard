@@ -141,6 +141,9 @@ export class RemotePage extends LitElement {
       .keys > div:not(.pad) > .key {
         height: calc(var(--sb-height-row-large) + var(--sb-space-3));
       }
+      .keys .sb-icon {
+        --sb-icon-size: var(--sb-icon-size-large);
+      }
       .pad .key {
         background: none;
       }
@@ -155,6 +158,19 @@ export class RemotePage extends LitElement {
         border: var(--sb-line-hairline) dashed var(--sb-text-muted);
         background: none;
         cursor: default;
+      }
+      /* Five dashed shapes against each other are noise: there the card has the dashes. */
+      .pad .key[aria-disabled="true"] {
+        background: none;
+        border-color: transparent;
+      }
+      .pad[data-off] {
+        border: var(--sb-line-hairline) dashed var(--sb-text-muted);
+      }
+      /* Without a key for mute it only says what the two around it are. */
+      .keys > div > .sb-icon {
+        align-self: center;
+        color: var(--sb-text-secondary);
       }
       .pad [data-key="up"] {
         grid-area: 1 / 2;
@@ -190,10 +206,13 @@ export class RemotePage extends LitElement {
       }
       .more {
         margin-top: var(--sb-space-5);
-        padding: var(--sb-space-1) var(--sb-space-4);
+        padding: 0 var(--sb-space-4);
         background: var(--sb-surface-card);
         border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-card);
+      }
+      .more > .line {
+        padding: var(--sb-space-2) 0;
       }
       .more:empty {
         display: none;
@@ -210,7 +229,7 @@ export class RemotePage extends LitElement {
       }
       .said {
         min-height: var(--sb-space-6);
-        margin: var(--sb-space-3) 0 calc(var(--sb-space-3) * -1);
+        margin: var(--sb-space-3) 0 0;
         text-align: center;
       }
     `,
@@ -443,7 +462,7 @@ export class RemotePage extends LitElement {
         <div role="group" aria-label=${t.ways}>
           ${command("back", firstIcon("back"))}${command("home", firstIcon("home"))}
         </div>
-        <div class="pad" role="group" aria-label=${t.arrows}>
+        <div class="pad" ?data-off=${!usable} role="group" aria-label=${t.arrows}>
           ${arrow("up")}${arrow("left")}${command("ok", "OK")}${arrow("right")}${arrow("down")}
         </div>
         ${
@@ -470,7 +489,6 @@ export class RemotePage extends LitElement {
             : nothing
         }
       </div>
-      <p class="said" role="status">${this.message || (connected ? why : "")}</p>
       <div class="more">${this.renderChoice(t.source, tv, can(CAN.sources) ? listedBy(tv, "source_list") : [], textAttr(item, "source"), "select_source", "source", usable)}${this.renderChoice(t.app, receiver, listedBy(receiver, "activity_list"), this.activity(receiver), "turn_on", "activity", usable)}</div>
       ${
         power
@@ -484,7 +502,9 @@ export class RemotePage extends LitElement {
               }}
             >${icon("power")}${off ? t.turnOn : t.turnOff}</button>`
           : nothing
-      }`;
+      }
+      <p class="said" role="status">${this.message || (connected ? why : "")}</p>
+    `;
   }
 
   private activity(receiver: Entity): string | null {
