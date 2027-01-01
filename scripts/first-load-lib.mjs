@@ -18,7 +18,8 @@ export const LIMITS = {
   // card of a media player has the button that opens it.
   // 6.9 kB more: 3.4 of the other pages, and 3.5 for a control: the signs of its kinds and one shape for a value.
   // 1.7 kB more: the short forms of those cards (decision 0056).
-  allFileBytes: 142_700,
+  // 0.5 kB more: the heating and the speaker on Home in fewer lines, so that a wall tablet has room to spare.
+  allFileBytes: 143_300,
   /** The page with the remote of a TV, on top of the other pages (contract 3.3b): its keys, its words in two languages, the lists of names and the choice of a source. Only a home that chose a TV fetches it. */
   remoteBytes: 17_900,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -63,7 +64,8 @@ export const LIMITS = {
     // 4.8 kB more: the rows, pictures and switches of the setup, and the signs of Now as pictures (decision 0046).
     // 1.8 kB more: the remote of a TV, with the list of which TVs can have one (contract 3.3b).
     // 3.7 kB more: the new form of Home (decision 0056). The example on this page is that same element, from the same file: nothing is there twice.
-    modules: 88_500,
+    // 0.6 kB more: Home keeps what fitted the last time, so that nothing comes or goes while it loads.
+    modules: 89_200,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).
@@ -85,7 +87,8 @@ export const LIMITS = {
   // 2 kB more: that choice is an element of its own, and the button that opens a remote (contract 3.3b).
   // 6.8 kB more, for the same reasons.
   // 1.6 kB more: the short forms of the cards among the controls of Home (decision 0056).
-  cardFileBytes: 145_000,
+  // 0.6 kB more: those two in fewer lines.
+  cardFileBytes: 145_600,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

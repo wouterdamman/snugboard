@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Columns, fit, heightOf, isShown, type Pieces } from "../../src/modules/fit.ts";
-import { keepFolds, readFolds } from "../../src/modules/kept-folds.ts";
+import { keepFitted, keepFolds, readFitted, readFolds } from "../../src/modules/kept-folds.ts";
 
 const list = (heights: readonly number[], warns: readonly number[] = [], columns = 1): Pieces => ({
   all: heights.map((height, at) => ({ height, warns: warns.includes(at) })),
@@ -77,6 +77,19 @@ test("the kept choice is read as hostile input, and a device that keeps nothing 
   assert.deepEqual(readFolds(), { now: undefined, controls: undefined });
   keepFolds({ now: false, controls: true });
   assert.deepEqual(readFolds(), { now: false, controls: true });
+  // What fitted the last time counts for that screen only, and stays when somebody folds something.
+  const all = Number.POSITIVE_INFINITY;
+  keepFitted("1280,800", { now: all, controls: 3 });
+  keepFolds({ now: true });
+  assert.deepEqual(readFitted("1280,800"), { now: all, controls: 3 });
+  assert.equal(readFitted("1280,799"), undefined);
+  keepFitted("1280,800", { now: 2, controls: 0 });
+  assert.deepEqual(readFolds(), { now: true, controls: undefined });
+  assert.deepEqual(readFitted("1280,800"), { now: 2, controls: 0 });
+  for (const fitted of [4, ["x"], ["x", -1, 2], ["x", 1, "2"], ["x", 1.5, 2], { 0: "x" }]) {
+    kept.set("snugboard.folds", JSON.stringify({ fitted }));
+    assert.equal(readFitted("x"), undefined, JSON.stringify(fitted));
+  }
   for (const strange of ["", "5", "null", "{", '{"now":"yes","controls":1}', "[true]"]) {
     kept.set("snugboard.folds", strange);
     const { now, controls } = readFolds();
@@ -88,7 +101,9 @@ test("the kept choice is read as hostile input, and a device that keeps nothing 
       throw new Error("blocked");
     },
   });
-  assert.deepEqual(readFolds(), {});
+  assert.deepEqual(readFolds(), { now: undefined, controls: undefined });
   keepFolds({ now: true });
+  keepFitted("a", { now: 1, controls: 1 });
+  assert.equal(readFitted("a"), undefined);
   Reflect.deleteProperty(globalThis, "localStorage");
 });

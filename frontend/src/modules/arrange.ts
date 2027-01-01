@@ -45,7 +45,7 @@ import { momentOf, type NowLine, nowOf, weatherOf } from "./facts.ts";
 import { fit, isShown, leastOf, type Pieces, type Shown } from "./fit.ts";
 import { goingOn } from "./going-on.ts";
 import { greetingOf } from "./greeting.ts";
-import { type Folds, keepFolds, readFolds } from "./kept-folds.ts";
+import { type Folds, keepFitted, keepFolds, readFitted, readFolds } from "./kept-folds.ts";
 import { type ModuleOptions, moduleOptions } from "./options.ts";
 import { drawSign } from "./signs.ts";
 import "./small-tile.ts";
@@ -123,6 +123,10 @@ export class Arrange extends LitElement {
   private stopParts: (() => void) | undefined;
   /** The size of the screen that was measured. */
   private size = { width: 0, height: 0 };
+  /** Cards are on their way: as high as they usually are, and not yet as high as they will be. */
+  private coming = false;
+  /** How high everything was when the last card came. */
+  private settled = "";
   /** A finger is on the page, or was a moment ago. */
   private touched = false;
   private lift: ReturnType<typeof setTimeout> | undefined;
@@ -432,10 +436,31 @@ export class Arrange extends LitElement {
       },
     });
     // Everything stays everything, also when something new goes on.
-    const shown = {
+    let shown: Shown = {
       now: next.now >= now.all.length ? EVERYTHING.now : next.now,
       controls: next.controls >= controls.all.length ? EVERYTHING.controls : next.controls,
     };
+    // While the page loads nothing comes or goes: what showed first stays until something changes. What the cards
+    // turned out to be counts at once the next time.
+    const screen = [
+      width,
+      height,
+      this.columns,
+      this.input.home?.settings?.look.textScale,
+      JSON.stringify(this.folds),
+      now.all.length,
+      controls.all.length,
+    ].join();
+    const heights = `${screen} ${[...now.all, ...controls.all].map(({ height }) => Math.round(height))}`;
+    if (this.renderRoot.querySelector(".wait") !== null) {
+      shown = readFitted(screen) ?? shown;
+      this.coming = true;
+    } else if (controls.all.length > 0) {
+      keepFitted(screen, shown);
+      if (this.coming) this.settled = heights;
+      this.coming = false;
+      if (this.settled === heights) shown = this.shown;
+    }
     if (shown.now !== this.shown.now || shown.controls !== this.shown.controls) this.shown = shown;
     this.watchRooms();
   };

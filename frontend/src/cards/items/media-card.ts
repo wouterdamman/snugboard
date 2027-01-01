@@ -52,6 +52,23 @@ export class MediaCard extends ItemCard {
         background: var(--sb-track);
         object-fit: cover;
       }
+      /* The short form: what plays, and play or pause at the end of that line. */
+      :host([form="brief"]) .side {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+      }
+      :host([form="brief"]) .side > * {
+        grid-column: 1 / -1;
+      }
+      :host([form="brief"]) .side > :first-child {
+        grid-column: 1;
+      }
+      :host([form="brief"]) .side > .buttons-compact {
+        grid-column: 2;
+        margin-top: 0;
+        margin-left: var(--sb-space-3);
+      }
       .lines {
         flex: 1 1 auto;
         min-width: 0;
@@ -154,7 +171,7 @@ export class MediaCard extends ItemCard {
       }
       return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}${remote}</div>`;
     }
-    if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
+    if (!brief && hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
     }
     if (playing && hasFeature(item, MEDIA_FEATURES.pause)) {
@@ -162,7 +179,7 @@ export class MediaCard extends ItemCard {
     } else if (!playing && hasFeature(item, MEDIA_FEATURES.play)) {
       add({ label: t.play, icon: "play", iconOnly: true }, "media_play");
     }
-    if (hasFeature(item, MEDIA_FEATURES.nextTrack)) {
+    if (!brief && hasFeature(item, MEDIA_FEATURES.nextTrack)) {
       add({ label: t.next, icon: "next", iconOnly: true }, "media_next_track");
     }
     const muted = flagAttr(item, "is_volume_muted");

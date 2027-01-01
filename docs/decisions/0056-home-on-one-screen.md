@@ -11,6 +11,8 @@ Wouter saw the form of 0049 and found a large screen too empty. Everything that 
 
 ## Result
 
+Wouter saw Home built in the demo on 2027-01-01 and approved it. After that the heating and the speaker on it got fewer lines, see "Filled in".
+
 **Home**
 
 1. **From about 1,100 px:** three columns. Left the clock, the date with the weather, and Now. In the middle every floor, with tiles that fill the width. Right the controls. A house like the demo house "family" fits on 1280 by 800 without scrolling.
@@ -39,6 +41,7 @@ From 0052 stays: the page draws only the group that Home Assistant reports; the 
 | With the menu of Home Assistant open | A screen of 1,280 px leaves about 1,024 px, so Home has the form with tabs | The form follows the room that there is |
 | A large screen with room left | The tiles grow to 150 px with larger type, and then fewer stand beside each other | Asked by the product owner, because Wouter had called a large screen too empty. Four beside each other at 1920 px rather than five: with five the lower part stays empty |
 | The button in the heading when everything fits on a wide screen | It is not there, unless somebody chose before on that device | Nothing is hidden, so it would only be one more thing to read |
+| The heating and the speaker on Home, after Wouter's yes | The temperature stands beside the buttons for the target, and the speaker has only play or pause, beside what plays, as in the sketch. Other tracks are on its card in the room | With the fonts of Linux and Android the four controls did not fit on 1280 by 800. Now about 145 px is left above the bar, and about 70 with a very wide font |
 | Lamps and Media in the bar | Five places | Six are too narrow on a phone. Whether Energy takes the place of another one is asked when that page comes |
 
 ## A limit, not a wish

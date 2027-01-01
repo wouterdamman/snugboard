@@ -144,37 +144,74 @@ for (const [width, theme, query] of [
       await axe(page);
     });
 
-test("a wall tablet shows the whole house, Now and the controls without scrolling", async ({
-  page,
-}) => {
+// The panel gets the whole window of Home Assistant: a custom panel has no bar above it. On a wall tablet that
+// is 800 px on a full screen, and about 752 with the status bar and the strip for gestures of Android.
+for (const height of [800, 752])
+  test(`a wall tablet of 1280 by ${height} shows the whole house, Now and the controls without scrolling`, async ({
+    page,
+  }) => {
+    await withoutBar(page);
+    await openFamily(page, 1280, height);
+    await expect(home(page).getByRole("tablist")).toHaveCount(0);
+    await expect(tiles(page).filter({ visible: true })).toHaveCount(16);
+    await expect(folded(page, "now")).toHaveCount(0);
+    await expect(folded(page, "controls")).toHaveCount(0);
+    await expect(shown(page, "controls")).toHaveCount(4);
+    // Everything stands there, so there is nothing to fold or to open.
+    await expect(fold(page, "now")).toHaveCount(0);
+    await expect(fold(page, "controls")).toHaveCount(0);
+    await expect(home(page).getByRole("heading", { name: "Nu", exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ).toBeLessThanOrEqual(0);
+    const [now, rooms, side] = [
+      await box(page, "#now-things"),
+      await box(page, ".floors"),
+      await box(page, "#controls-things"),
+    ];
+    expect(now.right).toBeLessThan(rooms.x);
+    expect(rooms.right).toBeLessThan(side.x);
+    expect(side.right).toBe(1248);
+    // No title takes room. The pencil and the gear are in the bar, where the pages stay in the middle.
+    const nav = await box(page, ".nav-item");
+    const last = await page.locator(".nav-item").last().boundingBox();
+    expect(Math.abs((nav.x + (last?.x ?? 0) + (last?.width ?? 0)) / 2 - 640)).toBeLessThan(8);
+    const pencil = await box(page, ".round.pencil");
+    expect(pencil.y).toBeGreaterThan(nav.y - 10);
+  });
+
+test("a wall tablet has room to spare for a font that is 10 % larger", async ({ page }) => {
+  const left = () =>
+    page.evaluate(() => {
+      const root = document.querySelector("snugboard-demo-root")?.shadowRoot;
+      const lists = root?.querySelector("snugboard-arrange")?.shadowRoot;
+      const bar = root?.querySelector('[slot="nav"]')?.getBoundingClientRect().top ?? 0;
+      return ["#now-things", "#controls-things"].map((list) =>
+        Math.round(bar - (lists?.querySelector(list)?.getBoundingClientRect().bottom ?? 9999)),
+      );
+    });
   await withoutBar(page);
   await openFamily(page, 1280, 800);
-  await expect(home(page).getByRole("tablist")).toHaveCount(0);
-  await expect(tiles(page).filter({ visible: true })).toHaveCount(16);
+  const own = await left();
+  await page.route("**/larger.woff2", (route) =>
+    route.fulfill({ path: "frontend/fonts/legible.woff2", contentType: "font/woff2" }),
+  );
+  await page.evaluate(async () => {
+    const font = new FontFace("Larger", 'url("/larger.woff2")', {
+      weight: "300 600",
+      sizeAdjust: "110%",
+    } as FontFaceDescriptors);
+    document.fonts.add(await font.load());
+    document
+      .querySelector<HTMLElement>("snugboard-demo-root")
+      ?.style.setProperty("--sb-font-family", "Larger");
+  });
+  await page.waitForTimeout(300);
+  const larger = await left();
+  console.log(`1280 by 800, left above the bar: own font ${own}, 10 % larger ${larger}`);
   await expect(folded(page, "now")).toHaveCount(0);
   await expect(folded(page, "controls")).toHaveCount(0);
-  await expect(shown(page, "controls")).toHaveCount(4);
-  // Everything stands there, so there is nothing to fold or to open.
-  await expect(fold(page, "now")).toHaveCount(0);
-  await expect(fold(page, "controls")).toHaveCount(0);
-  await expect(home(page).getByRole("heading", { name: "Nu", exact: true })).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
-  ).toBeLessThanOrEqual(0);
-  const [now, rooms, side] = [
-    await box(page, "#now-things"),
-    await box(page, ".floors"),
-    await box(page, "#controls-things"),
-  ];
-  expect(now.right).toBeLessThan(rooms.x);
-  expect(rooms.right).toBeLessThan(side.x);
-  expect(side.right).toBe(1248);
-  // No title takes room. The pencil and the gear are in the bar, where the pages stay in the middle.
-  const nav = await box(page, ".nav-item");
-  const last = await page.locator(".nav-item").last().boundingBox();
-  expect(Math.abs((nav.x + (last?.x ?? 0) + (last?.width ?? 0)) / 2 - 640)).toBeLessThan(8);
-  const pencil = await box(page, ".round.pencil");
-  expect(pencil.y).toBeGreaterThan(nav.y - 10);
+  for (const room of [...own, ...larger]) expect(room).toBeGreaterThanOrEqual(40);
 });
 
 for (const [width, height, beside, lower] of [
@@ -663,6 +700,28 @@ for (const [width, height] of [
     await page.waitForTimeout(800);
     const seen = await page.evaluate(() => (window as never as { seen: string[] }).seen);
     expect(Array.from(new Set(seen))).toHaveLength(1);
+  });
+
+// Too low for all of it: what folds is decided before the cards come, and they change nothing. The second time the
+// page knows how high they were.
+for (const height of [700, 660, 620, 580, 540])
+  test(`nothing comes or goes while the page loads, 1280 by ${height}`, async ({ page }) => {
+    await withoutBar(page);
+    await page.setViewportSize({ width: 1280, height });
+    await watchParts(page);
+    await page.route(/chunk-/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await route.continue();
+    });
+    for (const time of ["first", "second"]) {
+      await page.goto(FAMILY);
+      await expect(home(page).locator("snugboard-climate-card")).toHaveCount(1);
+      await page.waitForTimeout(800);
+      const seen = await page.evaluate(() => (window as never as { seen: string[] }).seen);
+      // The bar of the demo goes away in the first frames: only the numbers of things count here.
+      const counts = seen.map((one) => one.split(",").slice(3).join());
+      expect(Array.from(new Set(counts)), `the ${time} time`).toHaveLength(1);
+    }
   });
 
 test("a list that changes its height moves the rooms, and a press then opens none", async ({

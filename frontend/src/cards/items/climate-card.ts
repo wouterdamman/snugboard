@@ -154,6 +154,21 @@ export class ClimateCard extends ItemCard {
         letter-spacing: var(--sb-tracking-number);
         white-space: nowrap;
       }
+      /* The short form: what it is now, and the target beside it. */
+      .glance {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .glance > .current {
+        margin-right: var(--sb-space-2);
+        color: var(--sb-text-secondary);
+      }
+      .glance .stepper {
+        grid-template-columns: var(--sb-height-tap-min) auto var(--sb-height-tap-min);
+        grid-gap: var(--sb-space-3);
+      }
       .wanted {
         margin: var(--sb-space-2) 0 0;
         padding: var(--sb-space-1) var(--sb-space-2);
@@ -211,7 +226,9 @@ export class ClimateCard extends ItemCard {
       icon: mode === "off" ? "power" : "temperature",
       word: t.modes[mode],
       tone: active ? "active" : "idle",
-      ...(current === null ? {} : { detail: `${t.current} ${this.temperature(current)}` }),
+      ...(current === null || (this.form === "brief" && !this.isSilent(item))
+        ? {}
+        : { detail: `${t.current} ${this.temperature(current)}` }),
     };
   }
 
@@ -260,23 +277,29 @@ export class ClimateCard extends ItemCard {
     const range = rangeOf(item);
     const target = range === null ? targetOf(item) : null;
     const brief = this.form === "brief";
-    const modes = brief ? [] : modesOf(item);
-    const presets = brief ? [] : presetsOf(item);
+    const modes = modesOf(item);
+    const presets = presetsOf(item);
     const preset = currentPreset(item);
     const on = state !== "off";
-    return html`
-      ${action === null || brief ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
-      ${
-        limits !== null && on && range !== null
-          ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}
+    const current = currentOf(item);
+    const steppers = html`${
+      limits !== null && on && range !== null
+        ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}
             ${this.renderStepper(t.high, range.high, this.high, { min: this.low.value ?? range.low, max: limits.max }, limits.step, usable)}`
-          : nothing
-      }
+        : nothing
+    }
       ${
         limits !== null && on && target !== null
           ? this.renderStepper(t.target, target, this.single, limits, limits.step, usable)
           : nothing
-      }
+      }`;
+    if (brief)
+      return html`<div class="glance"><span class="current">${
+        current === null ? nothing : `${t.current} ${this.temperature(current)}`
+      }</span>${steppers}</div>`;
+    return html`
+      ${action === null ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
+      ${steppers}
       ${
         modes.length === 0
           ? nothing

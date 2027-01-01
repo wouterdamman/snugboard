@@ -301,16 +301,16 @@ export const homeFormStyles = [
     }
     /* As high as the card that is on its way, or the lists would change when it comes. */
     .wait.climate {
-      min-height: 160px;
+      min-height: calc(128px * ${scale});
     }
     .wait.media {
-      min-height: 278px;
+      min-height: calc(223px * ${scale});
     }
     [data-columns="2"] .wait.climate {
-      min-height: 122px;
+      min-height: calc(89px * ${scale});
     }
     [data-columns="2"] .wait.media {
-      min-height: 235px;
+      min-height: calc(179px * ${scale});
     }
     .both {
       flex: 1 1 0;
@@ -342,7 +342,7 @@ export const homeFormStyles = [
     }
     .press {
       flex: none;
-      min-width: calc(var(--sb-height-row-large) * 1.5);
+      min-width: calc(var(--sb-height-tap-min) * 2);
       min-height: var(--sb-height-tap-min);
       margin-left: var(--sb-space-2);
       padding: 0 var(--sb-space-3);

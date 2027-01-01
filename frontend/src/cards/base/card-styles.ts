@@ -267,7 +267,7 @@ export const cardStyles = [
     }
     .tool > .btn {
       flex: none;
-      min-width: calc(var(--sb-height-row-large) * 1.5);
+      min-width: calc(var(--sb-height-tap-min) * 2);
       margin-left: auto;
       font-weight: var(--sb-font-weight-strong);
     }
