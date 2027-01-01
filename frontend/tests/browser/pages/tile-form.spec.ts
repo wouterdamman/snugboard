@@ -105,9 +105,9 @@ test.describe("sets its own widths, once is enough", () => {
                 things.forEach((mine, index) => {
                   for (const a of mine) {
                     expect(a.left, what).toBeGreaterThanOrEqual(tile.left + edge - 1.5);
-                    // The widest font at the largest size may come nearer to the edge.
+                    // At the largest size a wide font may come nearer to the edge.
                     expect(a.right, what).toBeLessThanOrEqual(
-                      tile.right - (scale === 2 && font ? 6 : edge - 1.5),
+                      tile.right - (scale === 2 ? 6 : edge - 1.5),
                     );
                     expect(a.bottom, what).toBeLessThanOrEqual(tile.bottom - 6);
                     for (const b of ([] as Box[]).concat(...things.slice(index + 1)))

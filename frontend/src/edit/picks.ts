@@ -95,7 +95,8 @@ export const pickStyles = css`
   .grid .face {
     position: relative;
     flex-direction: column;
-    justify-content: center;
+    /* The pictures of a row stand level, also when one word needs two lines. */
+    justify-content: flex-start;
     min-width: 0;
     min-height: var(--sb-height-row-large);
     padding: var(--sb-space-3) var(--sb-space-2);
