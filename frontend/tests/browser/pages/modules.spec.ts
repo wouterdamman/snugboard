@@ -713,6 +713,11 @@ for (const height of [700, 660, 620, 580, 540])
       await new Promise((resolve) => setTimeout(resolve, 150));
       await route.continue();
     });
+    // The picture of the song comes late, and not at all.
+    await page.route(/cover/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.abort();
+    });
     for (const time of ["first", "second"]) {
       await page.goto(FAMILY);
       await expect(home(page).locator("snugboard-climate-card")).toHaveCount(1);

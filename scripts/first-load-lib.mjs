@@ -65,7 +65,8 @@ export const LIMITS = {
     // 1.8 kB more: the remote of a TV, with the list of which TVs can have one (contract 3.3b).
     // 3.7 kB more: the new form of Home (decision 0056). The example on this page is that same element, from the same file: nothing is there twice.
     // 0.6 kB more: Home keeps what fitted the last time, so that nothing comes or goes while it loads.
-    modules: 89_200,
+    // 0.1 kB more: and not when a picture of a card fails.
+    modules: 89_500,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).

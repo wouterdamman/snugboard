@@ -67,6 +67,8 @@ const MINUTE_MS = 60_000;
 const TIME_WAIT_MS = 1000;
 /** A bar of the browser that comes and goes, and no other screen. */
 const SAME_SCREEN_PX = 120;
+/** So long after the last card came nothing comes or goes because of its height. */
+const CALM_MS = 1500;
 /** Rooms shown as loading bars. */
 const BARS = 6;
 /** The size of a tile, in px of the text of the normal size: on a phone, beside the others, and on a large screen. */
@@ -123,9 +125,11 @@ export class Arrange extends LitElement {
   private stopParts: (() => void) | undefined;
   /** The size of the screen that was measured. */
   private size = { width: 0, height: 0 };
-  /** Cards are on their way: as high as they usually are, and not yet as high as they will be. */
-  private coming = false;
-  /** How high everything was when the last card came. */
+  /** The screen for which cards were on their way: as high as they usually are, not yet as high as they will be. */
+  private first = "";
+  /** Until then the page still loads: the last card came a moment ago, and a picture of it can fail. */
+  private calm = 0;
+  /** How high everything was when the page was there. */
   private settled = "";
   /** A finger is on the page, or was a moment ago. */
   private touched = false;
@@ -209,6 +213,7 @@ export class Arrange extends LitElement {
     this.shut?.();
     this.touched = false;
     this.roomsTop = null;
+    this.first = "";
     this.size = { width: 0, height: 0 };
   }
 
@@ -452,13 +457,15 @@ export class Arrange extends LitElement {
       controls.all.length,
     ].join();
     const heights = `${screen} ${[...now.all, ...controls.all].map(({ height }) => Math.round(height))}`;
-    if (this.renderRoot.querySelector(".wait") !== null) {
+    const coming = this.renderRoot.querySelector(".wait") !== null;
+    if (coming || (this.first === "" && controls.all.length > 0)) {
+      // Also when the files were there already: a card draws itself in steps.
       shown = readFitted(screen) ?? shown;
-      this.coming = true;
+      this.first = screen;
+      this.calm = coming ? Number.POSITIVE_INFINITY : performance.now() + CALM_MS;
     } else if (controls.all.length > 0) {
       keepFitted(screen, shown);
-      if (this.coming) this.settled = heights;
-      this.coming = false;
+      if (this.first === screen && performance.now() < this.calm) this.settled = heights;
       if (this.settled === heights) shown = this.shown;
     }
     if (shown.now !== this.shown.now || shown.controls !== this.shown.controls) this.shown = shown;
@@ -487,6 +494,8 @@ export class Arrange extends LitElement {
   protected override updated(): void {
     needCardParts(Array.from(this.parts));
     this.watchRooms();
+    if (this.calm === Number.POSITIVE_INFINITY && this.renderRoot.querySelector(".wait") === null)
+      this.calm = performance.now() + CALM_MS;
     // The sizes of the parts are watched. What is folded has none, so that is looked at here.
     const seen = JSON.stringify([
       this.columns,
