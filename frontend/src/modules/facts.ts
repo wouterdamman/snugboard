@@ -1,6 +1,7 @@
 // What the greeting and the summary tiles say, worked out from the model (docs/contracts/3.2-modules.md,
 // sections 3 and 4). Pure. Every state and attribute is hostile input.
 import { type Address, type FixedPage, roomAddress } from "../app/address.ts";
+import { signOf } from "../cards/base/signs.ts";
 import { clip, readable, STATE_LIMIT, UNIT_LIMIT } from "../cards/base/state-text.ts";
 import { shapeOf } from "../cards/history/periods.ts";
 import { summariseRoom } from "../cards/room-state.ts";
@@ -20,7 +21,6 @@ import type { HOME_ICON_PATHS } from "../icons/home-paths.ts";
 import { goingOn, meets } from "./going-on.ts";
 import { clockOf, inZone } from "./greeting.ts";
 import type { ModuleOptions, Sign } from "./options.ts";
-import { signOf } from "./signs.ts";
 import { MODULE_WORDS } from "./words.ts";
 
 /** What the pages of the house show: hidden rooms and things are not in it. */

@@ -66,10 +66,8 @@ test("a switch works end to end: the card follows the demo source", async ({ pag
   const plug = page.locator('snugboard-card[item-id="switch.kitchen_plug"]');
   const toggle = plug.getByRole("switch");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  await expect(toggle).toContainText("On");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(toggle).toContainText("Off");
   await expect(toggle).toHaveAccessibleName(/^Off, switch .* on or off$/);
 });
 

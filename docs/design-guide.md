@@ -284,6 +284,7 @@ Contract 1.9, `frontend/src/app/` and `frontend/src/pages/`. The panel and the d
 - **The thick slider** (`cards/base/slider.ts`) is 44 px high. A finger up or down scrolls, sideways slides, a tap sets the value.
 - **Old data** is never drawn as lit: no ring, no accent pill, no filled slider, and no control works. A room tile without a warning keeps its word in the colour of secondary text ([0026](decisions/0026-one-rule-for-what-watches.md)).
 - **The line on the home** is there only when something needs attention. An alarm has a row of its own in the alarm colour with an icon. At most three names, then "+4".
+- **Rows that operate something** ([0053](decisions/0053-one-form-for-a-row-that-operates.md), `.tool` in `card-styles.ts`): a helper, script, scene, button, number or choice that somebody chose, and a plug. 60 px high: a sign of 36 px in a soft square, the name, and the control at the right edge. The square is grey while the thing is off and has the soft accent when it is on. On and off is the switch of the gear menu; the sign and the switch are one style for every place, `design/row-styles.ts`. A button and a choice are at least 96 px wide, and a number is one shape of three equal parts.
 - **The modules on Home** ([contract 3.2](contracts/3.2-modules.md), [0049](decisions/0049-the-new-form-of-home.md)) are there only when somebody turned a part of them on.
   - *The greeting is the title*: 30 px, strong, and smaller on a phone below 360 px or next to the button of the menu. With text over 100 % on a phone it has a line of its own under the buttons, and there it grows less than the rest (42 px at 200 %), because "Goedemorgen" has to fit in the widest font of a phone. The only page title that is strong.
   - *One column*: under the title one line of body text in secondary colour with a sign of the weather, the date and the weather, and at the right a light clock of 30 px. Then the line of what needs attention, the tiles, Now, the controls and the rooms. An alarm goes above the date.
@@ -337,8 +338,6 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `loading` | `symbols/web/hourglass_empty/materialsymbolsoutlined/hourglass_empty_24px.svg` |
 | `stale` | `symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg` |
 | `silent` | `symbols/web/sensors_off/materialsymbolsoutlined/sensors_off_24px.svg` |
-| `toggle-on` | `symbols/web/toggle_on/materialsymbolsoutlined/toggle_on_24px.svg` |
-| `toggle-off` | `symbols/web/toggle_off/materialsymbolsoutlined/toggle_off_24px.svg` |
 | `blinds` | `symbols/web/blinds/materialsymbolsoutlined/blinds_24px.svg` |
 | `blinds-closed` | `symbols/web/blinds_closed/materialsymbolsoutlined/blinds_closed_24px.svg` |
 | `garage` | `symbols/web/garage_door/materialsymbolsoutlined/garage_door_24px.svg` |
@@ -400,6 +399,12 @@ Source: https://github.com/google/material-design-icons, pinned at commit 10ecc1
 | `foggy` | `symbols/web/foggy/materialsymbolsoutlined/foggy_24px.svg` |
 | `windy` | `symbols/web/air/materialsymbolsoutlined/air_24px.svg` |
 | `night` | `symbols/web/bedtime/materialsymbolsoutlined/bedtime_24px.svg` |
+| `scene` | `symbols/web/palette/materialsymbolsoutlined/palette_24px.svg` |
+| `press` | `symbols/web/touch_app/materialsymbolsoutlined/touch_app_24px.svg` |
+| `number` | `symbols/web/tune/materialsymbolsoutlined/tune_24px.svg` |
+| `choice` | `symbols/web/format_list_bulleted/materialsymbolsoutlined/format_list_bulleted_24px.svg` |
+| `automation` | `symbols/web/smart_toy/materialsymbolsoutlined/smart_toy_24px.svg` |
+| `flag` | `symbols/web/flag/materialsymbolsoutlined/flag_24px.svg` |
 
 <!-- /generated:icons -->
 
@@ -515,6 +520,7 @@ These choices are not in the source of the look, or are a matter of taste. Each 
 
 | # | Date | Decision | Reason | Argument against | Decided by |
 |---|---|---|---|---|---|
+| D31 | 2027-01-01 | Every row that operates something has one form: 60 px high, a sign in a soft square at the left, and one shape of control with one right edge. On and off is the switch of the gear menu ([0053](decisions/0053-one-form-for-a-row-that-operates.md)) | Unevenness is what people see first, and one form is less to keep | A number has no border that says "type here" | The product owner |
 | D30 | 2027-01-01 | The remote of a TV is a page of its own. Its keys stand in three columns: back and home, the arrows with OK, and the volume. They share the width, at least 44 px. Only the arrows and the volume repeat while they are held ([0051](decisions/0051-the-form-of-the-tv-remote.md)) | Keys are found by their place while somebody looks at the TV, and everything fits without scrolling | Dimming a lamp during a film takes more taps | A vote, twice 2-1 |
 | D29 | 2027-01-01 | A choice of at most eight options on a control unfolds our own rows with a round mark; only a longer one has the list of the browser. The page Extras and the lists of a room use the rows, pictures and switches of the setup ([0048](decisions/0048-the-form-of-the-controls.md), the addition). It narrows the exception in D25 | One form for a choice in the whole dashboard | Two forms of a choice on one page, by the number of options | The product owner; that the rows unfold by the phase owner |
 | D28 | 2027-01-01 | The room tile has the temperature and the pill on its top line, the name with its signs at the bottom, and the humidity last. There is a smaller size of text, 85 % ([0046](decisions/0046-the-setup-is-one-card.md)) | The pill stood at the left against the name when it did not fit, and nobody could choose smaller text | On a narrow tile a line can be empty so that the names stand at one height | Wouter found both; the form by the product owner |

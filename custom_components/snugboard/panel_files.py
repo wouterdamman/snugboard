@@ -10,8 +10,10 @@ module blocks (it reads files): call it in the executor, never on the event loop
 
 from __future__ import annotations
 
+import gzip
 import hashlib
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .const import PANEL_FILE_NAME, START_FILE_NAME, STATIC_URL_PATH
@@ -24,6 +26,8 @@ CONTENT_TYPES = {
     ".txt": "text/plain",
     ".woff2": "font/woff2",
 }
+# A font is compressed already.
+PACKED_SUFFIXES = (".js", ".txt")
 
 
 class PanelFileError(Exception):
@@ -36,6 +40,8 @@ class PanelFiles:
 
     version: str
     files: dict[str, bytes]
+    # The text files that gzip makes smaller, compressed from the same bytes (decision 0054).
+    packed: dict[str, bytes] = field(default_factory=dict)
 
     def address(self, name: str) -> str:
         """The address of a file. Everything that changes a file changes this."""
@@ -48,6 +54,28 @@ class PanelFiles:
         return self.files[name], CONTENT_TYPES[Path(name).suffix]
 
 
+def accepts_gzip(headers: Iterable[str]) -> bool:
+    """What `Accept-Encoding` says (RFC 9110, 12.5.3). Whatever is not clear is a no.
+
+    Not the check of aiohttp itself: that one looks for the word, and reads `gzip;q=0` as a yes.
+    """
+    weights: dict[str, float] = {}
+    for part in ",".join(headers).split(","):
+        name, *parameters = (piece.strip().lower() for piece in part.split(";"))
+        weight = 1.0
+        for parameter in parameters:
+            key, _, value = parameter.partition("=")
+            if key.strip() == "q":
+                try:
+                    weight = float(value)
+                except ValueError:
+                    weight = 0.0
+        # The name twice, or a weight that does not exist: the lowest counts, and NaN is a no.
+        weight = weight if 0 < weight <= 1 else 0.0
+        weights[name] = min(weight, weights.get(name, 1.0))
+    return weights.get("gzip", weights.get("x-gzip", weights.get("*", 0.0))) > 0
+
+
 def read_panel_files(frontend_dir: Path) -> PanelFiles:
     """Read the folder. A file that is missing, empty or unreadable is a clear error."""
     for name in (PANEL_FILE_NAME, START_FILE_NAME):
@@ -57,6 +85,7 @@ def read_panel_files(frontend_dir: Path) -> PanelFiles:
                 "Install Snugboard again from the package of a release."
             )
     files: dict[str, bytes] = {}
+    packed: dict[str, bytes] = {}
     digest = hashlib.sha256()
     for path in sorted(frontend_dir.iterdir()):
         if path.suffix not in CONTENT_TYPES:
@@ -75,7 +104,13 @@ def read_panel_files(frontend_dir: Path) -> PanelFiles:
                 "Install Snugboard again from the package of a release."
             )
         files[path.name] = data
-        # With the length, so that no two folders can look the same.
+        if path.suffix in PACKED_SUFFIXES:
+            # Without a time in it, so that the same file gives the same bytes here.
+            smaller = gzip.compress(data, 9, mtime=0)
+            if len(smaller) < len(data):
+                packed[path.name] = smaller
+        # With the length, so that no two folders can look the same. Over the plain bytes: gzip can
+        # give others on another computer.
         digest.update(f"{path.name}\n{len(data)}\n".encode())
         digest.update(data)
-    return PanelFiles(digest.hexdigest()[:VERSION_LENGTH], files)
+    return PanelFiles(digest.hexdigest()[:VERSION_LENGTH], files, packed)

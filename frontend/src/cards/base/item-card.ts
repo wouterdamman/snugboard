@@ -5,7 +5,14 @@
 // whatever the card would draw, a control works only on live data, and every action runs through
 // `startAction`, so through the deliberate step. A card that extends it writes `face()` and
 // `controls()` and nothing else (cards/README.md, "Making a card").
-import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type SVGTemplateResult,
+  type TemplateResult,
+} from "lit";
 import { modelOf } from "../../data/cache.ts";
 import { meaning } from "../../data/meaning.ts";
 import { isWatched } from "../../data/security.ts";
@@ -22,6 +29,7 @@ import { cardStyles } from "./card-styles.ts";
 import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
 import { minuteTimer } from "./minute.ts";
 import { NOTICE_ICONS, type Notice, noticeOf, renderNotice } from "./notice.ts";
+import { signHere, signOf } from "./signs.ts";
 import { startAction } from "./start-action.ts";
 import { createTapHold } from "./tap-hold.ts";
 import { renderName } from "./text.ts";
@@ -351,6 +359,18 @@ export abstract class ItemCard extends LitElement {
     >${renderName(item.name, t.unnamed, "name")}${icon("forward")}</button>`;
   }
 
+  /**
+   * The sign at the left of a line that a person operates, or null: then the line has none. What its icon in
+   * Home Assistant or its class says, else what `kind` draws. The sign is decoration: the words say it too.
+   */
+  protected sign(_item: Item): SVGTemplateResult | null {
+    return null;
+  }
+
+  protected signOr(item: Item, kind: () => SVGTemplateResult): SVGTemplateResult {
+    return signHere(signOf(item)) ?? kind();
+  }
+
   /** What a person operates at the right end of a line of a list. Null: the line only tells something. */
   protected operated(item: Item, face: Face): TemplateResult | null {
     return this.toggle(item) === null ? null : this.renderValue(item, face);
@@ -362,6 +382,8 @@ export abstract class ItemCard extends LitElement {
     const toggle = this.isSilent(item) ? null : this.toggle(item);
     if (toggle === null) return html`<span class="pill">${icon(face.icon)}${face.word}</span>`;
     const usable = this.canAct();
+    const plain = this.sign(item) === null;
+    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
     return html`<button
       class="switch"
       type="button"
@@ -372,7 +394,11 @@ export abstract class ItemCard extends LitElement {
       @click=${(event: MouseEvent) => {
         if (!this.hold.swallowClick(event) && usable) toggle.press(event);
       }}
-    ><span class="switch-face">${icon(face.icon)}<span>${toggle.text}</span></span></button>`;
+    >${
+      plain
+        ? html`<span class="switch-face">${icon(face.icon)}<span>${toggle.text}</span></span>`
+        : html`${worded ? html`<span class="said">${toggle.text}</span>` : nothing}<span class="flip"></span>`
+    }</button>`;
   }
 
   private renderHead(item: Item, face: Face, notice: Notice | null): TemplateResult {
@@ -410,7 +436,13 @@ export abstract class ItemCard extends LitElement {
     const t = messagesFor(this.language).cards.common;
     const silent = this.isSilent(item);
     const calm = notice === null && !silent;
+    const sign = this.sign(item);
     const side = silent ? null : this.operated(item, face);
+    if (sign !== null)
+      return html`<div class="line tool"><span class="sign" data-tone=${silent ? "idle" : face.tone}>${sign}</span
+        ><div class="name-cell">${this.renderTitle(item)}${
+          notice === null && !silent ? nothing : this.renderMeta(item, face, notice)
+        }</div>${side ?? (silent ? this.renderValue(item, face) : nothing)}</div>`;
     if (side !== null) {
       return html`<div class="line">${this.renderTitle(item)}${side}</div>
         ${notice === null ? nothing : this.renderMeta(item, face, notice)}`;

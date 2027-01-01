@@ -35,14 +35,19 @@ const LONG_RE = new RegExp(`[A-Za-z0-9+/_=-]{${LONG_RANDOM_MIN},}`, "g");
 
 // The outline of an icon is such a run too. Only the exact outlines of our own icon files are left
 // out of that check, so any other long string still counts.
-const ICON_OUTLINES = ["first-paths.ts", "paths.ts", "edit-paths.ts", "home-paths.ts"].flatMap(
-  (name) =>
-    Array.from(
-      readFileSync(new URL(`../frontend/src/icons/${name}`, import.meta.url), "utf8").matchAll(
-        /"([Mm][\d ][^"\n]+)"/g,
-      ),
-      (match) => match[1],
+const ICON_OUTLINES = [
+  "first-paths.ts",
+  "paths.ts",
+  "edit-paths.ts",
+  "home-paths.ts",
+  "control-paths.ts",
+].flatMap((name) =>
+  Array.from(
+    readFileSync(new URL(`../frontend/src/icons/${name}`, import.meta.url), "utf8").matchAll(
+      /"([Mm][\d ][^"\n]+)"/g,
     ),
+    (match) => match[1],
+  ),
 );
 
 /** The fonts that we looked at, as scripts/make_fonts.py made them. Nothing else ships as a font. */

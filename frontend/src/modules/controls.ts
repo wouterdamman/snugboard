@@ -75,6 +75,10 @@ export class Controls extends LitElement {
       .list > * + * {
         margin-top: calc(var(--sb-line-hairline) * -1);
       }
+      /* The last one that is alone on its line has the whole line: no hole, and no line that stops. */
+      .list > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
       .list > *::before {
         content: "";
         margin: 0 var(--sb-space-4);
@@ -123,7 +127,7 @@ export class Controls extends LitElement {
     // No word is here yet: the lines are as high as they will be.
     if (messagesFor(this.language) === undefined)
       return html`<div class="list" aria-busy="true">${this.items.map(
-        () => html`<snugboard-lazy-cell size="row"></snugboard-lazy-cell>`,
+        () => html`<snugboard-lazy-cell size="tool"></snugboard-lazy-cell>`,
       )}</div>`;
     const { home, source, dialog, language } = this;
     return renderCells(this.items, { home, source, dialog, language, now: this.now });

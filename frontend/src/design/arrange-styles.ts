@@ -64,11 +64,7 @@ export const arrangeStyles = css`
     break-inside: avoid;
   }
   .wait .lines p {
-    height: 52.5px;
-    min-height: 1.73em;
-  }
-  .wait.phone .lines p {
-    min-height: 2.8em;
+    height: 60px;
   }
   .wait .lines {
     columns: 2 22em;

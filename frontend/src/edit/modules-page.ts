@@ -15,6 +15,7 @@ import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { ModulesWords } from "../i18n/modules.ts";
 import "../modules/block.ts";
+import { signOf } from "../cards/base/signs.ts";
 import { canTakePart, goingOn } from "../modules/going-on.ts";
 import {
   MODULES,
@@ -28,7 +29,7 @@ import {
   SIGNS,
   type Sign,
 } from "../modules/options.ts";
-import { drawSign, signOf } from "../modules/signs.ts";
+import { drawSign } from "../modules/signs.ts";
 import { MODULE_WORDS } from "../modules/words.ts";
 import { choiceStyles } from "./choice-styles.ts";
 import type { Editor } from "./editor.ts";
@@ -51,9 +52,9 @@ import {
 } from "./modules.ts";
 import { controlsIn } from "./room.ts";
 import "./pick-list.ts";
+import { switchStyles } from "../design/row-styles.ts";
 import type { Pick } from "./pick-list.ts";
 import { pickStyles, renderGrid, renderRows, renderSwitch } from "./picks.ts";
-import { switchStyles } from "./switch-styles.ts";
 
 type Row = NowRow & { readonly hidden: boolean };
 

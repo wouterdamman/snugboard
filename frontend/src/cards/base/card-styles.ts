@@ -3,6 +3,7 @@
 // own and never restyles these. The look is the one of the room tile: calm, the surface of a card,
 // light large numbers, and an accent only for what is on or needs attention.
 import { css } from "lit";
+import { signStyles, switchStyles } from "../../design/row-styles.ts";
 import { baseStyles, focusStyles } from "../../design/styles.ts";
 import { iconStyles } from "../../icons/icons.ts";
 import { noticeStyles } from "./notice.ts";
@@ -14,6 +15,8 @@ export const cardStyles = [
   iconStyles,
   nameStyles,
   noticeStyles,
+  signStyles,
+  switchStyles,
   css`
     :host {
       display: grid;
@@ -229,6 +232,40 @@ export const cardStyles = [
       align-items: center;
       justify-content: flex-end;
       text-align: end;
+    }
+    /* A line that operates something: its sign, its name and the control, with air above and below it. */
+    .row .tool {
+      padding: var(--sb-space-2) 0;
+      min-height: calc(var(--sb-height-tap-min) + var(--sb-space-2) * 2);
+      box-sizing: border-box;
+    }
+    .tool .name-cell {
+      margin-right: var(--sb-space-2);
+    }
+    /* A second line under the name takes of the air of the row, so that the row stays as high as the others. */
+    .tool .meta {
+      margin: 0 0 calc(var(--sb-space-1) * -1);
+    }
+    .tool .name:not(:last-child) {
+      margin-top: calc(var(--sb-space-1) * -1);
+    }
+    .tool .name {
+      color: var(--sb-text-primary);
+    }
+    .tool > .switch {
+      margin-left: auto;
+    }
+    .said {
+      margin-right: var(--sb-space-2);
+      font-weight: var(--sb-font-weight-strong);
+    }
+    .switch[aria-disabled="true"] > .flip {
+      background: transparent;
+      border-style: dashed;
+      border-color: var(--sb-text-secondary);
+    }
+    .switch[aria-disabled="true"] > .flip::after {
+      background: var(--sb-text-secondary);
     }
     /* A state can be a sentence of a device: it wraps, and only a word wider than the row is broken. */
     .value {

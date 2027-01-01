@@ -24,7 +24,7 @@ async function fits(page: Page): Promise<void> {
       const line = card.shadowRoot?.querySelector(".line");
       const box = card.getBoundingClientRect();
       const parts = Array.from(
-        card.shadowRoot?.querySelectorAll(".side > button, .box, .open, select") ?? [],
+        card.shadowRoot?.querySelectorAll(".side button, .box, .open, select") ?? [],
       );
       return parts
         .map((element) => element.getBoundingClientRect())
@@ -36,7 +36,7 @@ async function fits(page: Page): Promise<void> {
             it.left < box.left - 0.5 ||
             all.some(
               (other, place) =>
-                place > index && Math.abs(other.top - it.top) < 20 && other.left < it.right + 4,
+                place > index && Math.abs(other.top - it.top) < 20 && other.left < it.right - 0.5,
             ),
         )
         .map(() => line?.textContent?.trim().slice(0, 30));
@@ -66,10 +66,59 @@ for (const [width, theme, lang] of [
       }
     });
 
+/** What people see first: every row equally high, air around each control, and one edge at the right. */
+for (const [width, address] of [
+  [390, HOME],
+  [1280, HOME],
+  [390, ROOM],
+  [1280, ROOM],
+] as const)
+  test(`the rows are even at ${width} px${address === ROOM ? " in a room" : ""}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${address}&lang=nl`);
+    await expect(page.locator("snugboard-control-card")).toHaveCount(address === ROOM ? 11 : 5);
+    await expect(control(page, "House mode").locator(".open")).toBeVisible();
+    const rows = await page.locator("snugboard-control-card").evaluateAll((cards) =>
+      cards.map((card) => {
+        const row = card.getBoundingClientRect();
+        const inside = card.shadowRoot;
+        const at = (
+          inside?.querySelector("snugboard-choice")?.shadowRoot?.querySelector(".field") ??
+          inside?.querySelector(".tool > :last-child")
+        )?.getBoundingClientRect();
+        return {
+          name: inside?.querySelector(".name")?.textContent?.trim(),
+          silent: inside?.querySelector(".row")?.getAttribute("data-notice") === "silent",
+          height: Math.round(row.height),
+          right: Math.round(row.right - (at?.right ?? 0)),
+          air: Math.min((at?.top ?? 0) - row.top, row.bottom - (at?.bottom ?? 0)),
+        };
+      }),
+    );
+    for (const { name, silent, height, right, air } of rows) {
+      // Only the sentence about what it does not report can make a row a little higher.
+      if (silent) expect(height, name).toBeLessThanOrEqual(64);
+      else expect([60, 61], name).toContain(height);
+      expect(right, name).toBe(16);
+      expect(air, name).toBeGreaterThanOrEqual(7.5);
+    }
+  });
+
+test("a switch has its word for a screen reader, and for the eye when somebody wants words", async ({
+  page,
+}) => {
+  await page.goto(`${ROOM}&lang=en`);
+  const toggle = control(page, "Guests are staying").getByRole("switch");
+  await expect(toggle).toHaveAccessibleName("Off, switch Guests are staying on or off");
+  await expect(toggle).not.toContainText("Off");
+});
+
 test("a script asks first, and then says what it does and nothing more", async ({ page }) => {
   await page.goto(`${ROOM}&lang=en`);
   const script = control(page, "Water the garden");
-  const run = script.getByRole("button", { name: "Run: Water the garden" });
+  const run = script.getByRole("button", { name: "Start: Water the garden" });
   await run.focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
@@ -104,6 +153,9 @@ test("a number stays within its limits, and a typed one that does not fit is not
   await page.goto(`${ROOM}&lang=nl`);
   const number = control(page, "Evening temperature");
   const box = number.getByRole("textbox");
+  await expect(box).toHaveValue("19,5 °C");
+  // In the box it is a number alone, with the unit in its name.
+  await box.focus();
   await expect(box).toHaveValue("19,5");
   await box.fill("40");
   await box.press("Enter");
@@ -114,8 +166,8 @@ test("a number stays within its limits, and a typed one that does not fit is not
   await box.press("Enter");
   await expect(box).toHaveValue("21,5");
   await number.getByRole("button").last().click();
-  await expect(box).toHaveValue("22");
-  await expect(box).not.toHaveAttribute("data-wanted");
+  await expect(box).toHaveValue("22 °C");
+  await expect(number.locator("[data-wanted]")).toHaveCount(0);
   // A step that is next to nothing has no buttons.
   await expect(control(page, "Most power").getByRole("button")).toHaveCount(0);
 });

@@ -22,7 +22,7 @@ import { type Editor, SETUP_DONE } from "./editor.ts";
 import { type Layer, withSetting } from "./layers.ts";
 import { type Option, pickStyles, renderGrid, renderRows, renderSwitch } from "./picks.ts";
 import "./still-tile.ts";
-import { switchStyles } from "./switch-styles.ts";
+import { switchStyles } from "../design/row-styles.ts";
 
 const [SMALLEST, LARGEST, STEP] = [80, 200, 10];
 /** So many rooms show how it will look. */

@@ -52,13 +52,13 @@ export class Choice extends LitElement {
       .open,
       select {
         box-sizing: border-box;
-        min-width: 0;
+        min-width: calc(var(--sb-height-row-large) * 1.5);
         max-width: 100%;
         min-height: var(--sb-height-tap-min);
         padding: 0 var(--sb-space-3);
         background: var(--sb-surface-control);
         color: var(--sb-text-primary);
-        border: var(--sb-line-hairline) solid var(--sb-text-secondary);
+        border: var(--sb-line-hairline) solid var(--sb-line);
         border-radius: var(--sb-radius-control);
         font: inherit;
         font-weight: var(--sb-font-weight-strong);
@@ -78,7 +78,7 @@ export class Choice extends LitElement {
         position: relative;
         flex: 0 1 auto;
         min-width: 0;
-        margin: var(--sb-space-1) 0 var(--sb-space-1) auto;
+        margin-left: auto;
         max-width: 100%;
       }
       .field::after {
@@ -100,7 +100,7 @@ export class Choice extends LitElement {
       .options {
         flex: 0 0 100%;
         min-width: 0;
-        margin: 0 0 var(--sb-space-2);
+        margin: var(--sb-space-2) 0 0;
         padding: 0;
         border: 0;
       }
@@ -112,7 +112,7 @@ export class Choice extends LitElement {
         overflow-wrap: anywhere;
         cursor: pointer;
       }
-      .options label + label {
+      .options label {
         border-top: var(--sb-line-hairline) solid var(--sb-line);
       }
       /* The real input lies over its row, so a finger, a keyboard and a screen reader all find it. */

@@ -40,24 +40,42 @@ const THINGS: readonly Entity[] = [
   thing("scene.demo_film", "Film night", "2026-12-28T19:30:00+00:00", {
     entity_id: ["light.demo_gone"],
   }),
-  thing("script.demo_garden", "Water the garden", "off", { mode: "single" }),
+  thing(
+    "script.demo_garden",
+    "Water the garden",
+    "off",
+    { mode: "single" },
+    { iconName: "mdi:water" },
+  ),
   thing("input_select.demo_mode", "House mode", "At home", {
     options: ["At home", "Away", "Holiday", "Only the cat is at home"],
   }),
-  thing("input_number.demo_evening", "Evening temperature", "19.5", {
-    min: 15,
-    max: 23,
-    step: 0.5,
-    unit_of_measurement: "\u00b0C",
-  }),
+  thing(
+    "input_number.demo_evening",
+    "Evening temperature",
+    "19.5",
+    {
+      min: 15,
+      max: 23,
+      step: 0.5,
+      unit_of_measurement: "\u00b0C",
+    },
+    { iconName: "mdi:thermometer" },
+  ),
   thing("button.demo_filter", "The filter was cleaned", "unknown"),
   thing("automation.demo_blinds", "Blinds follow the sun", "on"),
-  thing("number.demo_power", "Most power to charge with", "3680", {
-    min: 1380,
-    max: 11000,
-    step: 0.0001,
-    unit_of_measurement: "W",
-  }),
+  thing(
+    "number.demo_power",
+    "Most power to charge with",
+    "3680",
+    {
+      min: 1380,
+      max: 11000,
+      step: 0.0001,
+      unit_of_measurement: "W",
+    },
+    { iconName: "mdi:lightning-bolt" },
+  ),
   thing("select.demo_silent", "Program of the dryer", "unavailable", { options: ["cotton"] }),
   thing("input_select.demo_strange", "<b>A strange list</b>", "one", {
     options: ["two", "<img src=x>", "\u202eright to left", "", 4, "a".repeat(300)],

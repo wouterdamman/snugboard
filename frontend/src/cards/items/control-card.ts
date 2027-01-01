@@ -3,12 +3,20 @@
 // card. A press says what is true: that Home Assistant took the call, never that a scene is "on". A number
 // and a choice only offer what the entity lists, and show what it reports: what a person chose is drawn as a
 // choice until it is sent. Names, options, limits and units are hostile input.
-import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  nothing,
+  type PropertyValues,
+  type SVGTemplateResult,
+  type TemplateResult,
+} from "lit";
 import { CAN_BE_CONTROL, domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
 import { optionsOf, rangeOf } from "../../home/control-data.ts";
 import { cleanName, parseDecimal } from "../../home/text.ts";
 import { messagesFor } from "../../i18n/index.ts";
+import { type CONTROL_ICON_PATHS, controlIcon } from "../../icons/control-paths.ts";
 import { icon } from "../../icons/icons.ts";
 import { cardStyles } from "../base/card-styles.ts";
 import type { DeliberateOrigin } from "../base/deliberate-dialog.ts";
@@ -22,72 +30,122 @@ const UNIT_LIMIT = 12;
 /** A smaller step has no buttons: a press would hardly change anything. The box takes every number. */
 const SMALLEST_STEP = 0.001;
 
+const KINDS: Readonly<Record<string, keyof typeof CONTROL_ICON_PATHS | undefined>> = {
+  input_boolean: "flag",
+  automation: "automation",
+  scene: "scene",
+  button: "press",
+  input_button: "press",
+  number: "number",
+  input_number: "number",
+  select: "choice",
+  input_select: "choice",
+};
+
 const stateOf = (item: Item): string => item.entity.state?.value ?? "";
 
 export class ControlCard extends ItemCard {
   static override styles = [
     ...cardStyles,
     css`
-      .line > .name {
-        flex: 1 1 0;
-        min-width: min-content;
-        max-width: 100%;
-        margin-right: var(--sb-space-3);
-      }
       .side {
         flex: 0 1 auto;
         display: flex;
         align-items: center;
-        justify-content: flex-end;
         min-width: 0;
         max-width: 100%;
-        margin: var(--sb-space-1) 0 var(--sb-space-1) auto;
+        margin-left: auto;
       }
-      .side > .btn {
+      /* Every control ends at the same edge, and what is pressed or chosen is equally wide. */
+      .side > .btn,
+      .group {
         flex: none;
-        min-width: var(--sb-height-row-large);
-      }
-      .side > .step {
-        min-width: var(--sb-height-tap-min);
-        padding: 0;
+        min-width: calc(var(--sb-height-row-large) * 1.5);
       }
       .state {
+        margin-right: var(--sb-space-3);
         color: var(--sb-accent-text);
         font-weight: var(--sb-font-weight-strong);
       }
-      .box {
-        box-sizing: border-box;
-        min-width: 0;
-        max-width: 100%;
-        min-height: var(--sb-height-tap-min);
-        padding: 0 var(--sb-space-3);
-        background: var(--sb-surface-control);
-        color: var(--sb-text-primary);
-        border: var(--sb-line-hairline) solid var(--sb-text-secondary);
-        border-radius: var(--sb-radius-control);
-        font: inherit;
+      .btn {
         font-weight: var(--sb-font-weight-strong);
       }
+      /* Lower, the value and higher: one shape of three equal parts. */
+      .group {
+        display: inline-grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        box-sizing: border-box;
+        max-width: 100%;
+        min-height: var(--sb-height-tap-min);
+        overflow: hidden;
+        background: var(--sb-surface-control);
+        /* Not a border: that would take from the height of what a finger has to find. */
+        box-shadow: inset 0 0 0 var(--sb-line-hairline) var(--sb-line);
+        border-radius: var(--sb-radius-control);
+      }
+      .group > .btn {
+        min-height: 0;
+        padding: 0;
+        background: none;
+        border: 0;
+        border-radius: 0;
+      }
+      .group > .btn:focus,
+      .box:focus {
+        outline-offset: calc(var(--sb-line-ring-width) * -1);
+      }
+      .group > .btn:first-child {
+        border-radius: var(--sb-radius-control) 0 0 var(--sb-radius-control);
+      }
+      .group > .btn:last-child {
+        border-radius: 0 var(--sb-radius-control) var(--sb-radius-control) 0;
+      }
+      /* As wide as its longest value: that one stands under it, unseen. */
+      .value-part {
+        position: relative;
+        display: grid;
+        align-items: center;
+        min-width: 0;
+        padding: 0 var(--sb-line-strong);
+        overflow: hidden;
+        font-weight: var(--sb-font-weight-strong);
+        text-align: center;
+        white-space: nowrap;
+      }
+      .value-part > span {
+        visibility: hidden;
+      }
       .box {
+        position: absolute;
+        top: 0;
+        left: 0;
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        background: none;
+        color: inherit;
+        border: 0;
+        border-radius: 0;
+        font: inherit;
         text-align: center;
       }
-      [data-wanted] {
-        border-style: dashed;
-        border-color: var(--sb-text-primary);
+      .group[data-wanted],
+      .group[aria-disabled="true"] {
+        box-shadow: none;
+        outline: var(--sb-line-hairline) dashed var(--sb-text-primary);
+        outline-offset: calc(var(--sb-line-hairline) * -1);
       }
-      .side [aria-disabled="true"] {
-        background: transparent;
-        border: var(--sb-line-hairline) dashed var(--sb-text-secondary);
+      .group[aria-disabled="true"] {
+        background: none;
+        outline-color: var(--sb-text-secondary);
         color: var(--sb-text-secondary);
-        cursor: default;
       }
-      .side > * {
-        margin: 0;
-      }
-      .side > * + * {
-        margin-left: var(--sb-space-2);
-      }
-      .unit {
+      .side > .btn[aria-disabled="true"] {
+        background: none;
+        border: var(--sb-line-hairline) dashed var(--sb-text-secondary);
         color: var(--sb-text-secondary);
       }
     `,
@@ -110,6 +168,17 @@ export class ControlCard extends ItemCard {
       ? undefined
       : this.act(origin, "select_option", { option });
   });
+
+  /** Somebody is in the box of the number: then it holds the number alone. */
+  private typing = false;
+
+  /** The kind of control, when its own icon says nothing. */
+  protected override sign(item: Item): SVGTemplateResult {
+    return this.signOr(item, () => {
+      const kind = KINDS[this.domain(item)];
+      return kind === undefined ? icon("play") : controlIcon(kind);
+    });
+  }
 
   private get words(): ControlWords {
     return CONTROL_WORDS[this.language === "nl" ? "nl" : "en"];
@@ -164,7 +233,7 @@ export class ControlCard extends ItemCard {
       };
     if (this.switches(item))
       return {
-        icon: on ? "toggle-on" : "toggle-off",
+        icon: "other",
         word: on ? t.on : t.off,
         tone: on ? "active" : "idle",
       };
@@ -258,7 +327,7 @@ export class ControlCard extends ItemCard {
       const able = usable && (by > 0 ? now < range.max : now > range.min);
       return html`<button
         type="button"
-        class="btn step"
+        class="btn"
         aria-label=${`${word}: ${item.name}`}
         aria-disabled=${able ? "false" : "true"}
         @click=${(event: Event) => {
@@ -276,26 +345,37 @@ export class ControlCard extends ItemCard {
         this.say(t.between(this.plain(range.min), this.plain(range.max)));
       else void this.act(originOf(event), "set_value", { value: typed });
     };
-    const size = Math.max(
-      ...[range.min, range.max, reported].map((value) => this.plain(value).length),
-      3,
-    );
-    return html`<span class="side" role="group" aria-label=${item.name}>${move(-1, t.lower, "remove")}<input
+    const whole = (value: number) =>
+      unit === "" ? this.plain(value) : `${this.plain(value)} ${unit}`;
+    const longest = [range.min, range.max, reported]
+      .map(whole)
+      .reduce((one, other) => (other.length > one.length ? other : one));
+    const turn = (typing: boolean) => {
+      this.typing = typing;
+      this.requestUpdate();
+    };
+    return html`<span class="side"><span
+        class="group"
+        role="group"
+        aria-label=${item.name}
+        data-wanted=${wanted === null ? nothing : "true"}
+        aria-disabled=${usable ? nothing : "true"}
+      >${move(-1, t.lower, "remove")}<label class="value-part"><span aria-hidden="true">${longest}</span><input
         type="text"
         class="box"
         inputmode="decimal"
         autocomplete="off"
-        size=${Math.min(size, 8)}
         aria-label=${unit === "" ? item.name : `${item.name}, ${unit}`}
-        data-wanted=${wanted === null ? nothing : "true"}
         aria-disabled=${usable ? nothing : "true"}
         ?readonly=${!usable}
-        .value=${this.plain(now)}
+        .value=${this.typing && usable ? this.plain(now) : whole(now)}
+        @focus=${() => turn(true)}
+        @blur=${() => turn(false)}
         @change=${change}
-      >${unit === "" ? nothing : html`<span class="unit" aria-hidden="true">${unit}</span>`}${move(1, t.raise, "add")}<span
+      ></label>${move(1, t.raise, "add")}</span><span
         class="sr-only"
         role="status"
-      >${wanted === null ? nothing : t.setTo(`${this.plain(wanted)} ${unit}`)}</span></span>`;
+      >${wanted === null ? nothing : t.setTo(whole(wanted))}</span></span>`;
   }
 
   private renderSelect(item: Item): TemplateResult | null {

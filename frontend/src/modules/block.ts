@@ -13,6 +13,7 @@ import { modelOf } from "../data/cache.ts";
 import { isLive } from "../data/security.ts";
 import type { HomeModel } from "../data/types.ts";
 import { blockStyles } from "../design/block-styles.ts";
+import { signStyles } from "../design/row-styles.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import { iconStyles } from "../icons/first.ts";
@@ -216,15 +217,6 @@ export class Block extends LitElement {
         text-transform: uppercase;
         color: var(--sb-text-secondary);
       }
-      .sign {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--sb-accent-soft);
-        color: var(--sb-accent-text);
-        border-radius: var(--sb-radius-inner);
-      }
       .card > :last-child {
         flex: 1 1 0;
         min-width: 0;
@@ -284,6 +276,7 @@ export class Block extends LitElement {
         margin-top: var(--sb-space-2);
       }
     `,
+    signStyles,
     // After the rest: what it says goes before the sizes above.
     blockStyles,
   ];

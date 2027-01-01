@@ -62,7 +62,7 @@ export function renderSwitch(
     >
     <span class="face"><span class="word" dir="auto"><span id=${`${id}-word`}>${word}</span>${
       note === "" ? nothing : html`<span class="note" id=${`${id}-note`}>${note}</span>`
-    }</span><span class="switch"></span></span>
+    }</span><span class="flip"></span></span>
   </label>`;
 }
 

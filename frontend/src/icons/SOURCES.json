@@ -70,16 +70,6 @@
       "sha256": "e5af836b317aa5863de14b19ae0ec2191189391fdef7d62166ce7c2d2c33aced"
     },
     {
-      "name": "toggle-on",
-      "upstream": "symbols/web/toggle_on/materialsymbolsoutlined/toggle_on_24px.svg",
-      "sha256": "74cbd3bc2c2bcdbc9df1a56b9f6a2089ab72b007b0086cfc699bfd70edf5cb5d"
-    },
-    {
-      "name": "toggle-off",
-      "upstream": "symbols/web/toggle_off/materialsymbolsoutlined/toggle_off_24px.svg",
-      "sha256": "f5226a1a5a95f17be74cce07cd2eea64538a97de26edd8d092a8dd95fbc8f581"
-    },
-    {
       "name": "blinds",
       "upstream": "symbols/web/blinds/materialsymbolsoutlined/blinds_24px.svg",
       "sha256": "6f88c0e6522ae4eab5b7dea2549925b066610ad3192401d4cc0b5e4ab8ed9b88"
@@ -383,6 +373,36 @@
       "name": "night",
       "upstream": "symbols/web/bedtime/materialsymbolsoutlined/bedtime_24px.svg",
       "sha256": "649320c3a08ab0a1b63b9675602360fdfa4fa7e37645532afb8b6be5b5d8c78b"
+    },
+    {
+      "name": "scene",
+      "upstream": "symbols/web/palette/materialsymbolsoutlined/palette_24px.svg",
+      "sha256": "a912bd59266a0dd6d23f02882e11b568a42945d1d0e4bd92012a9f3b30402c78"
+    },
+    {
+      "name": "press",
+      "upstream": "symbols/web/touch_app/materialsymbolsoutlined/touch_app_24px.svg",
+      "sha256": "1c59c10a22bb2447b385b55c929a4a6f5f8046fb80e696909b74eca39db073f3"
+    },
+    {
+      "name": "number",
+      "upstream": "symbols/web/tune/materialsymbolsoutlined/tune_24px.svg",
+      "sha256": "02fb88cdb9a92b3298f11db119952bbcde78ad9396268ce570777683a3786a89"
+    },
+    {
+      "name": "choice",
+      "upstream": "symbols/web/format_list_bulleted/materialsymbolsoutlined/format_list_bulleted_24px.svg",
+      "sha256": "e0d3762208f3c93eb17e8400e8fef723ecf91900f15fb02ffb2ce33840777572"
+    },
+    {
+      "name": "automation",
+      "upstream": "symbols/web/smart_toy/materialsymbolsoutlined/smart_toy_24px.svg",
+      "sha256": "e2be998ac4ab1301575736b502674d20a59cf0cfbb6839bb0e53980e28f83995"
+    },
+    {
+      "name": "flag",
+      "upstream": "symbols/web/flag/materialsymbolsoutlined/flag_24px.svg",
+      "sha256": "9ccda1ba6326274689ecae3a98ad6baf6935aaba1b9e518b6559bcc4a8da4751"
     }
   ]
 }

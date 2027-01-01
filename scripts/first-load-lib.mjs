@@ -9,13 +9,14 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. 0.5 kB more with 3.3a: the questions of scripts, scenes, buttons and automations. */
-  restFileBytes: 73_400,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. 0.5 kB more with 3.3a: the questions of scripts, scenes, buttons and automations. 3.4 kB more: a line that operates something has the sign of Now and the switch of the gear menu, which both moved here, and its own height (decision 0048). */
+  restFileBytes: 76_800,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. 0.2 kB more: the start of an action, too. 8.3 kB more with 3.3a: as above, and the card of a control, which only a page that has one fetches. */
   // 2.5 kB more: the rows of a choice on a control (decision 0048).
   // 2 kB more: that choice is an element of its own now, which the remote of a TV has too (contract 3.3b), and the
   // card of a media player has the button that opens it.
-  allFileBytes: 134_100,
+  // 6.9 kB more: 3.4 of the other pages, and 3.5 for a control: the signs of its kinds and one shape for a value.
+  allFileBytes: 141_000,
   /** The page with the remote of a TV, on top of the other pages (contract 3.3b): its keys, its words in two languages, the lists of names and the choice of a source. Only a home that chose a TV fetches it. */
   remoteBytes: 17_900,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -79,7 +80,8 @@ export const LIMITS = {
   // buttons and automations (contract 3.3a).
   // 2.5 kB more (0.8 kB over the line): a choice on a control unfolds rows of our own (decision 0048).
   // 2 kB more: that choice is an element of its own, and the button that opens a remote (contract 3.3b).
-  cardFileBytes: 136_600,
+  // 6.8 kB more, for the same reasons.
+  cardFileBytes: 143_400,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

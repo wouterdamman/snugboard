@@ -236,12 +236,23 @@ test.describe("the speed budget on a slowed-down browser", () => {
             `${runs[0]?.onScreen} cards on the screen`,
         );
         for (const run of runs) expect(run.worked).toBe(true);
-        expect(middle(runs.map((r) => r.usable))).toBeLessThan(
-          SPEED_BUDGET.usableMs,
-        );
+        expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
       });
     }
   }
+
+  // What is measured above is what people get: the integration sends its files like this too (decision 0054).
+  test("our code travels compressed", async ({ page }) => {
+    const encodings = new Map<string, string | undefined>();
+    page.on("response", (response) => {
+      const { pathname } = new URL(response.url());
+      if (pathname.endsWith(".js")) encodings.set(pathname, response.headers()["content-encoding"]);
+    });
+    await openDemo(page, "?house=default&room=living-room");
+    await cardsUsableAfter(page);
+    expect(encodings.size).toBeGreaterThan(3);
+    for (const [name, encoding] of encodings) expect(encoding, name).toBe("gzip");
+  });
 
   test("a tap shows a reaction in time, also when the home itself is slow", async ({ page }) => {
     test.setTimeout(60_000);

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import importlib
 import re
 import sys
@@ -127,3 +129,62 @@ def test_the_setup_reads_the_files_in_the_executor() -> None:
     source = (_COMPONENT / "__init__.py").read_text()
     assert "await hass.async_add_executor_job(read_panel_files, FRONTEND_DIR)" in source
     assert "ConfigEntryError" in source
+
+
+def test_a_compressed_copy_holds_the_same_and_changes_no_address(tmp_path: Path) -> None:
+    long = b"const a = 1;" * 200
+    write_folder(tmp_path, **{"chunk-AAAAAAAA.js": long, "font-x-OFL.txt": long})
+    (tmp_path / "font-AAAAAAAA.woff2").write_bytes(long)
+    found = panel_files.read_panel_files(tmp_path)
+    # Not the font, and not a file that gzip makes larger.
+    assert set(found.packed) == {"chunk-AAAAAAAA.js", "font-x-OFL.txt"}
+    for name, packed in found.packed.items():
+        assert gzip.decompress(packed) == found.files[name]
+        assert len(packed) < len(found.files[name])
+    # The address is of the plain bytes.
+    digest = hashlib.sha256()
+    for name in sorted(found.files):
+        digest.update(f"{name}\n{len(found.files[name])}\n".encode())
+        digest.update(found.files[name])
+    assert digest.hexdigest().startswith(found.version)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        ["gzip"],
+        ["gzip, deflate, br, zstd"],
+        ["br;q=1.0, GZip ; q=0.5"],
+        ["*"],
+        ["identity", "gzip"],
+        ["x-gzip"],
+        ["br;q=0, *;q=0.1"],
+    ],
+)
+def test_who_accepts_gzip(headers: list[str]) -> None:
+    assert panel_files.accepts_gzip(headers)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [],
+        [""],
+        ["identity"],
+        ["br, deflate"],
+        ["gzip;q=0"],
+        ["gzip; Q=0.000"],
+        ["*;q=0"],
+        ["gzip;q=0, *"],
+        ["gzip, gzip;q=0"],
+        ["gzip;q=nan"],
+        ["gzip;q=yes"],
+        ["gzip;q=-1"],
+        ["gzip;q=2"],
+        ["not-gzip"],
+        ["gzipped"],
+        [";;;,,,=q"],
+    ],
+)
+def test_who_does_not_accept_gzip_or_is_not_clear(headers: list[str]) -> None:
+    assert not panel_files.accepts_gzip(headers)

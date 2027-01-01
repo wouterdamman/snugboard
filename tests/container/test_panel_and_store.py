@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import re
 import time
 from typing import Any
@@ -41,6 +42,37 @@ def test_every_file_is_served_under_the_hash_of_all_of_them_and_may_be_kept(ha: 
         status, headers, body = h.fetch(ha.inst.base_url + f"{folder}/{path.name}")
         assert (status, body) == (200, path.read_bytes()), path.name
         assert headers["Cache-Control"] == "public, max-age=2678400", path.name
+        assert headers["Vary"] == "Accept-Encoding", path.name
+        assert "Content-Encoding" not in headers, path.name
+
+
+def test_a_browser_gets_our_code_compressed_and_only_when_it_accepts_that(ha: Any) -> None:
+    """Decision 0054. A silent fall back to plain bytes makes every page slow, so it fails here."""
+    panels = ha.owner_ws.send({"type": "get_panels"})["result"]
+    folder = panels["snugboard"]["config"]["_panel_custom"]["module_url"].rpartition("/")[0]
+    frontend = h.REPO_COMPONENT / "frontend"
+    plain = (frontend / "snugboard-panel.js").read_bytes()
+    address = f"{ha.inst.base_url}{folder}/snugboard-panel.js"
+    status, headers, body = h.fetch(address, "gzip, deflate, br, zstd")
+    assert status == 200
+    assert headers["Content-Encoding"] == "gzip"
+    assert headers["Vary"] == "Accept-Encoding"
+    assert headers["Cache-Control"] == "public, max-age=2678400"
+    assert int(headers["Content-Length"]) == len(body) < len(plain) / 2
+    assert gzip.decompress(body) == plain
+    for accept in ("gzip;q=0, *", "br", "identity"):
+        status, headers, body = h.fetch(address, accept)
+        assert (status, body) == (200, plain), accept
+        assert "Content-Encoding" not in headers, accept
+    # Only the headers, and the same ones.
+    status, headers, body = h.fetch(address, "gzip", "HEAD")
+    assert (status, body, headers["Content-Encoding"]) == (200, b"", "gzip")
+    # A font is compressed already, and what is not there never says that it is.
+    font = next(path.name for path in frontend.iterdir() if path.suffix == ".woff2")
+    for name, expected in ((font, 200), ("chunk-AAAAAAAA.js", 404)):
+        status, headers, _ = h.fetch(f"{ha.inst.base_url}{folder}/{name}", "gzip")
+        assert status == expected, name
+        assert "Content-Encoding" not in headers, name
 
 
 def test_what_is_not_a_file_of_this_version_is_not_there_and_is_not_kept(ha: Any) -> None:

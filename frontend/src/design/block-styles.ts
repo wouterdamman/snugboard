@@ -38,11 +38,6 @@ export const blockStyles = css`
     min-height: 4.4em;
     padding: 11px 12px;
   }
-  .sign {
-    width: 36px;
-    height: 36px;
-    margin-right: 10px;
-  }
   .row {
     min-height: 54px;
     padding: 8px 14px;

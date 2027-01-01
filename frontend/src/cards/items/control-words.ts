@@ -22,7 +22,7 @@ export interface ControlWords {
 
 export const CONTROL_WORDS: Readonly<Record<Language, ControlWords>> = {
   en: {
-    run: "Run",
+    run: "Start",
     stop: "Stop",
     running: "Running",
     ready: "Not running",

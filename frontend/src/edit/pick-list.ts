@@ -4,8 +4,8 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { nameStyles, renderName } from "../cards/base/text.ts";
+import { switchStyles } from "../design/row-styles.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
-import { switchStyles } from "./switch-styles.ts";
 
 export interface Pick {
   readonly id: string;
@@ -141,15 +141,15 @@ export class PickList extends LitElement {
       input:focus:not(:focus-visible) + .box {
         outline: none;
       }
-      .switch {
+      .flip {
         order: 1;
         margin-left: var(--sb-space-4);
       }
-      input:focus + .switch {
+      input:focus + .flip {
         outline: var(--sb-line-ring-width) solid var(--sb-focus);
         outline-offset: var(--sb-line-ring-offset);
       }
-      input:focus:not(:focus-visible) + .switch {
+      input:focus:not(:focus-visible) + .flip {
         outline: none;
       }
       .text {
@@ -227,7 +227,7 @@ export class PickList extends LitElement {
             aria-disabled=${this.usable ? nothing : "true"}
             @change=${(event: Event) => this.pick(event, id)}
           >
-          <span class=${this.switches ? "switch" : "box"} aria-hidden="true"></span>
+          <span class=${this.switches ? "flip" : "box"} aria-hidden="true"></span>
           <span class="text">${renderName(name, this.unnamed)}<span class="where">${where}</span></span>
         </label></div>`,
       )}</div>

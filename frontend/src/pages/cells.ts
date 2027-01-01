@@ -17,6 +17,12 @@ export function cellCount(items: readonly Item[]): number {
   return cards + (cards < items.length ? 1 : 0);
 }
 
+/** About how high it will be. What a person operates on a line is higher than what only tells something. */
+function sizeOf({ kind }: Item, form: "card" | "row") {
+  if (form === "row") return kind === "switch" || kind === "control" ? "tool" : "row";
+  return TALL_KINDS.includes(kind) ? "tall" : "normal";
+}
+
 /** Every thing is a lazy cell, a line too: the page draws it in time and sees when it moves (0024). */
 const cells = (items: readonly Item[], context: CardContext, form: "card" | "row") =>
   repeat(
@@ -25,7 +31,7 @@ const cells = (items: readonly Item[], context: CardContext, form: "card" | "row
     (item) => html`<snugboard-lazy-cell
       role="listitem"
       data-span=${form === "row" ? 1 : spanOf(item)}
-      size=${form === "row" ? "row" : TALL_KINDS.includes(item.kind) ? "tall" : "normal"}
+      size=${sizeOf(item, form)}
       .content=${() => renderCard(item, context, form)}
     ></snugboard-lazy-cell>`,
   );

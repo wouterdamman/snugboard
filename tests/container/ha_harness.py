@@ -288,10 +288,17 @@ def http_request(
         return raw
 
 
-def fetch(url: str) -> tuple[int, dict[str, str], bytes]:
-    """A file as a browser asks for it, without a token: status, headers and contents."""
+def fetch(
+    url: str, accept: str | None = None, method: str = "GET"
+) -> tuple[int, dict[str, str], bytes]:
+    """A file as a browser asks for it, without a token: status, headers and contents.
+
+    `accept` is the header Accept-Encoding. The contents are what came over the line.
+    """
+    headers = {} if accept is None else {"Accept-Encoding": accept}
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:
+        request = urllib.request.Request(url, headers=headers, method=method)
+        with urllib.request.urlopen(request, timeout=30) as response:
             return response.status, dict(response.headers), bytes(response.read())
     except urllib.error.HTTPError as err:
         with err:
