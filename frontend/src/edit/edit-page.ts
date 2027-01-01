@@ -16,6 +16,7 @@ import type { SafetyWords } from "../i18n/safety.ts";
 import type { SetupWords } from "../i18n/setup.ts";
 import { worst } from "../i18n/words.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
+import { EditBar } from "./edit-bar.ts";
 import type { Editor } from "./editor.ts";
 import "./home.ts";
 import "./leave.ts";
@@ -51,6 +52,14 @@ const PAGES = {
   },
 } as const;
 type Page = keyof typeof PAGES;
+interface Part {
+  /** The language that was asked for last. */
+  language: Language;
+  file: PartResult | "loading";
+  words: unknown;
+  /** There was a language that arrived: the page can be drawn. */
+  here: boolean;
+}
 const TAGS = {
   gear: "snugboard-edit-look",
   safety: "snugboard-edit-safety",
@@ -73,11 +82,8 @@ export class EditPage extends LitElement {
   declare editor: Editor | null;
   declare device: ScreenController | undefined;
   declare language: Language;
-  private words: unknown;
-  private file: PartResult | "loading" = "loading";
-  private wanted = "";
-  /** The page that `words` are for. */
-  private shown: Page | null = null;
+  /** The files of each page that was opened. Two at a time: the setup has the list of another one in it. */
+  private readonly parts = new Map<Page, Part>();
 
   constructor() {
     super();
@@ -91,10 +97,15 @@ export class EditPage extends LitElement {
   }
 
   /** Fetches a page and its words, once per language. */
-  private fetchPage(page: Page, language: Language): void {
-    const wanted = `${page} ${language}`;
-    this.wanted = wanted;
-    this.file = "loading";
+  private fetchPage(page: Page, language: Language): Part {
+    const was = this.parts.get(page);
+    const part: Part = {
+      language,
+      file: "loading",
+      words: was?.words,
+      here: was?.here === true,
+    };
+    this.parts.set(page, part);
     let words: unknown;
     const importWords = PAGES[page][language];
     void Promise.all([
@@ -109,27 +120,28 @@ export class EditPage extends LitElement {
             return typeof WORDS === "object" && WORDS !== null;
           }),
     ]).then((results) => {
-      if (this.wanted !== wanted) return;
-      this.words = words;
-      this.shown = page;
-      this.file = worst(results);
+      if (this.parts.get(page) !== part) return;
+      part.words = words;
+      part.file = worst(results);
+      part.here = part.file === "ready";
       this.requestUpdate();
     });
+    return part;
   }
 
   private page(page: Page, made: (words: never) => TemplateResult): TemplateResult {
     const { language } = this;
-    if (this.wanted !== `${page} ${language}`) this.fetchPage(page, language);
-    if (this.file === "failed")
+    const kept = this.parts.get(page);
+    const part = kept?.language === language ? kept : this.fetchPage(page, language);
+    if (part.file === "failed")
       return renderLoadFailure(language, () => {
         this.fetchPage(page, language);
         this.requestUpdate();
       });
-    if (this.file === "broken") return renderLoadFailure(language, null);
+    if (part.file === "broken") return renderLoadFailure(language, null);
     // Another language: the page stays, with the focus in it, until its words are here.
-    if (this.file === "loading" && this.shown !== page)
-      return html`<p>${renderNotice("loading", language)}</p>`;
-    return made(this.words as never);
+    if (!part.here) return html`<p>${renderNotice("loading", language)}</p>`;
+    return made(part.words as never);
   }
 
   /** What a person has to know here. On the page and not in the bar, which must stay low on a phone. */
@@ -153,7 +165,11 @@ export class EditPage extends LitElement {
     return html`<p class="edit-note no-rooms" role="status">${this.note(editor)}</p>
       ${
         leaving
-          ? html`<snugboard-edit-leave .editor=${editor} language=${this.language}></snugboard-edit-leave>`
+          ? html`<snugboard-edit-leave
+              .editor=${editor}
+              language=${this.language}
+              ?alone=${this.editor?.view === "setup"}
+            ></snugboard-edit-leave>`
           : nothing
       }
       <div ?hidden=${leaving}>${this.content()}</div>`;
@@ -161,22 +177,55 @@ export class EditPage extends LitElement {
 
   /** After "Stay here" the title gets the focus: the buttons are gone. */
   protected override updated(): void {
+    this.standAlone(this.editor?.view === "setup" && this.parts.get("setup")?.here === true);
     const leaving = this.editor?.phase === "leaving";
     if (leaving === this.left) return;
     this.left = leaving;
     const { phase } = this.editor ?? {};
     if (phase === "editing" || phase === "asking")
-      (this.getRootNode() as ShadowRoot).querySelector<HTMLElement>(".page-title")?.focus();
+      (this.setup() ?? (this.getRootNode() as ShadowRoot))
+        .querySelector<HTMLElement>("#step, .page-title")
+        ?.focus();
   }
   private left = false;
+
+  /** The inside of the questions, when they are on the screen. */
+  private setup(): ShadowRoot | null | undefined {
+    return this.querySelector("snugboard-edit-setup")?.shadowRoot;
+  }
+
+  /**
+   * The questions of the setup have their own title and buttons (decision 0046), so the ones of the page
+   * go away. Done here and not in the shell: that is in the first load, and this is for who is asked.
+   */
+  private standAlone(alone: boolean): void {
+    if (alone === this.hid.length > 0) return;
+    const root = this.getRootNode();
+    if (alone && root instanceof ShadowRoot)
+      this.hid = Array.from(root.querySelectorAll<HTMLElement>(".top, snugboard-edit-bar"));
+    for (const one of this.hid) {
+      if (one instanceof EditBar) {
+        one.away = alone;
+        // A frame without a navigation draws no bar.
+        one.slot = alone ? "away" : "nav";
+      } else one.style.display = alone ? "none" : "";
+    }
+    if (!alone) this.hid = [];
+  }
+  private hid: HTMLElement[] = [];
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.standAlone(false);
+  }
 
   private content(): TemplateResult | typeof nothing {
     const { home, editor, device, language } = this;
     if (editor === null) return nothing;
     const page = editor.address;
     const { view } = editor;
-    if (view === "safety" || (view === "setup" && editor.question === "safety"))
-      return this.page(
+    const safety = () =>
+      this.page(
         "safety",
         (words: SafetyWords) => html`<snugboard-edit-safety
           .editor=${editor}
@@ -185,13 +234,16 @@ export class EditPage extends LitElement {
           language=${this.language}
         ></snugboard-edit-safety>`,
       );
+    if (view === "safety") return safety();
     if (view === "setup")
       return this.page(
         "setup",
         (words: SetupWords) => html`<snugboard-edit-setup
           .editor=${editor}
           .home=${this.home}
+          .device=${device}
           .words=${words}
+          .doors=${editor.question === "safety" ? safety() : nothing}
           language=${this.language}
         ></snugboard-edit-setup>`,
       );

@@ -20,7 +20,7 @@ export function deepActiveElement(): HTMLElement | null {
 export class KeepPlace implements ReactiveController {
   private focus: HTMLElement | null = null;
   private things: readonly Element[] = [];
-  /** What of the look moves things: the size of the text, and the words next to signs. */
+  /** What moves things: the size of the text, the words next to signs, and the invitation to the setup. */
   private size = "";
   private shut: HTMLElement | null = null;
   private moved: ReturnType<typeof setTimeout> | undefined;
@@ -64,8 +64,8 @@ export class KeepPlace implements ReactiveController {
     }
     const before = this.things;
     this.things = Array.from(this.host.shadowRoot?.querySelectorAll(this.selector) ?? []);
-    const look = this.host.home?.settings?.look;
-    const size = `${look?.textScale}${look?.wishes}`;
+    const settings = this.host.home?.settings;
+    const size = `${[settings?.look.textScale, settings?.look.wishes, settings?.setup]}`;
     const same = size === this.size;
     this.size = size;
     if (before.length === 0) return;

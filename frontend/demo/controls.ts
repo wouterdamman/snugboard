@@ -60,6 +60,9 @@ const THINGS: readonly Entity[] = [
   thing("input_select.demo_strange", "<b>A strange list</b>", "one", {
     options: ["two", "<img src=x>", "\u202eright to left", "", 4, "a".repeat(300)],
   }),
+  thing("input_select.demo_long", "Hour of the alarm clock", "7 o'clock", {
+    options: Array.from({ length: 12 }, (_, hour) => `${hour + 1} o'clock`),
+  }),
 ];
 /** The choices of the house: what need not ask, and which scripts ask as everything of their kind. */
 export const NOT_ASKED = ["scene.demo_film", "button.demo_filter"];

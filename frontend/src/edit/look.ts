@@ -20,14 +20,24 @@ import { choiceStyles } from "./choice-styles.ts";
 import "./color-picker.ts";
 import { type Editor, SETUP_DONE } from "./editor.ts";
 import { type Layer, withSetting } from "./layers.ts";
+import { type Option, pickStyles, renderGrid, renderRows, renderSwitch } from "./picks.ts";
 import "./still-tile.ts";
+import { switchStyles } from "./switch-styles.ts";
 
 const [SMALLEST, LARGEST, STEP] = [80, 200, 10];
 /** So many rooms show how it will look. */
 const EXAMPLES = 2;
 
-/** One choice out of a few: what is stored, and its word. */
-type Option = readonly [value: string, word: string];
+/** The sizes of text to choose from, in percent. Another one that somebody stored is one more choice. */
+const SIZES = [85, 100, 120, 150, 200];
+
+/** A background as a small picture. Its colours are set after the draw: they are of that theme, not of the page. */
+const mini = (...papers: readonly [theme: ThemeName, accent: string][]) =>
+  html`<span class="mini" aria-hidden="true">${papers.map(
+    ([theme, accent]) => html`<span class="paper" data-theme=${theme} data-accent=${accent}>
+      <i></i>${papers.length === 1 ? html`<i></i>` : nothing}
+    </span>`,
+  )}</span>`;
 
 export class EditLook extends LitElement {
   static override properties = {
@@ -52,10 +62,24 @@ export class EditLook extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     showNames();
+    this.resized?.observe(this);
   }
+
+  override disconnectedCallback(): void {
+    this.resized?.disconnect();
+    super.disconnectedCallback();
+  }
+
+  /** Another width, or another size of text: then the pictures are counted again. */
+  private readonly resized =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => this.requestUpdate())
+      : undefined;
 
   static override styles = [
     ...choiceStyles,
+    switchStyles,
+    pickStyles,
     css`
       /* Each font writes its own name. */
       [data-value="standard"] {
@@ -73,48 +97,9 @@ export class EditLook extends LitElement {
       button {
         cursor: pointer;
       }
-      /* Chosen: a border, and a sign that is there without colour too. */
-      input:checked + .face {
-        border-color: var(--sb-accent);
-        font-weight: var(--sb-font-weight-strong);
-      }
       [aria-disabled="true"] {
         color: var(--sb-text-muted);
         cursor: default;
-      }
-      /* A small picture of the scheme, in its own colours. */
-      .scheme .face {
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: flex-end;
-        min-width: calc(var(--sb-height-tile-tablet) - var(--sb-space-3));
-        padding: var(--sb-space-3);
-        background: var(--sb-surface-page);
-        border-color: var(--sb-line);
-        border-radius: var(--sb-radius-card);
-      }
-      .scheme input:checked + .face::before {
-        position: absolute;
-        top: var(--sb-space-4);
-        right: var(--sb-space-4);
-      }
-      .sample {
-        display: flex;
-        align-items: center;
-        padding: var(--sb-space-1) var(--sb-space-3);
-        margin-bottom: var(--sb-space-2);
-        background: var(--sb-surface-card);
-        color: var(--sb-text-primary);
-        border: var(--sb-line-strong) solid var(--sb-accent);
-        border-radius: var(--sb-radius-inner);
-      }
-      .sample::after {
-        content: "";
-        width: var(--sb-space-3);
-        height: var(--sb-space-3);
-        margin-left: var(--sb-space-3);
-        background: var(--sb-accent);
-        border-radius: var(--sb-radius-round);
       }
       .size {
         padding: 0 var(--sb-space-3);
@@ -129,6 +114,10 @@ export class EditLook extends LitElement {
       }
       .examples {
         margin-top: var(--sb-space-4);
+      }
+      .steps,
+      .more {
+        margin-top: var(--sb-space-3);
       }
     `,
   ];
@@ -150,26 +139,11 @@ export class EditLook extends LitElement {
     this.editor?.change((settings, below) => withSetting(settings, below, key, value, normal));
   }
 
-  protected radios(
-    name: string,
-    legend: string,
-    options: readonly Option[],
-    now: string,
-    pick: (value: string) => void,
-    note: TemplateResult | typeof nothing = nothing,
-    /** What a choice brings along stands under it, so nothing under a finger moves. */
-    more: TemplateResult | typeof nothing = nothing,
-  ): TemplateResult {
+  /** A group of choices with its title. */
+  protected group(legend: string, body: unknown, note = ""): TemplateResult {
     return html`<fieldset ?disabled=${!this.ready}>
       <legend>${legend}</legend>
-      ${note}
-      <div class="choices">${options.map(
-        ([value, word]) => html`<label data-value=${value}>
-          <input type="radio" name=${name} .checked=${value === now} @change=${() => pick(value)}>
-          <span class="face">${word}</span>
-        </label>`,
-      )}</div>
-      ${more}
+      ${note === "" ? nothing : html`<p>${note}</p>`}${body}
     </fieldset>`;
   }
 
@@ -179,44 +153,50 @@ export class EditLook extends LitElement {
   }
 
   private schemes(t: EditWords["look"], theme: string, accent: string): TemplateResult {
-    return html`<fieldset ?disabled=${!this.ready}>
-      <legend>${t.schemes}</legend>
-      <div class="choices">${SCHEMES.map(
-        (scheme) => html`<label class="scheme" data-scheme=${scheme.id}>
-          <input
-            type="radio"
-            name="scheme"
-            .checked=${scheme.theme === theme && scheme.accent === accent}
-            @change=${() => this.useScheme(scheme)}
-          >
-          <span class="face"><span class="sample" aria-hidden="true">21&deg;</span>${t.scheme[scheme.id]}</span>
-        </label>`,
-      )}</div>
-    </fieldset>`;
+    const now = SCHEMES.find((one) => one.theme === theme && one.accent === accent);
+    return this.group(
+      t.schemes,
+      renderGrid(
+        "scheme",
+        SCHEMES.map((one) => ({
+          value: one.id,
+          word: t.scheme[one.id],
+          picture: mini([one.theme, one.accent]),
+        })),
+        now?.id ?? "",
+        (value) => {
+          const scheme = SCHEMES.find(({ id }) => id === value);
+          if (scheme !== undefined) this.useScheme(scheme);
+        },
+      ),
+    );
   }
 
   private accent(t: EditWords["look"], accent: string): TemplateResult {
     const own = accent !== "theme";
-    return this.radios(
+    const rows = renderRows(
       "accent",
-      t.accent,
       [
-        ["theme", t.accentOfTheme],
-        ["own", t.accentOwn],
+        { value: "theme", word: t.accentOfTheme },
+        { value: "own", word: t.accentOwn },
       ],
       own ? "own" : "theme",
       (value) =>
         this.set("accent", value === "own" ? PICTURES[this.themeNow()][0] : "theme", "theme"),
-      nothing,
+    );
+    // What a choice brings along stands under it, so nothing under a finger moves.
+    return this.group(
+      t.accent,
       own
-        ? html`<snugboard-color-picker
+        ? html`${rows}<snugboard-color-picker
+            class="more"
             .color=${accent}
             .theme=${this.themeNow()}
             .t=${t}
             ?disabled=${!this.ready}
             @pick=${({ detail }: CustomEvent<string>) => this.set("accent", detail, "theme")}
           ></snugboard-color-picker>`
-        : nothing,
+        : rows,
     );
   }
 
@@ -226,9 +206,30 @@ export class EditLook extends LitElement {
     return THEME_NAMES.find((name) => name === host.getAttribute("data-theme")) ?? "black";
   }
 
-  protected size(t: EditWords["look"]): TemplateResult {
-    const now =
-      typeof this.value("text_scale") === "number" ? Number(this.value("text_scale")) : 100;
+  private get percent(): number {
+    const now = this.value("text_scale");
+    return typeof now === "number" ? now : 100;
+  }
+
+  /** "Aa" in each size, whatever size the page has now. */
+  protected sizes(t: EditWords["look"]): TemplateResult {
+    const now = this.percent;
+    const all = SIZES.includes(now) ? SIZES : [...SIZES, now].sort((a, b) => a - b);
+    return renderGrid(
+      "text_scale",
+      all.map((size) => ({
+        value: `${size}`,
+        word: t.sizes[SIZES.indexOf(size)] ?? t.percent(size),
+        picture: html`<span class="letters" aria-hidden="true">Aa</span>`,
+      })),
+      `${now}`,
+      (value) => this.set("text_scale", Number(value), 100),
+    );
+  }
+
+  /** The same in small steps, on tens, for who wants something in between. */
+  private size(t: EditWords["look"]): TemplateResult {
+    const now = this.percent;
     const button = (name: string, label: string, sign: string, to: number) => {
       const stop = to < SMALLEST || to > LARGEST;
       return html`<button
@@ -241,66 +242,76 @@ export class EditLook extends LitElement {
         }}
       >${sign}</button>`;
     };
-    return html`<fieldset>
-      <legend>${t.text}</legend>
-      <div class="choices">
-        ${button("smaller", t.smaller, "\u2212", now - STEP)}
+    return this.group(
+      t.text,
+      html`${this.sizes(t)}
+      <div class="choices steps">
+        ${button("smaller", t.smaller, "\u2212", Math.ceil(now / STEP) * STEP - STEP)}
         <span class="face size" role="status">${t.percent(now)}</span>
-        ${button("larger", t.larger, "+", now + STEP)}
-      </div>
-    </fieldset>`;
+        ${button("larger", t.larger, "+", Math.floor(now / STEP) * STEP + STEP)}
+      </div>`,
+    );
   }
 
   protected fonts(t: EditWords["look"]): TemplateResult {
-    return this.radios(
-      "font",
+    return this.group(
       t.font,
-      (["standard", ...FONTS] as const).map((name) => [name, t.fonts[name]] as const),
-      String(this.value("font") ?? "standard"),
-      (value) => this.set("font", value, "standard"),
+      renderGrid(
+        "font",
+        (["standard", ...FONTS] as const).map((name) => ({
+          value: name,
+          word: t.fonts[name],
+          picture: html`<span class="letters" aria-hidden="true">Aa</span>`,
+        })),
+        String(this.value("font") ?? "standard"),
+        (value) => this.set("font", value, "standard"),
+      ),
     );
   }
 
   protected easier(t: EditWords["look"]): TemplateResult {
-    const wishes: readonly Option[] = [
-      ["high_contrast", t.contrast],
-      ["extra_labels", t.labels],
-      ["reduce_motion", t.motion],
-    ];
-    return html`<fieldset ?disabled=${!this.ready}>
-      <legend>${t.easier}</legend>
-      <div class="choices">${wishes.map(
-        ([key, word]) => html`<label>
-          <input
-            type="checkbox"
-            name=${key}
-            .checked=${this.value(key) === true}
-            @change=${(event: Event) =>
-              this.set(key, (event.target as HTMLInputElement).checked, false)}
-          >
-          <span class="face">${word}</span>
-        </label>`,
-      )}</div>
-    </fieldset>`;
+    return this.group(
+      t.easier,
+      html`<div class="rows">${(["high_contrast", "extra_labels", "reduce_motion"] as const).map(
+        (key) =>
+          renderSwitch(key, t.wishes[key], t.wishNotes[key], this.value(key) === true, (on) =>
+            this.set(key, on, false),
+          ),
+      )}</div>`,
+    );
   }
 
-  protected languages(t: EditWords["look"]): TemplateResult {
-    return this.radios(
-      "language",
+  private languages(t: EditWords["look"]): TemplateResult {
+    return this.group(
       t.language,
-      (["home_assistant", ...LANGUAGES] as const).map((name) => [name, t.languages[name]] as const),
-      String(this.value("language") ?? "home_assistant"),
-      (value) => this.set("language", value, "home_assistant"),
+      renderRows(
+        "language",
+        (["home_assistant", ...LANGUAGES] as const).map((value) => ({
+          value,
+          word: t.languages[value],
+        })),
+        String(this.value("language") ?? "home_assistant"),
+        (value) => this.set("language", value, "home_assistant"),
+      ),
     );
   }
 
   protected themes(t: EditWords["look"]): TemplateResult {
-    return this.radios(
-      "theme",
+    const options: Option[] = THEME_NAMES.map((name) => ({
+      value: name,
+      word: t.themes[name],
+      picture: mini([name, "theme"]),
+    }));
+    const device = {
+      value: "device",
+      word: t.themes.device,
+      picture: mini(["white", "theme"], ["black", "theme"]),
+    };
+    return this.group(
       t.theme,
-      (["device", ...THEME_NAMES] as const).map((name) => [name, t.themes[name]] as const),
-      String(this.value("theme") ?? "device"),
-      (value) => this.set("theme", value, "device"),
+      renderGrid("theme", [device, ...options], String(this.value("theme") ?? "device"), (value) =>
+        this.set("theme", value, "device"),
+      ),
     );
   }
 
@@ -347,17 +358,31 @@ export class EditLook extends LitElement {
   }
 
   protected override updated(_changed: PropertyValues): void {
-    // Each picture has the colours of its own scheme, whatever the page has.
-    for (const label of Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".scheme"))) {
-      const scheme = SCHEMES.find(({ id }) => id === label.dataset.scheme);
-      if (scheme === undefined) continue;
+    // Each picture has the colours of its own background, whatever the page has.
+    for (const paper of Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".paper"))) {
+      const { theme, accent = "theme" } = paper.dataset;
+      const name = THEME_NAMES.find((one) => one === theme) ?? "black";
       const paint = (names: readonly string[], values: readonly string[]) => {
-        names.forEach((name, index) => {
-          label.style.setProperty(`--sb-${name}`, values[index] ?? "");
+        names.forEach((part, index) => {
+          paper.style.setProperty(`--sb-${part}`, values[index] ?? "");
         });
       };
-      paint(PICTURE_PARTS, PICTURES[scheme.theme]);
-      if (scheme.accent !== "theme") paint(ACCENTS, accentColors(scheme.theme, scheme.accent));
+      paint(PICTURE_PARTS, PICTURES[name]);
+      if (accent !== "theme") paint(ACCENTS, accentColors(name, accent));
+    }
+    for (const label of Array.from(
+      this.renderRoot.querySelectorAll<HTMLElement>(".text_scale > label"),
+    ))
+      label.style.setProperty("--times", `${Number(label.dataset.value) / 100}`);
+    // All on one line, else three, else one: the first where every word fits.
+    for (const grid of Array.from(
+      this.renderRoot.querySelectorAll<HTMLElement>(".grid.font, .grid.text_scale"),
+    )) {
+      const faces = Array.from(grid.querySelectorAll(".face"));
+      for (const columns of [faces.length, 3, 1]) {
+        grid.style.setProperty("--columns", `${columns}`);
+        if (faces.every((face) => face.scrollWidth <= face.clientWidth)) break;
+      }
     }
   }
 
@@ -388,16 +413,18 @@ export class EditLook extends LitElement {
       ${this.fonts(t)}
       ${this.easier(t)}
       ${this.languages(t)}
-      ${this.radios(
-        "screen",
+      ${this.group(
         t.screen,
-        SCREEN_CHOICES.map((name) => [name, t.screens[name]] as const),
-        device?.choice ?? "auto",
-        (value) => {
-          device?.setChoice(value as ScreenChoice);
-          editor.say(t.screenKept);
-        },
-        html`<p>${t.screenNote}</p>`,
+        renderRows(
+          "screen",
+          SCREEN_CHOICES.map((value) => ({ value, word: t.screens[value] })),
+          device?.choice ?? "auto",
+          (value) => {
+            device?.setChoice(value as ScreenChoice);
+            editor.say(t.screenKept);
+          },
+        ),
+        t.screenNote,
       )}
       ${this.way("modules", t.modules, t.modulesNote, t.modulesDo, () => editor.visit("modules"))}
       ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {

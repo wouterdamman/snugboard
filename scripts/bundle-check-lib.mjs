@@ -48,9 +48,9 @@ const ICON_OUTLINES = ["first-paths.ts", "paths.ts", "edit-paths.ts", "home-path
 /** The fonts that we looked at, as scripts/make_fonts.py made them. Nothing else ships as a font. */
 export const FONT_SUMS = new Map([
   ["legible.woff2", "2bec1e97fa97cf67a847822068f9658ae9907a4a9bb275a728475018159efec9"],
-  ["legible-name.woff2", "0183fab75e21a5da3630129230c14e8caf3e423b89a80fbbd1aedb3f2e366f9b"],
+  ["legible-name.woff2", "90129e1187680c799bdda67b82fb3a22cb65d861b85f9c038a19a7b5a4334cf3"],
   ["round.woff2", "bdb85fe1d1fdb7ce09854f9e81233d8caf74361ec12e72f0fc6d504c58cc6d08"],
-  ["round-name.woff2", "014509d10e6c41a9927c9683d8da950797381cbd73a89faef591f66c132fdd15"],
+  ["round-name.woff2", "f96128fa0063c55327ba6daf4f6af7d9f94a1c032931d405900edc6f996f78cb"],
 ]);
 
 /** The problems of a file of the build: of a font its checksum, of anything else its text. */

@@ -123,6 +123,8 @@ export function dress(element: HTMLElement, look: Look, device: string): void {
     style.setProperty(`--sb-${name}`, colors[index] ?? null);
   });
   style.setProperty("--sb-scale", `${look.textScale}`);
+  // Small text stays 11 px or larger, also where somebody made all text smaller.
+  style.setProperty("--sb-small", look.textScale < 0.92 ? "0.92" : null);
   const font = FONTS.find((name) => look.wishes.includes(name));
   if (font || worn) {
     worn = true;

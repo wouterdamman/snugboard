@@ -32,8 +32,6 @@ export const WORDS: SafetyWords = {
     fan: "Ventilator",
   },
   setup: {
-    title: "Opent een schakelaar een deur?",
-    text: "Een schakelaar kan een deur, poort of garage openen. Home Assistant vertelt dat er niet bij. Vink aan welke dat doen, dan vraagt Snugboard eerst of je het zeker weet. Knoppen, scripts, scènes en automatiseringen vragen het altijd. Heb je die niet, of twijfel je? Ga dan verder. Je kunt ze later nog kiezen bij Beveiliging.",
     empty: "Er zijn geen schakelaars in dit huis.",
     others: "Zonwering, lampen en ventilatoren",
     othersText:

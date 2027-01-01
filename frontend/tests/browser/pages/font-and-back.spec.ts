@@ -11,8 +11,9 @@ const shell = (page: Page) => page.locator("snugboard-demo-root");
 const title = (page: Page) => page.locator(".page-title");
 const bar = (page: Page) => page.locator("snugboard-edit-bar");
 const arrow = (page: Page) => page.locator(".top .back");
-const step = (page: Page) =>
-  page.locator("snugboard-edit-setup #step, snugboard-edit-safety #step");
+/** The cross of the setup. */
+const leave = (page: Page) => page.locator("snugboard-edit-setup .leave");
+const step = (page: Page) => page.locator("snugboard-edit-setup #step");
 const question = (page: Page) => page.locator("snugboard-edit-leave #step");
 const answer = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const choice = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
@@ -204,27 +205,28 @@ test.describe("back in the setup", () => {
     page,
   }) => {
     await setup(page);
-    // The arrow leaves the questions, and says so: only one button is called "Back".
-    await expect(arrow(page)).toHaveAccessibleName("Leave the questions");
+    // The cross leaves the questions, and says so: only one button is called "Back".
+    await expect(leave(page)).toHaveAccessibleName("Leave the questions");
+    await expect(arrow(page)).toBeHidden();
     const back = page.getByRole("button", { name: "Back", exact: true });
     await expect(back).toHaveCount(0);
     await choice(page, "Easy to read").check();
     await bar(page).locator(".main").click();
-    await expect(step(page)).toHaveText(/^Question 2 of 4/);
+    await expect(step(page)).toHaveText(/^Question 2 of 5/);
     await bar(page).locator(".main").click();
-    await expect(step(page)).toHaveText(/^Question 3 of 4/);
+    await expect(step(page)).toHaveText(/^Question 3 of 5/);
     await choice(page, "Grey").check();
     await back.click();
-    await expect(step(page)).toHaveText(/^Question 2 of 4/);
+    await expect(step(page)).toHaveText(/^Question 2 of 5/);
     await expect(step(page)).toBeFocused();
     await axe(page);
     await back.click();
-    await expect(step(page)).toHaveText(/^Question 1 of 4/);
+    await expect(step(page)).toHaveText(/^Question 1 of 5/);
     await expect(choice(page, "Easy to read")).toBeChecked();
     await bar(page).locator(".main").click();
-    await expect(step(page)).toHaveText(/^Question 2 of 4/);
+    await expect(step(page)).toHaveText(/^Question 2 of 5/);
     await bar(page).locator(".main").click();
-    await expect(step(page)).toHaveText(/^Question 3 of 4/);
+    await expect(step(page)).toHaveText(/^Question 3 of 5/);
     await expect(choice(page, "Grey")).toBeChecked();
   });
 
@@ -251,7 +253,7 @@ test.describe("back in the setup", () => {
     await expect(step(page)).toHaveText(/^Question 1/);
     await bar(page).locator(".main").click();
     await expect(step(page)).toHaveText(/^Question 2/);
-    await arrow(page).click();
+    await leave(page).click();
     await expect(bar(page)).toHaveCount(0);
     await expect(title(page)).toHaveText("Home");
     // The entries of the questions are gone: this is the page before Home.
@@ -267,7 +269,7 @@ test.describe("back in the setup", () => {
     await bar(page).locator(".main").click();
     await expect(step(page)).toHaveText(/^Question 2/);
     await choice(page, "Nederlands").check();
-    await arrow(page).click();
+    await leave(page).click();
     await expect(question(page)).toBeFocused();
     await page.goBack();
     await expect(question(page)).toHaveCount(0);
@@ -287,7 +289,7 @@ test.describe("the arrow", () => {
     await expect(page.locator("snugboard-edit-look fieldset").first()).toBeEnabled();
     await page.locator("snugboard-edit-look .questions").click();
     await expect(step(page)).toBeFocused();
-    await arrow(page).click();
+    await leave(page).click();
     await expect(title(page)).toHaveText("Settings");
     await arrow(page).click();
     await expect(title(page)).toHaveText("Home");
@@ -355,16 +357,15 @@ test.describe("the arrow", () => {
     }) => {
       await page.setViewportSize({ width: size, height: 740 });
       await setup(page, lang === "nl" ? "&lang=nl" : "");
-      const larger = page.locator("snugboard-edit-setup button").nth(1);
-      for (let at = 100; at < settings; at += 10) await larger.click();
+      await page.locator(`snugboard-edit-setup [data-value="${settings}"] input`).check();
       await bar(page).locator(".main").click();
       await expect(bar(page).locator(".before")).toBeVisible();
       const over = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(await over()).toBe(0);
       if (settings === 100)
-        expect((await bar(page).boundingBox())?.height ?? 999).toBeLessThanOrEqual(140);
+        expect((await bar(page).last().boundingBox())?.height ?? 999).toBeLessThanOrEqual(140);
       await page.locator("snugboard-edit-setup label").last().click();
-      await arrow(page).click();
+      await leave(page).click();
       await expect(question(page)).toBeFocused();
       expect(await over()).toBe(0);
       await axe(page);

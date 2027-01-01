@@ -114,7 +114,7 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (a3efa5a) an
 | Home, huge house, the other modules | 1,377 ms | 1,372 ms |
 | Room, default house, with ten controls | none | about 50 ms more than without |
 
-So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The speed test fails above that. The 12 ms without a control are not accepted as they are: the part of the product is measured next, and taken out when it is over 5 ms.
+So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The speed test fails above that. **A room where nobody chose a control is 12 to 18 ms slower than before the controls, and the cause is not found.** Excluded, by measuring: the time of the processor (158 and 159 ms), and the bytes that arrive before the room is drawn (0.4 kB more, about 2 ms; the demo itself is 0.9 kB of what grew). The file with the questions and the rules for data comes after the page is drawn. What is left is how the build divides the code over files: the first files end 8 ms later with fewer bytes, the rest 7 ms. That is a suspicion and was not shown. The product owner decided to leave it there: the page stays under 2 seconds.
 
 **The new form of Home** (2027-01-01, on the branch `phase-3`). Wouter chose it from a sketch ([0049](../decisions/0049-the-new-form-of-home.md)). [Contract](../contracts/3.2-modules.md), sections 3 to 7.
 
@@ -142,7 +142,17 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) an
 **The exception:** Home with modules is 210 to 235 ms slower on a first visit, over the 75 ms for all modules. The product owner accepted this on 2027-01-01. The reason: it is only the first visit on a slow line, it stays well under 2 seconds, a home without modules pays nothing, and the registration of the panel is a sensitive place to make more complex. The title, the line of what needs attention and the loading bars do not wait; the rooms do, because their place depends on one small file. The conditions:
 
 - A repeat visit costs at most 75 ms. It costs 19 ms (105 ms without modules, 124 with), since a browser may keep our files ([0050](../decisions/0050-a-browser-may-keep-our-files.md)). Before that it was 161 ms more than the old form when the browser asked again. Measured with a server of our own that sends the same headers, not on a real Home Assistant.
-- Home with modules stays under 1,800 ms in the middle of the loads on GitHub. On 8685ca0 it was 1,560 ms (demo house) and 1,656 ms (huge house). The speed test fails above 1,800.
+- Home with modules stays under 1,800 ms in the middle of the loads on GitHub. The speed test fails above that.
+
+**A correction to these numbers:** the demo keeps the settings with modules, and those with controls, in a file of its own, and asked for it when its page ran: one trip of about 165 ms that no real home has. It is in both columns of the last two rows of the table, so the difference between the forms is right and the times are too high. Since then the speed test asks for that file at the start. Measured that way on one laptop (the middle of three loads):
+
+| Page, first visit | Without | With | Costs |
+|---|---|---|---|
+| Home, demo house, all modules | 1,101 ms | 1,359 ms | 258 ms |
+| Home, huge house, all modules | 1,141 ms | 1,386 ms | 245 ms |
+| A room with ten controls that somebody chose | 1,764 ms | 1,847 ms | 83 ms, with nine more cards on the screen |
+
+The controls were accepted at about 50 ms; with ten of them it is 83 now. The condition of 1,920 ms on GitHub stays.
 
 ## Gate
 

@@ -27,6 +27,7 @@ import {
   SIGNS,
   type Sign,
 } from "../modules/options.ts";
+import { drawSign, signOf } from "../modules/signs.ts";
 import { MODULE_WORDS } from "../modules/words.ts";
 import { choiceStyles } from "./choice-styles.ts";
 import type { Editor } from "./editor.ts";
@@ -50,6 +51,8 @@ import {
 import { controlsIn } from "./room.ts";
 import "./pick-list.ts";
 import type { Pick } from "./pick-list.ts";
+import { pickStyles, renderGrid, renderRows, renderSwitch } from "./picks.ts";
+import { switchStyles } from "./switch-styles.ts";
 
 type Row = NowRow & { readonly hidden: boolean };
 
@@ -100,6 +103,8 @@ export class EditModules extends LitElement {
 
   static override styles = [
     ...choiceStyles,
+    switchStyles,
+    pickStyles,
     foldStyles,
     css`
       :host {
@@ -135,20 +140,6 @@ export class EditModules extends LitElement {
       button {
         cursor: pointer;
       }
-      input:checked + .face {
-        border-color: var(--sb-accent);
-        font-weight: var(--sb-font-weight-strong);
-      }
-      /* An empty box, so that it does not look like a button. */
-      input[type="checkbox"]:not(:checked) + .face::before {
-        content: "";
-        flex: none;
-        width: var(--sb-space-4);
-        height: var(--sb-space-4);
-        margin-right: var(--sb-space-3);
-        border: var(--sb-line-strong) solid var(--sb-text-secondary);
-        border-radius: var(--sb-space-1);
-      }
       .field {
         display: block;
         margin: var(--sb-space-4) 0 0;
@@ -177,9 +168,6 @@ export class EditModules extends LitElement {
       input:disabled + .face {
         color: var(--sb-text-muted);
         cursor: default;
-      }
-      .face .soft {
-        margin-left: var(--sb-space-2);
       }
       .warn {
         color: var(--sb-text-primary);
@@ -220,39 +208,28 @@ export class EditModules extends LitElement {
     });
   }
 
+  /** On or off, as a row with a switch. A key comes from the settings: an id has no spaces. */
   private box(
     name: string,
     word: string,
     now: boolean,
     act: (on: boolean) => void,
+    note = "",
   ): TemplateResult {
-    return html`<div class="choices"><label>
-      <input
-        type="checkbox"
-        name=${name}
-        .checked=${now}
-        ?disabled=${!this.ready}
-        @change=${(event: Event) => act((event.target as HTMLInputElement).checked)}
-      >
-      <span class="face">${word}</span>
-    </label></div>`;
+    return html`<fieldset ?disabled=${!this.ready}><div class="rows">${renderSwitch(name.replace(/\s/g, "_"), word, note, now, act)}</div></fieldset>`;
   }
 
   private radios<T extends string>(
     name: string,
     legend: string,
-    options: readonly (readonly [value: T, word: string])[],
+    options: readonly (readonly [value: T, word: string, picture?: TemplateResult])[],
     now: T,
     pick: (value: T) => void,
   ): TemplateResult {
+    const all = options.map(([value, word, picture]) => ({ value, word, picture }));
     return html`<fieldset ?disabled=${!this.ready}>
       <legend>${legend}</legend>
-      <div class="choices">${options.map(
-        ([value, word]) => html`<label data-value=${value}>
-          <input type="radio" name=${name} .checked=${value === now} @change=${() => pick(value)}>
-          <span class="face">${word}</span>
-        </label>`,
-      )}</div>
+      ${(all[0]?.picture ? renderGrid : renderRows)(name, all, now, (value) => pick(value as T))}
     </fieldset>`;
   }
 
@@ -272,6 +249,8 @@ export class EditModules extends LitElement {
     chosen: readonly string[],
     nothingHere: string,
     act: (id: string, on: boolean) => void,
+    /** Only one can be chosen: then the list has no switches. */
+    one = false,
   ): TemplateResult {
     const words = this.words;
     const known = new Set(items.map(({ id }) => id));
@@ -290,6 +269,7 @@ export class EditModules extends LitElement {
       .things=${things}
       .chosen=${chosen}
       ?usable=${this.ready}
+      ?switches=${!one}
       search=${words.search}
       unnamed=${firstMessagesFor(this.language).tile.unnamed}
       none=${words.nothingFound}
@@ -418,28 +398,14 @@ export class EditModules extends LitElement {
     };
     return html`<fieldset ?disabled=${!this.ready}>
       <legend>${t.exact}</legend>
-      <div class="choices">${repeat(
-        statesFor(item, ticked),
-        String,
-        (state) => html`<label>
-          <input
-            type="checkbox"
-            name="state"
-            .value=${state}
-            .checked=${ticked.includes(state)}
-            @change=${(event: Event) =>
-              store(
-                (event.target as HTMLInputElement).checked
-                  ? [...ticked, state]
-                  : ticked.filter((other) => other !== state),
-              )}
-          >
-          <span class="face"><span dir="auto">${state}</span>${
-            word(state) === null
-              ? nothing
-              : html`<span class="soft" dir="auto">${word(state)}</span>`
-          }</span>
-        </label>`,
+      <div class="rows">${statesFor(item, ticked).map((state, at) =>
+        renderSwitch(
+          `state-${at}-${row.key.replace(/\s/g, "_")}`,
+          state,
+          word(state) ?? "",
+          ticked.includes(state),
+          (on) => store(on ? [...ticked, state] : ticked.filter((other) => other !== state)),
+        ),
       )}</div>
       <div>
         <label class="field">${t.other}<input
@@ -528,6 +494,7 @@ export class EditModules extends LitElement {
               this.change((settings) =>
                 withRow(settings, row.key, { text_from: on ? id : undefined }),
               ),
+            true,
           )
         : nothing
     }`;
@@ -553,12 +520,19 @@ export class EditModules extends LitElement {
     );
   }
 
-  private sign(row: Row): TemplateResult {
+  private sign(row: Row, item: Item): TemplateResult {
     const t = this.words.row;
     return this.radios<Sign | "byItself">(
       `sign-${row.key}`,
       t.sign,
-      (["byItself", ...SIGNS] as const).map((name) => [name, t.signs[name]] as const),
+      (["byItself", ...SIGNS] as const).map(
+        (name) =>
+          [
+            name,
+            t.signs[name],
+            html`<span class="letters" aria-hidden="true">${drawSign(name === "byItself" ? signOf(item) : name)}</span>`,
+          ] as const,
+      ),
       row.icon ?? "byItself",
       (value) =>
         this.change((settings) =>
@@ -610,16 +584,21 @@ export class EditModules extends LitElement {
             }}
           ></label>
           <p>${t.nameNote}</p>
-          ${this.sign(row)}
+          ${this.sign(row, item)}
           ${this.says(model, row)}
           ${this.tap(row, item)}
           ${
             editor.layer === "house"
-              ? html`<fieldset>${this.box(`always-${row.key}`, t.always, row.always, (on) =>
-                  this.change((settings) =>
-                    withRow(settings, row.key, { always: on ? true : undefined }),
-                  ),
-                )}<p>${t.alwaysNote}</p></fieldset>`
+              ? this.box(
+                  `always-${row.key}`,
+                  t.always,
+                  row.always,
+                  (on) =>
+                    this.change((settings) =>
+                      withRow(settings, row.key, { always: on ? true : undefined }),
+                    ),
+                  t.alwaysNote,
+                )
               : nothing
           }`
     }
@@ -644,9 +623,9 @@ export class EditModules extends LitElement {
     const mine = ownRows((this.editor as Editor).settings);
     const isMine = ({ key }: Row) => own(own(mine, key), "entity") !== undefined;
     const lamps = this.isOn("now", "lamps");
-    return html`<fieldset>${this.box("lamps", words.lamps, lamps, (value) =>
+    return html`${this.box("lamps", words.lamps, lamps, (value) =>
       this.change((settings, below) => withOption(settings, below, "now", "lamps", value)),
-    )}</fieldset>
+    )}
       <h3 id="rows" tabindex="-1">${words.rows}</h3>
       ${rows.length === 0 ? html`<p>${words.nothingNow}</p>` : nothing}
       ${repeat(

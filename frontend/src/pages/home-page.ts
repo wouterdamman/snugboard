@@ -38,6 +38,8 @@ export interface HomePageInput {
   readonly redraw: () => void;
   /** Ask for all the files of a part at once. */
   readonly preload: (part: string) => void;
+  /** The invitation to the setup, for who was not asked yet. */
+  readonly invite: unknown;
 }
 
 /** Rooms shown as loading bars while the first data has not arrived. */
@@ -74,9 +76,9 @@ export function securityStrip(
   const s = securitySummary(model);
   const t = securityLineWords(language);
   const rest: string[] = [];
-  if (s.open.length > 0) rest.push(named(t.openNames, s.open));
+  if (s.open.length) rest.push(named(t.openNames, s.open));
   // floor-ok: silent is our own list, not a browser API
-  if (s.silent.length > 0) rest.push(t.silent(s.silent.length));
+  if (s.silent.length) rest.push(t.silent(s.silent.length));
   // One live region that is always there, so a screen reader hears it when it starts to speak.
   if (s.alarm.length + rest.length === 0) return html`<div role="status"></div>`;
   const line = html`${firstIcon(s.state === "alarm" ? "alarm" : "attention")}<span class="strip-text"
@@ -173,13 +175,13 @@ export function renderHome(input: HomePageInput): TemplateResult {
     roomIds.some((id) => LONG_WORD.test(model.rooms.get(id)?.name ?? "")),
   );
   return arrange(
-    top,
+    html`${top}${input.invite}`,
     html`${
-      floors.length === 0
-        ? model.rooms.size > 0
+      floors.length
+        ? nothing
+        : model.rooms.size
           ? html`<p class="no-rooms">${t.allHidden}</p>`
           : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
-        : nothing
     }
     <snugboard-grid class="floors ${input.screen}" spans=${phone ? nothing : floors.map((floor) => floor.roomIds.length).join()}>${repeat(
       floors,
@@ -190,11 +192,11 @@ export function renderHome(input: HomePageInput): TemplateResult {
         </section>`,
     )}</snugboard-grid>
     ${
-      loose === 0
-        ? nothing
-        : html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
+      loose
+        ? html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
           ${t.looseCount(loose)}
         </button>`
+        : nothing
     }`,
   );
 }
@@ -246,16 +248,22 @@ export const homeStyles = css`
     font-size: var(--sb-font-size-body);
     text-align: start;
   }
-  .strip > .sb-icon:first-child {
+  .strip > :first-child {
     --sb-icon-size: var(--sb-icon-size-large);
     color: var(--sb-attention);
   }
   .strip[data-state="alarm"] {
+    --sb-attention: var(--sb-alarm);
     border-color: var(--sb-alarm);
   }
-  .strip[data-state="alarm"] strong,
-  .strip[data-state="alarm"] > .sb-icon:first-child {
-    color: var(--sb-alarm);
+  /* Only an alarm has one. */
+  .strip strong {
+    color: var(--sb-attention);
+  }
+  /* Its place, before its file is here: the rooms stay where they are. */
+  snugboard-invite {
+    display: block;
+    min-height: var(--sb-height-tile-tablet);
   }
   .strip-text > * {
     display: block;

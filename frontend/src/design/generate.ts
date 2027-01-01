@@ -113,7 +113,9 @@ function scaleDeclarations(scales: Scales, tokens: DesignTokens): string[] {
   }
   out.push(declaration("font-family", scales.fontFamily));
   for (const [name, value] of pairs(scales.fontSize, FONT_SIZE_NAMES)) {
-    out.push(declaration(`font-size-${name}`, `calc(${px(value)} * var(--sb-scale, 1))`));
+    // The two smallest have a least size of their own, which the look sets.
+    const scale = value < 15 ? "var(--sb-small, var(--sb-scale, 1))" : "var(--sb-scale, 1)";
+    out.push(declaration(`font-size-${name}`, `calc(${px(value)} * ${scale})`));
   }
   for (const [name, value] of pairs(scales.fontWeight, FONT_WEIGHT_NAMES)) {
     out.push(declaration(`font-weight-${name}`, String(value)));

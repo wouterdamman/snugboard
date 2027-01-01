@@ -35,6 +35,10 @@
 - **2B:** the guide says that a native select is not used. This is an exception, written in the [design guide](../design-guide.md): a helper can have 200 options, and segments for those would fill the page. The select goes under the name when it does not fit, and shows again what Home Assistant reports after a refusal.
 - **3B:** six lines are about 290 px on a phone, and small buttons half of that. It is the person who chooses how many there are.
 
+## Addition of 2027-01-01, by the product owner
+
+A choice with at most eight options is not the list of the browser but our own: the rows with a round mark that the setup has since [0046](0046-the-setup-is-one-card.md). They stand under the line, and only after a press on the closed field, so a line stays one line. That part was chosen by the owner of phase 3: rows that are always open make a choice of five options as high as five other controls. The native list stays for longer choices, with the closed field in our form.
+
 ## To undo
 
-The place is the order in `modules/block.ts`. The form is `cards/items/control-card.ts`, one file.
+The place is the order in `modules/block.ts`. The form is `cards/items/control-card.ts`, one file. `OWN_ROWS` in that file is the number of options that our own rows take; 0 gives every choice the list of the browser.

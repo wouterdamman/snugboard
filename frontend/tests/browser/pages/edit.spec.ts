@@ -203,7 +203,7 @@ test.describe("the real panel", () => {
   /** Home Assistant with a settings store, as contract 2.1 describes it. */
   const STAND_IN = `
     window.sent = [];
-    window.layers = { house: {}, user: {} };
+    window.layers = window.kept || { house: {}, user: {} };
     window.revisions = { house: 0, user: 0, safety: 0 };
     window.hold = null;
     window.lose = 0;
@@ -475,6 +475,11 @@ test.describe("the real panel", () => {
   });
 
   test("home: the first rooms take a press at once", async ({ page }) => {
+    // The questions of the setup were answered: no invitation moves the rooms.
+    await page.addInitScript(() => {
+      const done = { setup_done: true };
+      Object.assign(window, { kept: { house: done, user: done } });
+    });
     await openPanel(page);
     expect(
       await page.locator(".floors").evaluate((floors) => getComputedStyle(floors).pointerEvents),

@@ -12,7 +12,8 @@ export const LIMITS = {
   /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. 0.5 kB more with 3.3a: the questions of scripts, scenes, buttons and automations. */
   restFileBytes: 73_400,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. 0.2 kB more: the start of an action, too. 8.3 kB more with 3.3a: as above, and the card of a control, which only a page that has one fetches. */
-  allFileBytes: 129_600,
+  // 2.5 kB more: the rows of a choice on a control (decision 0048).
+  allFileBytes: 132_100,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
@@ -22,31 +23,43 @@ export const LIMITS = {
   // and the words of the fonts (decision 0043).
   // 0.1 kB more: a name of its own for the arrow that leaves the setup.
   // 0.6 kB more: the page "Extras" (contract 3.2) has its title, its words in the gear menu and its place here.
-  editFileBytes: 41_300,
+  // 1.3 kB more: the bar stands inside a question of the setup too, the page around it hands over its title
+  // and its bar, and each thing that makes reading easier has its explanation (decision 0046).
+  editFileBytes: 42_700,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     // 1.1 kB more: the choice of a font, with its name in that font (decision 0043). The fonts are files of their own.
     // 0.1 kB more: the button of the page "Extras".
-    gear: 18_200,
+    // 4.4 kB more: choices are equal pictures, rows with a round mark and rows with a switch (decision 0046).
+    // 0.6 kB more: five sizes of text, in as many columns as every word fits in (decision 0046).
+    gear: 23_400,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
     // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
     // 0.1 kB more: the list of what need not ask (contract 3.3a).
-    safety: 19_300,
+    // 0.2 kB more: its list has switches in the setup (decision 0046).
+    // 0.6 kB more: both of the points above, and the rows are styles that other pages have too.
+    safety: 20_100,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
     // 0.7 kB more: the language is a question of its own (decision 0042).
     // 1.7 kB more: the choice of a font, and what the warnings about safety settings need.
-    setup: 22_000,
+    // 9.9 kB more: the questions are a card of their own with a small Home beside it, and share the
+    // pictures, the rows and the switches of the gear menu (decision 0046).
+    // 0.7 kB more with the same file: the sizes of text.
+    setup: 32_600,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     // 0.2 kB more: the tile of the example knows a control (contract 3.3a).
     file: 17_200,
     /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. 5 kB more: the controls on Home, with the list of what can be one, and what Home says when a file of theirs does not come (contract 3.3a). 16.5 kB more with the new form of Home (decision 0049): 7.5 kB are the outlines of the signs, 4.7 kB the file that puts the modules in their places, which was partly in the first load, and the rest the small cards, the signs and their choice. */
-    modules: 76_700,
+    // 4.8 kB more: the rows, pictures and switches of the setup, and the signs of Now as pictures (decision 0046).
+    modules: 81_500,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
-    room: 22_200,
+    // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).
+    // 1.2 kB more: its lists have switches (decision 0046).
+    room: 23_400,
   },
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
@@ -59,7 +72,8 @@ export const LIMITS = {
   // 0.9 kB more: the start of an action, too. 0.1 kB more: the lightning sign of the energy tile.
   // 8.3 kB more: the card of a control, which most homes never fetch, and the questions of scripts, scenes,
   // buttons and automations (contract 3.3a).
-  cardFileBytes: 131_900,
+  // 2.5 kB more (0.8 kB over the line): a choice on a control unfolds rows of our own (decision 0048).
+  cardFileBytes: 134_400,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

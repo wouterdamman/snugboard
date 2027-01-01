@@ -8,11 +8,6 @@ export const WORDS: EditWords = {
     house: "The dashboard for everybody",
     safety: "For everybody",
   },
-  setupFor: {
-    user: "Only for you",
-    house: "For everybody",
-    safety: "For everybody",
-  },
   houseNote:
     "What you moved or hid for yourself is not on the screen now. You keep your own size of text and contrast.",
   everybodysLook:
@@ -146,12 +141,20 @@ export const WORDS: EditWords = {
     smaller: "Smaller text",
     larger: "Larger text",
     percent: (value) => `${value}%`,
+    sizes: ["Small", "Normal", "Large", "Larger", "Largest"],
     font: "Font",
     fonts: { standard: "Standard", legible: "Easy to read", round: "Round" },
     easier: "Easier to read",
-    contrast: "Stronger contrast",
-    labels: "Words next to signs",
-    motion: "Less movement",
+    wishes: {
+      high_contrast: "Stronger contrast",
+      extra_labels: "Words next to signs",
+      reduce_motion: "Less movement",
+    },
+    wishNotes: {
+      high_contrast: "Clearer lines and text",
+      extra_labels: "It also says what a sign means",
+      reduce_motion: "Nothing slides or fades",
+    },
     screen: "This screen",
     screenNote: "Only for this device. It is kept at once.",
     screens: { auto: "Automatic", phone: "Phone", tablet: "Tablet", desktop: "Computer" },

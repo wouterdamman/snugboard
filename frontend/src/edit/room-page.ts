@@ -528,6 +528,7 @@ export class EditRoom extends LitElement implements DragOwner {
     const t = this.words;
     if (things.length === 0) return html`<p>${none}</p>`;
     return html`<snugboard-pick-list
+      switches
       .things=${things}
       .chosen=${chosen}
       ?usable=${this.ready}

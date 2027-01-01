@@ -166,7 +166,7 @@ test("something from another room: on this page too, and still in its own", asyn
   await part.click();
   const list = editor(page).locator('[data-part="extra"] snugboard-pick-list');
   await list.getByRole("searchbox").fill("hall light");
-  await list.getByRole("checkbox", { name: /Hall light/ }).click();
+  await list.getByRole("switch", { name: /Hall light/ }).click();
   await expect(part).toContainText("1 chosen");
   await expect(thing(page, "light.hall")).toContainText("From Hall");
   await done(page);
@@ -192,7 +192,7 @@ test("what lights a room up: nothing, or only what is chosen", async ({ page }) 
   await editor(page).getByRole("radio", { name: "Only what I choose" }).click();
   await expect(part).toContainText("1 chosen");
   await editor(page)
-    .getByRole("checkbox", { name: /Bedroom 1 lamp/ })
+    .getByRole("switch", { name: /Bedroom 1 lamp/ })
     .click();
   await expect(part).toContainText("Nothing");
   await done(page);
@@ -259,7 +259,7 @@ test("a hostile and a huge house: text only, and nothing hangs", async ({ page }
   await editor(page)
     .getByRole("button", { name: /^Also show/ })
     .click();
-  await expect(editor(page).locator("snugboard-pick-list").getByRole("checkbox")).toHaveCount(12);
+  await expect(editor(page).locator("snugboard-pick-list").getByRole("switch")).toHaveCount(12);
 });
 
 for (const [lang, theme] of [

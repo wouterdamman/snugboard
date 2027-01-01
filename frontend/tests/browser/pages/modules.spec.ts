@@ -521,17 +521,17 @@ test("a person turns Now on, chooses something and says when it shows", async ({
   await expect(page.locator(".page-title")).toHaveText("Extras");
   await expect(extras(page)).toContainText("Nothing to show yet.");
   await part(page, "now").locator(".part").first().click();
-  await extras(page).getByRole("checkbox", { name: "Show on Home" }).check();
+  await extras(page).getByRole("switch", { name: "Show on Home" }).check();
   await extras(page).getByRole("searchbox").fill("washer");
   await extras(page)
-    .getByRole("checkbox", { name: /Washer program/ })
+    .getByRole("switch", { name: /Washer program/ })
     .check();
   await expect(page.locator("snugboard-edit-bar")).toContainText("Washer program is in the list.");
   const mine = part(page, "row select.washer_program");
   await mine.locator(".part").click();
   await expect(mine).toContainText("Nothing is chosen yet, so it never shows.");
   await axe(page);
-  await mine.getByRole("checkbox", { name: /^eco/i }).check();
+  await mine.getByRole("switch", { name: /^eco/i }).check();
   await expect(mine).not.toContainText("it never shows");
   await mine.getByRole("textbox", { name: "Its name in the list" }).fill("Washing machine");
   await page.keyboard.press("Tab");
@@ -553,7 +553,7 @@ test("Extras shows a state as it is, and says when a typed one will not match", 
   const robot = part(page, "row robot");
   await robot.locator(".part").click();
   await robot.getByRole("radio", { name: "While its state is one of these" }).check();
-  await expect(robot.getByRole("checkbox", { name: "returning", exact: true })).toBeVisible();
+  await expect(robot.getByRole("switch", { name: "returning", exact: true })).toBeVisible();
   const type = async (state: string) => {
     await robot.getByRole("textbox", { name: /Another state/ }).fill(state);
     await robot.getByRole("button", { name: "Add this state" }).click();
@@ -561,14 +561,14 @@ test("Extras shows a state as it is, and says when a typed one will not match", 
   // Only capitals differ: the known one is offered, and nothing is stored before the choice.
   await type("Returning");
   await expect(robot).toContainText("Home Assistant writes “returning”.");
-  await expect(robot.locator('input[value="Returning"]')).toHaveCount(0);
+  await expect(robot.getByRole("switch", { name: "Returning", exact: true })).toHaveCount(0);
   await axe(page);
   await robot.getByRole("button", { name: "Use “returning”" }).click();
-  await expect(robot.locator('input[value="returning"]')).toBeChecked();
+  await expect(robot.getByRole("switch", { name: "returning", exact: true })).toBeChecked();
   await expect(robot.locator(".odd")).toHaveCount(0);
   // Not known at all: it can be used, and it says what it needs.
   await type("Dancing");
-  await expect(robot.locator('input[value="Dancing"]')).toBeChecked();
+  await expect(robot.getByRole("switch", { name: "Dancing", exact: true })).toBeChecked();
   await expect(robot.locator(".odd")).toContainText(
     "“Dancing” only counts when Home Assistant writes it exactly like that. Now it says “",
   );
@@ -583,7 +583,7 @@ test("a person hides a row of the house, and cannot hide one that always shows",
   await part(page, "now").locator(".part").first().click();
   await part(page, "row music2").locator(".part").click();
   await part(page, "row music2")
-    .getByRole("checkbox", { name: /Always show it/ })
+    .getByRole("switch", { name: /Always show it/ })
     .check();
   await done(page);
 
@@ -592,9 +592,9 @@ test("a person hides a row of the house, and cannot hide one that always shows",
   await part(page, "now").locator(".part").first().click();
   await part(page, "row music2").locator(".part").click();
   await expect(part(page, "row music2")).toContainText("An administrator chose");
-  await expect(part(page, "row music2").getByRole("checkbox")).toHaveCount(0);
+  await expect(part(page, "row music2").getByRole("switch")).toHaveCount(0);
   await part(page, "row heating").locator(".part").click();
-  await part(page, "row heating").getByRole("checkbox", { name: "Hide it for me" }).check();
+  await part(page, "row heating").getByRole("switch", { name: "Hide it for me" }).check();
   await done(page);
   await expect(row(page, "music2")).toBeVisible();
   await expect(row(page, "heating")).toHaveCount(0);

@@ -24,7 +24,7 @@ async function fits(page: Page): Promise<void> {
       const line = card.shadowRoot?.querySelector(".line");
       const box = card.getBoundingClientRect();
       const parts = Array.from(
-        card.shadowRoot?.querySelectorAll(".side > button, .box, select") ?? [],
+        card.shadowRoot?.querySelectorAll(".side > button, .box, .open, select") ?? [],
       );
       return parts
         .map((element) => element.getBoundingClientRect())
@@ -55,12 +55,12 @@ for (const [width, theme, lang] of [
       await page.setViewportSize({ width, height: 900 });
       for (const [address, count] of [
         [HOME, 5],
-        [ROOM, 10],
+        [ROOM, 11],
       ] as const) {
         await page.goto(`${address}&theme=${theme}&lang=${lang}`);
         await expect(page.locator("snugboard-control-card")).toHaveCount(count);
         if (size === 200) await doubleText(page, "snugboard-demo-root");
-        await expect(control(page, "House mode").locator("select")).toBeVisible();
+        await expect(control(page, "House mode").locator(".open")).toBeVisible();
         await fits(page);
         await axe(page);
       }
@@ -120,17 +120,49 @@ test("a number stays within its limits, and a typed one that does not fit is not
   await expect(control(page, "Most power").getByRole("button")).toHaveCount(0);
 });
 
-test("a choice is sent and shown, and hostile options are only text", async ({ page }) => {
+test("a choice with few options unfolds its own rows", async ({ page }) => {
   await page.goto(`${ROOM}&lang=en`);
-  const list = control(page, "House mode").getByRole("combobox");
-  await list.selectOption({ label: "Holiday" });
+  const mode = control(page, "House mode");
+  const field = mode.locator(".open");
+  await expect(field).toHaveAccessibleName("House mode: At home");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await field.click();
+  await expect(field).toHaveAttribute("aria-expanded", "true");
+  await expect(mode.getByRole("radio")).toHaveCount(4);
+  await expect(mode.getByRole("radio", { name: "At home", exact: true })).toBeFocused();
+  await axe(page);
+  // A finger chooses and the rows go away.
+  await mode.getByRole("radio", { name: "Holiday" }).click();
+  await expect(mode.getByRole("radio")).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText("Holiday");
+  await expect(field).not.toHaveAttribute("data-wanted");
+  await expect(field).toHaveText("Holiday");
+  // The arrow keys go past the options, and only the one where they stop is sent.
+  await field.press("Enter");
+  await expect(mode.getByRole("radio", { name: "Holiday" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(mode.getByRole("radio", { name: "At home", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText("At home");
+});
+
+test("a long choice has the list of the browser, and hostile options are only text", async ({
+  page,
+}) => {
+  await page.goto(`${ROOM}&lang=en`);
+  const list = control(page, "Hour of the alarm clock").getByRole("combobox");
+  await list.selectOption({ label: "9 o'clock" });
   await expect(list).not.toHaveAttribute("data-wanted");
-  await expect(list.locator("option:checked")).toHaveText("Holiday");
+  await expect(list.locator("option:checked")).toHaveText("9 o'clock");
   const strange = control(page, "A strange list");
   await expect(strange.locator(".name")).toContainText("<b>A strange list</b>");
-  await expect(strange.locator("option")).toHaveCount(5);
+  await strange.locator(".open").click();
+  await expect(strange.getByRole("radio")).toHaveCount(4);
   await expect(strange.locator("img, b")).toHaveCount(0);
-  await expect(control(page, "Program of the dryer").getByRole("combobox")).toHaveCount(0);
+  await expect(control(page, "Program of the dryer").locator(".open, select")).toHaveCount(0);
 });
 
 test("on old data no control does anything", async ({ page }) => {
@@ -158,7 +190,7 @@ test("the row on Home moves no rooms when its file comes", async ({ page }) => {
   ).toBeVisible();
   const before = await top();
   await expect(page.locator("snugboard-control-card")).toHaveCount(5);
-  await expect(control(page, "House mode").locator("select")).toBeVisible();
+  await expect(control(page, "House mode").locator(".open")).toBeVisible();
   expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(8);
 });
 
@@ -180,11 +212,11 @@ test("a person chooses a control for a room, and nothing was chosen before", asy
   await page.getByRole("button", { name: /^Change/ }).click();
   const fold = page.locator('snugboard-edit-room [data-part="controls"]');
   await fold.locator(".part").click();
-  await fold.getByRole("checkbox", { name: new RegExp(order) }).check();
+  await fold.getByRole("switch", { name: new RegExp(order) }).check();
   await axe(page);
   await page.locator("snugboard-edit-bar .main").click();
   await expect(page.locator("snugboard-control-card")).toHaveCount(1);
-  await expect(control(page, order).getByRole("combobox")).toBeVisible();
+  await expect(control(page, order).locator(".open")).toBeVisible();
 });
 
 test("a person takes the row off Home, and the example operates nothing", async ({ page }) => {
@@ -198,7 +230,7 @@ test("a person takes the row off Home, and the example operates nothing", async 
   const part = extras.locator('[data-part="controls"]');
   await part.locator(".part").first().click();
   await axe(page);
-  await part.getByRole("checkbox", { name: "Show on Home" }).uncheck();
+  await part.getByRole("switch", { name: "Show on Home" }).uncheck();
   await page.locator("snugboard-edit-bar .main").click();
   await expect(page.locator("snugboard-room-tile").first()).toBeVisible();
   await expect(page.locator("snugboard-control-card")).toHaveCount(0);

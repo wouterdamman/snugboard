@@ -699,17 +699,14 @@ export abstract class Shell extends LitElement {
   }
 
   /**
-   * The questions of the setup, while nobody answered them. Above the navigation, so that no room moves.
+   * The questions of the setup, while nobody answered them: a card above the rooms (decision 0046).
    * Its file comes only for who sees it, and without it nothing is missing.
    */
   private invite(): TemplateResult | typeof nothing {
-    const { home } = this;
-    const setup = home?.settings?.setup;
-    if (!setup || home?.freshness !== "live" || this.address.page !== "home" || !this.canSave())
-      return nothing;
+    const setup = this.home?.settings?.setup;
+    if (!setup || this.home?.freshness !== "live" || !this.canSave()) return nothing;
     void import("./invite.ts").catch(() => undefined);
     return html`<snugboard-invite
-      slot="nav"
       language=${this.languageNow()}
       layer=${setup}
       .route=${this.sourceNow()?.settings}
@@ -741,6 +738,7 @@ export abstract class Shell extends LitElement {
         dialog: this.dialog,
         redraw: () => this.requestUpdate(),
         preload: preloadFiles,
+        invite: this.invite(),
       });
     if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
@@ -805,7 +803,7 @@ export abstract class Shell extends LitElement {
         }
         ${
           this.editor === null
-            ? html`${this.invite()}${this.navigation(t)}`
+            ? this.navigation(t)
             : html`<snugboard-edit-bar
                 slot="nav"
                 .editor=${this.editor}

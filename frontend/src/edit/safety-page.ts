@@ -32,7 +32,6 @@ import {
   withHours,
   withListed,
 } from "./safety.ts";
-import { focusStep, renderStep, stepStyles } from "./step.ts";
 
 /** The answer "yes" is not taken from a press that was still going on when the question appeared. */
 const QUESTION_WAIT_MS = 800;
@@ -67,7 +66,6 @@ export class EditSafety extends LitElement {
     baseStyles,
     focusStyles,
     foldStyles,
-    stepStyles,
     css`
       :host {
         display: block;
@@ -272,6 +270,7 @@ export class EditSafety extends LitElement {
     return html`<snugboard-pick-list
       .things=${things}
       .chosen=${chosen}
+      ?switches=${this.editor?.view === "setup"}
       ?usable=${this.ready}
       search=${words.search}
       unnamed=${firstMessagesFor(this.language).tile.unnamed}
@@ -289,7 +288,7 @@ export class EditSafety extends LitElement {
    * buttons and scripts. Blinds, lamps and fans are folded away under it: nothing is left out.
    */
   private setup(editor: Editor, model: HomeModel): TemplateResult {
-    const { title, text, empty, others, othersText } = this.words.setup;
+    const { empty, others, othersText } = this.words.setup;
     const chosen = listed(editor.settings, "deliberate");
     const all = this.things(model, "deliberate", chosen);
     // What is gone from the house has no kind: it stays in the first part.
@@ -302,9 +301,7 @@ export class EditSafety extends LitElement {
     );
     const rest = all.filter(({ id }) => folded.has(id));
     const first = all.filter(({ id }) => !folded.has(id));
-    return html`${renderStep(editor, this.language, title)}
-      ${this.damaged()}
-      <p>${text}</p>
+    return html`${this.damaged()}
       ${this.pickList("deliberate", first, chosen, empty)}
       ${
         rest.length === 0
@@ -390,7 +387,10 @@ export class EditSafety extends LitElement {
       class="question ${calm ? "calm" : ""}"
       aria-labelledby="question"
       @keydown=${(event: KeyboardEvent) => {
-        if (event.key === "Escape") void editor.agree(false);
+        if (event.key !== "Escape") return;
+        // It is the answer no, and not the way out of the page around it.
+        event.stopPropagation();
+        void editor.agree(false);
       }}
     >
       <h2 id="question" tabindex="-1">${question.title}</h2>
@@ -415,8 +415,9 @@ export class EditSafety extends LitElement {
     }
     // Back to the lists, also after a save that did not work: the first one, because the button is gone.
     const back = !asking && this.asked && this.ready;
-    if (back) this.renderRoot.querySelector<HTMLElement>(".part, #step")?.focus();
-    if (this.editor?.view === "setup" && this.ready) focusStep(this, "safety");
+    // In the setup that is the title of the question, in the page around this one.
+    const root = this.editor?.view === "setup" ? this.getRootNode() : this.renderRoot;
+    if (back) (root as ShadowRoot).querySelector<HTMLElement>(".part, #step")?.focus();
     // While it is saved the lists are there and cannot be used yet: the focus waits.
     if (asking || back) this.asked = asking;
   }

@@ -23,7 +23,7 @@ export const helloStyles = css`
     margin: var(--sb-space-2) 0 0;
     font-size: calc(11px + 15.5px * var(--sb-scale, 1));
   }
-  @media (max-width: 359px) {
+  @media (max-width: 374px) {
     .hello > .page-title {
       font-size: var(--sb-font-size-number-small);
     }
@@ -41,7 +41,7 @@ export const helloStyles = css`
 
 /** The sides of every page (layout/frame.ts): on the smallest phones the words need the room. */
 export const smallPhoneSides = css`
-  @media (max-width: 359px) {
+  @media (max-width: 374px) {
     .header,
     .page {
       padding-left: var(--sb-space-4);
