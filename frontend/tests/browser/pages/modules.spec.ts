@@ -41,7 +41,7 @@ const withoutBar = (page: Page) =>
 async function openFamily(page: Page, width: number, height: number, more = ""): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.goto(FAMILY + more);
-  await expect(home(page).locator("snugboard-media-card, .wait.media").first()).toBeAttached();
+  await expect(home(page).locator("snugboard-group-card, .wait.media").first()).toBeAttached();
   await expect(home(page).locator(".clock")).toHaveText(/\d/);
   // The files of the cards are here.
   await expect(home(page).locator("snugboard-climate-card")).toHaveCount(1);

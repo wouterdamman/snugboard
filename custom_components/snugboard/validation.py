@@ -43,6 +43,7 @@ _CHECKED: Final = {
     "enum",
     "items",
     "maximum",
+    "maxItems",
     "maxLength",
     "minimum",
     "minLength",
@@ -253,6 +254,9 @@ class _Checker:
                 )
 
     def _list(self, value: list[Any], rule: Mapping[str, Any], path: str) -> None:
+        most = rule.get("maxItems", len(value))
+        if len(value) > most:
+            self._add(path, "out_of_range", f"This can have at most {most}, not {len(value)}.")
         seen: set[str] = set()
         for index, entry in enumerate(value):
             here = f"{path}/{index}"

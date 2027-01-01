@@ -55,6 +55,7 @@ export const nlFirst: FirstMessages = {
     home: "Thuis",
     lamps: "Lampen",
     climate: "Klimaat",
+    media: "Media",
     security: "Beveiliging",
     loose: "Geen kamer",
     looseCount: (count) =>

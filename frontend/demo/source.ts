@@ -25,7 +25,7 @@ import type {
 } from "../src/home/types.ts";
 import { DEMO_START } from "./clock.ts";
 import { type NetworkProfile, networkProfile } from "./network.ts";
-import { planService, type Step } from "./services.ts";
+import { planService, regroup, type Step } from "./services.ts";
 import { createDemoSettings } from "./settings.ts";
 import type { Clock, DemoHouse, DemoNetwork, DemoParams } from "./types.ts";
 
@@ -338,6 +338,9 @@ export function createDemoSource(
     const steps = planService(target, state, action);
     cancelSteps(target.id);
     runSteps(target.id, steps, 0);
+    regroup(entities, action).forEach((attributes, id) => {
+      land(id, { afterMs: 0, attributes });
+    });
   }
 
   if (profile.loadMs !== null) scheduleRefresh(profile.loadMs);

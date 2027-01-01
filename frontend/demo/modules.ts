@@ -34,6 +34,7 @@ export function modulesFor(house: DemoHouse): Layer {
   row("gone", "sensor.demo_that_is_gone", { is: ["run"], title: "Dishwasher" });
   return {
     modules: {
+      media: { on: true },
       greeting: { on: true, weather: of("weather") },
       now: { on: true, lamps: true, rows },
       controls: {

@@ -196,6 +196,7 @@ export function createFamilyHouse(): DemoHouse {
 
 /** What is on Home in this house: rows for what runs, and the things to operate in the order of the sketch. */
 export const FAMILY_MODULES = {
+  media: { on: true },
   greeting: { on: true, weather: ["weather.thuis"] },
   now: {
     on: true,

@@ -23,11 +23,10 @@ export function sendWs(hass: Hass, message: WsMessage): Promise<unknown> {
   const type: unknown = message.type;
   if (typeof type !== "string" || !(ALLOWED_WS_TYPES as readonly string[]).includes(type)) {
     const shown = typeof type === "string" ? type.slice(0, 64) : typeof type;
-    throw new HomeSourceError("invalid", `WebSocket message type is not allowed: ${shown}`);
+    throw new HomeSourceError("invalid", `message type not allowed: ${shown}`);
   }
   const callWS = hass.callWS;
-  if (typeof callWS !== "function")
-    throw new HomeSourceError("failed", "Home Assistant has no callWS");
+  if (typeof callWS !== "function") throw new HomeSourceError("failed", "no callWS");
   // The type is set last, so that a type read from a hostile object is the type that was checked.
   return callWS.call(hass, { ...message, type });
 }

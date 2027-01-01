@@ -28,12 +28,14 @@ export const MAX_FILE = 256 * 1024;
 
 /** What a layer has that can say something about a person. */
 export function personal(settings: Layer): { readonly names: number; readonly easier: boolean } {
-  let names = 0;
+  // A source that somebody called radio can be a favourite with a name in it.
+  const radio = own(mapOf(mapOf(settings.modules).media), "radio");
+  let names = Array.isArray(radio) ? radio.length : 0;
+  const has = (entry: unknown, key: string) => own(mapOf(entry), key) !== undefined;
   for (const group of GROUPS)
     for (const entry of Object.values(mapOf(own(settings, group))))
-      if (own(mapOf(entry), "name") !== undefined) names += 1;
-  for (const row of Object.values(ownRows(settings)))
-    if (own(mapOf(row), "title") !== undefined) names += 1;
+      if (has(entry, "name")) names += 1;
+  for (const row of Object.values(ownRows(settings))) if (has(row, "title")) names += 1;
   return { names, easier: EASIER_KEYS.some((key) => own(settings, key) !== undefined) };
 }
 

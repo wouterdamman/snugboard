@@ -59,8 +59,8 @@ const allBytes =
   bytesOf([
     ...new Set(
       Object.entries(PART_ENTRIES)
-        // The modules of Home are no card: the page "Extras" counts them. The remote of a TV is below.
-        .filter(([name]) => name !== "extras" && name !== "remote")
+        // The modules of Home are no card: the page "Extras" counts them. The remote of a TV and the page of the speakers are below.
+        .filter(([name]) => !/^(extras|group|remote|speakers)$/.test(name))
         .flatMap(([, entry]) => filesForPart(panelMeta, PANEL_FILE, entry)),
     ),
   ]);
@@ -75,6 +75,22 @@ const remoteBytes = bytesOf(
 );
 if (remoteBytes === 0 || remoteBytes > LIMITS.remoteBytes)
   problems.push(`the remote of a TV is ${remoteBytes} bytes, the limit is ${LIMITS.remoteBytes}`);
+const speakerBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.speakers).filter(
+    (name) => !restFiles.includes(name),
+  ),
+);
+if (speakerBytes === 0 || speakerBytes > LIMITS.speakerBytes)
+  problems.push(`the Media page is ${speakerBytes} bytes, the limit is ${LIMITS.speakerBytes}`);
+// What Home fetches more than the card of a speaker, when that one can play along with others.
+const mediaFiles = filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.media);
+const groupBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.group).filter(
+    (name) => !restFiles.includes(name) && !mediaFiles.includes(name),
+  ),
+);
+if (groupBytes === 0 || groupBytes > LIMITS.groupBytes)
+  problems.push(`the slider of a group is ${groupBytes} bytes, the limit is ${LIMITS.groupBytes}`);
 const editWords = wordBytes(panelMeta, WORD_ENTRIES.edit);
 const editFiles = filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter(
   (name) => !restFiles.includes(name),
@@ -113,7 +129,7 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}, the Media page ${speakerBytes} of ${LIMITS.speakerBytes}, the slider of a group ${groupBytes} of ${LIMITS.groupBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
     `its pages: ${editPages.join(", ")}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,

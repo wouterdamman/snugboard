@@ -314,6 +314,7 @@ export interface ShellMessages {
   readonly home: string;
   readonly lamps: string;
   readonly climate: string;
+  readonly media: string;
   readonly security: string;
   /** Things that are in no room. */
   readonly loose: string;

@@ -52,19 +52,19 @@ export class MediaCard extends ItemCard {
         background: var(--sb-track);
         object-fit: cover;
       }
-      /* The short form: what plays, and play or pause at the end of that line. */
-      :host([form="brief"]) .side {
+      /* The short form: what it does, and play or pause at the end of that line. */
+      :host([form="brief"]:not([large])) .side {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
       }
-      :host([form="brief"]) .side > * {
+      :host([form="brief"]:not([large])) .side > * {
         grid-column: 1 / -1;
       }
-      :host([form="brief"]) .side > :first-child {
+      :host([form="brief"]:not([large])) .side > :first-child {
         grid-column: 1;
       }
-      :host([form="brief"]) .side > .buttons-compact {
+      :host([form="brief"]:not([large])) .side > .buttons-compact {
         grid-column: 2;
         margin-top: 0;
         margin-left: var(--sb-space-3);
@@ -111,7 +111,7 @@ export class MediaCard extends ItemCard {
   }
 
   /** Title, artist and app, only for a state that plays, only with live data. */
-  private renderNow(item: Item): TemplateResult | typeof nothing {
+  protected renderNow(item: Item): TemplateResult | typeof nothing {
     const t = messagesFor(this.language).cards.media;
     const state = meaning(item);
     if (this.currentNotice() !== null || state === "off") return nothing;
@@ -140,9 +140,35 @@ export class MediaCard extends ItemCard {
     </div>`;
   }
 
+  /** Only play or pause, and no other track. */
+  protected get small(): boolean {
+    return this.form === "brief";
+  }
+
+  /** The slider of its volume. */
+  protected volume(item: Item, usable: boolean): TemplateResult | typeof nothing {
+    const t = messagesFor(this.language).cards.media;
+    const volume = volumeOf(item);
+    return hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
+      ? html`<snugboard-slider
+          label=${this.form === "brief" ? `${t.volume}: ${item.name}` : t.volume}
+          .min=${0}
+          .max=${100}
+          .step=${1}
+          .value=${volume}
+          .format=${(value: number) =>
+            messagesFor(this.language).cards.common.percent(formatNumber(this.language, value))}
+          language=${this.language}
+          ?disabled=${!usable}
+          ?busy=${this.busy}
+          @slider-commit=${(event: CustomEvent<{ value: number }>) =>
+            this.act(event, "volume_set", { volume_level: event.detail.value / 100 })}
+        ></snugboard-slider>`
+      : nothing;
+  }
+
   protected override controls(item: Item, usable: boolean): TemplateResult {
     const t = messagesFor(this.language).cards.media;
-    const common = messagesFor(this.language).cards.common;
     const brief = this.form === "brief";
     const state = meaning(item);
     const off = state === "off";
@@ -171,7 +197,7 @@ export class MediaCard extends ItemCard {
       }
       return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}${remote}</div>`;
     }
-    if (!brief && hasFeature(item, MEDIA_FEATURES.previousTrack)) {
+    if (!this.small && hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
     }
     if (playing && hasFeature(item, MEDIA_FEATURES.pause)) {
@@ -179,11 +205,10 @@ export class MediaCard extends ItemCard {
     } else if (!playing && hasFeature(item, MEDIA_FEATURES.play)) {
       add({ label: t.play, icon: "play", iconOnly: true }, "media_play");
     }
-    if (!brief && hasFeature(item, MEDIA_FEATURES.nextTrack)) {
+    if (!this.small && hasFeature(item, MEDIA_FEATURES.nextTrack)) {
       add({ label: t.next, icon: "next", iconOnly: true }, "media_next_track");
     }
     const muted = flagAttr(item, "is_volume_muted");
-    const volume = volumeOf(item);
     const extra: ButtonSpec[] = [];
     if (!brief && hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
       extra.push({
@@ -207,23 +232,7 @@ export class MediaCard extends ItemCard {
       <div class="side">
         ${this.renderNow(item)}
         ${specs.length === 0 ? nothing : renderButtonRow(specs, "icons")}
-      ${
-        hasFeature(item, MEDIA_FEATURES.volumeSet) && volume !== null
-          ? html`<snugboard-slider
-              label=${brief ? `${t.volume}: ${item.name}` : t.volume}
-              .min=${0}
-              .max=${100}
-              .step=${1}
-              .value=${volume}
-              .format=${(value: number) => common.percent(formatNumber(this.language, value))}
-              language=${this.language}
-              ?disabled=${!usable}
-              ?busy=${this.busy}
-              @slider-commit=${(event: CustomEvent<{ value: number }>) =>
-                this.act(event, "volume_set", { volume_level: event.detail.value / 100 })}
-            ></snugboard-slider>`
-          : nothing
-      }
+      ${this.volume(item, usable)}
       ${extra.length === 0 ? nothing : renderButtonRow(extra, "apart")}
       ${remote}
       </div>

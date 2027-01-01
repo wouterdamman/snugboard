@@ -25,8 +25,7 @@ export const LATER_LAYERS: {
 /** "example": the order turned around, without the room that would come first. */
 function layerFor(house: DemoHouse, wanted: DemoSettings): Layer {
   if (wanted === "room") return roomFor(house);
-  if (wanted === "modules" || wanted === "controls" || wanted === "remote")
-    return LATER_LAYERS.later?.(house) ?? {};
+  if (/^(modules|controls|remote|media)$/.test(wanted)) return LATER_LAYERS.later?.(house) ?? {};
   if (wanted !== "example" && wanted !== "hidden") return {};
   const order = house.areas.map((area) => area.id).reverse();
   // Without a prototype, so that a room with the id `__proto__` is one of them.
@@ -67,7 +66,7 @@ function roomFor(house: DemoHouse): Layer {
  * that this house should have and does not. Found by what they are, so every house has its own.
  */
 function safetyFor(house: DemoHouse, wanted: DemoSettings): Layer {
-  if (wanted === "controls" || wanted === "remote") return LATER_LAYERS.safety ?? {};
+  if (/^(controls|remote|media)$/.test(wanted)) return LATER_LAYERS.safety ?? {};
   if (wanted !== "safety" && wanted !== "copy") return {};
   const first = (domain: string, ...classes: string[]) =>
     house.entities

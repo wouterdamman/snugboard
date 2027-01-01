@@ -97,6 +97,8 @@ export interface HomeSettings {
   readonly controls: ReadonlySet<string>;
   /** The TVs that somebody gave a remote (contract 3.3b). */
   readonly remotes?: ReadonlySet<string>;
+  /** What each layer says under `modules`, when the Media page is on (contract 3.3c). */
+  readonly media?: readonly unknown[] | undefined;
   /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
   readonly hiddenItems: ReadonlySet<string>;
   /** Own names, by entity id. Not cleaned: hostile, like every name. */

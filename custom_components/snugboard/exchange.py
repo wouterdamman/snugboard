@@ -48,6 +48,12 @@ def rows_of(settings: dict[str, Any]) -> dict[str, Any]:
     return rows
 
 
+def media_of(settings: dict[str, Any]) -> dict[str, Any]:
+    """The module Media. A source called radio can be a favourite with a name in it."""
+    media: dict[str, Any] = settings.get("modules", {}).get("media", {})
+    return media
+
+
 class NotAFile(Exception):
     """This is no file that this version can read."""
 
@@ -74,6 +80,7 @@ def to_file(settings: dict[str, Any], *, names: bool, accessibility: bool) -> di
                 kept[group] = entries
         for row in rows_of(kept).values():
             row.pop("title", None)
+        media_of(kept).pop("radio", None)
     asked = {NAMES: names, ACCESSIBILITY: accessibility}
     return {
         MARK: SETTINGS_VERSION,
@@ -158,11 +165,14 @@ def keep_left_out(
         for key, row in rows_of(now).items():
             if "title" in row and key in rows:
                 rows[key].setdefault("title", row["title"])
+        # The same for the radio: only when the file has the page.
+        if "radio" in media_of(now) and media_of(merged):
+            media_of(merged).setdefault("radio", media_of(now)["radio"])
     return merged
 
 
 def without_titles(settings: dict[str, Any], file: dict[str, Any]) -> dict[str, Any]:
-    """The checked settings of a file, without the titles that it says it left out.
+    """The checked settings of a file, without the titles and the radio that it says it left out.
 
     Somebody who shares such a file trusts what it says. A file that says nothing keeps its titles.
     """
@@ -171,10 +181,12 @@ def without_titles(settings: dict[str, Any], file: dict[str, Any]) -> dict[str, 
     kept = copy.deepcopy(settings)
     for row in rows_of(kept).values():
         row.pop("title", None)
+    media_of(kept).pop("radio", None)
     return kept
 
 
 def names_in(settings: dict[str, Any]) -> int:
     """How many names somebody typed. A name can say who sleeps where."""
     named = sum("name" in entry for group in _NAMED for entry in settings.get(group, {}).values())
-    return named + sum("title" in row for row in rows_of(settings).values())
+    radio = len(media_of(settings).get("radio", ()))
+    return named + radio + sum("title" in row for row in rows_of(settings).values())

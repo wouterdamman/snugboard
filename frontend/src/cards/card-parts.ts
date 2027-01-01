@@ -5,18 +5,20 @@ import { loadPart, type PartResult } from "../app/load-part.ts";
 import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
-/** `security` and `remote` are not cards but pages: no other page needs their code. */
+/** `security`, `remote` and `speakers` are not cards but pages: no other page needs their code. `group`: a speaker on Home. */
 export type CardPart =
   | "camera"
   | "climate"
   | "controls"
   | "covers"
   | "entries"
+  | "group"
   | "lamps"
   | "media"
   | "other"
   | "remote"
-  | "security";
+  | "security"
+  | "speakers";
 
 const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   light: "lamps",
@@ -52,16 +54,18 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   controls: () => import("./parts/controls.ts"),
   covers: () => import("./parts/covers.ts"),
   entries: () => import("./parts/entries.ts"),
+  group: () => import("./parts/group.ts"),
   lamps: () => import("./parts/lamps.ts"),
   media: () => import("./parts/media.ts"),
   other: () => import("./parts/other.ts"),
   remote: () => import("./parts/remote.ts"),
   security: () => import("./parts/security.ts"),
+  speakers: () => import("./parts/speakers.ts"),
 };
 
-/** The parts that are fetched ahead. Not `controls` and `remote`: most homes have none, and then it costs nothing. */
+/** The parts that are fetched ahead. Not `controls`, `group`, `remote` and `speakers`: most homes have none, and then it costs nothing. */
 export const CARD_PARTS = (Object.keys(IMPORTERS) as CardPart[]).filter(
-  (part) => !/^(controls|remote)$/.test(part),
+  (part) => !/^(controls|group|remote|speakers)$/.test(part),
 );
 
 /**
@@ -85,7 +89,7 @@ function set(part: CardPart, state: PartState): void {
 }
 
 /** Fetches the parts that are not here and not on their way. A part that failed is asked again. */
-export function fetchCardParts(parts: readonly CardPart[]): void {
+export function fetchCardParts(parts: Iterable<CardPart>): void {
   for (const part of parts) {
     const state = states.get(part);
     if (state === "loading" || state === "ready") continue;
@@ -104,15 +108,13 @@ export function fetchOtherCardParts(): void {
 }
 
 /** The same, for something that is on the screen: a failure is said on the page. */
-export function needCardParts(parts: readonly CardPart[]): void {
+export function needCardParts(parts: Iterable<CardPart>): void {
   for (const part of parts) needed.add(part);
   fetchCardParts(parts);
 }
 
-/** The file of the Security page: null when nobody asked for it yet. */
-export function securityPageState(): "loading" | PartResult | null {
-  return states.get("security") ?? null;
-}
+/** The file of a page that is a part: null when nobody asked for it yet. */
+export const partState = (part: CardPart): PartState | null => states.get(part) ?? null;
 
 /** What the page says about the parts it needs: `broken` when only a reload can help. */
 export function neededCardParts(): "loading" | "ready" | "failed" | "broken" {

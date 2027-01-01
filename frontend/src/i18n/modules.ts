@@ -13,7 +13,13 @@ export interface ModulesWords {
   readonly allLamps: string;
   readonly controls: string;
   readonly noControls: string;
-  readonly showRemote: string;
+  /** For a part that is not on Home. */
+  readonly use: string;
+  readonly media: string;
+  readonly noMedia: string;
+  readonly radio: string;
+  readonly noRadio: string;
+  readonly radioFull: string;
   readonly remote: string;
   readonly noRemote: string;
   readonly lamps: string;

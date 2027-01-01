@@ -106,6 +106,16 @@ const TABLE: readonly [string, string, string, Case][] = [
     { good: [0, 0.35, 1], bad: [...NOT_NUMBERS, -0.01, 1.01, 50] },
   ],
   ["media_player", "volume_mute", "is_volume_muted", flag],
+  // Exactly one, and only with home/speaker-check.ts, which looks who it is.
+  [
+    "media_player",
+    "join",
+    "group_members",
+    {
+      good: [["media_player.b"]],
+      bad: [[], ["media_player.b", "media_player.c"], "media_player.b", [1], [null], null, {}],
+    },
+  ],
   ...["number", "input_number"].map((domain): [string, string, string, Case] => [
     domain,
     "set_value",

@@ -30,6 +30,7 @@ const SETTINGS: readonly DemoSettings[] = [
   "modules",
   "controls",
   "remote",
+  "media",
 ];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */

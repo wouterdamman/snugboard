@@ -19,15 +19,8 @@ import type { HOME_ICON_PATHS } from "../icons/home-paths.ts";
 import { goingOn, meets } from "./going-on.ts";
 import { clockOf, inZone } from "./greeting.ts";
 import type { ModuleOptions, Sign } from "./options.ts";
+import { shownItems } from "./shown.ts";
 import { MODULE_WORDS } from "./words.ts";
-
-/** What the pages of the house show: hidden rooms and things are not in it. */
-export function shownItems(model: HomeModel): readonly Item[] {
-  const items: Item[] = [];
-  for (const { roomIds } of model.floors)
-    for (const id of roomIds) items.push(...(model.rooms.get(id)?.items ?? []));
-  return items.concat(model.unassigned);
-}
 
 export interface Moment {
   readonly clock: string;

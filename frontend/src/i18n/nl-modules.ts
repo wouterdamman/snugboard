@@ -14,6 +14,10 @@ export const WORDS: ModulesWords = {
       title: "Bediening",
       text: "Wat je vaak gebruikt: verwarming, muziek, de garage, zonwering, scripts. Naast de kamers op een breed scherm, en eronder op een telefoon.",
     },
+    media: {
+      title: "Media",
+      text: "Een eigen pagina in de balk: elke speaker, welke er samen spelen, en de tv's.",
+    },
     remote: {
       title: "Afstandsbediening tv",
       text: "Een pagina met de knoppen van een afstandsbediening, vanaf de kaart van een tv. Hij staat niet op Thuis.",
@@ -28,7 +32,13 @@ export const WORDS: ModulesWords = {
     "Kies wat je op Thuis wilt gebruiken. Het staat in de volgorde waarin je het kiest. Scripts, scènes, knoppen en automatiseringen vragen eerst. Een beheerder kan dat voor één ding veranderen, bij Beveiliging.",
   noControls: "Er is niets in dit huis dat hier bediend kan worden.",
   allLamps: "Een regel die alle lampen uitzet",
-  showRemote: "Gebruiken",
+  use: "Gebruiken",
+  media: "Wat staat er op die pagina? Zonder keuze: elke speaker en tv die in een kamer staat.",
+  noMedia: "Er is geen speaker of tv in dit huis. Je kunt er een toevoegen in Home Assistant.",
+  radio:
+    "Welke bronnen zijn radio? Die krijgen een knop op die pagina. Snugboard kan dat niet zelf zien: dit zijn alle bronnen die je speakers nu melden, en je kunt er hoogstens 8 kiezen.",
+  noRadio: "Geen speaker meldt nu een bron, dus er is niets te kiezen voor radio.",
+  radioFull: "Er zijn er al 8. Zet er eerst een uit.",
   remote: "Welke tv's krijgen een afstandsbediening?",
   noRemote:
     "Er is hier geen tv waarvoor Snugboard een afstandsbediening heeft. Het kent Android TV, Apple TV, LG webOS, Philips, Roku, Samsung en Sony Bravia, als hun integratie in Home Assistant staat.",

@@ -42,7 +42,7 @@ const UNKNOWN_MEANS_DELIBERATE = [...ALWAYS_DELIBERATE, "cover", "group", ...CAN
 
 /** The domain of an id, in the form Home Assistant uses: no spaces, lower case. */
 export function domainOf(id: string): string {
-  return (id.trim().toLowerCase().split(".")[0] ?? "").trim();
+  return (normalizedId(id).split(".")[0] ?? "").trim();
 }
 
 function normalizedId(id: string): string {
@@ -90,14 +90,14 @@ export function requiresDeliberateAction(
     if (visited.size >= DELIBERATE_MAX_VISITED) return true;
     visited.add(key);
     if (listed?.deliberate.has(key)) return true;
-    const domain = domainOf(current.id) || current.domain.trim().toLowerCase();
+    const domain = domainOf(current.id) || normalizedId(current.domain);
     if (ALWAYS_DELIBERATE.includes(domain)) return true;
     if (CAN_DO_ANYTHING.includes(domain) && !listed?.notAsked.has(key)) return true;
     const attributes = current.state?.attributes;
     if (domain === "cover") {
       const deviceClass = attributes?.get("device_class");
       if (typeof deviceClass !== "string") return true;
-      if (!HARMLESS_COVER_CLASSES.includes(deviceClass.trim().toLowerCase())) return true;
+      if (!HARMLESS_COVER_CLASSES.includes(normalizedId(deviceClass))) return true;
     }
     const members = attributes?.get("entity_id");
     if (members === undefined) {
@@ -169,8 +169,12 @@ export function needsConfirmation(
   freshness: Freshness,
   listed?: Listed,
 ): boolean {
+  // A speaker that joins another one (contract 3.3c) is operated too. Its id is checked by the source.
+  // The text of a list of one id is that id, and a source refuses any other list before this.
+  const joins = lookup(String(Object(action.data).group_members));
   return (
-    requiresDeliberateAction(entity, lookup, listed) && !stopsAtOnce(action, entity, freshness)
+    [entity, joins].some((one) => one && requiresDeliberateAction(one, lookup, listed)) &&
+    !stopsAtOnce(action, entity, freshness)
   );
 }
 
@@ -179,7 +183,11 @@ export function needsConfirmation(
  * with the first action that needs it (cards/base/start-action.ts): the first load only switches lamps. Until it is there every call with data is refused.
  */
 type Shape = (data: unknown, entityId: string, service: string) => string | null;
-type Fit = (data: ActionData, entity: Entity) => string | null;
+type Fit = (
+  data: ActionData,
+  entity: Entity,
+  lookup: (id: string) => Entity | undefined,
+) => string | null;
 let shape: Shape | undefined;
 let fit: Fit | undefined;
 /** What is wrong with the keys and the kind of the values. */
@@ -212,7 +220,7 @@ export function assertActionShape(action: ActionRequest): void {
     data === undefined ? null : shape ? shape(data, entityId, service) : "has no rules yet";
   if (problem !== null) throw new HomeSourceError("invalid", `action data ${problem}`);
   if (isUnsupportedActionDomain(entityId)) {
-    throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");
+    throw new HomeSourceError("invalid", "a group");
   }
 }
 
@@ -270,21 +278,18 @@ export function assertDeliberate(
   lookup: (id: string) => Entity | undefined,
   context: DeliberateContext,
 ): void {
-  const problem = action.data && fit?.(action.data, entity);
+  const problem = action.data && fit?.(action.data, entity, lookup);
   if (problem) throw new HomeSourceError("invalid", `action data ${problem}`);
   if (!needsConfirmation(action, entity, lookup, context.freshness, context.listed)) return;
   if (context.freshness !== "live") {
-    throw new HomeSourceError("not_connected", "this action needs live data, and the data is old");
+    throw new HomeSourceError("not_connected", "old data");
   }
-  if (action.service.trim().toLowerCase() === "toggle") {
-    throw new HomeSourceError(
-      "invalid",
-      "toggle is not allowed here, say open or close, lock or unlock",
-    );
+  if (normalizedId(action.service) === "toggle") {
+    throw new HomeSourceError("invalid", "toggle");
   }
   const intent = action.deliberate;
-  const refuse = (why: string) => new HomeSourceError("deliberate_required", why);
-  if (intent === undefined) throw refuse("this action needs a deliberate step");
+  const refuse = (why: string) => new HomeSourceError("deliberate_required", `confirmation ${why}`);
+  if (intent === undefined) throw refuse("missing");
   if (
     typeof intent.id !== "string" ||
     intent.id === "" ||
@@ -292,15 +297,15 @@ export function assertDeliberate(
     intent.service !== action.service ||
     dataKey(intent.data) !== dataKey(action.data)
   ) {
-    throw refuse("the confirmation is for another action");
+    throw refuse("other");
   }
   const at = intent.confirmedAt;
   const age = context.now - at;
   if (typeof at !== "number" || !Number.isFinite(at) || age < 0 || age > DELIBERATE_MAX_AGE_MS) {
-    throw refuse("the confirmation is too old or not valid");
+    throw refuse("too old");
   }
   // floor-ok: use is the method of our own ledger
   if (!context.ledger.use(intent.id, at, context.now)) {
-    throw refuse("the confirmation was used already");
+    throw refuse("used");
   }
 }

@@ -158,7 +158,9 @@ const thingsOf = (): readonly Entity[] => [
   ...tv("vizio", "other", "A TV without a remote", "on", NOW),
 ];
 
-export const REMOTE_SAFETY = { deliberate: ["media_player.demo_asks"] };
+export const REMOTE_SAFETY = {
+  deliberate: ["media_player.demo_asks", "media_player.demo_s_asks"],
+};
 
 const roomOf = (house: DemoHouse) => house.areas[0]?.id;
 
@@ -178,5 +180,87 @@ export const remotesFor = (): Layer => ({
         .filter(({ domain }) => domain === "media_player")
         .map(({ id }) => id),
     },
+  },
+});
+
+// The Media page (docs/contracts/3.3c-media.md): invented speakers, one of each situation, and the TVs above.
+
+/** Pause, volume, mute, previous, next, sources, play and playing together. */
+const SPEAKS = 1 + 4 + 8 + 16 + 32 + 2048 + 16384 + 524288;
+
+const speaker = (key: string, name: string, value: string, attributes: Layer, platform = "sonos") =>
+  thing(
+    `media_player.demo_s_${key}`,
+    name,
+    value,
+    { supported_features: SPEAKS, device_class: "speaker", is_volume_muted: false, ...attributes },
+    { platform },
+  );
+
+const ids = (...keys: readonly string[]) => keys.map((key) => `media_player.demo_s_${key}`);
+const song = (title: string, artist: string) => ({
+  media_title: title,
+  media_artist: artist,
+  entity_picture: "/local/demo/cover.svg",
+});
+const FIRST = { ...song("Morning light", "The Invented Band"), group_members: ids("big", "small") };
+const SECOND = {
+  ...song("<b>Slow</b> train", "Nobody"),
+  group_members: ids("up", "quiet", "elsewhere"),
+};
+const RADIO = ["Radio North", "Radio <i>South</i>", "Line in"];
+
+const speakersOf = (): readonly Entity[] => [
+  speaker("big", "Living room", "playing", { ...FIRST, volume_level: 0.6, source_list: RADIO }),
+  speaker("small", "Kitchen", "playing", { ...FIRST, volume_level: 0.2 }),
+  speaker("bath", "Bathroom", "idle", { volume_level: 0.3, group_members: ids("bath") }),
+  speaker("asks", "A speaker that asks first", "idle", {
+    volume_level: 0.5,
+    group_members: ids("asks"),
+  }),
+  speaker("up", "Bedroom", "paused", { ...SECOND, volume_level: 0.4, is_volume_muted: true }),
+  speaker("quiet", "A speaker without a volume", "paused", SECOND),
+  speaker("gone", "Attic", "unavailable", {}),
+  speaker(
+    "alone",
+    "<b>A speaker that plays alone</b>",
+    "playing",
+    { ...song("News", ""), supported_features: 1 + 4 + 8 + 16384, volume_level: 0.25 },
+    "other",
+  ),
+];
+
+const asTv = (one: Entity): Entity => ({
+  ...one,
+  state: one.state && {
+    ...one.state,
+    attributes: new Map(one.state.attributes).set("device_class", "tv"),
+  },
+});
+
+export const withSpeakers = (house: DemoHouse): DemoHouse => {
+  const more = withRemotes(house);
+  return {
+    ...more,
+    entities: [
+      ...more.entities
+        .filter(({ id, domain }) => domain !== "media_player" || /\.demo_(tv|off|asks)$/.test(id))
+        .map((one) => (one.domain === "media_player" ? asTv(one) : one)),
+      ...speakersOf().map((entity, at) => ({
+        ...entity,
+        areaId: house.areas[at % Math.max(1, house.areas.length)]?.id ?? null,
+      })),
+    ],
+  };
+};
+
+export const mediaFor = (): Layer => ({
+  modules: {
+    controls: { on: true, items: ids("big") },
+    media: {
+      on: true,
+      radio: RADIO.slice(0, 2).map((source) => ({ entity: ids("big")[0], source })),
+    },
+    remote: { on: true, items: ["media_player.demo_tv"] },
   },
 });

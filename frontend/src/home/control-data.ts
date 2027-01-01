@@ -31,9 +31,9 @@ export function optionsOf(entity: Entity): readonly string[] {
 const NUMBERS: readonly string[] = ["number", "input_number"];
 const CHOICES: readonly string[] = ["select", "input_select"];
 
-/** A key, a source or an app of a TV (contract 3.3b, section 3). */
+/** A key, a source or an app of a TV (contract 3.3b, section 3), or a speaker that joins (contract 3.3c, section 7). */
 export const isForTv = (data: ActionData): boolean =>
-  (data.command ?? data.button ?? data.source ?? data.activity) !== undefined;
+  (data.command ?? data.button ?? data.source ?? data.activity ?? data.group_members) !== undefined;
 
 /** What is wrong with the value for this entity as it is now, or null. */
 export function valueProblem(data: ActionData, entity: Entity): string | null {

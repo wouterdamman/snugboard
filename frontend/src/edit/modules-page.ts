@@ -8,7 +8,7 @@ import { stateText } from "../cards/base/state-text.ts";
 import { shapeOf } from "../cards/history/periods.ts";
 import { modelOf } from "../data/cache.ts";
 import type { HomeModel, Item } from "../data/types.ts";
-import { receiverOf } from "../home/remote-data.ts";
+import { listedBy, receiverOf } from "../home/remote-data.ts";
 import { cleanName, parseDecimal } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -17,6 +17,7 @@ import type { ModulesWords } from "../i18n/modules.ts";
 import "../modules/arrange.ts";
 import { signOf } from "../cards/base/signs.ts";
 import { canTakePart, goingOn } from "../modules/going-on.ts";
+import { MAX_STATIONS, mediaOptions } from "../modules/media-options.ts";
 import {
   MODULES,
   type ModuleName,
@@ -290,7 +291,7 @@ export class EditModules extends LitElement {
 
   /** A list of ids of a module: the greeting uses the first one that reports. */
   private renderSources(
-    module: "greeting" | "controls" | "remote",
+    module: "greeting" | "controls" | "media" | "remote",
     key: "weather" | "items",
     model: HomeModel,
     items: readonly Item[],
@@ -313,6 +314,56 @@ export class EditModules extends LitElement {
         ),
       ),
     )}`;
+  }
+
+  /** The sources that somebody calls radio: a pair of a speaker and a text that it reports. */
+  private stations(model: HomeModel, speakers: readonly Item[]): TemplateResult {
+    const { words } = this;
+    const { radio } = mediaOptions(this.bothLayers());
+    const keyOf = (entity: string, source: string) => JSON.stringify([entity, source]);
+    const chosen = radio.map(({ entity, source }) => keyOf(entity, source));
+    const pairs = speakers.reduce<{ entity: string; source: string }[]>(
+      (all, { id, entity }) => [
+        ...all,
+        ...listedBy(entity, "source_list").map((source) => ({ entity: id, source })),
+      ],
+      [],
+    );
+    const known = new Set(pairs.map(({ entity, source }) => keyOf(entity, source)));
+    const gone = radio.filter(({ entity, source }) => !known.has(keyOf(entity, source)));
+    const all = [...gone, ...pairs];
+    if (all.length === 0) return html`<p>${words.noRadio}</p>`;
+    return html`<p>${words.radio}</p><snugboard-pick-list
+      .things=${all.map(({ entity, source }, at) => ({
+        id: keyOf(entity, source),
+        name: source,
+        where:
+          at < gone.length
+            ? words.row.gone
+            : (model.items.get(entity)?.name ?? cleanName(entity) ?? ""),
+      }))}
+      .chosen=${chosen}
+      ?usable=${this.ready}
+      switches
+      search=${words.search}
+      unnamed=${firstMessagesFor(this.language).tile.unnamed}
+      none=${words.nothingFound}
+      .more=${words.more}
+      @pick=${(event: CustomEvent<{ id: string; on: boolean }>) => {
+        const { id, on } = event.detail;
+        if (on && radio.length >= MAX_STATIONS) {
+          this.editor?.say(words.radioFull);
+          this.requestUpdate();
+          return;
+        }
+        const added = on ? pairs.filter(({ entity, source }) => keyOf(entity, source) === id) : [];
+        const next = [
+          ...radio.filter(({ entity, source }) => keyOf(entity, source) !== id),
+          ...added,
+        ];
+        this.change((settings, below) => withOption(settings, below, "media", "radio", next));
+      }}
+    ></snugboard-pick-list>`;
   }
 
   private bothLayers(): readonly unknown[] {
@@ -339,7 +390,7 @@ export class EditModules extends LitElement {
     return this.fold(name, title, on ? words.on : words.off, () => {
       const box = this.box(
         `${name}-on`,
-        name === "remote" ? words.showRemote : words.show,
+        name === "remote" || name === "media" ? words.use : words.show,
         on,
         (value) => this.change((settings, below) => withOption(settings, below, name, "on", value)),
       );
@@ -750,6 +801,15 @@ export class EditModules extends LitElement {
           words.controls,
           words.noControls,
         )}`,
+      media: () => {
+        const players = items.filter(
+          ({ entity, kind }) => kind === "media" && !entity.hidden && entity.category === null,
+        );
+        return html`${this.renderSources("media", "items", model, players, words.media, words.noMedia)}${this.stations(
+          model,
+          players.filter(({ entity }) => entity.state?.attributes.get("device_class") !== "tv"),
+        )}`;
+      },
       remote: () =>
         this.renderSources(
           "remote",

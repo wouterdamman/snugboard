@@ -64,6 +64,8 @@ export const PART_ENTRIES = {
   other: "frontend/src/cards/parts/other.ts",
   remote: "frontend/src/cards/parts/remote.ts",
   security: "frontend/src/cards/parts/security.ts",
+  group: "frontend/src/cards/parts/group.ts",
+  speakers: "frontend/src/cards/parts/speakers.ts",
 };
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
 export const PARTS_PLACEHOLDER = "@@part-files@@";

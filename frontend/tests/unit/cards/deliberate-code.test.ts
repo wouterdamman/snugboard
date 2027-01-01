@@ -194,10 +194,13 @@ test("the confirmation still holds with a code: it is for exactly that call", as
           () => undefined,
           context(),
         ),
-      /another action/,
+      /confirmation other/,
     );
   }
-  assert.throws(() => assertDeliberate(base, lock, () => undefined, context()), /deliberate step/);
+  assert.throws(
+    () => assertDeliberate(base, lock, () => undefined, context()),
+    /confirmation missing/,
+  );
 });
 
 test("the wrapper of a card adds the kind of code and passes on everything else", async () => {

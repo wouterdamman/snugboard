@@ -226,6 +226,33 @@ function fan(entity: Entity, state: EntityState, action: ActionRequest): Step[] 
   return onOff(entity, state, action.service);
 }
 
+/** The speakers that change when one joins or leaves: who plays along, and what with. The first one leads. */
+export function regroup(
+  entities: ReadonlyMap<string, Entity>,
+  { entityId, service, data }: ActionRequest,
+): ReadonlyMap<string, Readonly<Record<string, unknown>>> {
+  const changes = new Map<string, Readonly<Record<string, unknown>>>();
+  if (service !== "join" && service !== "unjoin") return changes;
+  const moves = service === "join" ? String(data?.group_members) : entityId;
+  const groupOf = (id: string) => {
+    const state = entities.get(id)?.state;
+    const ids = state ? listOf(state, "group_members").map(String) : [];
+    return ids.length === 0 ? [id] : ids;
+  };
+  const left = groupOf(moves).filter((id) => id !== moves);
+  for (const id of left) changes.set(id, { group_members: left });
+  if (service === "unjoin") return changes.set(moves, { group_members: [moves] });
+  const together = [...groupOf(entityId).filter((id) => id !== moves), moves];
+  const song = entities.get(entityId)?.state?.attributes;
+  for (const id of together) changes.set(id, { group_members: together });
+  return changes.set(moves, {
+    group_members: together,
+    media_title: song?.get("media_title") ?? null,
+    media_artist: song?.get("media_artist") ?? null,
+    entity_picture: song?.get("entity_picture") ?? null,
+  });
+}
+
 function media(entity: Entity, state: EntityState, action: ActionRequest): Step[] {
   const data = action.data ?? {};
   switch (action.service) {
@@ -250,6 +277,10 @@ function media(entity: Entity, state: EntityState, action: ActionRequest): Step[
       const next = level + (action.service === "volume_up" ? 2 : -2);
       return [{ afterMs: 0, attributes: { volume_level: Math.max(0, Math.min(100, next)) / 100 } }];
     }
+    // Who plays along is the work of demo/source.ts: that changes more than one.
+    case "join":
+    case "unjoin":
+      return [{ afterMs: 0, attributes: {} }];
     case "select_source":
       return [{ afterMs: 0, attributes: { source: data.source } }];
     // A key: a TV does not say what it did with it.

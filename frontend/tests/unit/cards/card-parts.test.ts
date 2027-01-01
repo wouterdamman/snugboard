@@ -29,7 +29,7 @@ test("every card is in the file that is fetched for its kind", () => {
 test("the build has a list of files for every part, and the tests of the cards have every part", () => {
   assert.deepEqual(
     Object.keys(PART_ENTRIES).sort(),
-    ["rest", "controls", "extras", "remote", ...CARD_PARTS].sort(),
+    ["rest", "controls", "extras", "group", "remote", "speakers", ...CARD_PARTS].sort(),
   );
   for (const path of Object.values(PART_ENTRIES)) assert.ok(existsSync(path), path);
   for (const part of CARD_PARTS)

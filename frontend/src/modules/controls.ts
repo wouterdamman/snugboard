@@ -5,7 +5,7 @@ import { countedLights } from "../data/groups.ts";
 import { meaning } from "../data/meaning.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import type { HomeSnapshot } from "../home/types.ts";
-import { shownItems } from "./facts.ts";
+import { shownItems } from "./shown.ts";
 
 /** What has more than one control gets a card of its own. Everything else is one line. */
 const FORMS: Readonly<Partial<Record<Item["kind"], CardForm>>> = {

@@ -105,6 +105,11 @@ const SERVICE_DATA_SOURCE: Readonly<
     select_source: { source: listed },
     // Goes to the domain of its integration: `webostv.button` (contract 3.3b).
     button: { button: listed },
+    // One speaker at a time, and only with the check of home/speaker-check.ts.
+    join: {
+      group_members: (value: unknown) =>
+        hasFit() && Array.isArray(value) && value.length === 1 && typeof value[0] === "string",
+    },
   },
   remote: { send_command: { command: listed }, turn_on: { activity: listed } },
   number: { set_value: SET_VALUE },

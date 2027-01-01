@@ -4,7 +4,7 @@
 import { html, type TemplateResult } from "lit";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
 import { renderNotice } from "../cards/base/notice.ts";
-import { securityPageState } from "../cards/card-parts.ts";
+import { partState } from "../cards/card-parts.ts";
 import type { EditView } from "../edit/editor.ts";
 import type { HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
 import type { Language } from "../i18n/messages.ts";
@@ -35,11 +35,14 @@ export interface PageInput {
 export function renderRest(input: PageInput): TemplateResult {
   const { address, home, source, dialog, screen, language, edit } = input;
   switch (address.page) {
+    case "media":
     case "security": {
       // Its file is one of the parts. Without it the message of the parts stands above this.
-      const file = securityPageState();
+      const file = partState(address.page === "media" ? "speakers" : "security");
       if (file === "failed" || file === "broken") return html``;
       if (file !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
+      if (address.page === "media")
+        return html`<snugboard-media-page .input=${input}></snugboard-media-page>`;
       // The class is the name of the view that its button opens: the shell gives it the focus back.
       return html`<snugboard-security-page
         class="safety"

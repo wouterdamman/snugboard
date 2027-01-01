@@ -53,7 +53,8 @@ export type DemoSettings =
   | "new"
   | "modules"
   | "controls"
-  | "remote";
+  | "remote"
+  | "media";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

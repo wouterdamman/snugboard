@@ -14,6 +14,10 @@ export const WORDS: ModulesWords = {
       title: "Controls",
       text: "What you use often: heating, music, the garage, blinds, scripts. Beside the rooms on a wide screen, and under them on a phone.",
     },
+    media: {
+      title: "Media",
+      text: "A page of its own in the bar: every speaker, which of them play together, and the TVs.",
+    },
     remote: {
       title: "TV remote",
       text: "A page with the keys of a remote, from the card of a TV. It is not on Home.",
@@ -28,7 +32,13 @@ export const WORDS: ModulesWords = {
     "Choose what you want to use on Home. It stands in the order in which you choose it. Scripts, scenes, buttons and automations ask first. An administrator can change that for one thing, under Security.",
   noControls: "There is nothing in this home that can be operated here.",
   allLamps: "A line that turns off all lights",
-  showRemote: "Use it",
+  use: "Use it",
+  media: "What is on that page? Without a choice: every speaker and TV that is in a room.",
+  noMedia: "There is no speaker or TV in this home. You can add one in Home Assistant.",
+  radio:
+    "Which sources are radio? They get a button on that page. Snugboard cannot tell this by itself: these are all the sources that your speakers report now, and at most 8 can be chosen.",
+  noRadio: "No speaker reports a source now, so there is nothing to choose for radio.",
+  radioFull: "There are 8 already. Turn one off first.",
   remote: "Which TVs get a remote?",
   noRemote:
     "There is no TV here that Snugboard has a remote for. It knows Android TV, Apple TV, LG webOS, Philips, Roku, Samsung and Sony Bravia, when their integration is in Home Assistant.",

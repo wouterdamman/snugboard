@@ -72,8 +72,8 @@ test("the source refuses a listed switch without the question, whatever the card
       ledger: createIntentLedger(),
       listed,
     });
-  assert.throws(act(safetyOf({ deliberate: ["switch.gate"] })), /deliberate step/);
-  assert.throws(act(null), /deliberate step/);
+  assert.throws(act(safetyOf({ deliberate: ["switch.gate"] })), /confirmation missing/);
+  assert.throws(act(null), /confirmation missing/);
   assert.doesNotThrow(act(safetyOf({})));
 });
 

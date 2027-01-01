@@ -98,7 +98,7 @@ function draw(root: HTMLElement, search: string): void {
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  const more = params.settings === "controls" || params.settings === "remote";
+  const more = /^(controls|remote|media)$/.test(params.settings);
   if ((more || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
     document.documentElement.lang = params.lang;
     const file = async () => {
@@ -108,6 +108,13 @@ function draw(root: HTMLElement, search: string): void {
           later: controlsFor,
           house: withControls,
           safety: { not_asked: NOT_ASKED },
+        });
+      } else if (params.settings === "media") {
+        const { mediaFor, REMOTE_SAFETY, withSpeakers } = await import("./controls.ts");
+        Object.assign(LATER_LAYERS, {
+          later: mediaFor,
+          house: withSpeakers,
+          safety: REMOTE_SAFETY,
         });
       } else if (more) {
         const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./controls.ts");

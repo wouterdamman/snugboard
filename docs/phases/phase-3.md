@@ -161,6 +161,13 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - Speed: nothing on Home and in a room, except for one button on the card of that TV. The page is 17.5 kB, fetched when it opens. The camera and the vacuum cleaner have a file of their own now, so a room with only a media player waits for 3.6 kB less: measured locally, the button costs such a room nothing (1,792 ms with it, 1,800 before). The first load did not get a higher limit: the address of the page cost about 0.6 kB, and the list of files in the panel got that much shorter.
 - The choice of a control is an element of its own now, `<snugboard-choice>`, which the remote has too.
 
+**3.3c, the page Media** (2027-01-01, on the branch `phase-3`). [Contract](../contracts/3.3c-media.md), form chosen by Wouter ([0056](../decisions/0056-home-on-one-screen.md)).
+
+- One card for speakers that play together, with a slider for the whole group and a list to let others play along. Small cards for the others, and a row with the TVs, the remote, Radio and "Pause all".
+- The speaker among the controls of Home has the slider of its group too.
+- **Nobody tried it with real speakers yet.** How late and how rounded they report is a guess (5 seconds and 3 percent), in one place in the code: `TRIAL` in `modules/group-volume.ts`.
+- Which sources are radio is a choice of a person. That was filled in by the phase owner and is easy to undo: without the setting there is no button.
+
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.
 
 It did, in the run of 2027-01-01 on 50d473c (the middle of three loads on the machine of GitHub): **1,196 ms** instead of 1,950 to 2,070, so the limit became 1,600, and 1,500 after the new Home (1,215 ms). The other pages in the same run:

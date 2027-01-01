@@ -62,6 +62,11 @@ Everybody who signs in can read the settings of the house. An administrator of H
       }
     },
     "controls": { "on": true, "items": ["climate.living_room", "media_player.kitchen", "cover.garage", "script.water_the_garden"], "lamps": true },
+    "media": {
+      "on": true,
+      "items": ["media_player.kitchen", "media_player.living_room_tv"],
+      "radio": [{ "entity": "media_player.kitchen", "source": "Radio North" }]
+    },
     "remote": { "on": true, "items": ["media_player.living_room_tv"] }
   }
 }
@@ -98,7 +103,16 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
 - `modules.controls`: a few things to operate on Home. When room is short the last ones fold first. `items`: which ones, in this order: a thermostat (`climate`), a media player, a blind, a garage door, a gate, a plug (`switch`), or one of [these](#controls). Without it, or with `[]`, there are none. `lamps`: a last line to turn all the lamps off. It leaves a lamp that asks first as it is.
+- `modules.media`: a page in the bar with the speakers, which of them play together, and the TVs ([more](#the-page-media)). `items`: what is on it, `media_player` entities. Without it, or with `[]`, every one that is shown in a room. `radio`: at most 8 sources that the button Radio can start, each with the speaker in `entity` and the source in `source`, exactly as the attribute `source_list` of that speaker has it. Without it there is no such button. A source can be a favourite with a name in it, so a file without names has none of them.
 - `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
+
+### The page Media
+
+- **A group** is what Home Assistant reports: two speakers that each name the other. The page changes after the speakers did, and not before.
+- **Who can play together:** speakers of one integration that Home Assistant can group. What happens to the others when the one that started the group leaves is up to the brand: with some they play on, with others they stop.
+- **The slider of the whole group** shows the average. It moves everybody by the same number and keeps the difference, also when somebody slides to 0 or 100 and back before letting go. Nothing is sent before that. Somebody who lets go at 0 has all speakers at 0: Snugboard does not remember the old volumes.
+- **A speaker in `deliberate`** is not moved by that slider, and "Pause all" leaves it alone. Its name stands there. Its own slider asks first, and so does letting it play along.
+- **Nobody tried it with real speakers yet.** It was built from the source code of Home Assistant.
 
 ### The remote of a TV
 

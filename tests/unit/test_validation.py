@@ -66,6 +66,11 @@ EVERY_KEY: dict[str, Any] = {
     "modules": {
         "greeting": {"on": True, "weather": ["weather.home"]},
         "controls": {"on": True, "items": ["script.water", "climate.hall"], "lamps": True},
+        "media": {
+            "on": True,
+            "items": ["media_player.kitchen"],
+            "radio": [{"entity": "media_player.kitchen", "source": "Radio North"}],
+        },
         "remote": {"on": True, "items": ["media_player.tv"]},
         "now": {
             "on": True,
@@ -404,7 +409,7 @@ def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
     whole = exchange.to_file(EVERY_KEY, names=True, accessibility=True)
     there = {key: value for key, value in EVERY_KEY.items() if key != "setup_done"}
     assert (whole["settings"], whole["left_out"]) == (there, [])
-    assert exchange.names_in(EVERY_KEY) == 3
+    assert exchange.names_in(EVERY_KEY) == 4
     bare = exchange.to_file(EVERY_KEY, names=False, accessibility=False)
     assert bare["left_out"] == ["accessibility", "names"]
     assert '"name"' not in json.dumps(bare)
@@ -766,6 +771,24 @@ def row(settings: object, layer: str = "house") -> list[tuple[str, str]]:
     return [(path.removeprefix("/modules/now/rows/a"), code) for path, code in found]
 
 
+def test_radio_is_a_short_list_of_a_speaker_and_a_source() -> None:
+    def radio(value: Any) -> list[tuple[str, str]]:
+        return [
+            (path.removeprefix("/modules/media/radio"), code)
+            for path, code in module("media", {"radio": value})
+        ]
+
+    one = {"entity": "media_player.kitchen", "source": "Radio North"}
+    assert radio([one] * 8) == []
+    assert radio([one] * 9) == [("", "out_of_range")]
+    assert radio(one) == [("", "wrong_type")]
+    assert radio(["Radio North"]) == [("/0", "wrong_type")]
+    assert radio([{**one, "service": "x"}]) == [("/0/service", "unknown_key")]
+    assert radio([{**one, "source": ""}]) == [("/0/source", "wrong_length")]
+    assert radio([{**one, "source": "x" * 256}]) == [("/0/source", "wrong_length")]
+    assert radio([{**one, "source": 4}]) == [("/0/source", "wrong_type")]
+
+
 def test_modules_are_a_fixed_list_with_fixed_options() -> None:
     """T58: an unknown module or option is refused, and none can say anything about safety."""
     assert module("clock", {"on": True}) == [("/modules/clock", "unknown_key")]
@@ -849,6 +872,7 @@ def test_a_file_that_says_it_has_no_names_brings_no_titles() -> None:
     assert "title" in rows["dishwasher"]
     kept = exchange.without_titles(settings, {"left_out": ["names"]})
     assert "title" not in kept["modules"]["now"]["rows"]["dishwasher"]
+    assert "radio" not in kept["modules"]["media"]
     assert "title" in rows["dishwasher"]
     # A file that somebody wrote by hand says nothing about it.
     files: list[dict[str, Any]] = [{}, {"left_out": []}, {"left_out": ["accessibility"]}]
@@ -860,6 +884,8 @@ def test_titles_of_rows_are_names() -> None:
     """T51: a title is typed by a person, so a file without names has none."""
     bare = exchange.to_file(EVERY_KEY, names=False, accessibility=True)["settings"]
     assert "title" not in bare["modules"]["now"]["rows"]["dishwasher"]
+    # A favourite of a speaker can have a name in it.
+    assert bare["modules"]["media"] == {"on": True, "items": ["media_player.kitchen"]}
     # A title comes back only for a row that the file has.
     assert "modules" not in exchange.keep_left_out({}, ["names"], EVERY_KEY)
 

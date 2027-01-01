@@ -349,7 +349,7 @@ export abstract class ItemCard extends LitElement {
   }
 
   /** The name. With a history it is the button that opens it, with a chevron. */
-  private renderTitle(item: Item): TemplateResult {
+  protected renderTitle(item: Item): TemplateResult {
     const t = messagesFor(this.language).cards.common;
     if (!this.hasHistory(item)) return renderName(item.name, t.unnamed, "name");
     return html`<button

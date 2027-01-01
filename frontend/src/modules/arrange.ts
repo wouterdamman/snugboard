@@ -24,6 +24,8 @@ import { LAMP_RESULT_MS, switchLights } from "../cards/lamps.ts";
 import { loadFailureStyles, renderLoadFailure } from "../cards/load-failure.ts";
 import { summariseRoom } from "../cards/room-state.ts";
 import { modelOf } from "../data/cache.ts";
+import { hasFeature } from "../data/features.ts";
+import { MEDIA_FEATURES } from "../data/media.ts";
 import { isLive, securitySummary } from "../data/security.ts";
 import type { FloorGroup, HomeModel, Item } from "../data/types.ts";
 import { homeFormStyles } from "../design/home-form-styles.ts";
@@ -492,7 +494,7 @@ export class Arrange extends LitElement {
   }
 
   protected override updated(): void {
-    needCardParts(Array.from(this.parts));
+    needCardParts(this.parts);
     this.watchRooms();
     if (this.calm === Number.POSITIVE_INFINITY && this.renderRoot.querySelector(".wait") === null)
       this.calm = performance.now() + CALM_MS;
@@ -722,19 +724,24 @@ export class Arrange extends LitElement {
     const form = formOf(item);
     const part = partOf(item);
     if (part !== null && go !== null) this.parts.add(part);
+    // One that can play along always gets the card that knows groups: so a card never changes under a hand.
+    const speaker = item.kind === "media" && hasFeature(item, MEDIA_FEATURES.grouping);
+    if (speaker && go !== null) this.parts.add("group");
+    const tag = speaker ? "snugboard-group-card" : cardTagFor(item);
     return {
       key: item.id,
       warns,
       look: () =>
         go === null
           ? html`<div class="thing">${renderName(item.name, "")}</div>`
-          : messagesFor(language) === undefined || !customElements.get(cardTagFor(item))
+          : messagesFor(language) === undefined || !customElements.get(tag)
             ? // The card or its words are on their way: as high as it will be.
               html`<div class="thing wait ${item.kind}" aria-busy="true">${renderName(item.name, "")}</div>`
             : html`<div class=${form === "row" ? "surface" : ""}>${renderCard(
                 item,
                 { home, source, dialog, language, now: this.time },
                 form,
+                tag,
               )}</div>`,
     };
   }

@@ -67,15 +67,16 @@ preloadCardPartsWith(preloadFiles);
 const isDialog = (part: { DeliberateDialog?: unknown }) =>
   typeof part.DeliberateDialog === "function";
 
-const NAV: readonly {
-  readonly page: FixedPage & keyof ShellMessages;
-  readonly icon: FirstIconName;
-}[] = [
-  { page: "home", icon: "home" },
-  { page: "lamps", icon: "light" },
-  { page: "climate", icon: "temperature" },
-  { page: "security", icon: "shield" },
+const NAV: readonly (readonly [page: FixedPage & keyof ShellMessages, icon: FirstIconName])[] = [
+  ["home", "home"],
+  ["lamps", "light"],
+  ["climate", "temperature"],
+  ["media", "music"],
+  ["security", "shield"],
 ];
+
+/** The pages with a way back. */
+const INSIDE = /^(room|loose|remote)$/;
 
 type LoadState = "idle" | "loading" | PartResult;
 
@@ -333,9 +334,10 @@ export abstract class Shell extends LitElement {
     if (/^(security|lamps|climate|remote)$/.test(page)) parts.add(page as CardPart);
     const { home } = this;
     if (home === undefined || home.freshness === "loading") {
-      needCardParts(Array.from(parts));
+      needCardParts(parts);
       return;
     }
+    if (page === "media" && !this.isOff(page)) parts.add("speakers");
     const model = modelOf(home);
     const items =
       page === "security"
@@ -359,7 +361,7 @@ export abstract class Shell extends LitElement {
     }
     this.askedFor = address;
     this.askedWith = settings;
-    needCardParts(Array.from(parts));
+    needCardParts(parts);
   }
 
   /** Whether a file is here. If not, the page says so and offers what can help. */
@@ -529,7 +531,7 @@ export abstract class Shell extends LitElement {
       }
       .nav-item {
         position: relative;
-        flex: 1 1 calc(var(--sb-height-tap-min) * 1.6);
+        flex: 1 1 calc(var(--sb-height-tap-min) * 1.2);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -599,7 +601,7 @@ export abstract class Shell extends LitElement {
   private navigation(t: ShellMessages): TemplateResult {
     const here = this.address.page;
     // A room, and the things without one, belong to the home.
-    const current = /^(room|loose|remote)$/.test(here) ? "home" : here;
+    const current = INSIDE.test(here) ? "home" : here;
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" || state === "attention" ? state : null;
@@ -607,8 +609,10 @@ export abstract class Shell extends LitElement {
     const bare = wide !== "" && this.bare();
     return html`<div slot="nav" class="nav-items ${wide} ${bare ? "bare" : ""}">
       ${bare ? html`<span>${this.menu(t)}</span>` : nothing}
-      ${NAV.map(
-        ({ page, icon }) => html`<button
+      ${NAV.map(([page, icon]) =>
+        this.isOff(page)
+          ? nothing
+          : html`<button
           type="button"
           class="nav-item"
           data-page=${page}
@@ -628,16 +632,17 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     const own = this.editorHere()?.title(this.languageNow());
     if (own) return own;
-    if (address.page === "unknown") return t.pageNotFound;
+    if (address.page === "unknown" || this.known() === false)
+      return address.page === "room" ? t.roomNotFound : t.pageNotFound;
     if (address.page !== "room" && address.page !== "remote") return t[address.page];
     const home = this.shownHome();
     const words = firstMessagesFor(this.languageNow());
     if (home === undefined || home.freshness === "loading") return words.notice.loading;
     // The id came from the address. Only the name found in the model is shown, as text.
-    if (address.page === "remote")
-      return (this.known() && modelOf(home).items.get(address.id)?.name) || t.pageNotFound;
-    const room = modelOf(home).rooms.get(address.id);
-    return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
+    const model = modelOf(home);
+    return address.page === "remote"
+      ? model.items.get(address.id)?.name || t.pageNotFound
+      : model.rooms.get(address.id)?.name || words.tile.unnamed;
   }
 
   private columns() {
@@ -653,14 +658,21 @@ export abstract class Shell extends LitElement {
     );
   }
 
+  /** Media is only there while its module is on (contract 3.3c). */
+  private isOff(page: string): boolean {
+    return page === "media" && !this.home?.settings?.media;
+  }
+
   /** Whether the room of the address exists. Null while nobody knows. */
   private known(): boolean | null {
     const { address, home } = this;
     if (home === undefined || home.freshness === "loading") return null;
     // A remote is only there for a TV that somebody chose.
     return address.page === "remote"
-      ? home.settings?.remotes?.has(address.id) === true
-      : address.page !== "room" || home.areas.has(address.id);
+      ? !!home.settings?.remotes?.has(address.id)
+      : address.page === "room"
+        ? home.areas.has(address.id)
+        : !this.isOff(address.page);
   }
 
   /** Where the arrow back goes: from a remote to the room of its TV. */
@@ -675,9 +687,7 @@ export abstract class Shell extends LitElement {
     const { page } = this.address;
     const way =
       this.editorHere()?.way(this.languageNow()) ??
-      (/^(room|loose|remote)$/.test(page)
-        ? { word: t.back, act: () => this.go(this.above()) }
-        : null);
+      (INSIDE.test(page) ? { word: t.back, act: () => this.go(this.above()) } : null);
     const title = html`<h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>`;
     if (this.bare()) return html`<div class="sr-only">${title}</div>`;
     return html`<div class="top">

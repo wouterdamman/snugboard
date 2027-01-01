@@ -34,11 +34,13 @@ export type CardTag =
   | "snugboard-entry-card"
   | "snugboard-fallback-card"
   | "snugboard-fan-card"
+  | "snugboard-group-card"
   | "snugboard-lamp-card"
   | "snugboard-lock-card"
   | "snugboard-media-card"
   | "snugboard-motion-card"
   | "snugboard-reading-card"
+  | "snugboard-speaker-card"
   | "snugboard-switch-card"
   | "snugboard-vacuum-card";
 
@@ -245,11 +247,12 @@ export function renderCard(
   item: Item,
   context: CardContext,
   form: CardForm = "card",
+  tag: CardTag = cardTagFor(item),
 ): TemplateResult {
   return html`<snugboard-card
     item-id=${item.id}
     form=${form}
-    tag=${cardTagFor(item)}
+    tag=${tag}
     .home=${context.home}
     .source=${context.source}
     .dialog=${context.dialog}

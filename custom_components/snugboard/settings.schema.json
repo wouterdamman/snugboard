@@ -160,6 +160,39 @@
                 }
               }
             },
+            "media": {
+              "description": "A page with the speakers, which of them play together, and the TVs. It gets a place in the bar.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Use it.", "type": "boolean" },
+                "items": {
+                  "description": "What is on the page: media_player entities. Missing or an empty list means every one that is shown in a room.",
+                  "$ref": "#/$defs/entity_ids"
+                },
+                "radio": {
+                  "description": "The sources that the button Radio can start. Snugboard cannot tell which source is radio, so without this there is no button.",
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "entity": {
+                        "description": "The speaker.",
+                        "$ref": "#/$defs/entity_id"
+                      },
+                      "source": {
+                        "description": "One of its sources, exactly as its attribute source_list has it.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "remote": {
               "description": "A page with the keys of a remote, from the card of a TV. Nothing is in it before somebody says so.",
               "type": "object",

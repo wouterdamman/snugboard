@@ -36,7 +36,12 @@ function named(settings: Layer, change: (group: string, id: string, entry: Layer
   return next;
 }
 
-function withoutTitles(settings: Layer): Layer {
+function withoutTitles(all: Layer): Layer {
+  const media = mapOf(mapOf(all.modules).media);
+  const settings =
+    media.radio === undefined
+      ? all
+      : put(all, "modules", put(mapOf(all.modules), "media", put(media, "radio", undefined)));
   const rows = ownRows(settings);
   const keys = Object.keys(rows).filter((key) => mapOf(rows[key]).title !== undefined);
   if (keys.length === 0) return settings;

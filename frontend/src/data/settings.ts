@@ -90,6 +90,7 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     hiddenItems,
     controls,
     remotes: chosen("remote"),
+    media: merged(modules, "media").on ? modules : undefined,
     itemNames,
     look,
   };

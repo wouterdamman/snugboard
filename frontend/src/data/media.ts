@@ -12,6 +12,8 @@ export const MEDIA_FEATURES = {
   turnOn: 128,
   turnOff: 256,
   play: 16384,
+  /** It can play along with another one. */
+  grouping: 524288,
 } as const;
 
 /** The volume as a whole percentage, or null when it is not reported as 0 to 1. */
