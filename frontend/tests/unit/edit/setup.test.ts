@@ -4,9 +4,10 @@ import { test } from "node:test";
 import { notNow } from "../../../src/app/not-now.ts";
 import { SETTINGS_VERSION, setupOf } from "../../../src/data/settings.ts";
 import { Editor } from "../../../src/edit/editor.ts";
+import { withRoomHidden } from "../../../src/edit/layers.ts";
 import { withListed } from "../../../src/edit/safety.ts";
 import type { HomeSource, SettingsRoute, SetupOpen } from "../../../src/home/types.ts";
-import { entity, snapshotOf } from "../data/support/snapshots.ts";
+import { area, entity, snapshotOf } from "../data/support/snapshots.ts";
 
 type Settings = Record<string, unknown>;
 type Part = "house" | "user" | "safety";
@@ -75,31 +76,35 @@ test("each layer speaks for itself: a person who is done says nothing about the 
 test("first the person, then the house, and each question is kept in its own layer", async () => {
   const server = integration();
   const editor = await begin(server);
-  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["easy", "user", 1, 4]);
+  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["easy", "user", 1, 5]);
   editor.change((settings) => ({ ...settings, text_scale: 120 }));
   await editor.done();
   await rest();
   // Who stops here is asked again, and keeps the answer.
   assert.deepEqual(server.layers.user, { text_scale: 120 });
-  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["language", "user", 2, 4]);
+  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["language", "user", 2, 5]);
   editor.change((settings) => ({ ...settings, language: "nl" }));
   await editor.done();
   await rest();
   assert.deepEqual(server.layers.user, { text_scale: 120, language: "nl", setup_done: true });
-  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["house", "house", 3, 4]);
+  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["house", "house", 3, 5]);
   editor.change((settings) => ({ ...settings, theme: "grey" }));
   await editor.done();
   await rest();
+  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["rooms", "house", 4, 5]);
+  editor.change((settings) => withRoomHidden(settings, {}, "attic", true));
+  await editor.done();
+  await rest();
   // The question about doors is still to come: the house is not set up yet.
-  assert.deepEqual(server.layers.house, { theme: "grey" });
-  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["safety", "safety", 4, 4]);
+  assert.deepEqual(server.layers.house, { theme: "grey", rooms: { attic: { hidden: true } } });
+  assert.deepEqual([editor.question, editor.layer, ...editor.place], ["safety", "safety", 5, 5]);
   editor.change((settings) => withListed(settings, "deliberate", ["switch.gate"], true));
   await editor.done();
   await rest();
   assert.equal(editor.phase, "closed");
   assert.deepEqual(server.layers, {
     safety: { deliberate: ["switch.gate"] },
-    house: { theme: "grey", setup_done: true },
+    house: { theme: "grey", rooms: { attic: { hidden: true } }, setup_done: true },
     user: { text_scale: 120, language: "nl", setup_done: true },
   });
 });
@@ -113,7 +118,7 @@ test("skipping one question keeps the answers before it, and answers nothing abo
   editor.change((settings) => ({ ...settings, text_scale: 130 }));
   await editor.done();
   await rest();
-  for (const question of ["language", "house", "safety"]) {
+  for (const question of ["language", "house", "rooms", "safety"]) {
     assert.equal(editor.question, question);
     editor.change((settings) => ({ ...settings, theme: "grey" }));
     assert.equal(server.layers.house.setup_done, undefined);
@@ -149,15 +154,31 @@ test("the question about doors is only there when something could open one", asy
   assert.deepEqual(server.layers.house, { setup_done: true });
 });
 
+test("the question about rooms is only there when there is a room", async () => {
+  const source = { settings: integration().route } as unknown as HomeSource;
+  for (const [areas, total] of [
+    [[], 3],
+    [[{ id: "attic" }], 4],
+  ] as const) {
+    const page = { home: snapshotOf({ areas: areas.map(({ id }) => area(id)) }) };
+    const host = { source: () => source, redraw: () => undefined, page: page as never };
+    const editor = new Editor("all", host, "setup");
+    await editor.open();
+    assert.equal(editor.place[1], total);
+  }
+});
+
 test("who stopped halfway goes on with the house", async () => {
   const server = integration({ user: { setup_done: true } });
   const editor = await begin(server, "house");
-  assert.deepEqual([editor.question, ...editor.place], ["house", 1, 2]);
+  assert.deepEqual([editor.question, ...editor.place], ["house", 1, 3]);
 });
 
 test("that the house is done goes on top of what somebody else saved, or it says what is wrong", async () => {
   const server = integration({ user: { setup_done: true } });
   const editor = await begin(server, "house");
+  await editor.done();
+  await rest();
   await editor.done();
   await rest();
   server.layers.house = { theme: "white" };
@@ -168,6 +189,8 @@ test("that the house is done goes on top of what somebody else saved, or it says
 
   const broken = integration({ user: { setup_done: true } });
   const other = await begin(broken, "house");
+  await other.skip();
+  await rest();
   await other.skip();
   await rest();
   const { send } = broken.route;
@@ -205,12 +228,12 @@ test("the setup once more, when nothing changes, sends nothing", async () => {
   const done = { setup_done: true };
   const server = integration({ house: done, user: done });
   const editor = await begin(server);
-  for (const _question of [1, 2, 3, 4]) {
+  for (const _question of [1, 2, 3, 4, 5]) {
     await editor.done();
     await rest();
   }
   assert.equal(editor.phase, "closed");
-  assert.deepEqual(server.sent, ["get", "get", "get", "get"]);
+  assert.deepEqual(server.sent, ["get", "get", "get", "get", "get"]);
 });
 
 test("not now keeps every other setting, for the layers that were asked about", async () => {

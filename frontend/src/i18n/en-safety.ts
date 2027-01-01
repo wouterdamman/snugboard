@@ -32,8 +32,6 @@ export const WORDS: SafetyWords = {
     fan: "Fan",
   },
   setup: {
-    title: "Does a switch or button open a door?",
-    text: "A switch, button or script can open a door, gate or garage, and nothing in Home Assistant says so. Choose the ones that do, and Snugboard asks before it does something. Nothing like that here, or not sure? Go on, you can choose them later under Security.",
     empty: "There are no switches, buttons or scripts in this home.",
     others: "Blinds, lamps and fans",
     othersText:

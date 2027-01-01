@@ -40,13 +40,13 @@ export interface PickerWords {
   readonly codeWrong: string;
 }
 
+type Wish = "high_contrast" | "extra_labels" | "reduce_motion";
+
 export interface EditWords {
   /** The name of the bar, for a screen reader. */
   readonly bar: string;
   /** For whom the change is. Always on the screen, in the bar, so it is short. */
   readonly layer: Readonly<Record<SettingsPart, string>>;
-  /** The same in the setup, where every question has its own answer to it. */
-  readonly setupFor: Readonly<Record<SettingsPart, string>>;
   /** On top of the page while the change is for everybody: what of this person is not on the screen. */
   readonly houseNote: string;
   /** In its place while somebody chooses the look for everybody: their own look is away for a moment. */
@@ -143,13 +143,15 @@ export interface EditWords {
     readonly smaller: string;
     readonly larger: string;
     readonly percent: (value: number) => string;
+    /** From normal to the largest: the sizes that are a choice of their own. */
+    readonly sizes: readonly string[];
     readonly font: string;
     /** Each is drawn in its own font. The letters are in `scripts/make_fonts.py`. */
     readonly fonts: Readonly<Record<"standard" | FontName, string>>;
     readonly easier: string;
-    readonly contrast: string;
-    readonly labels: string;
-    readonly motion: string;
+    /** What makes it easier to read, and in a few words what it does. */
+    readonly wishes: Readonly<Record<Wish, string>>;
+    readonly wishNotes: Readonly<Record<Wish, string>>;
     readonly screen: string;
     /** Not a part of the draft. */
     readonly screenNote: string;

@@ -4,7 +4,7 @@ Last updated: 2026-12-31
 
 ## Current phase
 
-**Phase 2, edit mode: everything is built and on main, and Fable checked it. The gate is open: Wouter judges it.** See [phase 2](phases/phase-2.md).
+**Phase 2, edit mode: everything is built, and Fable checked it. Wouter did not pass the gate yet: he wanted the setup to look better first.** The new form is on the branch `feat/setup-design` and waits for his look ([0046](decisions/0046-the-setup-is-one-card.md)). See [phase 2](phases/phase-2.md).
 
 | Phase | State |
 |---|---|
@@ -38,7 +38,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Wouter judges phase 2: is changing something a pleasure?
+1. Wouter looks at the new form of the setup. After his yes it goes to main, and then he judges phase 2: is changing something a pleasure?
 2. Phase 3 is built on a branch of its own in the meantime. It does not go to main before his yes on phase 2.
 
 ## Not proven yet

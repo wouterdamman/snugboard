@@ -5,6 +5,7 @@ import { css, html, LitElement, nothing, type PropertyValues, type TemplateResul
 import { repeat } from "lit/directives/repeat.js";
 import { nameStyles, renderName } from "../cards/base/text.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
+import { switchStyles } from "./switch-styles.ts";
 
 export interface Pick {
   readonly id: string;
@@ -23,6 +24,7 @@ export class PickList extends LitElement {
     things: { attribute: false },
     chosen: { attribute: false },
     usable: { type: Boolean },
+    switches: { type: Boolean },
     search: {},
     unnamed: {},
     none: {},
@@ -33,6 +35,8 @@ export class PickList extends LitElement {
   declare things: readonly Pick[];
   declare chosen: readonly string[];
   declare usable: boolean;
+  /** Each row has a switch at its end in place of a box: in the setup, as the rooms have. */
+  declare switches: boolean;
   /** The label of the search box, the word for a thing without a name, and for no result. */
   declare search: string;
   declare unnamed: string;
@@ -47,6 +51,7 @@ export class PickList extends LitElement {
     this.things = [];
     this.chosen = [];
     this.usable = false;
+    this.switches = false;
     this.search = "";
     this.unnamed = "";
     this.none = "";
@@ -58,6 +63,7 @@ export class PickList extends LitElement {
     baseStyles,
     focusStyles,
     nameStyles,
+    switchStyles,
     css`
       .search {
         display: block;
@@ -96,6 +102,7 @@ export class PickList extends LitElement {
       /* The real input lies over its row, so a finger, a keyboard and a screen reader all find it. */
       input[type="checkbox"] {
         position: absolute;
+        z-index: 1;
         top: 0;
         left: 0;
         width: 100%;
@@ -132,6 +139,17 @@ export class PickList extends LitElement {
         outline-offset: var(--sb-line-ring-offset);
       }
       input:focus:not(:focus-visible) + .box {
+        outline: none;
+      }
+      .switch {
+        order: 1;
+        margin-left: var(--sb-space-4);
+      }
+      input:focus + .switch {
+        outline: var(--sb-line-ring-width) solid var(--sb-focus);
+        outline-offset: var(--sb-line-ring-offset);
+      }
+      input:focus:not(:focus-visible) + .switch {
         outline: none;
       }
       .text {
@@ -204,11 +222,12 @@ export class PickList extends LitElement {
         ({ id, name, where }) => html`<div role="listitem"><label class="row" data-id=${id}>
           <input
             type="checkbox"
+            role=${this.switches ? "switch" : nothing}
             .checked=${this.chosen.includes(id)}
             aria-disabled=${this.usable ? nothing : "true"}
             @change=${(event: Event) => this.pick(event, id)}
           >
-          <span class="box" aria-hidden="true"></span>
+          <span class=${this.switches ? "switch" : "box"} aria-hidden="true"></span>
           <span class="text">${renderName(name, this.unnamed)}<span class="where">${where}</span></span>
         </label></div>`,
       )}</div>

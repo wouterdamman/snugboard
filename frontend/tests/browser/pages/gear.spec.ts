@@ -15,7 +15,7 @@ const cancel = (page: Page) => bar(page).locator(".cancel").click();
 const choice = (page: Page, name: string) =>
   menu(page)
     .getByRole("radio", { name, exact: true })
-    .or(menu(page).getByRole("checkbox", { name, exact: true }));
+    .or(menu(page).getByRole("switch", { name, exact: true }));
 /** A colour as the browser draws it. */
 const drawn = (page: Page, token: string) =>
   shell(page).evaluate((host, name) => {
@@ -205,7 +205,7 @@ for (const lang of ["en", "nl"])
     test(`accessible, and large enough for a finger (${lang}, ${theme})`, async ({ page }) => {
       const seen = await open(page, `&lang=${lang}&theme=${theme}`);
       // With a colour of a person's own, so its picker is there too.
-      await menu(page).locator('[data-scheme="meadow"] input').click();
+      await menu(page).locator('[data-value="meadow"] input').click();
       await menu(page)
         .locator(`input[name="theme"]`)
         .nth(["black", "grey", "white", "pastel"].indexOf(theme) + 1)

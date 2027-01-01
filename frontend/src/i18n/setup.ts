@@ -3,13 +3,14 @@ import type { Question } from "../edit/editor.ts";
 
 interface Asked {
   readonly title: string;
+  /** For whom it is, and what it does. */
   readonly text: string;
 }
-/** What opens a door is asked on the page of the safety settings, with its words. */
-export type SetupWords = Readonly<Record<Exclude<Question, "safety">, Asked>> & {
+/** The list under the question about doors has the words of the safety settings. */
+export type SetupWords = Readonly<Record<Question, Asked>> & {
   /** The language of whoever chose none, in the question about the house. */
   readonly houseLanguage: string;
   readonly ownProfile: string;
-  readonly rooms: string;
-  readonly roomsNote: string;
+  /** Above the small Home next to a question. */
+  readonly example: string;
 };

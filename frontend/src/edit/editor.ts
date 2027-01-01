@@ -104,7 +104,7 @@ export type EditView = "pencil" | "gear" | "safety" | "setup" | "file";
 export const SETUP_DONE = "setup_done";
 
 /** The questions of the setup, in their order (contract 2.2). */
-export type Question = "easy" | "language" | "house" | "safety";
+export type Question = "easy" | "language" | "house" | "rooms" | "safety";
 /** Of the setup's last question: only with one of these in the home there is something to ask. */
 const SWITCH = /^(?:switch|button|input_button|input_boolean|script|automation|scene)\./;
 
@@ -355,7 +355,12 @@ export class Editor {
       home.settings?.safetyLost === true ||
       Array.from(modelOf(home).items.keys()).some((id) => SWITCH.test(id));
     const questions: Question[] = open === "house" ? [] : ["easy", "language"];
-    if (open !== "user") questions.push("house", ...(doors ? (["safety"] as const) : []));
+    if (open !== "user") {
+      questions.push("house");
+      if (home === undefined || home.freshness === "loading" || home.areas.size > 0)
+        questions.push("rooms");
+      if (doors) questions.push("safety");
+    }
     this.questions = questions;
     this.turn(0);
   }
@@ -363,7 +368,12 @@ export class Editor {
   private turn(step: number): void {
     this.step = step;
     const { question } = this;
-    this.layer = question === "house" || question === "safety" ? question : "user";
+    this.layer =
+      question === "safety"
+        ? "safety"
+        : question === "house" || question === "rooms"
+          ? "house"
+          : "user";
     this.said = null;
   }
 
@@ -477,7 +487,7 @@ export class Editor {
     if (this.phase !== "editing") return;
     // The last question about the person, or about the house. The one about doors has no place for it.
     const next = this.questions[this.step + 1];
-    const more = next === "language" || next === "safety";
+    const more = next === "language" || next === "rooms" || next === "safety";
     if (this.view === "setup" && this.layer !== "safety" && !more) {
       this.setDraft(put(this.draft, SETUP_DONE, true));
       this.start = put(this.start, SETUP_DONE, true);
