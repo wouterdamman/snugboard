@@ -57,6 +57,9 @@ const SELECT_OPTION = {
     hasFit() && typeof value === "string" && value.length <= MAX_OPTION_LENGTH,
 };
 
+/** A key, a source or an app of a TV: also only with that check (home/remote-check.ts). */
+const listed = SELECT_OPTION.option;
+
 const CODE = { code };
 
 /** `domain`, then `service`, then the keys of that pair with their value rule. */
@@ -99,7 +102,11 @@ const SERVICE_DATA_SOURCE: Readonly<
   media_player: {
     volume_set: { volume_level: between(0, 1) },
     volume_mute: { is_volume_muted: flag },
+    select_source: { source: listed },
+    // Goes to the domain of its integration: `webostv.button` (contract 3.3b).
+    button: { button: listed },
   },
+  remote: { send_command: { command: listed }, turn_on: { activity: listed } },
   number: { set_value: SET_VALUE },
   input_number: { set_value: SET_VALUE },
   select: { select_option: SELECT_OPTION },

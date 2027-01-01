@@ -60,9 +60,11 @@ export function renderRest(input: PageInput): TemplateResult {
         .dialog=${dialog}
         language=${language}
       ></snugboard-kind-page>`;
+    case "remote":
+      return html`<snugboard-remote-page .input=${input}></snugboard-remote-page>`;
     default:
       return html`<snugboard-room-page
-        .areaId=${address.page === "room" ? address.areaId : null}
+        .areaId=${address.page === "room" ? address.id : null}
         .home=${home}
         .source=${source}
         .dialog=${dialog}

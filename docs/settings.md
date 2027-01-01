@@ -62,7 +62,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
         "power": { "entity": "sensor.power_now", "above": 3000, "open": "room", "room": "hall" }
       }
     },
-    "controls": { "on": true, "items": ["script.water_the_garden", "input_number.evening_temperature"] }
+    "controls": { "on": true, "items": ["script.water_the_garden", "input_number.evening_temperature"] },
+    "remote": { "on": true, "items": ["media_player.living_room_tv"] }
   }
 }
 ```
@@ -99,6 +100,15 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
 - `modules.controls`: a few things to operate on Home, straight above the rooms. `items`: which ones, in this order. Without it, or with `[]`, there are none.
+- `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
+
+### The remote of a TV
+
+- **Which TVs:** those of the integrations Android TV Remote (`androidtv_remote`), Apple TV (`apple_tv`), LG webOS (`webostv`), Philips (`philips_js`), Roku (`roku`), Samsung (`samsungtv`) and Sony Bravia (`braviatv`). Except for LG, Home Assistant has to have a `remote` entity of the same device and the same integration, and it has to be enabled. Another TV gets a page that says that there is no remote for it.
+- **What it can do:** arrows, OK, back and home, and when the TV can: louder, softer, mute, on and off, and its sources or apps. The names of the keys are fixed. Nothing in the settings can add a command.
+- **Holding** an arrow or the volume repeats it, until you let go and never longer than 10 seconds.
+- **A TV that is in `deliberate`** has no keys: it would ask at every one. Turn on "Ask first" for a TV or a remote, and this page says so.
+- It says what the TV reports, and never that a key worked. Some TVs cannot be turned on over the network when they are off: see the page of the integration in Home Assistant.
 
 ### Controls
 

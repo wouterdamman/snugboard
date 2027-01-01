@@ -8,7 +8,7 @@ type Layer = Record<string, unknown>;
 /** An hour before the demo starts. Not from clock.ts: that would put it in a file of its own for every visit. */
 const EARLIER = Date.UTC(2026, 11, 29, 5);
 
-const thing = (
+export const thing = (
   id: string,
   name: string,
   value: string,

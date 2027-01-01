@@ -1,8 +1,9 @@
 // The media card: a face per state, the picture rule, and the numbers that are read.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MediaCard, pictureOf, volumeOf } from "../../../src/cards/items/media-card.ts";
+import { MediaCard, pictureOf } from "../../../src/cards/items/media-card.ts";
 import { modelOf } from "../../../src/data/cache.ts";
+import { volumeOf } from "../../../src/data/media.ts";
 import type { Item } from "../../../src/data/types.ts";
 import { en } from "../../../src/i18n/en.ts";
 import { nl } from "../../../src/i18n/nl.ts";

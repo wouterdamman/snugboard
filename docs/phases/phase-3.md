@@ -154,6 +154,13 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) an
 
 The controls were accepted at about 50 ms; with ten of them it is 83 now. The condition of 1,920 ms on GitHub stays.
 
+**3.3b, the remote of a TV** (2027-01-01, on the branch `phase-3`). [Contract](../contracts/3.3b-remote.md), form by a vote ([0051](../decisions/0051-the-form-of-the-tv-remote.md)).
+
+- A page with arrows, OK, back, home, volume, mute, power, and the sources or apps that the TV lists. It opens from the card of a TV that somebody chose under Extras.
+- It knows seven integrations: Android TV Remote, Apple TV, LG webOS, Philips, Roku, Samsung and Sony Bravia. The names of the keys come from the documentation of Home Assistant. **Nobody tried them on a real TV yet.**
+- Speed: nothing on Home and in a room, except for one button on the card of that TV. The page is 17.7 kB, fetched when it opens. The first load did not get a higher limit: the address of the page cost about 0.6 kB, and the list of files in the panel got that much shorter.
+- The choice of a control is an element of its own now, `<snugboard-choice>`, which the remote has too.
+
 ## Gate
 
 Question for Wouter: **Can the old one go?**

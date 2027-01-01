@@ -1,7 +1,7 @@
 // What somebody chose for the modules (docs/contracts/3.2-modules.md). Pure. The layers are hostile: they
 // can come from a file. Only the names and options below exist, what has the wrong type is as if it was
 // not there, and ids and states are only ever compared. Nothing in here can say anything about safety.
-export const MODULES = ["greeting", "summary", "now", "controls"] as const;
+export const MODULES = ["greeting", "summary", "now", "controls", "remote"] as const;
 export type ModuleName = (typeof MODULES)[number];
 
 /** What a tap on a row can open. Nothing else exists: no link and no action. */
@@ -44,6 +44,7 @@ export interface NowRow {
   readonly always: boolean;
 }
 
+/** What the block on Home shows. The remote of a TV is not in it: its page reads HomeSettings.remotes. */
 export interface ModuleOptions {
   /** Null: this module is off. */
   readonly greeting: { readonly weather: readonly string[] } | null;

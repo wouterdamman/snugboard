@@ -1,4 +1,4 @@
-import { type Address, HOME, parsePath, roomAddress } from "../src/app/address.ts";
+import { type Address, HOME, idAddress, parsePath, roomAddress } from "../src/app/address.ts";
 import type {
   DemoHouseId,
   DemoLanguage,
@@ -29,6 +29,7 @@ const SETTINGS: readonly DemoSettings[] = [
   "new",
   "modules",
   "controls",
+  "remote",
 ];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */
@@ -76,6 +77,8 @@ export function parseAddress(search: string): Address {
   const query = new URLSearchParams(search);
   const room = query.get("room");
   if (room !== null) return roomAddress(room);
+  const tv = query.get("tv");
+  if (tv !== null) return idAddress("remote", tv);
   const page = query.get("page");
   return page === null ? HOME : parsePath(`/${page}`);
 }
@@ -91,6 +94,7 @@ export function choicesQuery(params: DemoParams): URLSearchParams {
 
 /** Writes the open page into a query. */
 export function addressQuery(query: URLSearchParams, address: Address): void {
-  if (address.page === "room") query.set("room", address.areaId);
+  if (address.page === "room") query.set("room", address.id);
+  else if (address.page === "remote") query.set("tv", address.id);
   else if (address.page !== "home" && address.page !== "unknown") query.set("page", address.page);
 }

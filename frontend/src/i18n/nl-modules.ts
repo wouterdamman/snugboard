@@ -18,6 +18,10 @@ export const WORDS: ModulesWords = {
       title: "Bediening",
       text: "Een paar knoppen en schakelaars die je vaak gebruikt, boven de kamers.",
     },
+    remote: {
+      title: "Afstandsbediening tv",
+      text: "Een pagina met de knoppen van een afstandsbediening, vanaf de kaart van een tv. Hij staat niet op Thuis.",
+    },
   },
   show: "Tonen op Thuis",
   on: "Aan",
@@ -29,6 +33,10 @@ export const WORDS: ModulesWords = {
   controls:
     "Kies wat je op Thuis wilt gebruiken. Het staat in de volgorde waarin je het kiest. Scripts, scènes, knoppen en automatiseringen vragen eerst. Een beheerder kan dat voor één ding veranderen, bij Beveiliging.",
   noControls: "Er zijn geen helpers, scripts, scènes, knoppen of automatiseringen in dit huis.",
+  showRemote: "Gebruiken",
+  remote: "Welke tv's krijgen een afstandsbediening?",
+  noRemote:
+    "Er is hier geen tv waarvoor Snugboard een afstandsbediening heeft. Het kent Android TV, Apple TV, LG webOS, Philips, Roku, Samsung en Sony Bravia, als hun integratie in Home Assistant staat.",
   lamps: "Hoeveel lampen aan zijn",
   things: "Wat doet mee",
   thingsText:

@@ -597,7 +597,9 @@ export function createHaSource(
       if (sent === undefined || typeof sent.callService !== "function") {
         throw new HomeSourceError("failed", "Home Assistant has no callService");
       }
-      const domain = entity.domain;
+      // The one service that is not of the domain of its entity: a key of an LG TV (contract 3.3b, section 3).
+      const domain =
+        entity.domain === "media_player" && action.service === "button" ? "webostv" : entity.domain;
       // The target is the entity and nothing else, and never part of the data.
       const target = { entity_id: entity.id };
       const data = { ...action.data };

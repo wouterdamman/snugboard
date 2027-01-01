@@ -26,17 +26,6 @@ export const CLIMATE_FEATURES = {
   presetMode: 16,
 } as const;
 
-export const MEDIA_FEATURES = {
-  pause: 1,
-  volumeSet: 4,
-  volumeMute: 8,
-  previousTrack: 16,
-  nextTrack: 32,
-  turnOn: 128,
-  turnOff: 256,
-  play: 16384,
-} as const;
-
 export const FAN_FEATURES = {
   setSpeed: 1,
   oscillate: 2,

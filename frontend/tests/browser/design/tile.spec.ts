@@ -213,7 +213,7 @@ test("Tab visits every tile and then its lamp, with the shared focus ring; Enter
     await page.locator('snugboard-room-tile[data-scene="on"] .main').focus();
     await page.keyboard.press(key);
     expect(await page.evaluate(() => window.__navigations), key).toEqual([
-      { page: "room", areaId: "living-room" },
+      { page: "room", id: "living-room" },
     ]);
     expect(await page.evaluate(() => window.__calls.length), key).toBe(0);
   }

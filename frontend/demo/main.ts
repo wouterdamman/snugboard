@@ -97,16 +97,23 @@ function draw(root: HTMLElement, search: string): void {
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  const controls = params.settings === "controls";
-  if ((controls || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
+  const more = params.settings === "controls" || params.settings === "remote";
+  if ((more || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
     document.documentElement.lang = params.lang;
     const file = async () => {
-      if (controls) {
+      if (params.settings === "controls") {
         const { controlsFor, NOT_ASKED, withControls } = await import("./controls.ts");
         Object.assign(LATER_LAYERS, {
           later: controlsFor,
           house: withControls,
           safety: { not_asked: NOT_ASKED },
+        });
+      } else if (more) {
+        const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./remote.ts");
+        Object.assign(LATER_LAYERS, {
+          later: remotesFor,
+          house: withRemotes,
+          safety: REMOTE_SAFETY,
         });
       } else {
         LATER_LAYERS.later = (await import("./modules.ts")).modulesFor;
@@ -116,7 +123,7 @@ function draw(root: HTMLElement, search: string): void {
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  const house = (controls && LATER_LAYERS.house?.(create())) || create();
+  const house = (more && LATER_LAYERS.house?.(create())) || create();
   // Another house has other rooms: a draft does not go along.
   keepEditor(null);
   const source = createDemoSource(house, params.network, systemClock, params);

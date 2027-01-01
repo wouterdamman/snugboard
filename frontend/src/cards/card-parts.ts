@@ -5,10 +5,18 @@ import { loadPart, type PartResult } from "../app/load-part.ts";
 import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
-/** `security` is not a card but the Security page: no other page needs its code. */
+/** `security` and `remote` are not cards but pages: no other page needs their code. */
 export type CardPart =
-  "climate" | "controls" | "covers" | "entries" | "lamps" | "media" | "other" | "security";
-/** The parts that are fetched ahead. Not `controls`: most homes have none, and then it costs nothing. */
+  | "climate"
+  | "controls"
+  | "covers"
+  | "entries"
+  | "lamps"
+  | "media"
+  | "other"
+  | "remote"
+  | "security";
+/** The parts that are fetched ahead. Not `controls` and `remote`: most homes have none, and then it costs nothing. */
 export const CARD_PARTS: readonly CardPart[] = [
   "lamps",
   "entries",
@@ -55,6 +63,7 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   lamps: () => import("./parts/lamps.ts"),
   media: () => import("./parts/media.ts"),
   other: () => import("./parts/other.ts"),
+  remote: () => import("./parts/remote.ts"),
   security: () => import("./parts/security.ts"),
 };
 

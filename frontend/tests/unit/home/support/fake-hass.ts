@@ -49,6 +49,8 @@ function nextValue(domain: string, service: string, value: string): string | nul
     if (service === "turn_off") return "off";
     if (service === "toggle") return value === "on" ? "off" : "on";
   }
+  if (domain === "media_player" && service === "turn_off") return "off";
+  if (domain === "webostv" && service === "button") return value;
   if (domain === "lock") {
     if (service === "lock") return "locked";
     if (service === "unlock") return "unlocked";
@@ -169,7 +171,7 @@ export function createFakeHass(house: DemoHouse, now: () => number): FakeHass {
         hidden: entity.hidden ? true : undefined,
         entity_category: entity.category ?? undefined,
         labels: [],
-        platform: "demo",
+        platform: entity.platform ?? "demo",
       };
     }
     if (entity.state !== null) {

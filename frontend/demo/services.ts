@@ -244,6 +244,17 @@ function media(entity: Entity, state: EntityState, action: ActionRequest): Step[
       return [{ afterMs: 0, attributes: {} }];
     case "volume_set":
       return [{ afterMs: 0, attributes: { volume_level: numberOf(data.volume_level, 0) } }];
+    case "volume_up":
+    case "volume_down": {
+      const level = Math.round(numberOf(state.attributes.get("volume_level"), 0) * 100);
+      const next = level + (action.service === "volume_up" ? 2 : -2);
+      return [{ afterMs: 0, attributes: { volume_level: Math.max(0, Math.min(100, next)) / 100 } }];
+    }
+    case "select_source":
+      return [{ afterMs: 0, attributes: { source: data.source } }];
+    // A key: a TV does not say what it did with it.
+    case "button":
+      return [{ afterMs: 0, attributes: {} }];
     case "volume_mute":
       return [{ afterMs: 0, attributes: { is_volume_muted: data.is_volume_muted === true } }];
     default:
@@ -315,6 +326,11 @@ export function planService(entity: Entity, state: EntityState, action: ActionRe
       return climate(entity, state, action);
     case "media_player":
       return media(entity, state, action);
+    case "remote":
+      if (action.service === "send_command") return [{ afterMs: 0, attributes: {} }];
+      if (action.service === "turn_on")
+        return [{ afterMs: 0, attributes: { current_activity: action.data?.activity } }];
+      return reject(entity, action.service);
     case "vacuum":
       return vacuum(entity, state, action);
     case "scene":

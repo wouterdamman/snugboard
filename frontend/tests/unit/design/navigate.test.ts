@@ -7,10 +7,10 @@ test("the event has the agreed name", () => {
 });
 
 test("a well formed event gives its detail, anything else gives null", () => {
-  const good = new CustomEvent("x", { detail: { page: "room", areaId: "kitchen" } });
-  assert.deepEqual(navigateDetail(good), { page: "room", areaId: "kitchen" });
+  const good = new CustomEvent("x", { detail: { page: "room", id: "kitchen" } });
+  assert.deepEqual(navigateDetail(good), { page: "room", id: "kitchen" });
   for (const page of ["home", "lamps", "climate", "security", "loose"]) {
-    const event = new CustomEvent("x", { detail: { page, areaId: "left out" } });
+    const event = new CustomEvent("x", { detail: { page, id: "left out" } });
     assert.deepEqual(navigateDetail(event), { page });
   }
   for (const detail of [
@@ -20,9 +20,9 @@ test("a well formed event gives its detail, anything else gives null", () => {
     1,
     {},
     { page: "room" },
-    { page: "room", areaId: 1 },
-    { page: "settings", areaId: "kitchen" },
-    { page: "room", areaId: null },
+    { page: "room", id: 1 },
+    { page: "settings", id: "kitchen" },
+    { page: "room", id: null },
     { page: "unknown" },
     { page: ["home"] },
   ]) {
@@ -33,8 +33,8 @@ test("a well formed event gives its detail, anything else gives null", () => {
 
 test("a hostile area id is returned as plain data", () => {
   for (const areaId of ["__proto__", "<img src=x onerror=alert(1)>", "constructor", "../../x"]) {
-    const event = new CustomEvent("x", { detail: { page: "room", areaId } });
-    assert.deepEqual(navigateDetail(event), { page: "room", areaId });
+    const event = new CustomEvent("x", { detail: { page: "room", id: areaId } });
+    assert.deepEqual(navigateDetail(event), { page: "room", id: areaId });
   }
 });
 
@@ -44,10 +44,10 @@ test("sendNavigate sends a bubbling, composed event with the detail", () => {
   target.addEventListener(NAVIGATE_EVENT, (event) => {
     seen = event as CustomEvent;
   });
-  sendNavigate(target, { page: "room", areaId: "hall" });
+  sendNavigate(target, { page: "room", id: "hall" });
   const event = seen as CustomEvent | null;
   assert.ok(event);
   assert.equal(event.bubbles, true);
   assert.equal(event.composed, true);
-  assert.deepEqual(event.detail, { page: "room", areaId: "hall" });
+  assert.deepEqual(event.detail, { page: "room", id: "hall" });
 });

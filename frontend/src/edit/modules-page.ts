@@ -8,6 +8,7 @@ import { stateText } from "../cards/base/state-text.ts";
 import { shapeOf } from "../cards/history/periods.ts";
 import { modelOf } from "../data/cache.ts";
 import type { HomeModel, Item } from "../data/types.ts";
+import { receiverOf } from "../home/remote-data.ts";
 import { cleanName, parseDecimal } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
@@ -281,7 +282,7 @@ export class EditModules extends LitElement {
 
   /** A list of ids of a module: the greeting and the energy tile use the first one that reports. */
   private renderSources(
-    module: "greeting" | "summary" | "controls",
+    module: "greeting" | "summary" | "controls" | "remote",
     key: "weather" | "energy" | "items",
     model: HomeModel,
     items: readonly Item[],
@@ -328,8 +329,11 @@ export class EditModules extends LitElement {
     const { title, text } = words.modules[name];
     const on = this.isOn(name);
     return this.fold(name, title, on ? words.on : words.off, () => {
-      const box = this.box(`${name}-on`, words.show, on, (value) =>
-        this.change((settings, below) => withOption(settings, below, name, "on", value)),
+      const box = this.box(
+        `${name}-on`,
+        name === "remote" ? words.showRemote : words.show,
+        on,
+        (value) => this.change((settings, below) => withOption(settings, below, name, "on", value)),
       );
       return html`<p>${text}</p>${box}${on ? body() : nothing}`;
     });
@@ -733,6 +737,15 @@ export class EditModules extends LitElement {
           controlsIn(model),
           words.controls,
           words.noControls,
+        ),
+      remote: () =>
+        this.renderSources(
+          "remote",
+          "items",
+          model,
+          items.filter(({ entity }) => receiverOf(entity, home.entities) !== null),
+          words.remote,
+          words.noRemote,
         ),
     };
     return html`<p>${words.intro}</p>${this.example(editor, home)}

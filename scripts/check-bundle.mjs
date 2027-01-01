@@ -59,8 +59,8 @@ const allBytes =
   bytesOf([
     ...new Set(
       Object.entries(PART_ENTRIES)
-        // The modules of Home are no card: the page "Extras" counts them.
-        .filter(([name]) => name !== "extras")
+        // The modules of Home are no card: the page "Extras" counts them. The remote of a TV is below.
+        .filter(([name]) => name !== "extras" && name !== "remote")
         .flatMap(([, entry]) => filesForPart(panelMeta, PANEL_FILE, entry)),
     ),
   ]);
@@ -68,6 +68,13 @@ if (allBytes <= restBytes || allBytes > LIMITS.allFileBytes)
   problems.push(
     `the other pages with every card are ${allBytes} bytes, the limit is ${LIMITS.allFileBytes}`,
   );
+const remoteBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.remote).filter(
+    (name) => !restFiles.includes(name),
+  ),
+);
+if (remoteBytes === 0 || remoteBytes > LIMITS.remoteBytes)
+  problems.push(`the remote of a TV is ${remoteBytes} bytes, the limit is ${LIMITS.remoteBytes}`);
 const editWords = wordBytes(panelMeta, WORD_ENTRIES.edit);
 const editFiles = filesForPart(panelMeta, PANEL_FILE, EDIT_ENTRY).filter(
   (name) => !restFiles.includes(name),
@@ -106,7 +113,7 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
     `its pages: ${editPages.join(", ")}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,

@@ -31,9 +31,15 @@ export function optionsOf(entity: Entity): readonly string[] {
 const NUMBERS: readonly string[] = ["number", "input_number"];
 const CHOICES: readonly string[] = ["select", "input_select"];
 
+/** A key, a source or an app of a TV (contract 3.3b, section 3). */
+export const isForTv = (data: ActionData): boolean =>
+  (data.command ?? data.button ?? data.source ?? data.activity) !== undefined;
+
 /** What is wrong with the value for this entity as it is now, or null. */
 export function valueProblem(data: ActionData, entity: Entity): string | null {
   const domain = domainOf(entity.id);
+  // Only with the lists of the keys (home/remote-check.ts), which take this over.
+  if (isForTv(data)) return "needs the lists of the keys of a TV";
   if (NUMBERS.includes(domain)) {
     const range = rangeOf(entity);
     const value = data.value as number;

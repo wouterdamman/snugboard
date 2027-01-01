@@ -175,8 +175,8 @@ test("a tap opens only what is there", () => {
     return [line?.to, line?.details];
   };
   assert.deepEqual(to({}), [null, null]);
-  assert.deepEqual(to({ open: "room" }), [{ page: "room", areaId: "r" }, null]);
-  assert.deepEqual(to({ open: "room", room: "away" }), [{ page: "room", areaId: "away" }, null]);
+  assert.deepEqual(to({ open: "room" }), [{ page: "room", id: "r" }, null]);
+  assert.deepEqual(to({ open: "room", room: "away" }), [{ page: "room", id: "away" }, null]);
   assert.deepEqual(to({ open: "room", room: "nowhere" }), [null, null]);
   assert.deepEqual(to({ open: "security" }), [{ page: "security" }, null]);
   assert.deepEqual(to({ open: "details" }), [null, "binary_sensor.door"]);

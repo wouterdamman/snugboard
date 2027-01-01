@@ -4,9 +4,11 @@
 // shown only while the data is live, so an old title never looks current. Each control is there
 // only when `supported_features` has it, and a state that is not reported draws no control.
 import { css, html, nothing, type TemplateResult } from "lit";
-import { flagAttr, hasFeature, MEDIA_FEATURES, numberAttr, textAttr } from "../../data/features.ts";
+import { flagAttr, hasFeature, textAttr } from "../../data/features.ts";
 import { meaning } from "../../data/meaning.ts";
+import { MEDIA_FEATURES, volumeOf } from "../../data/media.ts";
 import type { Item } from "../../data/types.ts";
+import { languageOf } from "../../i18n/first.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { cardStyles, wideStyles } from "../base/card-styles.ts";
@@ -15,6 +17,7 @@ import { type Face, ItemCard } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
 import { localUrl } from "../base/url.ts";
 import { WideController } from "../base/wide.ts";
+import { sendNavigate } from "../navigate.ts";
 import "../base/slider.ts";
 
 /** The picture address of the item, checked, or null. */
@@ -22,11 +25,8 @@ export function pictureOf(item: Item): string | null {
   return localUrl(item.entity.state?.attributes.get("entity_picture"));
 }
 
-/** The volume as a whole percentage, or null when it is not reported as 0 to 1. */
-export function volumeOf(item: Item): number | null {
-  const level = numberAttr(item, "volume_level", { min: 0, max: 1 });
-  return level === null ? null : Math.round(level * 100);
-}
+/** The word of its one button that not every home has. */
+const REMOTE = { en: "Remote", nl: "Afstandsbediening" } as const;
 
 export class MediaCard extends ItemCard {
   static override properties = { ...ItemCard.properties, pictureFailed: { state: true } };
@@ -128,6 +128,15 @@ export class MediaCard extends ItemCard {
     const common = messagesFor(this.language).cards.common;
     const state = meaning(item);
     const off = state === "off";
+    // Somebody gave this TV a remote (contract 3.3b). Opening it does nothing in the home.
+    const remote = this.home?.settings?.remotes?.has(item.id)
+      ? renderButtonRow([
+          {
+            label: REMOTE[languageOf(this.language)],
+            onPress: () => sendNavigate(this, { page: "remote", id: item.id }),
+          },
+        ])
+      : nothing;
     const playing = state === "playing" || state === "buffering";
     const specs: ButtonSpec[] = [];
     const add = (spec: Omit<ButtonSpec, "onPress" | "disabled">, service: string) =>
@@ -141,7 +150,7 @@ export class MediaCard extends ItemCard {
       if (hasFeature(item, MEDIA_FEATURES.turnOn)) {
         add({ label: t.turnOn, icon: "power" }, "turn_on");
       }
-      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}</div>`;
+      return html`<div class="side">${this.renderNow(item)}${specs.length === 0 ? nothing : renderButtonRow(specs)}${remote}</div>`;
     }
     if (hasFeature(item, MEDIA_FEATURES.previousTrack)) {
       add({ label: t.previous, icon: "previous", iconOnly: true }, "media_previous_track");
@@ -197,6 +206,7 @@ export class MediaCard extends ItemCard {
           : nothing
       }
       ${extra.length === 0 ? nothing : renderButtonRow(extra, "apart")}
+      ${remote}
       </div>
     `;
   }

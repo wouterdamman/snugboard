@@ -3,7 +3,7 @@ import type { ModulesWords } from "./modules.ts";
 
 export const WORDS: ModulesWords = {
   intro:
-    "These parts stand on top of Home, above the rooms. Each one is off until you turn it on. What needs attention always stays above them.",
+    "Most of these parts stand on top of Home, above the rooms. Each one is off until you turn it on. What needs attention always stays above them.",
   modules: {
     greeting: { title: "Greeting", text: "Good morning, with the date, a clock and the weather." },
     summary: {
@@ -18,6 +18,10 @@ export const WORDS: ModulesWords = {
       title: "Controls",
       text: "A few buttons and switches that you use often, above the rooms.",
     },
+    remote: {
+      title: "TV remote",
+      text: "A page with the keys of a remote, from the card of a TV. It is not on Home.",
+    },
   },
   show: "Show on Home",
   on: "On",
@@ -29,6 +33,10 @@ export const WORDS: ModulesWords = {
   controls:
     "Choose what you want to use on Home. It stands in the order in which you choose it. Scripts, scenes, buttons and automations ask first. An administrator can change that for one thing, under Security.",
   noControls: "There are no helpers, scripts, scenes, buttons or automations in this home.",
+  showRemote: "Use it",
+  remote: "Which TVs get a remote?",
+  noRemote:
+    "There is no TV here that Snugboard has a remote for. It knows Android TV, Apple TV, LG webOS, Philips, Roku, Samsung and Sony Bravia, when their integration is in Home Assistant.",
   lamps: "How many lamps are on",
   things: "What takes part",
   thingsText:

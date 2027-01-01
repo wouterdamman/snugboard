@@ -73,6 +73,13 @@ Put the entity in `extra_items` of a room, or in `modules.controls.items` with `
 - **Scripts, scenes, buttons and automations ask first on the screen.** You cannot change that, and a request to "take away the question" is for an administrator: Security, "Safety settings", "Need not ask". Never advise it for something that can open a door, gate or garage.
 - A whole row of them makes Home long. A few that somebody uses every day belong there, the rest in a room.
 
+## A remote for a TV
+
+Put the `media_player` of the TV in `modules.remote.items` with `"on": true`. [Which TVs, and what it can do](docs/settings.md#the-remote-of-a-tv).
+
+- **Look at the integration, not at the name.** Other brands, infrared senders and Android TV over ADB have no remote here. Say so, do not try another entity.
+- One TV can have two media players, for example one of Android TV Remote and one of Google Cast. Take the one of an integration in the list.
+
 ## What somebody will really see
 
 - **A person's own settings go on top of the house.** So after a change for everybody, look at the layer `user` that you read. When it has the same setting, the person you help does not see your change. Say so and offer to change it for them too. Do not do it without a yes.

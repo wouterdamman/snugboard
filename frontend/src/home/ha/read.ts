@@ -96,6 +96,7 @@ function sameEntity(a: Entity, b: Entity): boolean {
     a.category === b.category &&
     a.registered === b.registered &&
     a.iconName === b.iconName &&
+    a.platform === b.platform &&
     sameState(a.state, b.state)
   );
 }
@@ -179,6 +180,7 @@ function entityOf(
       registry?.platform === "backup" ? "diagnostic" : categoryOf(registry?.entity_category),
     registered: registry !== null,
     iconName: iconOf(registry, state),
+    platform: textOf(registry?.platform),
     state,
   };
 }

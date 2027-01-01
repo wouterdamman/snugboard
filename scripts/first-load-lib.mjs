@@ -13,7 +13,11 @@ export const LIMITS = {
   restFileBytes: 73_400,
   /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. 0.2 kB more: the start of an action, too. 8.3 kB more with 3.3a: as above, and the card of a control, which only a page that has one fetches. */
   // 2.5 kB more: the rows of a choice on a control (decision 0048).
-  allFileBytes: 132_100,
+  // 2 kB more: that choice is an element of its own now, which the remote of a TV has too (contract 3.3b), and the
+  // card of a media player has the button that opens it.
+  allFileBytes: 134_100,
+  /** The page with the remote of a TV, on top of the other pages (contract 3.3b): its keys, its words in two languages, the lists of names and the choice of a source. Only a home that chose a TV fetches it. */
+  remoteBytes: 17_900,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
@@ -54,7 +58,8 @@ export const LIMITS = {
     file: 17_200,
     /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. 5 kB more: the controls on Home, with the list of what can be one, and what Home says when a file of theirs does not come (contract 3.3a). 16.5 kB more with the new form of Home (decision 0049): 7.5 kB are the outlines of the signs, 4.7 kB the file that puts the modules in their places, which was partly in the first load, and the rest the small cards, the signs and their choice. */
     // 4.8 kB more: the rows, pictures and switches of the setup, and the signs of Now as pictures (decision 0046).
-    modules: 81_500,
+    // 1.8 kB more: the remote of a TV, with the list of which TVs can have one (contract 3.3b).
+    modules: 83_300,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).
@@ -73,7 +78,8 @@ export const LIMITS = {
   // 8.3 kB more: the card of a control, which most homes never fetch, and the questions of scripts, scenes,
   // buttons and automations (contract 3.3a).
   // 2.5 kB more (0.8 kB over the line): a choice on a control unfolds rows of our own (decision 0048).
-  cardFileBytes: 134_400,
+  // 2 kB more: that choice is an element of its own, and the button that opens a remote (contract 3.3b).
+  cardFileBytes: 136_400,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };
@@ -169,8 +175,8 @@ export function onDemandBytes(meta, entryName) {
     return [...staticImports(start)].filter((path) => !already.has(path));
   };
   const bytesOf = (paths) => paths.reduce((sum, path) => sum + meta.outputs[path].bytes, 0);
-  // The modules of Home are no card.
-  const { extras: _extras, ...cardEntries } = PART_ENTRIES;
+  // The modules of Home and the remote of a TV are no card.
+  const { extras: _extras, remote: _remote, ...cardEntries } = PART_ENTRIES;
   const parts = Object.values(cardEntries).filter((entryPoint) =>
     Object.values(meta.outputs).some((output) => output.entryPoint === entryPoint),
   );

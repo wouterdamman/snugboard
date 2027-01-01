@@ -386,7 +386,7 @@ export class RoomTile extends LitElement {
 
   protected onOpen(summary: RoomSummary): void {
     if (this.cannotOpen(summary)) return;
-    sendNavigate(this, { page: "room", areaId: this.areaId });
+    sendNavigate(this, { page: "room", id: this.areaId });
   }
 
   /** The lamp is a pill (on, off), an icon next to the pill (attention, alarm, unavailable), or absent. */

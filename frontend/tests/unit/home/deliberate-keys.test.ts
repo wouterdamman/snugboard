@@ -118,6 +118,20 @@ const TABLE: readonly [string, string, string, Case][] = [
     "option",
     { good: ["", "Away", "a".repeat(255)], bad: ["a".repeat(256), 1, null, undefined, ["a"], {}] },
   ]),
+  // Which ones a TV has is checked against the TV itself: see remote.test.ts.
+  ...(
+    [
+      ["media_player", "select_source", "source"],
+      ["media_player", "button", "button"],
+      ["remote", "send_command", "command"],
+      ["remote", "turn_on", "activity"],
+    ] as const
+  ).map(([domain, service, key]): [string, string, string, Case] => [
+    domain,
+    service,
+    key,
+    { good: ["up"], bad: ["a".repeat(256), 1, null, undefined, ["up"], {}] },
+  ]),
 ];
 
 /** A value for a key that passes, to build data with. */

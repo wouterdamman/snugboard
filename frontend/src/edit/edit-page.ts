@@ -273,7 +273,7 @@ export class EditPage extends LitElement {
         (words: RoomWords) => html`<snugboard-edit-room
           .editor=${editor}
           .home=${this.home}
-          .areaId=${page.page === "room" ? page.areaId : null}
+          .areaId=${page.page === "room" ? page.id : null}
           .words=${words}
           language=${this.language}
         ></snugboard-edit-room>`,

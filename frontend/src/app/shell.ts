@@ -188,7 +188,7 @@ export abstract class Shell extends LitElement {
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
       if (detail === null) return;
-      this.go(detail.page === "room" ? roomAddress(detail.areaId) : detail);
+      this.go(detail);
     });
   }
 
@@ -226,7 +226,7 @@ export abstract class Shell extends LitElement {
     if (sameAddress(next, was)) return;
     this.address = next;
     this.focusNext =
-      next.page === "home" && was.page === "room" ? { tile: was.areaId } : { title: true };
+      next.page === "home" && was.page === "room" ? { tile: was.id } : { title: true };
   }
 
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
@@ -333,32 +333,33 @@ export abstract class Shell extends LitElement {
     if (this.askedFor === address && this.askedWith === settings) return;
     const parts = new Set<CardPart>();
     const { page } = address;
-    if (page === "security" || page === "lamps" || page === "climate") parts.add(page);
-    if (page !== "lamps") {
-      const home = this.home;
-      if (home === undefined || home.freshness === "loading") {
-        needCardParts(Array.from(parts));
-        return;
-      }
-      const model = modelOf(home);
-      const items =
-        page === "security"
-          ? securityItems(model)
-          : address.page === "room"
-            ? [
-                ...(model.rooms.get(address.areaId)?.items ?? []),
-                // What somebody added to this room, such as a script.
-                ...Array.from(settings?.rooms.get(address.areaId)?.extra ?? [], (id) =>
-                  model.items.get(id),
-                ),
-              ]
-            : page === "climate"
-              ? climateItems(model)
-              : model.unassigned;
-      for (const item of items ?? []) {
-        const part = item === undefined ? null : partOf(item);
-        if (part !== null) parts.add(part);
-      }
+    // The pages with a file of their own, under their own name.
+    if (/^(security|lamps|climate|remote)$/.test(page)) parts.add(page as CardPart);
+    const { home } = this;
+    if (home === undefined || home.freshness === "loading") {
+      needCardParts(Array.from(parts));
+      return;
+    }
+    const model = modelOf(home);
+    const items =
+      page === "security"
+        ? securityItems(model)
+        : page === "climate"
+          ? climateItems(model)
+          : page === "loose"
+            ? model.unassigned
+            : address.page === "room"
+              ? [
+                  ...(model.rooms.get(address.id)?.items ?? []),
+                  // What somebody added to this room, such as a script.
+                  ...Array.from(settings?.rooms.get(address.id)?.extra ?? [], (id) =>
+                    model.items.get(id),
+                  ),
+                ]
+              : [];
+    for (const item of items) {
+      const part = item === undefined ? null : partOf(item);
+      if (part !== null) parts.add(part);
     }
     this.askedFor = address;
     this.askedWith = settings;
@@ -590,7 +591,7 @@ export abstract class Shell extends LitElement {
   private navigation(t: ShellMessages): TemplateResult {
     const here = this.address.page;
     // A room, and the things without one, belong to the home.
-    const current = here === "room" || here === "loose" ? "home" : here;
+    const current = /^(room|loose|remote)$/.test(here) ? "home" : here;
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" || state === "attention" ? state : null;
@@ -617,12 +618,14 @@ export abstract class Shell extends LitElement {
     const own = this.editorHere()?.title(this.languageNow());
     if (own) return own;
     if (address.page === "unknown") return t.pageNotFound;
-    if (address.page !== "room") return t[address.page];
+    if (address.page !== "room" && address.page !== "remote") return t[address.page];
     const home = this.shownHome();
     const words = firstMessagesFor(this.languageNow());
     if (home === undefined || home.freshness === "loading") return words.notice.loading;
     // The id came from the address. Only the name found in the model is shown, as text.
-    const room = modelOf(home).rooms.get(address.areaId);
+    if (address.page === "remote")
+      return (this.known() && modelOf(home).items.get(address.id)?.name) || t.pageNotFound;
+    const room = modelOf(home).rooms.get(address.id);
     return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
   }
 
@@ -641,7 +644,18 @@ export abstract class Shell extends LitElement {
   private known(): boolean | null {
     const { address, home } = this;
     if (home === undefined || home.freshness === "loading") return null;
-    return address.page !== "room" || home.areas.has(address.areaId);
+    // A remote is only there for a TV that somebody chose.
+    return address.page === "remote"
+      ? home.settings?.remotes?.has(address.id) === true
+      : address.page !== "room" || home.areas.has(address.id);
+  }
+
+  /** Where the arrow back goes: from a remote to the room of its TV. */
+  private above(): Address {
+    const { address, home } = this;
+    const room =
+      address.page === "remote" && home ? modelOf(home).items.get(address.id)?.roomId : null;
+    return room ? roomAddress(room) : HOME;
   }
 
   private top(t: ShellMessages): TemplateResult {
@@ -649,7 +663,7 @@ export abstract class Shell extends LitElement {
     const inside = page === "room" || page === "loose";
     const way =
       this.editorHere()?.way(this.languageNow()) ??
-      (inside ? { word: t.back, act: () => this.go(HOME) } : null);
+      (inside || page === "remote" ? { word: t.back, act: () => this.go(this.above()) } : null);
     const hello = this.hello();
     const phone = this.screen.screen === "phone";
     const large = phone && (this.shownHome()?.settings?.look.textScale ?? 1) > 1;

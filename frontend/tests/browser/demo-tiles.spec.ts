@@ -273,7 +273,7 @@ test("a tap on a tile sends the event, opens the room page and calls no service"
   await recordCalls(page);
   await recordNavigation(page);
   await mainOf(page, "living-room").click(CORNER);
-  expect(await navigations(page)).toEqual([{ page: "room", areaId: "living-room" }]);
+  expect(await navigations(page)).toEqual([{ page: "room", id: "living-room" }]);
   expect(await page.evaluate(() => window.__demoCalls)).toEqual([]);
   await expect(page).toHaveURL(/room=living-room/);
   const heading = page.locator("snugboard-demo-root .page-title");

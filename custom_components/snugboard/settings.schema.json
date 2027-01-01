@@ -167,6 +167,18 @@
                   "$ref": "#/$defs/entity_ids"
                 }
               }
+            },
+            "remote": {
+              "description": "A page with the keys of a remote, from the card of a TV. Nothing is in it before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Use it.", "type": "boolean" },
+                "items": {
+                  "description": "The TVs that get a remote: media_player entities of the integrations androidtv_remote, apple_tv, braviatv, philips_js, roku, samsungtv and webostv. Others get none.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
             }
           }
         }

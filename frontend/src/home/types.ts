@@ -76,6 +76,8 @@ export interface Entity {
   readonly registered: boolean;
   /** The icon name from Home Assistant, such as `mdi:lamp`. Data only (decision 0007). */
   readonly iconName: string | null;
+  /** The integration that it comes from, as the registry says. Only ever compared (contract 3.3b). */
+  readonly platform?: string | null;
   /** Null when the registry lists the entity but Home Assistant has no state. */
   readonly state: EntityState | null;
 }
@@ -93,6 +95,8 @@ export interface HomeSettings {
   readonly rooms: ReadonlyMap<string, RoomSettings>;
   /** Helpers, scripts and the like that somebody put on a page: only these are operated (contract 3.3a). */
   readonly controls: ReadonlySet<string>;
+  /** The TVs that somebody gave a remote (contract 3.3b). */
+  readonly remotes?: ReadonlySet<string>;
   /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
   readonly hiddenItems: ReadonlySet<string>;
   /** Own names, by entity id. Not cleaned: hostile, like every name. */

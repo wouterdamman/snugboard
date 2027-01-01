@@ -68,8 +68,11 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
   );
   const modules = layers.map((layer) => field(layer, "modules"));
   const said = JSON.stringify(modules);
-  const onHome = merged(modules, "controls");
-  const controls = new Set(onHome.on ? texts(onHome, "items") : []);
+  const chosen = (name: string) => {
+    const its = merged(modules, name);
+    return new Set(its.on ? texts(its, "items") : []);
+  };
+  const controls = chosen("controls");
   rooms.forEach(({ extra }) => {
     for (const id of extra) controls.add(id);
   });
@@ -86,6 +89,7 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     rooms,
     hiddenItems,
     controls,
+    remotes: chosen("remote"),
     itemNames,
     look,
   };
