@@ -238,6 +238,11 @@ export class RoomTile extends LitElement {
       .low {
         align-items: flex-end;
         margin: var(--sb-space-2) 0 0 calc(var(--sb-space-2) * -1);
+        /* The button of a lamp sign is higher than its line. It ends 1 px under the pill: a press on a
+           warning opens the room. With large text this is less than nothing, and then it is nothing. */
+        padding-top: calc(
+          (var(--sb-height-tap-min) - var(--row)) / 2 - var(--sb-space-2) + var(--sb-line-hairline)
+        );
         line-height: var(--row);
       }
       .low > * {

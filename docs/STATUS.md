@@ -4,7 +4,7 @@ Last updated: 2027-01-01
 
 ## Current phase
 
-**Phase 2, edit mode: Wouter passed the gate on 2027-01-01 ([0055](decisions/0055-the-gate-of-phase-2.md)).** It is finished when Fable has checked #120 and #121 and the faults from that check are repaired. See [phase 2](phases/phase-2.md).
+**Phase 2, edit mode: Wouter passed the gate on 2027-01-01 ([0055](decisions/0055-the-gate-of-phase-2.md)).** Fable checked the new setup and the new room tile (#121): nothing blocks and no alarm is lost. Two medium findings and two low ones are repaired in #122, one low one is written down in the contract, and two are issues ([what came out](phases/phase-2.md#found-by-fable-in-the-check-of-121)). See [phase 2](phases/phase-2.md).
 
 | Phase | State |
 |---|---|
@@ -38,7 +38,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Fable checks #120 and #121. The faults from that check are repaired, and then phase 2 is finished.
+1. #122, with the repairs after the last check, goes to main. Then phase 2 is finished.
 2. Phase 3 comes to main. It was built on a branch of its own while the gate of phase 2 was open.
 
 ## Not proven yet
