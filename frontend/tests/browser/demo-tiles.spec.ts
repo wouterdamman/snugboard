@@ -219,10 +219,21 @@ test("slow shows loading and then the rooms", async ({ page }) => {
   await expect(tiles(page)).toHaveCount(AREAS, { timeout: 10_000 });
 });
 
+/** What a screen reader says for each tile. */
+const labels = async (page: Page) => {
+  const all = await page
+    .locator("snugboard-room-tile .main")
+    .evaluateAll((mains) => mains.map((main) => main.getAttribute("aria-label") ?? ""));
+  expect(all.length).toBeGreaterThan(0);
+  return all;
+};
+
 test("offline shows loading bars with the word Offline and never leaves it", async ({ page }) => {
   await openDemo(page, "?house=default&network=offline");
   await expect(tiles(page).first()).toBeVisible();
   await expect(page.locator("snugboard-room-tile .meta").first()).toContainText("Offline");
+  // Who hears the tile hears it too.
+  for (const label of await labels(page)) expect(label).toContain("Offline");
   await page.waitForTimeout(1000);
   expect(new Set(await states(page))).toEqual(new Set(["loading"]));
 });
@@ -236,6 +247,7 @@ test("dropping shows live rooms and then the word Old data on every tile", async
     AREAS,
     { timeout: 20_000 },
   );
+  for (const label of await labels(page)) expect(label).toContain("Old data");
 });
 
 /** The corner of a tile belongs to the lamp: a tap on the tile goes to its top left. */

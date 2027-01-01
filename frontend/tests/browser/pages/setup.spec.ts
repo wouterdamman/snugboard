@@ -104,6 +104,21 @@ test("the last question is about switches, also in a house of hundreds of lamps 
   for (const id of await rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-id"))))
     expect(id).toMatch(/^(switch|button|input_button|input_boolean|script|automation|scene)\./);
   await expect(safety.locator("input:checked")).toHaveCount(0);
+  // Escape empties the box to search. From an empty one it leaves, as from anywhere else.
+  const search = safety.getByRole("searchbox");
+  await search.fill("kitchen");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(step(page)).toHaveText(/^Question 5/);
+  await search.press("Escape");
+  await expect(page.locator("snugboard-edit-setup")).toHaveCount(0);
+  await invite(page).locator(".start").click();
+  // The questions about the person were answered: three are left.
+  for (const place of [1, 2]) {
+    await expect(step(page)).toHaveText(new RegExp(`^Question ${place} of 3`));
+    await skip(page).click();
+  }
+  await expect(step(page)).toHaveText(/^Question 3 of 3/);
   // The rest is there, closed.
   const others = safety.getByRole("button", { name: /Blinds, lamps and fans/ });
   await expect(others).toHaveAttribute("aria-expanded", "false");
@@ -411,6 +426,13 @@ test("taking a door opener off in the setup asks first, as on the page of the sa
   await expect(page.locator("#question")).toBeFocused();
   await expect(page.locator("snugboard-edit-setup").getByRole("button")).toHaveCount(2);
   await axe(page);
+  // Escape is the answer no. It stays in the question: it does not leave the setup too.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#question")).toHaveCount(0);
+  await expect(page.locator("snugboard-edit-leave")).toHaveCount(0);
+  await expect(step(page)).toHaveText(/^Question 5/);
+  await further(page).click();
+  await expect(page.locator("#question")).toBeFocused();
   await page.locator(".question .no").click();
   await expect(plug).not.toBeChecked();
   await expect(step(page)).toBeFocused();

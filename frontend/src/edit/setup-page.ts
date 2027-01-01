@@ -258,8 +258,9 @@ export class EditSetup extends EditLook {
   /** Escape leaves the questions, as the cross does. In a box to search it empties the box first. */
   private onKey(event: KeyboardEvent): void {
     const [from] = event.composedPath();
-    if (event.key !== "Escape" || (from instanceof HTMLInputElement && from.type === "search"))
-      return;
+    if (event.key !== "Escape") return;
+    // The browser empties it.
+    if (from instanceof HTMLInputElement && from.type === "search" && from.value) return;
     if (this.ready) this.editor?.leave();
   }
 

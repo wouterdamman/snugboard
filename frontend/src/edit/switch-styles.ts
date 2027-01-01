@@ -6,7 +6,7 @@ export const switchStyles = css`
     position: relative;
     flex: none;
     width: calc(var(--sb-space-6) * 2);
-    height: calc(var(--sb-space-6) + var(--sb-space-1));
+    height: calc(var(--sb-space-1) * 7);
     border: var(--sb-line-strong) solid var(--sb-text-secondary);
     border-radius: var(--sb-radius-card);
   }
@@ -31,5 +31,13 @@ export const switchStyles = css`
     left: auto;
     right: var(--sb-space-1);
     background: var(--sb-on-accent);
+  }
+  /* The system takes every colour away but its own, and with it the knob. */
+  @media (forced-colors) {
+    .switch {
+      --sb-text-secondary: ButtonText;
+      --sb-accent: Highlight;
+      --sb-on-accent: HighlightText;
+    }
   }
 `;

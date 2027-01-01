@@ -1,6 +1,6 @@
 # Phase 2: Edit mode
 
-Status: started on 2026-12-30. Wouter passed the gate of phase 1 that day. 2.1 is built and checked. Steps 1 to 4 of the plan below are built and checked. The repairs of the last check (#117) and what Wouter asked for after he tried the demo (#116) are merged. Fable checks both now. The gate is open.
+Status: Wouter passed the gate on 2027-01-01 ([0055](../decisions/0055-the-gate-of-phase-2.md)). The phase started on 2026-12-30, and everything in the plan below is built. Fable checked #121, and [the repairs](#found-by-fable-in-the-check-of-121) are in #122. With that on main the phase is finished.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -217,6 +217,8 @@ Question for Wouter: **Is changing something a pleasure?**
 
 The gate opens only after an independent report from Fable and Wouter's explicit approval. Phase 3 does not start before that.
 
+**Passed by Wouter on 2027-01-01** ([0055](../decisions/0055-the-gate-of-phase-2.md)).
+
 ## Before the gate: the setup looked odd
 
 On 2027-01-01 Wouter looked at the setup. He did not pass the gate yet: he wanted this first. He chose from two designs: a card with an example beside it on a tablet and a computer, and the card alone on a phone ([0046](../decisions/0046-the-setup-is-one-card.md)).
@@ -236,4 +238,24 @@ He looked again on the same day and did not approve it yet. Two things are repai
 | A room tile with the pill of the lamp at the left, against the name | The pill is always at the right, and the small signs stand in the row of the name |
 | No text smaller than normal | Small, 85 %, as the first of five equal pictures |
 
+He approved it after that, and passed the gate. The tick in the pictures of a choice has a line of its own since.
+
 Found on the way: a room that was hidden already was missing in the question about rooms, so the setup could not bring it back.
+
+## Found by Fable in the check of #121
+
+Good, nothing blocks, and no alarm is lost.
+
+| # | What | Now |
+|---|---|---|
+| M1 | On a phone the lowest 4 to 6 px of "Alarm" or "Open" on a room tile belonged to the button of the lamp under it. A press there switched the lamps and did not open the room | The lamp sign keeps its button of 44 px and stands a few px lower where it was too near. `warning-press.spec.ts` presses on every other pixel line of the word, at four widths and five sizes of text |
+| M2 | With the colours of the system (forced colours) a switch looked the same on and off | The track is filled when it is on, and the knob can be seen at its own side |
+| L2 | Three planted mistakes were not noticed: a tile that does not say "Old data" or "Offline" to a screen reader, Escape in the less-safe question that also leaves the setup, and no pause after things moved | Tests for the first two. Two tests of the Security page and the new look catch the third already |
+| L3 | The rooms move once when the settings answer late | It stays: presses are held. The [contract](../contracts/2.2-setup.md) says exactly what happens |
+| L4 | Escape did nothing in an empty search box | It leaves the setup. In a box with text it empties the box |
+
+Not now:
+
+- **L1**: back of the browser on the first question does not ask about a choice that is not kept ([#123](https://github.com/wouterdamman/snugboard/issues/123)).
+- **L5**: "Unavailable" breaks inside the word at 200 % on a tile of 150 px ([#124](https://github.com/wouterdamman/snugboard/issues/124)).
+- **With the colours of the system** the current page in the navigation has no mark that can be seen, a pressed button on a card (a mode, a period of the history) differs only in the weight of its word, and the thick slider shows its handle without its track. A screen reader hears all three. Not repaired yet.
