@@ -7,6 +7,7 @@ import type { Item } from "../data/types.ts";
 
 /** `security` and `remote` are not cards but pages: no other page needs their code. */
 export type CardPart =
+  | "camera"
   | "climate"
   | "controls"
   | "covers"
@@ -16,16 +17,6 @@ export type CardPart =
   | "other"
   | "remote"
   | "security";
-/** The parts that are fetched ahead. Not `controls` and `remote`: most homes have none, and then it costs nothing. */
-export const CARD_PARTS: readonly CardPart[] = [
-  "lamps",
-  "entries",
-  "climate",
-  "covers",
-  "media",
-  "other",
-  "security",
-];
 
 const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   light: "lamps",
@@ -36,8 +27,8 @@ const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   lock: "entries",
   alarm_panel: "entries",
   media: "media",
-  camera: "media",
-  vacuum: "media",
+  camera: "camera",
+  vacuum: "camera",
   valve: "other",
   siren: "other",
   control: "controls",
@@ -56,6 +47,7 @@ export function partOf(item: Pick<Item, "kind" | "entity">): CardPart | null {
 
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> = {
+  camera: () => import("./parts/camera.ts"),
   climate: () => import("./parts/climate.ts"),
   controls: () => import("./parts/controls.ts"),
   covers: () => import("./parts/covers.ts"),
@@ -66,6 +58,11 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   remote: () => import("./parts/remote.ts"),
   security: () => import("./parts/security.ts"),
 };
+
+/** The parts that are fetched ahead. Not `controls` and `remote`: most homes have none, and then it costs nothing. */
+export const CARD_PARTS = (Object.keys(IMPORTERS) as CardPart[]).filter(
+  (part) => !/^(controls|remote)$/.test(part),
+);
 
 /**
  * Asks for all the files of a part at once. The shell gives it (`preloadFiles`): the build can only

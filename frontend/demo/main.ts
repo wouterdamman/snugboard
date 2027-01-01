@@ -109,7 +109,7 @@ function draw(root: HTMLElement, search: string): void {
           safety: { not_asked: NOT_ASKED },
         });
       } else if (more) {
-        const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./remote.ts");
+        const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./controls.ts");
         Object.assign(LATER_LAYERS, {
           later: remotesFor,
           house: withRemotes,

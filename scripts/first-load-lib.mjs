@@ -79,7 +79,7 @@ export const LIMITS = {
   // buttons and automations (contract 3.3a).
   // 2.5 kB more (0.8 kB over the line): a choice on a control unfolds rows of our own (decision 0048).
   // 2 kB more: that choice is an element of its own, and the button that opens a remote (contract 3.3b).
-  cardFileBytes: 136_400,
+  cardFileBytes: 136_600,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

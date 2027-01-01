@@ -2,8 +2,8 @@
 // held key does. The page itself is tested in the browser.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { remotesFor, withRemotes } from "../../demo/controls.ts";
 import { createDefaultHouse } from "../../demo/houses/default.ts";
-import { remotesFor, withRemotes } from "../../demo/remote.ts";
 import { FIRST_MS, FLYING, GAP_MS, Hold, LONGEST_MS } from "../../src/cards/base/hold.ts";
 import { mergeSettings } from "../../src/data/settings.ts";
 import "../../src/home/action-data.ts";

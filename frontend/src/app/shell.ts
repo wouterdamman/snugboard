@@ -358,8 +358,8 @@ export abstract class Shell extends LitElement {
                 ]
               : [];
     for (const item of items) {
-      const part = item === undefined ? null : partOf(item);
-      if (part !== null) parts.add(part);
+      const part = item && partOf(item);
+      if (part) parts.add(part);
     }
     this.askedFor = address;
     this.askedWith = settings;

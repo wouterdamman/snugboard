@@ -10,8 +10,7 @@ import { Hold } from "../cards/base/hold.ts";
 import { noticeStyles, renderNotice } from "../cards/base/notice.ts";
 import { startAction } from "../cards/base/start-action.ts";
 import { modelOf } from "../data/cache.ts";
-import { flagAttr, hasFeature, textAttr } from "../data/features.ts";
-import { MEDIA_FEATURES, volumeOf } from "../data/media.ts";
+import { flagAttr, hasFeature, numberAttr, textAttr } from "../data/features.ts";
 import type { Item } from "../data/types.ts";
 import "../home/remote-check.ts";
 import { listedIn, requiresDeliberateAction } from "../home/deliberate.ts";
@@ -26,6 +25,11 @@ import { icon } from "../icons/icons.ts";
 import { REMOTE_WORDS, type RemoteWords } from "./remote-words.ts";
 
 const ENDS = ["pointerup", "pointercancel", "blur", "pagehide"] as const;
+/**
+ * What a TV can (MediaPlayerEntityFeature). Not from data/media.ts: shared by two parts that would be a file
+ * of its own, one more for every room with a media player.
+ */
+const CAN = { mute: 8, turnOn: 128, turnOff: 256, volumeStep: 1024, sources: 2048 } as const;
 /** A keyboard repeats a held key by itself, but not faster than this. */
 const KEYBOARD_GAP_MS = 250;
 /** The click after a touch comes within this. */
@@ -421,8 +425,9 @@ export class RemotePage extends LitElement {
     const volume = (name: "louder" | "softer", service: string, face: unknown) =>
       this.renderKey({ name, label: t[name], face, entity: tv, service, repeats: true }, usable);
     const muted = flagAttr(item, "is_volume_muted");
-    const percent = volumeOf(item);
-    const power = can(off ? MEDIA_FEATURES.turnOn : MEDIA_FEATURES.turnOff);
+    const level = numberAttr(item, "volume_level", { min: 0, max: 1 });
+    const percent = level === null ? null : Math.round(level * 100);
+    const power = can(off ? CAN.turnOn : CAN.turnOff);
     const says = messagesFor(this.language).cards.common;
     return html`
       <p class="status">${
@@ -442,11 +447,11 @@ export class RemotePage extends LitElement {
           ${arrow("up")}${arrow("left")}${command("ok", "OK")}${arrow("right")}${arrow("down")}
         </div>
         ${
-          can(MEDIA_FEATURES.volumeStep)
+          can(CAN.volumeStep)
             ? html`<div role="group" aria-label=${t.volume}>
                 ${volume("louder", "volume_up", icon("add"))}
                 ${
-                  can(MEDIA_FEATURES.volumeMute) && muted !== null
+                  can(CAN.mute) && muted !== null
                     ? this.renderKey(
                         {
                           name: "mute",
@@ -466,7 +471,7 @@ export class RemotePage extends LitElement {
         }
       </div>
       <p class="said" role="status">${this.message || (connected ? why : "")}</p>
-      <div class="more">${this.renderChoice(t.source, tv, can(MEDIA_FEATURES.selectSource) ? listedBy(tv, "source_list") : [], textAttr(item, "source"), "select_source", "source", usable)}${this.renderChoice(t.app, receiver, listedBy(receiver, "activity_list"), this.activity(receiver), "turn_on", "activity", usable)}</div>
+      <div class="more">${this.renderChoice(t.source, tv, can(CAN.sources) ? listedBy(tv, "source_list") : [], textAttr(item, "source"), "select_source", "source", usable)}${this.renderChoice(t.app, receiver, listedBy(receiver, "activity_list"), this.activity(receiver), "turn_on", "activity", usable)}</div>
       ${
         power
           ? html`<button

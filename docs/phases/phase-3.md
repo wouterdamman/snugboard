@@ -158,8 +158,10 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 
 - A page with arrows, OK, back, home, volume, mute, power, and the sources or apps that the TV lists. It opens from the card of a TV that somebody chose under Extras.
 - It knows seven integrations: Android TV Remote, Apple TV, LG webOS, Philips, Roku, Samsung and Sony Bravia. The names of the keys come from the documentation of Home Assistant. **Nobody tried them on a real TV yet.**
-- Speed: nothing on Home and in a room, except for one button on the card of that TV. The page is 17.7 kB, fetched when it opens. The first load did not get a higher limit: the address of the page cost about 0.6 kB, and the list of files in the panel got that much shorter.
+- Speed: nothing on Home and in a room, except for one button on the card of that TV. The page is 17.5 kB, fetched when it opens. The camera and the vacuum cleaner have a file of their own now, so a room with only a media player waits for 3.6 kB less: measured locally, the button costs such a room nothing (1,792 ms with it, 1,800 before). The first load did not get a higher limit: the address of the page cost about 0.6 kB, and the list of files in the panel got that much shorter.
 - The choice of a control is an element of its own now, `<snugboard-choice>`, which the remote has too.
+
+**Open: the speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), over the 1,920 that the product owner set, and 117 ms after the same room without them. Nearly all of it is the time of the line: about 12 kB more.
 
 ## Gate
 

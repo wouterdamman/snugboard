@@ -1,4 +1,4 @@
-// What a media player can do and how loud it is, for its card and for the remote of a TV. Not in features.ts:
+// What a media player can do and how loud it is, for its card. Not in features.ts:
 // that one comes with every page.
 import { numberAttr } from "./features.ts";
 import type { Item } from "./types.ts";
@@ -11,8 +11,6 @@ export const MEDIA_FEATURES = {
   nextTrack: 32,
   turnOn: 128,
   turnOff: 256,
-  volumeStep: 1024,
-  selectSource: 2048,
   play: 16384,
 } as const;
 
