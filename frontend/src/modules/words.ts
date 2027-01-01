@@ -7,22 +7,20 @@ export interface ModuleWords {
   /** By the state that Home Assistant has for the weather. */
   readonly weather: Readonly<Record<string, string>>;
   readonly noWeather: string;
-  readonly summary: string;
-  readonly media: string;
-  readonly thermostats: (count: number) => string;
-  readonly measures: string;
-  readonly nothingPlays: string;
-  readonly open: (count: number) => string;
-  readonly looks: (count: number) => string;
-  readonly noAlarm: string;
   readonly silent: string;
-  readonly energy: string;
   readonly off: string;
   readonly now: string;
   readonly lampsOn: (count: number) => string;
   readonly nothing: string;
   readonly more: (count: number) => string;
   readonly fewer: string;
+  /** What stands above the floors when one shows at a time. */
+  readonly floors: string;
+  readonly group: string;
+  readonly allLamps: string;
+  readonly noneOn: string;
+  readonly allOff: string;
+  readonly someLeft: string;
   /** Before the names of things that do not report. */
   readonly notKnown: string;
   readonly notNow: string;
@@ -51,22 +49,19 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
       "windy-variant": "windy and cloudy",
     },
     noWeather: "Weather not known",
-    summary: "Summary",
-    media: "Media",
-    thermostats: (count) => (count === 1 ? "1 thermostat" : `${count} thermostats`),
-    measures: "Measurements",
-    nothingPlays: "Quiet",
-    open: (count) => `${count} open`,
-    looks: (count) => `Look: ${count}`,
-    noAlarm: "No alarm",
     silent: "Not reporting",
-    energy: "Energy",
     off: "Off",
     now: "Now",
     lampsOn: (count) => `${count} on`,
     nothing: "Nothing is going on now.",
     more: (count) => `${count} more`,
-    fewer: "Show fewer",
+    fewer: "Less",
+    floors: "Floors",
+    group: "Group",
+    allLamps: "All lights",
+    noneOn: "All off",
+    allOff: "Turn off",
+    someLeft: "Not every light went off",
     notKnown: "Not known now",
     notNow: "Old data: what is going on is not known.",
     controls: "Controls",
@@ -124,22 +119,19 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
       "windy-variant": "winderig en bewolkt",
     },
     noWeather: "Weer niet bekend",
-    summary: "Overzicht",
-    media: "Media",
-    thermostats: (count) => (count === 1 ? "1 thermostaat" : `${count} thermostaten`),
-    measures: "Metingen",
-    nothingPlays: "Stil",
-    open: (count) => `${count} open`,
-    looks: (count) => `Kijk: ${count}`,
-    noAlarm: "Geen alarm",
     silent: "Meldt niet",
-    energy: "Energie",
     off: "Uit",
     now: "Nu",
     lampsOn: (count) => `${count} aan`,
     nothing: "Er is nu niets bezig.",
     more: (count) => `Nog ${count}`,
-    fewer: "Minder tonen",
+    fewer: "Minder",
+    floors: "Verdiepingen",
+    group: "Groep",
+    allLamps: "Alle lampen",
+    noneOn: "Alles uit",
+    allOff: "Uitzetten",
+    someLeft: "Niet elke lamp ging uit",
     notKnown: "Nu niet bekend",
     notNow: "Oude gegevens: wat er nu gebeurt is niet bekend.",
     controls: "Bediening",

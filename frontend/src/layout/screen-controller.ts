@@ -8,8 +8,11 @@ import {
   SETTLE_MARGIN,
   screenTypeFor,
   settleScreenType,
-  TWO_COLUMNS,
 } from "./screen.ts";
+
+/** From these widths Home has two and three columns (contract 3.2), with text of the normal size. */
+const TWO_COLUMNS = 760;
+const THREE_COLUMNS = 1100;
 
 export interface ScreenControllerOptions {
   /**
@@ -39,9 +42,10 @@ export class ScreenController implements ReactiveController {
     return this.current === "auto" ? this.detected : this.current;
   }
 
-  /** Room for two columns on Home (contract 3.2, section 3a), also with the sidebar of Home Assistant. */
-  wide(textScale = 1): boolean {
-    return this.room >= TWO_COLUMNS * textScale && this.screen !== "phone";
+  /** So many columns Home has room for (contract 3.2), also with the sidebar of Home Assistant. */
+  columns(textScale = 1): 1 | 2 | 3 {
+    const room = this.screen === "phone" ? 0 : this.room / textScale;
+    return room >= THREE_COLUMNS ? 3 : room >= TWO_COLUMNS ? 2 : 1;
   }
 
   get choice(): ScreenChoice {

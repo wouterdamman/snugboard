@@ -249,11 +249,27 @@ export const cardStyles = [
     .tool .name:not(:last-child) {
       margin-top: calc(var(--sb-space-1) * -1);
     }
+    /* The button of the history reaches over the line under the name too: one target of 44 px. */
+    .tool .history {
+      align-items: flex-start;
+      margin-bottom: calc(var(--sb-space-6) * -1);
+    }
+    .tool .history + .meta {
+      position: relative;
+      margin: 0;
+      pointer-events: none;
+    }
     .tool .name {
       color: var(--sb-text-primary);
     }
     .tool > .switch {
       margin-left: auto;
+    }
+    .tool > .btn {
+      flex: none;
+      min-width: calc(var(--sb-height-row-large) * 1.5);
+      margin-left: auto;
+      font-weight: var(--sb-font-weight-strong);
     }
     .said {
       margin-right: var(--sb-space-2);

@@ -11,7 +11,7 @@ import type {
   DemoView,
 } from "./types.ts";
 
-const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "hostile"];
+const HOUSES: readonly DemoHouseId[] = ["default", "small", "empty", "huge", "hostile", "family"];
 const NETWORKS: readonly DemoNetwork[] = ["normal", "slow", "offline", "dropping"];
 const THEMES: readonly DemoTheme[] = ["black", "grey", "white", "pastel"];
 const LANGUAGES: readonly DemoLanguage[] = ["en", "nl"];

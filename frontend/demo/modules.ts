@@ -1,4 +1,5 @@
 // The settings of the demo with everything on top of Home. Fetched only when the address asks for it.
+import { FAMILY_MODULES } from "./houses/family.ts";
 import type { DemoHouse } from "./types.ts";
 
 type Layer = Record<string, unknown>;
@@ -8,6 +9,7 @@ type Layer = Record<string, unknown>;
  * has its own: what cleans and plays, a select with a state that counts, a number, and a thing that is gone.
  */
 export function modulesFor(house: DemoHouse): Layer {
+  if (house.id === "family") return { modules: FAMILY_MODULES };
   const of = (domain: string, ...classes: unknown[]) =>
     house.entities
       .filter(
@@ -33,8 +35,16 @@ export function modulesFor(house: DemoHouse): Layer {
   return {
     modules: {
       greeting: { on: true, weather: of("weather") },
-      summary: { on: true, energy: of("sensor", "power", "energy").slice(0, 1) },
       now: { on: true, lamps: true, rows },
+      controls: {
+        on: true,
+        items: [
+          ...of("climate").slice(0, 1),
+          ...of("media_player").slice(0, 1),
+          ...of("cover", "garage"),
+        ],
+        lamps: true,
+      },
     },
   };
 }

@@ -50,7 +50,7 @@ test("the finder sees a planted caller, so the proof above means something", () 
   ]);
 });
 
-test("a service is called from the shared action, the lamp of the room tile and the real source, nowhere else", () => {
+test("a service is called from the shared action, the lamps of Home and the real source, nowhere else", () => {
   const callers = filesWith(
     product.filter((f) => f.startsWith("frontend/src/")),
     /\bsource\s*\??\.\s*call\s*\(|\.callService\s*\(|\.callWS\s*\(/,
@@ -59,6 +59,8 @@ test("a service is called from the shared action, the lamp of the room tile and 
     "frontend/src/cards/base/action.ts",
     "frontend/src/cards/room-tile.ts",
     "frontend/src/home/ha/source.ts",
+    // All lamps off: only lights, and none that asks first (lampsOf in modules/controls.ts).
+    "frontend/src/modules/arrange.ts",
   ]);
 });
 

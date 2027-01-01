@@ -43,8 +43,5 @@ export function settleScreenType(current: ScreenType, width: number, margin: num
     : current;
 }
 
-/** From this width Home can have two columns, with text of the normal size. */
-export const TWO_COLUMNS = 900;
-
 /** The band around a border: wider than any scroll bar. */
 export const SETTLE_MARGIN = widest;

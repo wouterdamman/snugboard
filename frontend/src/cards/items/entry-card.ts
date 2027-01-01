@@ -10,8 +10,8 @@ import { domainKey } from "../../data/kinds.ts";
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import type { IconName } from "../../icons/icons.ts";
-import { type ButtonSpec, renderButtonRow } from "../base/controls.ts";
+import { type IconName, icon } from "../../icons/icons.ts";
+import { type ButtonSpec, moveOf, renderButton, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 
 const CLOSED_ICONS: Readonly<Record<string, IconName>> = {
@@ -61,6 +61,27 @@ export class EntryCard extends ItemCard {
         // Not a state of a cover: the base shows "Not reporting" before it gets here.
         return { icon: "silent", word: messagesFor(this.language).notice.silent, tone: "idle" };
     }
+  }
+
+  /** One line on Home: the state under the name, and the one thing to do next. */
+  protected override sign(item: Item) {
+    return domainKey(item.entity) === "cover" ? icon(this.face(item).icon) : null;
+  }
+
+  protected override under(_item: Item, { word, detail }: Face): string {
+    return detail === undefined ? word : `${word}, ${detail}`;
+  }
+
+  protected override operated(item: Item): TemplateResult | null {
+    const move = domainKey(item.entity) === "cover" ? moveOf(item) : null;
+    if (move === null) return null;
+    const word = messagesFor(this.language).cards.entry[move];
+    return renderButton({
+      label: word,
+      name: `${word}: ${item.name}`,
+      disabled: !this.canAct(),
+      onPress: (event) => this.act(event, `${move}_cover`),
+    });
   }
 
   protected override controls(item: Item, usable: boolean): TemplateResult | typeof nothing {

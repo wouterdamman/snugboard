@@ -10,7 +10,8 @@ import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { formatNumber } from "../../i18n/format.ts";
 import { messagesFor } from "../../i18n/index.ts";
-import { renderButtonRow } from "../base/controls.ts";
+import { icon } from "../../icons/icons.ts";
+import { moveOf, renderButton, renderButtonRow } from "../base/controls.ts";
 import { type Face, ItemCard } from "../base/item-card.ts";
 import "../base/slider.ts";
 import type { SliderCommit } from "../base/slider.ts";
@@ -64,6 +65,30 @@ export class CoverCard extends ItemCard {
       default:
         return { icon: "blinds-closed", word: t.common.closed, tone: "idle" };
     }
+  }
+
+  /** One line on Home: the state under the name, and the one thing to do next. */
+  protected override sign(item: Item) {
+    return icon(this.face(item).icon);
+  }
+
+  protected override under(item: Item, { word }: Face): string {
+    const position = this.position(item);
+    return position === null || position === 0 || position === 100
+      ? word
+      : `${word}, ${messagesFor(this.language).cards.common.percent(formatNumber(this.language, position))}`;
+  }
+
+  protected override operated(item: Item): TemplateResult | null {
+    const move = moveOf(item);
+    if (move === null) return null;
+    const word = messagesFor(this.language).cards.cover[move];
+    return renderButton({
+      label: word,
+      name: `${word}: ${item.name}`,
+      disabled: !this.canAct(),
+      onPress: (event) => this.act(event, `${move}_cover`),
+    });
   }
 
   protected override controls(item: Item, usable: boolean): TemplateResult | typeof nothing {

@@ -29,8 +29,8 @@ export interface HomePageInput {
   readonly source: HomeSource | undefined;
   readonly language: Language;
   readonly screen: ScreenType;
-  /** There is room for two columns. */
-  readonly wide: boolean;
+  /** There is room for so many columns (contract 3.2). */
+  readonly columns: 1 | 2 | 3;
   readonly go: (address: Address) => void;
   /** For the controls of the block: the one dialog of the panel. */
   readonly dialog: CardContext["dialog"];
@@ -40,6 +40,9 @@ export interface HomePageInput {
   readonly preload: (part: string) => void;
   /** The invitation to the setup, for who was not asked yet. */
   readonly invite: unknown;
+  /** The buttons of the page: for a Home with modules, which has them beside its greeting. */
+  readonly menu: () => unknown;
+  readonly tools: () => unknown;
 }
 
 /** Rooms shown as loading bars while the first data has not arrived. */
@@ -135,12 +138,13 @@ function modulesOf({ home, redraw, preload }: HomePageInput): typeof modules {
   return modules;
 }
 
-/** The greeting in the place of the title "Home", or null. */
-export function greetingOn(input: Pick<HomePageInput, "home" | "source" | "language">) {
-  return typeof modules === "object" && input.home?.settings?.modules
-    ? modules.greetingOn(input)
-    : null;
-}
+/**
+ * A Home with modules has no title of the page on the screen: a clock or the greeting stands there (contract 3.2).
+ * On a wide screen also while the file is on its way, so that nothing jumps.
+ */
+export const isBare = (home: HomeSnapshot | undefined, columns: number) =>
+  !!home?.settings?.modules &&
+  (typeof modules === "object" || (columns > 1 && modules !== "missing"));
 
 /** No word of a name may break in a tile that has half the width of a phone: then each has a row of its own. */
 const LONG_WORD = /[^\s-]{15}/;
@@ -149,10 +153,6 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const home = input.home;
   const phone = input.screen === "phone";
   const its = modulesOf(input);
-  const arrange = (top: unknown, rooms: unknown) =>
-    typeof its === "object"
-      ? html`<snugboard-arrange .input=${input}><div slot="top">${top}</div>${rooms}</snugboard-arrange>`
-      : html`${top}${its === "missing" ? html`<p class="no-rooms">${firstMessagesFor(input.language).load.failed}</p>` : nothing}${rooms}`;
   const known = home !== undefined && home.freshness !== "loading";
   // What needs attention never waits for the file of the modules.
   const top = known
@@ -162,10 +162,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
     const waits = { ...input, home: home && { ...home, freshness: "loading" as const } };
     // No rooms are known yet: loading bars, so the page shows that it waits.
     const bars = Array.from({ length: PLACEHOLDER_TILES }, () => tile(waits, ""));
-    return arrange(
-      top,
-      html`<div class=${input.screen}><snugboard-grid class="two" role="list">${bars}</snugboard-grid></div>`,
-    );
+    return html`${top}<div class=${input.screen}><snugboard-grid class="two" role="list">${bars}</snugboard-grid></div>`;
   }
   const t = firstMessagesFor(input.language).shell;
   const model = modelOf(home);
@@ -174,15 +171,24 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const two = !floors.some(({ roomIds }) =>
     roomIds.some((id) => LONG_WORD.test(model.rooms.get(id)?.name ?? "")),
   );
-  return arrange(
-    html`${top}${input.invite}`,
-    html`${
-      floors.length
-        ? nothing
-        : model.rooms.size
-          ? html`<p class="no-rooms">${t.allHidden}</p>`
-          : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`
-    }
+  const none = floors.length
+    ? nothing
+    : model.rooms.size
+      ? html`<p class="no-rooms">${t.allHidden}</p>`
+      : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`;
+  const rest = loose
+    ? html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
+          ${t.looseCount(loose)}
+        </button>`
+    : nothing;
+  // Around what the modules draw stands what the page itself says.
+  if (typeof its === "object")
+    return html`<snugboard-arrange .input=${input}>${input.columns > 1 ? nothing : html`<div slot="menu">${input.menu()}</div><div slot="tools">${input.tools()}</div>`}<div slot="top">${top}</div><div slot="invite">${input.invite}</div><div slot="rest">${none}${rest}</div></snugboard-arrange>`;
+  return html`${top}${input.invite}${
+    its === "missing"
+      ? html`<p class="no-rooms">${firstMessagesFor(input.language).load.failed}</p>`
+      : nothing
+  }${none}
     <snugboard-grid class="floors ${input.screen}" spans=${phone ? nothing : floors.map((floor) => floor.roomIds.length).join()}>${repeat(
       floors,
       (floor) => floor.id,
@@ -191,14 +197,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
           <snugboard-grid class=${two ? "two" : ""} role="list" spans=${phone ? nothing : floor.roomIds.length}>${repeat(floor.roomIds, String, (id) => tile(input, id))}</snugboard-grid>
         </section>`,
     )}</snugboard-grid>
-    ${
-      loose
-        ? html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
-          ${t.looseCount(loose)}
-        </button>`
-        : nothing
-    }`,
-  );
+    ${rest}`;
 }
 
 export const homeStyles = css`

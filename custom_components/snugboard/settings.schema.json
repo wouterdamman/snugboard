@@ -109,7 +109,7 @@
           "additionalProperties": false,
           "properties": {
             "greeting": {
-              "description": "On top of Home: a greeting with the date, a clock and the weather.",
+              "description": "On Home: a greeting with the date, a clock and the weather.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -120,20 +120,8 @@
                 }
               }
             },
-            "summary": {
-              "description": "On top of Home: a tile for climate, media, security and energy. Climate and security open their page. Media and energy have no page yet, so they only say something. A home without such things has no tile for them.",
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "on": { "description": "Show it.", "type": "boolean" },
-                "energy": {
-                  "description": "What the energy tile says: sensors with a number, the first one that reports. Missing or an empty list means no energy tile.",
-                  "$ref": "#/$defs/entity_ids"
-                }
-              }
-            },
             "now": {
-              "description": "On top of Home: a list of only what is going on. Nothing takes part before somebody says so.",
+              "description": "On Home: a list of only what is going on. Nothing takes part before somebody says so.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -157,14 +145,18 @@
               }
             },
             "controls": {
-              "description": "On Home, above the rooms: a few things to operate. Nothing is in it before somebody says so.",
+              "description": "On Home, beside or under the rooms: a few things to operate. Nothing is in it before somebody says so.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
                 "on": { "description": "Show it.", "type": "boolean" },
                 "items": {
-                  "description": "What can be operated, in this order: input_boolean, input_button, input_number, input_select, button, number, select, scene, script and automation entities. Others are left out.",
+                  "description": "What can be operated, in this order: climate, media_player, cover and switch entities, and input_boolean, input_button, input_number, input_select, button, number, select, scene, script and automation entities. Others are left out.",
                   "$ref": "#/$defs/entity_ids"
+                },
+                "lamps": {
+                  "description": "After them a line that turns off every light that is on. A light that asks first stays as it is.",
+                  "type": "boolean"
                 }
               }
             },

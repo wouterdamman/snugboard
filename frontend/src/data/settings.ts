@@ -81,7 +81,7 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     // the house always shows counts also for who turned Now off.
     modules:
       /"on":true.*"always":true/.test(said) ||
-      ["greeting", "summary", "now", "controls"].some((name) => merged(modules, name).on)
+      ["greeting", "now", "controls"].some((name) => merged(modules, name).on)
         ? modules
         : undefined,
     roomsOrder: Array.from(new Set(order)),

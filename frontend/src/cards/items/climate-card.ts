@@ -259,12 +259,13 @@ export class ClimateCard extends ItemCard {
     const action = actionOf(item);
     const range = rangeOf(item);
     const target = range === null ? targetOf(item) : null;
-    const modes = modesOf(item);
-    const presets = presetsOf(item);
+    const brief = this.form === "brief";
+    const modes = brief ? [] : modesOf(item);
+    const presets = brief ? [] : presetsOf(item);
     const preset = currentPreset(item);
     const on = state !== "off";
     return html`
-      ${action === null ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
+      ${action === null || brief ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
       ${
         limits !== null && on && range !== null
           ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}

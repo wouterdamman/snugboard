@@ -3,20 +3,16 @@ import type { ModulesWords } from "./modules.ts";
 
 export const WORDS: ModulesWords = {
   intro:
-    "Deze onderdelen staan bovenaan Thuis, boven de kamers. Elk onderdeel staat uit tot je het aanzet. Wat aandacht vraagt blijft er altijd boven staan.",
+    "De meeste onderdelen staan op Thuis, bij de kamers. Elk onderdeel staat uit tot je het aanzet. Staat er een aan, dan krijgt Thuis een andere vorm: die toont zoveel als er op je scherm past. Wat aandacht vraagt staat er altijd.",
   modules: {
     greeting: { title: "Begroeting", text: "Goedemorgen, met de datum, een klok en het weer." },
-    summary: {
-      title: "Overzicht",
-      text: "Een paar tegels die zeggen hoe het huis ervoor staat: klimaat, media, beveiliging en energie.",
-    },
     now: {
       title: "Nu",
       text: "Een lijst met alleen wat er nu gebeurt. Gebeurt er niets, dan is de lijst er niet.",
     },
     controls: {
       title: "Bediening",
-      text: "Een paar knoppen en schakelaars die je vaak gebruikt, boven de kamers.",
+      text: "Wat je vaak gebruikt: verwarming, muziek, de garage, zonwering, scripts. Naast de kamers op een breed scherm, en eronder op een telefoon.",
     },
     remote: {
       title: "Afstandsbediening tv",
@@ -28,11 +24,10 @@ export const WORDS: ModulesWords = {
   off: "Uit",
   weather: "Waar komt het weer vandaan? Zonder keuze is er geen weer.",
   noWeather: "Er is geen weer in dit huis. Je kunt het toevoegen in Home Assistant.",
-  energy: "Welke meter toont de tegel energie? Zonder keuze is er geen tegel energie.",
-  noEnergy: "Er is geen meter voor vermogen of energie in dit huis.",
   controls:
     "Kies wat je op Thuis wilt gebruiken. Het staat in de volgorde waarin je het kiest. Scripts, scènes, knoppen en automatiseringen vragen eerst. Een beheerder kan dat voor één ding veranderen, bij Beveiliging.",
-  noControls: "Er zijn geen helpers, scripts, scènes, knoppen of automatiseringen in dit huis.",
+  noControls: "Er is niets in dit huis dat hier bediend kan worden.",
+  allLamps: "Een regel die alle lampen uitzet",
   showRemote: "Gebruiken",
   remote: "Welke tv's krijgen een afstandsbediening?",
   noRemote:

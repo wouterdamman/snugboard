@@ -28,7 +28,6 @@ import { NAVIGATE_EVENT, navigateDetail } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { securityItems, securitySummary } from "../data/security.ts";
 import type { HomeModel, Item } from "../data/types.ts";
-import { helloStyles } from "../design/home-styles.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { Editor, EditView } from "../edit/editor.ts";
@@ -40,7 +39,7 @@ import { type FirstIconName, firstIcon } from "../icons/first.ts";
 import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
-import { greetingOn, homeStyles, renderHome } from "../pages/home-page.ts";
+import { homeStyles, isBare, renderHome } from "../pages/home-page.ts";
 import { KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { keptEditor } from "./kept-editor.ts";
@@ -425,15 +424,12 @@ export abstract class Shell extends LitElement {
     const next = this.focusNext;
     if (next === null) return;
     if ("tile" in next) {
-      const tiles = Array.from(this.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? []);
-      const tile = tiles.find(
-        (candidate) => (candidate as { areaId?: string }).areaId === next.tile,
-      );
-      if (tile) {
+      // Of the rooms here, or of the element that a Home with modules has them in.
+      const places = this.shadowRoot?.querySelectorAll<
+        HTMLElement & { focusRoom(id: string): boolean }
+      >("snugboard-room-tile, snugboard-arrange");
+      if (Array.from(places ?? []).some((place) => place.focusRoom(next.tile))) {
         this.focusNext = null;
-        void (tile as { updateComplete?: Promise<unknown> }).updateComplete?.then(() => {
-          tile.shadowRoot?.querySelector<HTMLElement>(".main")?.focus();
-        });
         return;
       }
       // The room is gone, or the rooms have not arrived: the title it is.
@@ -450,7 +446,6 @@ export abstract class Shell extends LitElement {
     loadFailureStyles,
     noticeStyles,
     homeStyles,
-    helloStyles,
     css`
       :host {
         display: flex;
@@ -562,26 +557,37 @@ export abstract class Shell extends LitElement {
         color: var(--sb-alarm);
       }
       /* The bar at the bottom of a tablet and a desktop: a row of 84 px with buttons of 52 px. */
-      .nav-items.wide-bar {
+      .nav-items.broad {
         align-items: center;
         justify-content: center;
         min-height: calc(var(--sb-height-control) + var(--sb-space-4) * 2);
-        padding: var(--sb-space-1) var(--sb-space-7);
+        padding: var(--sb-space-1) var(--sb-space-4);
       }
-      .wide-bar .nav-item {
+      .broad .nav-item {
         flex: none;
         flex-direction: row;
         margin: 0 var(--sb-space-1);
         padding: 0 var(--sb-space-6);
         font-size: var(--sb-font-size-body);
       }
-      .wide-bar .nav-item .word {
+      .broad .nav-item .word {
         margin-left: var(--sb-space-2);
       }
-      .wide-bar .nav-item[aria-current] {
+      .broad .nav-item[aria-current] {
         background: var(--sb-surface-selected);
       }
-      .wide-bar .nav-sign {
+      /* Home without a title: its buttons at the ends, and the pages stay in the middle. */
+      .bare > span {
+        display: flex;
+        flex: 1;
+      }
+      .bare > :last-child {
+        justify-content: flex-end;
+      }
+      .broad.bare .nav-item {
+        padding: 0 var(--sb-space-3);
+      }
+      .broad .nav-sign {
         position: static;
         margin-left: var(--sb-space-2);
       }
@@ -595,8 +601,10 @@ export abstract class Shell extends LitElement {
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" || state === "attention" ? state : null;
-    const wide = this.screen.screen === "phone" ? "" : "wide-bar";
-    return html`<div slot="nav" class="nav-items ${wide}">
+    const wide = this.columns() > 1 ? "broad" : "";
+    const bare = wide !== "" && this.bare();
+    return html`<div slot="nav" class="nav-items ${wide} ${bare ? "bare" : ""}">
+      ${bare ? html`<span>${this.menu(t)}</span>` : nothing}
       ${NAV.map(
         ({ page, icon }) => html`<button
           type="button"
@@ -610,6 +618,7 @@ export abstract class Shell extends LitElement {
             : nothing
         }</button>`,
       )}
+      ${bare ? html`<span>${this.tools(t)}</span>` : nothing}
     </div>`;
   }
 
@@ -629,15 +638,17 @@ export abstract class Shell extends LitElement {
     return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
   }
 
-  /** The greeting in the place of "Home". The page keeps that name for a screen reader and for the tab. */
-  private hello(): string | null {
-    return this.address.page !== "home" || this.editorHere() !== null
-      ? null
-      : greetingOn({
-          home: this.shownHome(),
-          source: this.sourceNow(),
-          language: this.languageNow(),
-        });
+  private columns() {
+    return this.screen.columns(this.shownHome()?.settings?.look.textScale);
+  }
+
+  /** Home without a title of ours on the screen: the modules draw a clock or a greeting. Its buttons go along. */
+  private bare(): boolean {
+    return (
+      this.address.page === "home" &&
+      this.editorHere() === null &&
+      isBare(this.shownHome(), this.columns())
+    );
   }
 
   /** Whether the room of the address exists. Null while nobody knows. */
@@ -660,38 +671,38 @@ export abstract class Shell extends LitElement {
 
   private top(t: ShellMessages): TemplateResult {
     const { page } = this.address;
-    const inside = page === "room" || page === "loose";
     const way =
       this.editorHere()?.way(this.languageNow()) ??
-      (inside || page === "remote" ? { word: t.back, act: () => this.go(this.above()) } : null);
-    const hello = this.hello();
-    const phone = this.screen.screen === "phone";
-    const large = phone && (this.shownHome()?.settings?.look.textScale ?? 1) > 1;
-    return html`<div class="top ${hello === null ? "" : "hello"} ${phone && this.openMenu ? "tight" : ""} ${large ? "tight stack" : ""}">
-      ${
-        way
-          ? this.round("back", way.word, way.act)
-          : this.openMenu
-            ? this.round("menu", t.menu, this.openMenu)
-            : nothing
-      }
-      <h1 class="page-title" tabindex="-1" dir="auto">${
-        hello === null
-          ? this.pageTitle(t)
-          : html`<span class="sr-only">${this.pageTitle(t)}: </span>${hello}`
-      }</h1>
-      ${
-        // The rooms, or the things of one page. Without rooms there is still a look to choose.
-        (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
-          ? this.round("pencil", t.edit, () => this.startEditing("user"))
-          : nothing
-      }
+      (/^(room|loose|remote)$/.test(page)
+        ? { word: t.back, act: () => this.go(this.above()) }
+        : null);
+    const title = html`<h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>`;
+    if (this.bare()) return html`<div class="sr-only">${title}</div>`;
+    return html`<div class="top">
+      ${way ? this.round("back", way.word, way.act) : this.menu(t)}
+      ${title}${this.tools(t)}
+    </div>`;
+  }
+
+  private menu(t: ShellMessages) {
+    return this.openMenu ? this.round("menu", t.menu, this.openMenu) : nothing;
+  }
+
+  /** The pencil and the gear. */
+  private tools(t: ShellMessages): TemplateResult {
+    const { page } = this.address;
+    const inside = page === "room" || page === "loose";
+    return html`${
+      // The rooms, or the things of one page. Without rooms there is still a look to choose.
+      (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
+        ? this.round("pencil", t.edit, () => this.startEditing("user"))
+        : nothing
+    }
       ${
         page === "home" && this.known() && this.canSave()
           ? this.round("gear", t.look, () => this.startEditing("user", "gear"))
           : nothing
-      }
-    </div>`;
+      }`;
   }
 
   /** A round button next to the title. Its class is the name of its icon. */
@@ -747,12 +758,14 @@ export abstract class Shell extends LitElement {
         source: this.sourceNow(),
         language,
         screen: this.screen.screen,
-        wide: this.screen.wide(home?.settings?.look.textScale),
+        columns: this.columns(),
         go: (next) => this.go(next),
         dialog: this.dialog,
         redraw: () => this.requestUpdate(),
         preload: preloadFiles,
         invite: this.invite(),
+        menu: () => this.menu(t),
+        tools: () => this.tools(t),
       });
     if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;

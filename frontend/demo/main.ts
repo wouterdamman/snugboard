@@ -36,6 +36,7 @@ const HOUSES: Partial<Record<DemoHouseId, () => DemoHouse>> = {
 
 const LATER: Partial<Record<DemoHouseId, () => Promise<() => DemoHouse>>> = {
   small: () => import("./houses/small.ts").then((file) => file.createSmallHouse),
+  family: () => import("./houses/family.ts").then((file) => file.createFamilyHouse),
   hostile: () => import("./houses/hostile.ts").then((file) => file.createHostileHouse),
 };
 

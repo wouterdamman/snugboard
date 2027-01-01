@@ -9,7 +9,7 @@ import type {
   HistoryResult,
 } from "../src/home/types.ts";
 
-export type DemoHouseId = "default" | "small" | "empty" | "huge" | "hostile";
+export type DemoHouseId = "default" | "small" | "empty" | "huge" | "hostile" | "family";
 
 /**
  * How the fake connection behaves.

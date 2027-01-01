@@ -118,7 +118,7 @@ export class MediaCard extends ItemCard {
       <div class="lines">
         ${title === null ? nothing : renderName(title, "", "title")}
         ${artist === null ? nothing : html`<span class="sub">${renderName(artist, "")}</span>`}
-        ${app === null ? nothing : html`<span class="sub">${renderName(app, "")}</span>`}
+        ${app === null || this.form === "brief" ? nothing : html`<span class="sub">${renderName(app, "")}</span>`}
       </div>
     </div>`;
   }
@@ -126,17 +126,19 @@ export class MediaCard extends ItemCard {
   protected override controls(item: Item, usable: boolean): TemplateResult {
     const t = messagesFor(this.language).cards.media;
     const common = messagesFor(this.language).cards.common;
+    const brief = this.form === "brief";
     const state = meaning(item);
     const off = state === "off";
     // Somebody gave this TV a remote (contract 3.3b). Opening it does nothing in the home.
-    const remote = this.home?.settings?.remotes?.has(item.id)
-      ? renderButtonRow([
-          {
-            label: REMOTE[languageOf(this.language)],
-            onPress: () => sendNavigate(this, { page: "remote", id: item.id }),
-          },
-        ])
-      : nothing;
+    const remote =
+      !brief && this.home?.settings?.remotes?.has(item.id)
+        ? renderButtonRow([
+            {
+              label: REMOTE[languageOf(this.language)],
+              onPress: () => sendNavigate(this, { page: "remote", id: item.id }),
+            },
+          ])
+        : nothing;
     const playing = state === "playing" || state === "buffering";
     const specs: ButtonSpec[] = [];
     const add = (spec: Omit<ButtonSpec, "onPress" | "disabled">, service: string) =>
@@ -166,7 +168,7 @@ export class MediaCard extends ItemCard {
     const muted = flagAttr(item, "is_volume_muted");
     const volume = volumeOf(item);
     const extra: ButtonSpec[] = [];
-    if (hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
+    if (!brief && hasFeature(item, MEDIA_FEATURES.volumeMute) && muted !== null) {
       extra.push({
         // One name for the button; `pressed` says that it is muted, and so does the icon.
         label: t.mute,
@@ -176,7 +178,7 @@ export class MediaCard extends ItemCard {
         onPress: (event) => this.act(event, "volume_mute", { is_volume_muted: !muted }),
       });
     }
-    if (hasFeature(item, MEDIA_FEATURES.turnOff)) {
+    if (!brief && hasFeature(item, MEDIA_FEATURES.turnOff)) {
       extra.push({
         label: t.turnOff,
         icon: "power",

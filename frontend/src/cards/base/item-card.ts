@@ -61,6 +61,9 @@ export interface Toggle {
   readonly press: (event: Event) => void;
 }
 
+/** "row": one line, without a surface of its own. "brief": a card with only what is used most, on Home. */
+export type CardForm = "card" | "row" | "brief";
+
 /** A message goes away after this time, or when the card gets another item. */
 export const MESSAGE_MS = 20_000;
 
@@ -109,8 +112,7 @@ export abstract class ItemCard extends LitElement {
   declare language: string;
   /** The time of Home Assistant, for ages: `source.serverNow()`. Null while it is not known. */
   declare now: () => number | null;
-  /** "row": one line of a list card, without a surface of its own. */
-  declare form: "card" | "row";
+  declare form: CardForm;
   /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
   /** The call is on its way: only now the card says "Sending". */
@@ -367,6 +369,11 @@ export abstract class ItemCard extends LitElement {
     return null;
   }
 
+  /** What stands under the name in such a line, when the control at its right does not say the state. */
+  protected under(_item: Item, _face: Face): string {
+    return "";
+  }
+
   protected signOr(item: Item, kind: () => SVGTemplateResult): SVGTemplateResult {
     return signHere(signOf(item)) ?? kind();
   }
@@ -438,10 +445,15 @@ export abstract class ItemCard extends LitElement {
     const calm = notice === null && !silent;
     const sign = this.sign(item);
     const side = silent ? null : this.operated(item, face);
+    const under = calm && sign !== null ? this.under(item, face) : "";
     if (sign !== null)
       return html`<div class="line tool"><span class="sign" data-tone=${silent ? "idle" : face.tone}>${sign}</span
         ><div class="name-cell">${this.renderTitle(item)}${
-          notice === null && !silent ? nothing : this.renderMeta(item, face, notice)
+          under !== ""
+            ? html`<div class="meta">${under}</div>`
+            : calm
+              ? nothing
+              : this.renderMeta(item, face, notice)
         }</div>${side ?? (silent ? this.renderValue(item, face) : nothing)}</div>`;
     if (side !== null) {
       return html`<div class="line">${this.renderTitle(item)}${side}</div>

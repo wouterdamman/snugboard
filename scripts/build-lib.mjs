@@ -60,7 +60,7 @@ export const PART_ENTRIES = {
   media: "frontend/src/cards/parts/media.ts",
   camera: "frontend/src/cards/parts/camera.ts",
   // The modules on top of Home (contract 3.2). Not a card.
-  extras: "frontend/src/modules/block.ts",
+  extras: "frontend/src/modules/arrange.ts",
   other: "frontend/src/cards/parts/other.ts",
   remote: "frontend/src/cards/parts/remote.ts",
   security: "frontend/src/cards/parts/security.ts",

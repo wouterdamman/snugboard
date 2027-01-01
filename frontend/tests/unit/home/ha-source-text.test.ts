@@ -55,10 +55,16 @@ test("only the wrapper calls callWS, and only the source calls callService", () 
  */
 const KEPT =
   /\blocalStorage\.(?:(?:getItem|setItem)\("snugboard\.(?:screen|look)"|removeItem\("snugboard\.look")(?=[,)])/g;
+/** And which lists of Home a person folded on this device (contract 3.2), in a file that is fetched with them. */
+const FOLDS = /\blocalStorage\.(?:getItem|setItem)\("snugboard\.folds"(?=[,)])/g;
 const withoutKept = (name: string, text: string) =>
-  name === "layout/device-store.ts" ? text.replace(KEPT, "") : text;
+  name === "layout/device-store.ts"
+    ? text.replace(KEPT, "")
+    : name === "modules/kept-folds.ts"
+      ? text.replace(FOLDS, "")
+      : text;
 
-test("the exception for browser storage is one file, two keys and three calls", () => {
+test("the exception for browser storage is two files, three keys and five calls", () => {
   const store = "layout/device-store.ts";
   const left = (name: string, text: string) => /\blocalStorage\b/.test(withoutKept(name, text));
   for (const key of ["screen", "look"]) {
@@ -74,6 +80,16 @@ test("the exception for browser storage is one file, two keys and three calls", 
   assert.equal(left(store, "localStorage.getItem(key)"), true);
   assert.equal(left(store, "localStorage.clear()"), true);
   assert.equal(left(store, "const s = localStorage;"), true);
+  const folds = "modules/kept-folds.ts";
+  assert.equal(left(folds, 'localStorage.getItem("snugboard.folds")'), false);
+  assert.equal(left(folds, 'localStorage.setItem("snugboard.folds", choice)'), false);
+  for (const other of [
+    'localStorage.removeItem("snugboard.folds")',
+    'localStorage.getItem("snugboard.look")',
+    "localStorage.getItem(key)",
+  ])
+    assert.equal(left(folds, other), true, other);
+  assert.equal(left(store, 'localStorage.getItem("snugboard.folds")'), true);
 });
 
 test("no file reads the login or the token storage, or names a token command", () => {

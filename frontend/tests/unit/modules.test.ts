@@ -20,7 +20,8 @@ import {
   withWhen,
 } from "../../src/edit/modules.ts";
 import type { Entity } from "../../src/home/types.ts";
-import { momentOf, nowOf, tilesOf, weatherOf } from "../../src/modules/facts.ts";
+import { controlsOf, lampsOf } from "../../src/modules/controls.ts";
+import { momentOf, nowOf, weatherOf } from "../../src/modules/facts.ts";
 import { canTakePart, GOING_ON, goingOn } from "../../src/modules/going-on.ts";
 import { greetingOf } from "../../src/modules/greeting.ts";
 import { MAX_ROWS, moduleOptions, rowsOf, SIGNS } from "../../src/modules/options.ts";
@@ -41,7 +42,7 @@ function said(entities: readonly Entity[], ...layers: readonly unknown[]) {
 }
 
 test("every module is off by default, and then there is no file to fetch", () => {
-  assert.deepEqual(moduleOptions([]), { greeting: null, summary: null, now: null, controls: null });
+  assert.deepEqual(moduleOptions([]), { greeting: null, now: null, controls: null });
   for (const layer of [{}, { modules: {} }, { modules: { greeting: { on: false } } }, null])
     assert.equal(mergeSettings(layer).modules, undefined);
   assert.ok(mergeSettings({ modules: { greeting: { on: true } } }).modules);
@@ -57,13 +58,12 @@ test("options that are not ours or of a wrong type are as if they were not there
     [],
     { clock: { on: true } },
     { greeting: "yes", now: [] },
-    { greeting: { on: "true" }, summary: { on: 1 }, now: { on: {} } },
+    { greeting: { on: "true" }, now: { on: {} } },
     JSON.parse('{"__proto__": {"greeting": {"on": true}}, "constructor": {"on": true}}'),
   ];
   for (const layer of nonsense)
     assert.deepEqual(moduleOptions([layer]), {
       greeting: null,
-      summary: null,
       now: null,
       controls: null,
     });
@@ -251,44 +251,65 @@ test("the weather comes from the first one that reports, and from nothing that i
   assert.equal(weatherOf(model, ["weather.c", "sensor.d", "weather.gone"], "en"), null);
 });
 
-test("a tile is only there when the home has it, and never says more than is known", () => {
-  const tiles = (entities: readonly Entity[], energy: readonly string[] = [], fresh?: "stale") =>
-    tilesOf(modelOf(homeOf(entities, fresh)), "en", energy).map(
-      ({ name, page, text }) => `${name} ${page}: ${text}`,
-    );
-  assert.deepEqual(tiles([]), []);
-  const heat = entity("climate.a", "heat", { current_temperature: 20.8 }, inRoom);
-  const player = entity("media_player.a", "playing", {}, inRoom);
-  const lock = entity("lock.a", "locked", {}, inRoom);
-  const meter = entity("sensor.p", "1.20", { unit_of_measurement: "kW" });
-  assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.gone", "sensor.p"]), [
-    "climate climate: 20.8\u00b0",
-    "media null: Playing",
-    "security security: No alarm",
-    "energy null: 1.2\u00a0kW",
-  ]);
-  assert.deepEqual(tiles([heat, player, lock, meter], ["sensor.p"], "stale"), [
-    "climate climate: Old data",
-    "media null: Old data",
-    "security security: Not known",
-    "energy null: Old data",
-  ]);
-  assert.deepEqual(tiles([entity("lock.a", "unavailable", {}, inRoom)]), [
-    "security security: Look: 1",
-  ]);
-  const door = (state: string) =>
-    entity("binary_sensor.d", state, { device_class: "door" }, inRoom);
-  assert.deepEqual(tiles([door("off")]), ["security security: 0 open"]);
-  assert.deepEqual(tiles([door("on")]), ["security security: 1 open"]);
-  // A lock that is not locked does not stand open.
-  assert.deepEqual(tiles([door("on"), entity("lock.a", "unlocked", {}, inRoom)]), [
-    "security security: Look: 2",
-  ]);
-  const cold = entity("climate.b", "heat", { current_temperature: 17.6 }, inRoom);
-  assert.deepEqual(tiles([heat, cold]), ["climate climate: 18\u201321\u00b0"]);
-  assert.deepEqual(tiles([entity("climate.a", "heat", {}, inRoom)]), [
-    "climate climate: 1 thermostat",
-  ]);
+test("a warning comes first in Now, and says that it is one", () => {
+  const entities = [
+    entity("light.a", "on", {}, inRoom),
+    entity("cover.g", "open", { device_class: "garage" }, inRoom),
+    entity("vacuum.v", "error", {}, inRoom),
+  ];
+  const of = now({
+    a: { entity: "light.a" },
+    g: { entity: "cover.g" },
+    v: { entity: "vacuum.v", is: ["error"] },
+  });
+  assert.deepEqual(
+    said(entities, of).all.map(({ key, warns }) => [key, warns]),
+    [
+      ["g", true],
+      ["v", true],
+      ["a", false],
+    ],
+  );
+});
+
+test("the controls are what somebody chose, in that order, and only what can stand there", () => {
+  const entities = [
+    entity("climate.a", "heat", {}, inRoom),
+    entity("media_player.m", "playing", {}, inRoom),
+    entity("cover.g", "closed", { device_class: "garage" }, inRoom),
+    entity("binary_sensor.g", "off", { device_class: "garage_door" }, inRoom),
+    entity("lock.l", "locked", {}, inRoom),
+    entity("light.x", "on", {}, inRoom),
+    entity("script.s", "off"),
+  ];
+  const ids = ["script.s", "cover.g", ...entities.map(({ id }) => id), "climate.gone", "__proto__"];
+  const settings = mergeSettings({
+    modules: { controls: { on: true, items: ids } },
+    items: { "media_player.m": { hidden: true } },
+  });
+  const home = withSettings(homeOf(entities), settings);
+  assert.deepEqual(
+    controlsOf(home, modelOf(home), ids).map(({ id }) => id),
+    ["script.s", "cover.g", "climate.a"],
+  );
+  assert.deepEqual(moduleOptions([{ controls: { on: true, lamps: "yes", items: 5 } }]).controls, {
+    items: [],
+    lamps: false,
+  });
+});
+
+test("all lamps off takes what is on, and nothing while we do not know what asks first", () => {
+  const entities = [
+    entity("light.a", "on", {}, inRoom),
+    entity("light.b", "off", {}, inRoom),
+    entity("light.c", "unavailable", {}, inRoom),
+  ];
+  const home = homeOf(entities);
+  assert.deepEqual(lampsOf(home, modelOf(home)), { some: true, on: 1, ids: ["light.a"] });
+  const unknown = withSettings(home, { ...mergeSettings({}), safety: null });
+  assert.deepEqual(lampsOf(unknown, modelOf(unknown)).ids, []);
+  const none = homeOf([]);
+  assert.equal(lampsOf(none, modelOf(none)).some, false);
 });
 
 test("the gear menu makes rows that the integration accepts", () => {
@@ -377,7 +398,6 @@ test("the settings of the modules never reach the safety settings", () => {
   const home = homeOf([entity("lock.a", "unlocked", {}, inRoom)]);
   const layer = { modules: { now: { on: true, deliberate: [], not_watched: ["lock.a"] } } };
   const model = modelOf(withSettings(home, mergeSettings(layer)));
-  assert.equal(tilesOf(model, "en", []).length, 1);
   assert.equal(model.snapshot.settings?.safety, undefined);
 });
 

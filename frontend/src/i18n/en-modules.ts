@@ -3,20 +3,16 @@ import type { ModulesWords } from "./modules.ts";
 
 export const WORDS: ModulesWords = {
   intro:
-    "Most of these parts stand on top of Home, above the rooms. Each one is off until you turn it on. What needs attention always stays above them.",
+    "Most of these parts stand on Home, with the rooms. Each one is off until you turn it on. Once one is on, Home gets another form: it shows as much as your screen has room for. What needs attention always shows.",
   modules: {
     greeting: { title: "Greeting", text: "Good morning, with the date, a clock and the weather." },
-    summary: {
-      title: "Summary",
-      text: "A few tiles that say how the home is: climate, media, security and energy.",
-    },
     now: {
       title: "Now",
       text: "A list of only what is going on. When nothing is, it is not there.",
     },
     controls: {
       title: "Controls",
-      text: "A few buttons and switches that you use often, above the rooms.",
+      text: "What you use often: heating, music, the garage, blinds, scripts. Beside the rooms on a wide screen, and under them on a phone.",
     },
     remote: {
       title: "TV remote",
@@ -28,11 +24,10 @@ export const WORDS: ModulesWords = {
   off: "Off",
   weather: "Where does the weather come from? Without a choice there is no weather.",
   noWeather: "There is no weather in this home. You can add it in Home Assistant.",
-  energy: "Which meter does the energy tile show? Without a choice there is no energy tile.",
-  noEnergy: "There is no meter for power or energy in this home.",
   controls:
     "Choose what you want to use on Home. It stands in the order in which you choose it. Scripts, scenes, buttons and automations ask first. An administrator can change that for one thing, under Security.",
-  noControls: "There are no helpers, scripts, scenes, buttons or automations in this home.",
+  noControls: "There is nothing in this home that can be operated here.",
+  allLamps: "A line that turns off all lights",
   showRemote: "Use it",
   remote: "Which TVs get a remote?",
   noRemote:

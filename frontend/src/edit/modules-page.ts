@@ -14,7 +14,7 @@ import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { ModulesWords } from "../i18n/modules.ts";
-import "../modules/block.ts";
+import "../modules/arrange.ts";
 import { signOf } from "../cards/base/signs.ts";
 import { canTakePart, goingOn } from "../modules/going-on.ts";
 import {
@@ -58,8 +58,15 @@ import { pickStyles, renderGrid, renderRows, renderSwitch } from "./picks.ts";
 
 type Row = NowRow & { readonly hidden: boolean };
 
-/** The classes of Home Assistant for a meter that the energy tile can show. */
-const METERS: readonly unknown[] = ["power", "energy"];
+/** What can stand on Home besides a control (edit/room.ts): what modules/arrange.ts draws in a short form. */
+const USED: readonly Item["kind"][] = [
+  "climate",
+  "media",
+  "cover",
+  "garage_door",
+  "gate",
+  "switch",
+];
 /** The longest name that the format takes. */
 const MAX_NAME = 80;
 
@@ -281,10 +288,10 @@ export class EditModules extends LitElement {
     ></snugboard-pick-list>`;
   }
 
-  /** A list of ids of a module: the greeting and the energy tile use the first one that reports. */
+  /** A list of ids of a module: the greeting uses the first one that reports. */
   private renderSources(
-    module: "greeting" | "summary" | "controls" | "remote",
-    key: "weather" | "energy" | "items",
+    module: "greeting" | "controls" | "remote",
+    key: "weather" | "items",
     model: HomeModel,
     items: readonly Item[],
     text: string,
@@ -689,12 +696,12 @@ export class EditModules extends LitElement {
       ${
         shown.every((part) => part === null)
           ? html`<p>${this.words.nothingNow}</p>`
-          : html`<snugboard-block .input=${{
+          : html`<snugboard-arrange .input=${{
               home: editor.preview(home),
               source: editor.source,
               language: this.language,
               go: null,
-            }}></snugboard-block>`
+            }}></snugboard-arrange>`
       }
     </section>`;
   }
@@ -716,29 +723,33 @@ export class EditModules extends LitElement {
           words.weather,
           words.noWeather,
         ),
-      summary: () =>
-        this.renderSources(
-          "summary",
-          "energy",
-          model,
-          items.filter(
-            ({ entity }) =>
-              entity.domain === "sensor" &&
-              METERS.includes(entity.state?.attributes.get("device_class")),
-          ),
-          words.energy,
-          words.noEnergy,
-        ),
       now: () => this.now(model),
       controls: () =>
-        this.renderSources(
+        html`${this.box("all-lamps", words.allLamps, this.isOn("controls", "lamps"), (value) =>
+          this.change((settings, below) => withOption(settings, below, "controls", "lamps", value)),
+        )}${this.renderSources(
           "controls",
           "items",
           model,
-          controlsIn(model),
+          [
+            ...USED.reduce<Item[]>(
+              (found, kind) => [
+                ...found,
+                ...items.filter(
+                  (item) =>
+                    item.kind === kind &&
+                    !item.entity.hidden &&
+                    item.entity.category === null &&
+                    item.entity.domain !== "binary_sensor",
+                ),
+              ],
+              [],
+            ),
+            ...controlsIn(model),
+          ],
           words.controls,
           words.noControls,
-        ),
+        )}`,
       remote: () =>
         this.renderSources(
           "remote",
