@@ -114,7 +114,7 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (a3efa5a) an
 | Home, huge house, the other modules | 1,377 ms | 1,372 ms |
 | Room, default house, with ten controls | none | about 50 ms more than without |
 
-So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The 12 ms without a control are not accepted as they are: the part of the product is measured next, and taken out when it is over 5 ms.
+So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The product owner accepted this on 2027-01-01, because only somebody who chose controls pays it. The condition: the slowest page with controls stays under 1,920 ms in the middle of the loads on GitHub. The speed test fails above that. The 12 ms without a control are not accepted as they are: the part of the product is measured next, and taken out when it is over 5 ms.
 
 **The new form of Home** (2027-01-01, on the branch `phase-3`). Wouter chose it from a sketch ([0049](../decisions/0049-the-new-form-of-home.md)). [Contract](../contracts/3.2-modules.md), sections 3 to 7.
 
@@ -139,7 +139,10 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) an
 | Home, huge house, with the modules | 1,355 ms | 1,565 ms |
 | Home, demo house, with the modules | 1,295 ms | 1,531 ms |
 
-**Open, for the product owner: Home with modules is 210 to 235 ms slower on a first visit**, over the 75 ms for all modules. The title, the line of what needs attention and the loading bars do not wait; the rooms do, because their place depends on one small file that is asked for when the settings are known. It stays under the 2 seconds, and a home without modules pays nothing. Putting that file in the first load costs every home 4.3 kB, and there is 0.7 kB left. Better: the integration knows at the start whether the house has modules, and can name a second entry of the panel that brings the file along.
+**The exception:** Home with modules is 210 to 235 ms slower on a first visit, over the 75 ms for all modules. The product owner accepted this on 2027-01-01. The reason: it is only the first visit on a slow line, it stays well under 2 seconds, a home without modules pays nothing, and the registration of the panel is a sensitive place to make more complex. The title, the line of what needs attention and the loading bars do not wait; the rooms do, because their place depends on one small file. The conditions:
+
+- A repeat visit costs at most 75 ms. It costs 19 ms (105 ms without modules, 124 with), since a browser may keep our files ([0050](../decisions/0050-a-browser-may-keep-our-files.md)). Before that it was 161 ms more than the old form when the browser asked again. Measured with a server of our own that sends the same headers, not on a real Home Assistant.
+- Home with modules stays under 1,800 ms in the middle of the loads on GitHub. On 8685ca0 it was 1,560 ms (demo house) and 1,656 ms (huge house). The speed test fails above 1,800.
 
 ## Gate
 

@@ -9,6 +9,9 @@ import { expect, test } from "./fixtures.ts";
 import { SPEED_BUDGET, SPEED_PROFILE, slowDown } from "./speed-profile.ts";
 
 const LOADS = 3;
+/** The conditions of two exceptions (docs/phases/phase-3.md): stricter than the budget, in milliseconds. */
+const WITH_MODULES_MS = 1800;
+const WITH_CONTROLS_MS = 1920;
 
 function middle(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
@@ -159,7 +162,9 @@ test.describe("the speed budget on a slowed-down browser", () => {
       );
       // The brake is really on: without it the script arrives in a few milliseconds.
       expect(Math.min(...download)).toBeGreaterThan(SPEED_PROFILE.latencyMs * 2);
-      expect(middle(usable)).toBeLessThan(SPEED_BUDGET.usableMs);
+      expect(middle(usable)).toBeLessThan(
+        house.includes("modules") ? WITH_MODULES_MS : SPEED_BUDGET.usableMs,
+      );
     });
   }
 
@@ -184,8 +189,10 @@ test.describe("the speed budget on a slowed-down browser", () => {
   }
 
   // Every page as the first page of a visit: nothing of it is there yet.
-  for (const house of ["default", "huge"]) {
-    for (const name of ["room", "lamps", "climate", "security"]) {
+  for (const house of ["default", "huge", "default&settings=controls"]) {
+    for (const name of house.includes("controls")
+      ? ["room"]
+      : ["room", "lamps", "climate", "security"]) {
       test(`the ${name} page of the ${house} house is usable in time`, async ({ page }) => {
         test.setTimeout(60_000);
         await slowDown(page);
@@ -202,7 +209,9 @@ test.describe("the speed budget on a slowed-down browser", () => {
             `${runs[0]?.onScreen} cards on the screen`,
         );
         for (const run of runs) expect(run.worked).toBe(true);
-        expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
+        expect(middle(runs.map((r) => r.usable))).toBeLessThan(
+          house.includes("controls") ? WITH_CONTROLS_MS : SPEED_BUDGET.usableMs,
+        );
       });
     }
   }

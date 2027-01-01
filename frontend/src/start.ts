@@ -76,13 +76,13 @@ const PANEL = "snugboard-panel";
 /** As long as a page may take (`PART_TIMEOUT_MS` in app/load-part.ts, which cannot be imported here). */
 const LIMIT_MS = 15000;
 
-/** The panel next to this file, with the same version. Empty for an address that is not ours. */
+/** The panel next to this file: the same folder is the same version. Empty for an address that is not ours. */
 export function panelAddress(src: string): string {
-  const parts = /^([^?#]*\/)snugboard-start\.js(\?v=[0-9a-f]{12})?$/.exec(src);
-  return parts ? `${parts[1]}snugboard-panel.js${parts[2] ?? ""}` : "";
+  const parts = /^([^?#]*\/)snugboard-start\.js$/.exec(src);
+  return parts ? `${parts[1]}snugboard-panel.js` : "";
 }
 
-/** `src` is the address of this file; the panel is next to it and has the same version. */
+/** `src` is the address of this file; the panel is next to it. */
 export function start(doc: Document, win: Window, src: string): void {
   if (missingFeatures(win).length > 0) {
     say(doc, win, "old");

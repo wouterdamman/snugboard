@@ -25,16 +25,12 @@ for (const name of NEEDED)
   });
 
 test("the panel is the file next to this one, with the same version", () => {
-  const base = "http://ha.example/snugboard_static/";
-  assert.equal(
-    panelAddress(`${base}snugboard-start.js?v=0123456789ab`),
-    `${base}snugboard-panel.js?v=0123456789ab`,
-  );
+  const base = "http://ha.example/snugboard_static/0123456789ab/";
   assert.equal(panelAddress(`${base}snugboard-start.js`), `${base}snugboard-panel.js`);
   for (const other of [
     "",
     `${base}other.js`,
-    `${base}snugboard-start.js?v=x"y`,
+    `${base}snugboard-start.js?v=0123456789ab`,
     "data:,snugboard-start.js",
   ])
     assert.equal(panelAddress(other), "", other);

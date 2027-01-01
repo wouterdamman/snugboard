@@ -38,7 +38,7 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "install-private.py"
 DOMAIN = "snugboard"
 SETTINGS = DOMAIN + "/settings/"
-BUNDLE_URL = "/snugboard_static/snugboard-panel.js"
+ENTRIES = ("snugboard-panel.js", "snugboard-start.js")
 HOUSE = {"theme": "grey"}
 OWNER_LAYER = {"theme": "black"}
 GUEST_LAYER = {"theme": "white", "text_scale": 120}
@@ -104,13 +104,13 @@ def package(which: str) -> tuple[Path, str]:
     return Path(path), digest
 
 
-def package_info(path: Path) -> tuple[str, bytes]:
-    """The version in the package's manifest, and its panel bundle."""
+def package_info(path: Path) -> tuple[str, list[bytes]]:
+    """The version in the package's manifest, and its panel and start file."""
     import json
 
     with zipfile.ZipFile(path) as archive:
         version = str(json.loads(archive.read("manifest.json"))["version"])
-        return version, archive.read("frontend/snugboard-panel.js")
+        return version, [archive.read(f"frontend/{name}") for name in ENTRIES]
 
 
 def run_script(*argv: str) -> subprocess.CompletedProcess[str]:
@@ -280,14 +280,20 @@ class Rehearsal:
     def panel_listed(self) -> bool:
         return DOMAIN in self.wsc().call("get_panels")
 
-    def served_bundle(self) -> bytes | None:
-        try:
-            import urllib.request
+    def addresses(self) -> list[str]:
+        """Where a browser that opens the page now loads the panel and the start file from."""
+        panel = self.wsc().call("get_panels")[DOMAIN]["config"]["_panel_custom"]
+        return [panel["module_url"], panel["js_url"]]
 
-            with urllib.request.urlopen(self.inst.base_url + BUNDLE_URL, timeout=30) as response:
-                return bytes(response.read())
-        except OSError:
-            return None
+    def served(self, addresses: list[str]) -> list[bytes | None]:
+        """What a browser gets there and may keep. None for what is not there."""
+        found: list[bytes | None] = []
+        for address in addresses:
+            status, headers, body = h.fetch(self.inst.base_url + address)
+            kept = "max-age" in headers.get("Cache-Control", "")
+            assert kept == (status == 200), f"{address}: {status}, {headers}"
+            found.append(body if status == 200 else None)
+        return found
 
     def manifest_version(self) -> str:
         answer = self.wsc().call("manifest/get", integration=DOMAIN)
@@ -334,6 +340,7 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
     version_a, bundle_a = package_info(pkg_a[0])
     version_b, bundle_b = package_info(pkg_b[0])
     assert version_a != version_b
+    assert all(a != b for a, b in zip(bundle_a, bundle_b, strict=True))
 
     report = Report()
     r: Rehearsal | None = None
@@ -462,6 +469,9 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
 
         report.step("install A with the script, restart", install_a)
 
+        # The addresses of A: a browser may keep for a month what it gets there.
+        old: list[str] = []
+
         def add_integration() -> None:
             r.entry_id = r.inst.add_integration(r.token, DOMAIN)
             r.wait_for_integration()
@@ -470,8 +480,9 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
             report.check("add integration: version A is running", r.manifest_version() == version_a)
             report.check(
                 "add integration: the bundle is served without a token and is A's",
-                r.served_bundle() == bundle_a,
+                r.served(r.addresses()) == bundle_a,
             )
+            old.extend(r.addresses())
             assert h.save_settings(ws, "house", HOUSE)["success"]
             assert h.save_settings(ws, "user", OWNER_LAYER)["success"]
             guest_session = h.login(r.inst, h.GUEST_USERNAME, h.GUEST_PASSWORD)
@@ -491,10 +502,22 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
 
         def upgrade() -> None:
             r.script_install("upgrade to B", pkg_b)
+            report.check(
+                "upgrade, before the restart: the address of A still gives A",
+                r.addresses() == old and r.served(old) == bundle_a,
+            )
             r.restart()
             r.wait_for_integration()
             report.check("upgrade: version B is running", r.manifest_version() == version_b)
-            report.check("upgrade: the bundle served is B's", r.served_bundle() == bundle_b)
+            report.check("upgrade: what is served is B's", r.served(r.addresses()) == bundle_b)
+            report.check(
+                "upgrade: both files have another address",
+                not set(old) & set(r.addresses()),
+            )
+            report.check(
+                "upgrade: the address of A is gone, and nobody keeps that",
+                r.served(old) == [None, None],
+            )
             report.check("upgrade: panel is listed", r.panel_listed())
             r.settings_kept("upgrade")
             r.log_clean("restart with B", strict=False)
@@ -503,11 +526,19 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
         report.step("upgrade to B with the script, restart", upgrade)
 
         def rollback() -> None:
+            newer = r.addresses()
             r.script("roll back to A", "rollback")
+            report.check(
+                "rollback, before the restart: the address of B still gives B",
+                r.served(newer) == bundle_b,
+            )
             r.restart()
             r.wait_for_integration()
             report.check("rollback: version A is running", r.manifest_version() == version_a)
-            report.check("rollback: the bundle served is A's", r.served_bundle() == bundle_a)
+            report.check(
+                "rollback: the address of A is back, and gives A",
+                r.addresses() == old and r.served(old) == bundle_a,
+            )
             report.check("rollback: panel is listed", r.panel_listed())
             r.settings_kept("rollback")
             r.log_clean("restart after rollback", strict=False)
@@ -533,7 +564,7 @@ def test_install_route_in_a_throwaway_home_assistant(request: pytest.FixtureRequ
             report.check("after remove: the panel is gone", not r.panel_listed())
             report.check(
                 "after remove: the bundle is no longer served",
-                r.served_bundle() not in (bundle_a, bundle_b),
+                r.served(old) == [None, None],
             )
             r.log_clean("restart after remove", strict=True)
             r.same_state("remove and restart", base)

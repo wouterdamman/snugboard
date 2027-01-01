@@ -288,6 +288,16 @@ def http_request(
         return raw
 
 
+def fetch(url: str) -> tuple[int, dict[str, str], bytes]:
+    """A file as a browser asks for it, without a token: status, headers and contents."""
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return response.status, dict(response.headers), bytes(response.read())
+    except urllib.error.HTTPError as err:
+        with err:
+            return err.code, dict(err.headers), bytes(err.read())
+
+
 def free_port() -> int:
     """Return a free TCP port on 127.0.0.1."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:

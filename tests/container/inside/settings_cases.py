@@ -40,6 +40,7 @@ import custom_components.snugboard as snugboard
 from custom_components.snugboard import backups, layout, saving, validation
 from custom_components.snugboard import store as store_module
 from custom_components.snugboard.const import SETTINGS_VERSION as VERSION
+from custom_components.snugboard.panel_files import PanelFiles
 
 PREFIX = "snugboard/settings/"
 FILE = "snugboard.settings"
@@ -121,7 +122,7 @@ class Case(unittest.IsolatedAsyncioTestCase):
         hass.config_entries = ConfigEntries(hass, {})
         assert await async_load_base_functionality(hass)
         hass.auth = await auth_manager_from_config(hass, [], [])
-        hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
+        hass.http = SimpleNamespace(register_view=MagicMock())
         hass.data.setdefault(websocket_api.DOMAIN, {})
         await self.start(hass)
         return hass
@@ -138,7 +139,9 @@ class Case(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(panel_custom, "async_register_panel", register),
             patch.object(frontend, "async_panel_exists", return_value=False),
-            patch.object(snugboard, "panel_module_url", return_value="/panel.js?v=1"),
+            patch.object(
+                snugboard, "read_panel_files", return_value=PanelFiles("0" * 12, {"a.js": b"1"})
+            ),
         ):
             assert await snugboard.async_setup_entry(hass or self.hass, entry)
         self.panel_config: dict[str, Any] = register.call_args.kwargs["config"]
