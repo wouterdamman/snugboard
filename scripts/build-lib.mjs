@@ -55,6 +55,7 @@ export const PART_ENTRIES = {
   lamps: "frontend/src/cards/parts/lamps.ts",
   entries: "frontend/src/cards/parts/entries.ts",
   climate: "frontend/src/cards/parts/climate.ts",
+  controls: "frontend/src/cards/parts/controls.ts",
   covers: "frontend/src/cards/parts/covers.ts",
   media: "frontend/src/cards/parts/media.ts",
   other: "frontend/src/cards/parts/other.ts",

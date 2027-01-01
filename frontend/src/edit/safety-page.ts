@@ -228,7 +228,7 @@ export class EditSafety extends LitElement {
   /** What can be chosen, and what is chosen already and is not in the house or not of that kind now. */
   private things(model: HomeModel, list: SafetyList, chosen: readonly string[]): readonly Pick[] {
     const { gone } = this.words;
-    const kind = list === "deliberate";
+    const kind = list === "deliberate" || list === "not_asked";
     const picks = candidates(model, list).map((item) => this.pickOf(model, item, kind));
     const known = new Set(picks.map(({ id }) => id));
     const others = chosen

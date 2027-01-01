@@ -1,6 +1,8 @@
 // The contract test that every HomeSource must pass: the demo source (0.5.1)
 // and the real source (1.2). Each one gives a harness; this file does the rest.
 // Run with `node --test`. Needs Node with type stripping (22.18 or newer).
+// The rules for data come with the cards, which are not here.
+import "../../../src/home/action-data.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DELIBERATE_MAX_AGE_MS } from "../../../src/home/deliberate.ts";

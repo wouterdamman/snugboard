@@ -1,13 +1,12 @@
 // Keys per service (threat T03b, contract 1.3 section 3). Every pair of service and key has a
 // test here, and the table below is written out a second time on purpose: a pair that is added
-// to deliberate.ts without a line here turns the "same table" test red.
+// to action-data.ts without a line here turns the "same table" test red.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  ALLOWED_SERVICE_DATA,
-  assertActionShape,
-  dataProblem,
-} from "../../../src/home/deliberate.ts";
+import { ALLOWED_SERVICE_DATA, dataProblem } from "../../../src/home/action-data.ts";
+// Without the check against the entity a number and a choice are refused.
+import "../../../src/home/control-data.ts";
+import { assertActionShape } from "../../../src/home/deliberate.ts";
 import { ALLOWED_DATA_KEYS } from "./support/data-keys.ts";
 
 /** Values that pass, and values that never do, per key and service. */
@@ -107,6 +106,18 @@ const TABLE: readonly [string, string, string, Case][] = [
     { good: [0, 0.35, 1], bad: [...NOT_NUMBERS, -0.01, 1.01, 50] },
   ],
   ["media_player", "volume_mute", "is_volume_muted", flag],
+  ...["number", "input_number"].map((domain): [string, string, string, Case] => [
+    domain,
+    "set_value",
+    "value",
+    { good: [0, -12.5, 1e6], bad: NOT_NUMBERS },
+  ]),
+  ...["select", "input_select"].map((domain): [string, string, string, Case] => [
+    domain,
+    "select_option",
+    "option",
+    { good: ["", "Away", "a".repeat(255)], bad: ["a".repeat(256), 1, null, undefined, ["a"], {}] },
+  ]),
 ];
 
 /** A value for a key that passes, to build data with. */

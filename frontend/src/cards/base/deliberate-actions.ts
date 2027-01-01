@@ -24,6 +24,14 @@ export const DELIBERATE_ACTION_KEYS = [
   "valve.close_valve",
   "siren.turn_on",
   "siren.turn_off",
+  // What can do anything, and asks until an administrator says that it need not (contract 3.3a).
+  "script.turn_on",
+  "script.turn_off",
+  "scene.turn_on",
+  "button.press",
+  "input_button.press",
+  "automation.turn_on",
+  "automation.turn_off",
   // Something harmless by its kind that an administrator put on the list (contract 2.5b).
   "turn_on",
   "turn_off",
@@ -38,6 +46,11 @@ const STRICT: readonly string[] = [
   "valve",
   "siren",
   "group",
+  "script",
+  "scene",
+  "button",
+  "input_button",
+  "automation",
 ];
 
 export type DeliberateActionKey = (typeof DELIBERATE_ACTION_KEYS)[number];

@@ -1,6 +1,7 @@
 // How a card starts an action: at once, or through the dialog of the deliberate step. Apart from action.ts,
 // because the first load has no card that needs it: a room tile only switches lamps (cards/lamps.ts).
-import { listedIn, needsConfirmation, stopsAtOnce } from "../../home/deliberate.ts";
+import { loadPart } from "../../app/load-part.ts";
+import { hasDataRules, listedIn, needsConfirmation, stopsAtOnce } from "../../home/deliberate.ts";
 import type {
   ActionRequest,
   Entity,
@@ -10,6 +11,10 @@ import type {
 } from "../../home/types.ts";
 import { type ActionOutcome, runAction } from "./action.ts";
 import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
+
+// The rules for data come with the dialog (home/action-data.ts): the panel fetches that after every page. A
+// constant, because `loadPart` shares one import between two calls with the same function.
+const importRules = () => import("../../app/dialog.ts");
 
 export interface ActionContext {
   readonly source: HomeSource | null | undefined;
@@ -103,5 +108,8 @@ export async function startAction(
     return dialog.open(action, origin, onSending);
   }
   onSending?.();
+  // Without its rules the source refuses every call with data, so an early press waits for them. When the file
+  // does not come the source says no, and the card says that it did not work.
+  if (action.data !== undefined && !hasDataRules()) await loadPart(importRules, hasDataRules);
   return atOnce ? stopNow(source, action, entity) : runAction(source, action);
 }

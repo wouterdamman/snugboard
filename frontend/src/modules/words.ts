@@ -33,6 +33,7 @@ export interface ModuleWords {
   /** Before the names of things that do not report. */
   readonly notKnown: string;
   readonly notNow: string;
+  readonly controls: string;
   readonly failed: string;
   readonly going: Readonly<Record<GoingOn, string>>;
 }
@@ -81,6 +82,7 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
     fewer: "Show fewer",
     notKnown: "Not known now",
     notNow: "Old data: what is going on is not known.",
+    controls: "Controls",
     failed: "This part cannot be shown.",
     going: {
       on: "On",
@@ -159,6 +161,7 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
     fewer: "Minder tonen",
     notKnown: "Nu niet bekend",
     notNow: "Oude gegevens: wat er nu gebeurt is niet bekend.",
+    controls: "Bediening",
     failed: "Dit deel kan niet worden getoond.",
     going: {
       on: "Aan",

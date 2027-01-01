@@ -9,10 +9,10 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   panelBytes: 116_500,
-  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. */
-  restFileBytes: 72_900,
-  /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. 0.2 kB more: the start of an action, too. */
-  allFileBytes: 121_200,
+  /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. 0.5 kB more with 3.3a: the questions of scripts, scenes, buttons and automations. */
+  restFileBytes: 73_400,
+  /** The same with the files of all the other cards (113.4 kB). A page fetches only the ones that it shows. 2 kB more for the same reason. 0.2 kB more: the start of an action, too. 8.3 kB more with 3.3a: as above, and the card of a control, which only a page that has one fetches. */
+  allFileBytes: 129_600,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
@@ -33,17 +33,20 @@ export const LIMITS = {
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
     // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
-    safety: 19_200,
+    // 0.1 kB more: the list of what need not ask (contract 3.3a).
+    safety: 19_300,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
     // 0.7 kB more: the language is a question of its own (decision 0042).
     // 1.7 kB more: the choice of a font, and what the warnings about safety settings need.
     setup: 22_000,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
-    file: 17_000,
-    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. */
-    modules: 55_000,
+    // 0.2 kB more: the tile of the example knows a control (contract 3.3a).
+    file: 17_200,
+    /** The page "Extras" (contract 3.2): 15 kB with its words. The rest is what Home has already when a module is on, 28 kB for the block and the texts of states, and the list and the folds of the safety settings. 2 kB more: the exact states of each kind of thing, and what is said about one that will not match. 5 kB more: the controls on Home, with the list of what can be one, and what Home says when a file of theirs does not come (contract 3.3a). */
+    modules: 60_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
-    room: 22_000,
+    // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
+    room: 22_200,
   },
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,
@@ -54,7 +57,9 @@ export const LIMITS = {
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
   // 0.5 kB more: the sign for a silent thing, which was in the first load. 0.5 kB more: the text of a date, too.
   // 0.9 kB more: the start of an action, too. 0.1 kB more: the lightning sign of the energy tile.
-  cardFileBytes: 123_500,
+  // 8.3 kB more: the card of a control, which most homes never fetch, and the questions of scripts, scenes,
+  // buttons and automations (contract 3.3a).
+  cardFileBytes: 131_900,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

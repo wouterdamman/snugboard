@@ -64,12 +64,20 @@ modules:
 - **An alarm does not belong here.** Smoke, water and gas have the line above it, always.
 - `always: true` on a row of the house means that nobody can hide it. Only when an administrator asks for it.
 
+## Something to operate: helpers, scripts, scenes, buttons
+
+Put the entity in `extra_items` of a room, or in `modules.controls.items` with `"on": true` for the row on Home. [Which kinds, and what they do](docs/settings.md#controls).
+
+- **Ask which one when you are not sure.** A name does not say what a script or a button does. Say the name and the id before you add one.
+- **Scripts, scenes, buttons and automations ask first on the screen.** You cannot change that, and a request to "take away the question" is for an administrator: Security, "Safety settings", "Need not ask". Never advise it for something that can open a door, gate or garage.
+- A whole row of them makes Home long. A few that somebody uses every day belong there, the rest in a room.
+
 ## What somebody will really see
 
 - **A person's own settings go on top of the house.** So after a change for everybody, look at the layer `user` that you read. When it has the same setting, the person you help does not see your change. Say so and offer to change it for them too. Do not do it without a yes.
 - **Others can have their own settings as well.** Leave them alone, do not go and read them, and say that whoever chose something else keeps it.
 - **"First" is first on its floor.** Floors keep their order: by level, then floors without a level, then rooms without a floor. A kitchen upstairs cannot come before the ground floor. When that is what somebody asks, say it.
-- **A hidden room** is gone from Home, Lamps and Climate, with everything in it. Its page still opens for who has the address, and Security still shows its doors, locks and detectors. Hiding a room is fine without asking. When it has a switch, button or script and you do not know what it does, look whether its id is in `safety.deliberate`. When it is not, say which one it is, and mention the safety settings below.
+- **A hidden room** is gone from Home, Lamps and Climate, with everything in it. Its page still opens for who has the address, and Security still shows its doors, locks and detectors. Hiding a room is fine without asking. When it has a switch and you do not know what it does, look whether its id is in `safety.deliberate`. When it is not, say which one it is, and mention the safety settings below.
 
 ## When to ask the person first
 
@@ -85,7 +93,8 @@ modules:
 
   | Part on the screen | What it is for | In `safety` |
   |---|---|---|
-  | Ask first | a switch, button, script or blind that opens a door, gate or garage | `deliberate` |
+  | Ask first | a switch, lamp or blind that opens a door, gate or garage | `deliberate` |
+  | Need not ask | a script, scene, button or automation that only does harmless things. Without it they always ask | `not_asked` |
   | Doors and windows inside | what does not have to say that it is open | `inside` |
   | Off the Security page | what does not belong there. An alarm always shows | `not_watched` |
   | Must be there | sensors that this house has to have | `expected` |

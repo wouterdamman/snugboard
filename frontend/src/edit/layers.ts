@@ -7,7 +7,13 @@ import type { HomeSettings, HomeSnapshot } from "../home/types.ts";
 export type Layer = Readonly<Record<string, unknown>>;
 
 /** The lists of the safety settings, by their key (contract 2.5b). */
-export const SAFETY_LISTS = ["deliberate", "inside", "not_watched", "expected"] as const;
+export const SAFETY_LISTS = [
+  "deliberate",
+  "not_asked",
+  "inside",
+  "not_watched",
+  "expected",
+] as const;
 
 export const isLayer = (value: unknown): value is Layer =>
   typeof value === "object" && value !== null && !Array.isArray(value);

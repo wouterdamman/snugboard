@@ -27,6 +27,7 @@ export type CardTag =
   | "snugboard-camera-card"
   | "snugboard-climate-card"
   | "snugboard-contact-card"
+  | "snugboard-control-card"
   | "snugboard-cover-card"
   | "snugboard-detector-card"
   | "snugboard-entry-card"
@@ -68,6 +69,7 @@ const BY_KIND: Readonly<Record<ItemKind, CardTag>> = {
   water_leak: "snugboard-detector-card",
   valve: "snugboard-fallback-card",
   siren: "snugboard-fallback-card",
+  control: "snugboard-control-card",
   other: "snugboard-fallback-card",
 };
 
@@ -82,6 +84,7 @@ export function cardTagFor(item: Pick<Item, "kind" | "entity">): CardTag {
 const ROW_TAGS: ReadonlySet<CardTag> = new Set<CardTag>([
   "snugboard-battery-card",
   "snugboard-contact-card",
+  "snugboard-control-card",
   "snugboard-detector-card",
   "snugboard-fallback-card",
   "snugboard-motion-card",

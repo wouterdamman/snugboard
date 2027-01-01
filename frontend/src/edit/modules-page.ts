@@ -45,6 +45,7 @@ import {
   withRow,
   withWhen,
 } from "./modules.ts";
+import { controlsIn } from "./room.ts";
 import "./pick-list.ts";
 import type { Pick } from "./pick-list.ts";
 
@@ -298,8 +299,8 @@ export class EditModules extends LitElement {
 
   /** A list of ids of a module: the greeting and the energy tile use the first one that reports. */
   private renderSources(
-    module: "greeting" | "summary",
-    key: "weather" | "energy",
+    module: "greeting" | "summary" | "controls",
+    key: "weather" | "energy" | "items",
     model: HomeModel,
     items: readonly Item[],
     text: string,
@@ -681,11 +682,11 @@ export class EditModules extends LitElement {
 
   /** What Home shows of it, with everything that was chosen just now. It leads nowhere. */
   private example(editor: Editor, home: HomeSnapshot): TemplateResult {
-    const { greeting, summary, now } = moduleOptions(this.bothLayers());
+    const shown = Object.values(moduleOptions(this.bothLayers()));
     return html`<section class="example" aria-labelledby="example">
       <h2 id="example">${this.words.example}</h2>
       ${
-        greeting === null && summary === null && now === null
+        shown.every((part) => part === null)
           ? html`<p>${this.words.nothingNow}</p>`
           : html`<snugboard-block .input=${{
               home: editor.preview(home),
@@ -728,6 +729,15 @@ export class EditModules extends LitElement {
           words.noEnergy,
         ),
       now: () => this.now(model),
+      controls: () =>
+        this.renderSources(
+          "controls",
+          "items",
+          model,
+          controlsIn(model),
+          words.controls,
+          words.noControls,
+        ),
     };
     return html`<p>${words.intro}</p>${this.example(editor, home)}
       ${MODULES.map((name) => this.module(name, bodies[name]))}`;

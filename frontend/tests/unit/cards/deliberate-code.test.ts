@@ -15,7 +15,7 @@ import {
   planDeliberate,
   SPOIL_FORGET_MS,
 } from "../../../src/cards/base/deliberate-plan.ts";
-import { dataProblem } from "../../../src/home/deliberate.ts";
+import { dataProblem } from "../../../src/home/action-data.ts";
 import { entity, snapshotOf } from "../data/support/snapshots.ts";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));

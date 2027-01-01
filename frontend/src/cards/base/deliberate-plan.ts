@@ -2,12 +2,8 @@
 // `deliberate-dialog.ts` only wires these to events, so every decision can be tested in node.
 // The step prevents a wrong tap. It is not a security border (threat T06).
 import { kindOf } from "../../data/kinds.ts";
-import {
-  ALLOWED_SERVICE_DATA,
-  dataProblem,
-  domainOf,
-  requiresDeliberateAction,
-} from "../../home/deliberate.ts";
+import { ALLOWED_SERVICE_DATA, dataProblem } from "../../home/action-data.ts";
+import { domainOf, requiresDeliberateAction } from "../../home/deliberate.ts";
 import type { ActionData, Entity, HomeSnapshot } from "../../home/types.ts";
 import { type DeliberateActionKey, deliberateActionKey } from "./deliberate-actions.ts";
 

@@ -256,7 +256,7 @@ export function createDemoSource(
     const target = entities.get(action.entityId);
     if (target === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
     const state = target.state;
-    if (state === null || state.availability !== "available") {
+    if (state === null || state.availability === "unavailable") {
       throw new HomeSourceError("unavailable", "the entity is unavailable");
     }
     assertDeliberate(action, target, (id) => entities.get(id), {
@@ -283,8 +283,8 @@ export function createDemoSource(
     const target = entities.get(id);
     const state = target?.state;
     if (target === undefined || state === null || state === undefined) return;
-    if (state.availability !== "available") return;
-    const value = step.value ?? state.value;
+    if (state.availability === "unavailable") return;
+    const value = step.now ? new Date(serverNow()).toISOString() : (step.value ?? state.value);
     if (value === state.value && step.attributes === undefined) return;
     const attributes = new Map(state.attributes);
     for (const [key, given] of Object.entries(step.attributes ?? {})) {
@@ -296,6 +296,7 @@ export function createDemoSource(
       state: {
         ...state,
         value,
+        availability: "available",
         attributes,
         lastChanged: value === state.value ? state.lastChanged : serverNow(),
       },
@@ -330,7 +331,8 @@ export function createDemoSource(
     const target = entities.get(action.entityId);
     if (target === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
     const state = target.state;
-    if (state === null || state.availability !== "available") {
+    // A button that was never pressed is "unknown", and takes a press.
+    if (state === null || state.availability === "unavailable") {
       throw new HomeSourceError("unavailable", "the entity is unavailable");
     }
     const steps = planService(target, state, action);

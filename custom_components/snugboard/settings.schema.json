@@ -74,7 +74,7 @@
                 "$ref": "#/$defs/entity_ids"
               },
               "extra_items": {
-                "description": "Entity ids from elsewhere that this room shows too.",
+                "description": "Entity ids that this room shows too, from elsewhere. Helpers, scripts, scenes, buttons, numbers, selects and automations in this list can be operated.",
                 "$ref": "#/$defs/entity_ids"
               },
               "in_use_by": {
@@ -155,6 +155,18 @@
                   "additionalProperties": { "$ref": "#/$defs/now_row" }
                 }
               }
+            },
+            "controls": {
+              "description": "On Home, above the rooms: a few things to operate. Nothing is in it before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "items": {
+                  "description": "What can be operated, in this order: input_boolean, input_button, input_number, input_select, button, number, select, scene, script and automation entities. Others are left out.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
             }
           }
         }
@@ -171,6 +183,10 @@
       "properties": {
         "deliberate": {
           "description": "Entity ids that always ask for a confirmation, such as a switch that opens a gate.",
+          "$ref": "#/$defs/entity_ids"
+        },
+        "not_asked": {
+          "description": "Scripts, scenes, buttons and automations that need not ask for a confirmation. All others of these do. What is in deliberate goes on asking.",
           "$ref": "#/$defs/entity_ids"
         },
         "inside": {

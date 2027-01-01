@@ -62,7 +62,7 @@ test("first about you, then about the house, with ordinary buttons, and the home
   await page.getByRole("checkbox", { name: "Hall" }).uncheck();
   await further(page).click();
 
-  await expect(step(page)).toHaveText("Question 4 of 4 Does a switch or button open a door?");
+  await expect(step(page)).toHaveText("Question 4 of 4 Does a switch open a door?");
   await expect(step(page)).toBeFocused();
   await expect(bar).toContainText("For everybody");
   await axe(page);
@@ -263,7 +263,7 @@ test("the language shows at once, keeps the focus, and is the first choice for t
   await page.getByRole("radio", { name: "English" }).check();
   await expect(step(page)).toHaveText(/^Vraag 3/);
   await further(page).click();
-  await expect(step(page)).toHaveText("Vraag 4 van 4 Opent een schakelaar of knop een deur?");
+  await expect(step(page)).toHaveText("Vraag 4 van 4 Opent een schakelaar een deur?");
   await axe(page);
   await skip(page).click();
   await expect(page.locator(".page-title")).toHaveText("Thuis");

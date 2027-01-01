@@ -5,6 +5,7 @@
 // and goes in as text.
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import type { CardContext } from "../cards/card-for.ts";
 import "../cards/room-tile.ts";
 import type { Address } from "../app/address.ts";
 import { loadPart } from "../app/load-part.ts";
@@ -29,6 +30,8 @@ export interface HomePageInput {
   readonly language: Language;
   readonly screen: ScreenType;
   readonly go: (address: Address) => void;
+  /** For the controls of the block: the one dialog of the panel. */
+  readonly dialog: CardContext["dialog"];
   /** Draw the page again: a file did not arrive. */
   readonly redraw: () => void;
 }
@@ -114,6 +117,7 @@ function waiting(model: HomeModel, layers: readonly unknown[]): TemplateResult |
     const greeting = merged(layers, "greeting");
     const summary = merged(layers, "summary");
     const now = merged(layers, "now");
+    const controls = merged(layers, "controls");
     const items = Array.from(model.items.values());
     let rows = now.lamps && items.some((i) => i.kind === "light" && meaning(i) === "on") ? 1 : 0;
     let unknown = 0;
@@ -155,7 +159,9 @@ function waiting(model: HomeModel, layers: readonly unknown[]): TemplateResult |
               ((summary.energy || "")[0] ? 1 : 0),
           )}</div>`
         : nothing
-    }${bars(rows + unknown ? 1 : 0)}<div>${bars(Math.min(rows, 7))}</div>${unknown ? html`<br /><br />` : nothing}`;
+    }${bars(rows + unknown ? 1 : 0)}<div>${bars(Math.min(rows, 7))}</div>${unknown ? html`<br /><br />` : nothing}${
+      controls.on ? html`${bars(1)}<div>${bars(controls.items.length)}</div>` : nothing
+    }`;
   } catch {
     return nothing;
   }

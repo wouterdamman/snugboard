@@ -12,6 +12,8 @@ export interface ModulesWords {
   readonly noWeather: string;
   readonly energy: string;
   readonly noEnergy: string;
+  readonly controls: string;
+  readonly noControls: string;
   readonly lamps: string;
   readonly things: string;
   readonly thingsText: string;

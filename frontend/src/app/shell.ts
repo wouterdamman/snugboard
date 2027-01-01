@@ -31,7 +31,7 @@ import type { HomeModel, Item } from "../data/types.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { Editor, EditView } from "../edit/editor.ts";
-import type { HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
+import type { HomeSettings, HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
 import { firstMessagesFor, languageOf } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
 import { loadWords, worst } from "../i18n/words.ts";
@@ -145,6 +145,8 @@ export abstract class Shell extends LitElement {
   private waited = false;
   /** The page whose cards were asked for, so that it happens once per page. */
   private askedFor: Address | null = null;
+  /** With the choices of then: what somebody chose to operate has a card of its own (contract 3.3a). */
+  private askedWith: HomeSettings | undefined;
   private stopParts: (() => void) | null = null;
   /** What gets the focus after the next draw: the title, or the tile of a room. */
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
@@ -325,8 +327,9 @@ export abstract class Shell extends LitElement {
 
   /** The parts with the cards of the open page. */
   private askForCards(): void {
-    const address = this.address;
-    if (this.askedFor === address) return;
+    const { address } = this;
+    const settings = this.home?.settings;
+    if (this.askedFor === address && this.askedWith === settings) return;
     const parts = new Set<CardPart>();
     const { page } = address;
     if (page === "security" || page === "lamps" || page === "climate") parts.add(page);
@@ -341,16 +344,23 @@ export abstract class Shell extends LitElement {
         page === "security"
           ? securityItems(model)
           : address.page === "room"
-            ? model.rooms.get(address.areaId)?.items
+            ? [
+                ...(model.rooms.get(address.areaId)?.items ?? []),
+                // What somebody added to this room, such as a script.
+                ...Array.from(settings?.rooms.get(address.areaId)?.extra ?? [], (id) =>
+                  model.items.get(id),
+                ),
+              ]
             : page === "climate"
               ? climateItems(model)
               : model.unassigned;
       for (const item of items ?? []) {
-        const part = partOf(item);
+        const part = item === undefined ? null : partOf(item);
         if (part !== null) parts.add(part);
       }
     }
     this.askedFor = address;
+    this.askedWith = settings;
     needCardParts(Array.from(parts));
   }
 
@@ -706,6 +716,7 @@ export abstract class Shell extends LitElement {
         language,
         screen: this.screen.screen,
         go: (next) => this.go(next),
+        dialog: this.dialog,
         redraw: () => this.requestUpdate(),
       });
     const home = this.shownHome();

@@ -18,7 +18,7 @@ test("every kind has a card, and the table is only our own tags", () => {
     tags.add(t);
   }
   // The sample entity is a sensor, so the entry card (covers only) is not reached here.
-  assert.equal(tags.size, 16);
+  assert.equal(tags.size, 17);
 });
 
 test("a garage door, gate, door or window is operated when it is a cover, and shown when it is a sensor", () => {

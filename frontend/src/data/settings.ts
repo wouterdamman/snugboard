@@ -68,18 +68,24 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
   );
   const modules = layers.map((layer) => field(layer, "modules"));
   const said = JSON.stringify(modules);
+  const onHome = merged(modules, "controls");
+  const controls = new Set(onHome.on ? texts(onHome, "items") : []);
+  rooms.forEach(({ extra }) => {
+    for (const id of extra) controls.add(id);
+  });
   return {
     // Only whether there is a file to fetch. That file reads the options (modules/options.ts). A row that
     // the house always shows counts also for who turned Now off.
     modules:
       /"on":true.*"always":true/.test(said) ||
-      ["greeting", "summary", "now"].some((name) => merged(modules, name).on)
+      ["greeting", "summary", "now", "controls"].some((name) => merged(modules, name).on)
         ? modules
         : undefined,
     roomsOrder: Array.from(new Set(order)),
     hiddenRooms,
     rooms,
     hiddenItems,
+    controls,
     itemNames,
     look,
   };
@@ -104,6 +110,7 @@ export function safetyOf(raw: unknown): Safety {
   const hours = field(raw, "silent_after_hours");
   return {
     deliberate: ids("deliberate"),
+    notAsked: ids("not_asked"),
     inside: ids("inside"),
     notWatched: ids("not_watched"),
     expected: ids("expected"),

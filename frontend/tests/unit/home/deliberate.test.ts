@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { dataProblem } from "../../../src/home/action-data.ts";
 import {
   assertActionShape,
   assertDeliberate,
   createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
   DELIBERATE_MAX_VISITED,
-  dataProblem,
   needsConfirmation,
   requiresDeliberateAction,
   stopsAtOnce,
@@ -76,11 +76,11 @@ test("valves and sirens need it", () => {
   assert.equal(check(make("siren.hall")), true);
 });
 
-test("a group or scene whose members are not visible needs it", () => {
+test("a group whose members are not visible needs it", () => {
   assert.equal(check({ ...make("group.x"), state: null }), true, "group without state");
-  assert.equal(check(make("scene.x")), true, "scene without a member list");
+  assert.equal(check(make("scene.x")), true, "a scene asks by itself");
   assert.equal(check(make("group.x", { entity_id: "lock.front" })), true, "a list that is no list");
-  assert.equal(check(make("scene.night", { entity_id: ["light.a"] }), [make("light.a")]), false);
+  assert.equal(check(make("group.night", { entity_id: ["light.a"] }), [make("light.a")]), false);
   const cover = { ...make("cover.nostate"), state: null };
   assert.equal(check(make("light.room", { entity_id: ["cover.nostate"] }), [cover]), true);
   const hidden = { ...make("group.hidden"), state: null };

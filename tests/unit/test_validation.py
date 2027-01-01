@@ -66,6 +66,7 @@ EVERY_KEY: dict[str, Any] = {
     "modules": {
         "greeting": {"on": True, "weather": ["weather.home"]},
         "summary": {"on": False, "energy": ["sensor.power"]},
+        "controls": {"on": True, "items": ["script.water", "input_number.evening"]},
         "now": {
             "on": True,
             "lamps": True,
@@ -91,6 +92,7 @@ EVERY_KEY: dict[str, Any] = {
 EVERY_SAFETY_KEY: dict[str, Any] = {
     "deliberate": ["switch.gate"],
     "inside": ["binary_sensor.pantry"],
+    "not_asked": ["scene.film"],
     "not_watched": ["binary_sensor.shed"],
     "expected": ["binary_sensor.smoke"],
     "silent_after_hours": 24,
@@ -349,6 +351,7 @@ def test_what_makes_a_house_less_safe() -> None:
     weaker = validation.weaker_safety
     assert weaker({}, EVERY_SAFETY_KEY) == [
         "inside/binary_sensor.pantry",
+        "not_asked/scene.film",
         "not_watched/binary_sensor.shed",
     ]
     assert weaker(EVERY_SAFETY_KEY, {}) == [

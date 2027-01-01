@@ -1,7 +1,7 @@
 // <snugboard-block>: the modules on top of Home, under the line that says what needs attention: a greeting,
 // a row of summary tiles and the list Now (docs/contracts/3.2-modules.md). One file, that only a home
 // with a module that is on fetches. Each part stands by itself: one that fails says so in its place, and
-// the rooms below never notice. It operates nothing. Names and states are hostile input and go in as text.
+// the rooms below never notice. Only the controls operate something (modules/controls.ts). Names and states are hostile input and go in as text.
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import "../app/shared.ts";
@@ -19,6 +19,7 @@ import { firstIcon, iconStyles } from "../icons/first.ts";
 import { icon } from "../icons/icons.ts";
 import type { HomePageInput } from "../pages/home-page.ts";
 import { MOVED_MS } from "../pages/keep-place.ts";
+import { controlsOf } from "./controls.ts";
 import {
   greetingOf,
   momentOf,
@@ -32,9 +33,10 @@ import { type ModuleOptions, moduleOptions } from "./options.ts";
 import { MODULE_WORDS, type ModuleWords } from "./words.ts";
 
 /** Without `go` it is an example: it shows the same and leads nowhere. */
-export type BlockInput = Omit<HomePageInput, "go" | "screen"> & {
-  readonly go: ((address: Address) => void) | null;
-};
+export type BlockInput = Omit<HomePageInput, "go" | "screen" | "dialog"> &
+  Partial<Pick<HomePageInput, "dialog">> & {
+    readonly go: ((address: Address) => void) | null;
+  };
 
 /** Room that stood free for the block and is not used stays free up to this: about a row. More is a hole. */
 const SLACK_PX = 48;
@@ -204,6 +206,9 @@ export class Block extends LitElement {
       }
       .list + .unknown {
         margin-top: var(--sb-space-2);
+      }
+      :host([data-columns]) snugboard-controls {
+        --columns: 2;
       }
       .rows {
         display: grid;
@@ -488,6 +493,32 @@ export class Block extends LitElement {
     }`;
   }
 
+  /** The example leads nowhere and operates nothing: there it has only the names. */
+  private controls(
+    options: NonNullable<ModuleOptions["controls"]>,
+    model: HomeModel | null,
+    t: ModuleWords,
+  ): TemplateResult | typeof nothing {
+    const { home, source, dialog, language, go } = this.input as BlockInput;
+    if (model === null || home === undefined) return nothing;
+    const items = controlsOf(home, options.items);
+    if (items.length === 0) return nothing;
+    return html`<h2>${t.controls}</h2>${
+      go === null
+        ? html`<div class="list"><div class="rows" role="list">${items.map(
+            ({ name }) =>
+              html`<div role="listitem"><div class="row">${renderName(name, "")}</div></div>`,
+          )}</div></div>`
+        : html`<snugboard-controls
+            .items=${items}
+            .home=${home}
+            .source=${source}
+            .dialog=${dialog ?? null}
+            language=${language}
+          ></snugboard-controls>`
+    }`;
+  }
+
   /** A part that goes wrong takes nothing else with it. */
   private safely(make: () => TemplateResult | typeof nothing, t: ModuleWords) {
     try {
@@ -503,11 +534,13 @@ export class Block extends LitElement {
     const { home, language } = input;
     const t = MODULE_WORDS[language];
     const model = home === undefined || home.freshness === "loading" ? null : modelOf(home);
-    const { greeting, summary, now } = moduleOptions(home?.settings?.modules ?? []);
+    const { greeting, summary, now, controls } = moduleOptions(home?.settings?.modules ?? []);
     return html`<div class="all">${
       greeting === null ? nothing : this.safely(() => this.greeting(greeting, model, t), t)
     }${summary === null ? nothing : this.safely(() => this.summary(summary, model, t), t)}${
       now === null ? nothing : this.safely(() => this.now(now, model, t), t)
+    }${
+      controls === null ? nothing : this.safely(() => this.controls(controls, model, t), t)
     }</div>`;
   }
 }

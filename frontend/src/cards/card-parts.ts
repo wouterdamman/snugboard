@@ -6,7 +6,9 @@ import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
 /** `security` is not a card but the Security page: no other page needs its code. */
-export type CardPart = "climate" | "covers" | "entries" | "lamps" | "media" | "other" | "security";
+export type CardPart =
+  "climate" | "controls" | "covers" | "entries" | "lamps" | "media" | "other" | "security";
+/** The parts that are fetched ahead. Not `controls`: most homes have none, and then it costs nothing. */
 export const CARD_PARTS: readonly CardPart[] = [
   "lamps",
   "entries",
@@ -30,6 +32,7 @@ const PART_OF: Partial<Record<ItemKind, CardPart>> = {
   vacuum: "media",
   valve: "other",
   siren: "other",
+  control: "controls",
   other: "other",
 };
 
@@ -46,6 +49,7 @@ export function partOf(item: Pick<Item, "kind" | "entity">): CardPart | null {
 // Constants, because `loadPart` shares one import between two calls with the same function.
 const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> = {
   climate: () => import("./parts/climate.ts"),
+  controls: () => import("./parts/controls.ts"),
   covers: () => import("./parts/covers.ts"),
   entries: () => import("./parts/entries.ts"),
   lamps: () => import("./parts/lamps.ts"),

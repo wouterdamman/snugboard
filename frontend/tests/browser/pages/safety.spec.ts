@@ -29,7 +29,7 @@ async function toSecurity(page: Page, search = "") {
 async function open(page: Page, search = "") {
   const seen = await toSecurity(page, search);
   await opener(page).click();
-  await expect(page_(page).locator(".part")).toHaveCount(5);
+  await expect(page_(page).locator(".part")).toHaveCount(6);
   return seen;
 }
 const axe = async (page: Page) =>
@@ -71,7 +71,8 @@ test("a switch on the list asks first, also from the card in its room", async ({
   await expect(box(page, /Kitchen plug/)).not.toBeChecked();
   // What it is stands under its name: a name alone does not say it.
   await expect(box(page, /Kitchen plug/)).toHaveAccessibleName(/Switch.*Kitchen/);
-  await expect(box(page, /Doorbell button/)).toHaveAccessibleName(/Button/);
+  // A button asks already.
+  await expect(box(page, /Doorbell button/)).toHaveCount(0);
   await box(page, /Kitchen plug/).click();
   await expect(box(page, /Kitchen plug/)).toBeChecked();
   await expect(part(page, /^Ask first/)).toContainText("1 chosen");
@@ -87,6 +88,20 @@ test("a switch on the list asks first, also from the card in its room", async ({
   await expect(card).toHaveAttribute("aria-checked", before as string);
   await dialog.locator(".confirm").click();
   await expect(card).not.toHaveAttribute("aria-checked", before as string);
+});
+
+test("that a button need not ask is less safe, so that asks for a yes", async ({ page }) => {
+  await open(page);
+  await part(page, /^Need not ask/).click();
+  await expect(box(page, /Front door/)).toHaveCount(0);
+  await box(page, /Doorbell button/).click();
+  await main(page).click();
+  await expect(question(page)).toBeFocused();
+  await expect(page_(page).getByRole("listitem")).toHaveText([
+    "Doorbell button: one tap is enough, nothing asks first",
+  ]);
+  await agree(page);
+  await expect(bar(page)).toHaveCount(0);
 });
 
 async function openDemoRoom(page: Page, name: string) {
@@ -220,6 +235,8 @@ test("with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(part(page, /^Ask first/)).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(part(page, /^Need not ask/)).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(inside).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(inside).toHaveAttribute("aria-expanded", "true");
@@ -306,7 +323,7 @@ test("a file that does not arrive: the page says so, and tries again", async ({ 
   await expect(bar(page).locator(".cancel")).toBeVisible();
   refuse = false;
   await again.click();
-  await expect(page_(page).locator(".part")).toHaveCount(5);
+  await expect(page_(page).locator(".part")).toHaveCount(6);
 });
 
 test("lost safety settings: everything asks, Security says so, and a yes ends it", async ({
@@ -423,7 +440,7 @@ test("your own size of text and contrast stay, at twice the size, on every part"
       .evaluate((it) => getComputedStyle(it).fontSize);
   const wanted = await size();
   await opener(page).click();
-  await expect(page_(page).locator(".part")).toHaveCount(5);
+  await expect(page_(page).locator(".part")).toHaveCount(6);
   for (const one of await page_(page).locator(".part").all()) await one.click();
   expect(
     await page_(page)

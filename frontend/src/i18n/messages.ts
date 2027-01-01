@@ -64,6 +64,7 @@ export interface DialogMessages {
   /** The value of a call with a position, as a line of its own. The number is already formatted. */
   readonly position: (percent: string) => string;
   readonly tilt: (percent: string) => string;
+  readonly setTo: (value: string) => string;
 }
 
 /** The words of "3 minutes ago", for a browser that has no `Intl.RelativeTimeFormat`. */

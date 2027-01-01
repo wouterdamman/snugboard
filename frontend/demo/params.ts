@@ -28,6 +28,7 @@ const SETTINGS: readonly DemoSettings[] = [
   "room",
   "new",
   "modules",
+  "controls",
 ];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */

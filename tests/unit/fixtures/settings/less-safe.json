@@ -111,5 +111,30 @@
       "deliberate/switch.b",
       "silent_after_hours"
     ]
+  },
+  {
+    "old": {
+      "not_asked": [
+        "scene.film"
+      ]
+    },
+    "new": {
+      "not_asked": [
+        "button.filter",
+        "scene.film"
+      ]
+    },
+    "weaker": [
+      "not_asked/button.filter"
+    ]
+  },
+  {
+    "old": {
+      "not_asked": [
+        "scene.film"
+      ]
+    },
+    "new": {},
+    "weaker": []
   }
 ]

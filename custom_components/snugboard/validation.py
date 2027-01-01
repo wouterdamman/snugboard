@@ -392,7 +392,7 @@ def odd_states(
 
 
 _LESS_SAFE_WITHOUT: Final = ("deliberate", "expected")
-_LESS_SAFE_WITH: Final = ("inside", "not_watched")
+_LESS_SAFE_WITH: Final = ("inside", "not_asked", "not_watched")
 DEFAULT_SILENT_HOURS: Final = 24
 
 

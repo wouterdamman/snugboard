@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: 3.2 and the block on top of Home are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
+Status: 3.2, the block on top of Home and the controls are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). The gate of phase 2 is not passed, and nothing of this goes to `main` before it is.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 
@@ -103,3 +103,21 @@ Known limits:
 Question for Wouter: **Can the old one go?**
 
 The gate opens only after an independent report from Fable and Wouter's explicit approval. Phase 4 does not start before that.
+
+**3.3a, controls** (2027-01-01, on the branch `phase-3`). Wouter chose the modules of 3.3 and their order ([0047](../decisions/0047-the-modules-of-phase-3.md)). [Contract](../contracts/3.3a-controls.md), [form](../decisions/0048-the-form-of-the-controls.md).
+
+- Helpers, scenes, scripts, buttons, numbers, choices and automations that somebody chose, in a room and in a row on Home. Left out: dates, times and texts.
+- A script, scene, button and automation always ask first, until an administrator says for that one thing that it need not.
+- Threats T62 to T64. T02 got smaller: only a plain switch still works with one tap when it opens a door.
+- The rules for the data of a call left the first load, which is 1.4 kB smaller (78,378 of 79,800 bytes).
+
+Speed, in the middle of 7 to 9 loads in turns on one laptop, before (a3efa5a) and after:
+
+| Page | Before | After |
+|---|---|---|
+| Room, huge house, no control | 1,835 ms | 1,847 ms |
+| Home, huge house, no module | 1,213 ms | 1,212 ms |
+| Home, huge house, the other modules | 1,377 ms | 1,372 ms |
+| Room, default house, with ten controls | none | about 50 ms more than without |
+
+So a home without controls pays about 12 ms on a room page, of which the demo itself is a part: 0.5 kB of the questions, and 0.9 kB of the demo. **A room with controls goes over the 25 ms on a first visit**: its card is a file of 7.8 kB, and that is what the file takes on the slow line. The browser keeps it after that.

@@ -60,7 +60,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
         "robot": { "entity": "vacuum.downstairs", "open": "room" },
         "power": { "entity": "sensor.power_now", "above": 3000, "open": "room", "room": "hall" }
       }
-    }
+    },
+    "controls": { "on": true, "items": ["script.water_the_garden", "input_number.evening_temperature"] }
   }
 }
 ```
@@ -77,7 +78,7 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, and it and everything in it from Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
 - `name` of a room or a thing: another name on every page, at most 80 characters. The question before a lock or a door opens also says the name in Home Assistant.
 - `items_order`: these things come first in their group on the page of the room, and on Lamps and Climate. Your list comes first, then the list of the house, then the rest.
-- `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off.
+- `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off. A helper, script, scene, button, number, choice or automation in this list becomes something to operate, also when it is in this room already or in no room at all ([which ones](#controls)).
 - `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
 - `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
 
@@ -95,6 +96,16 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - **For whom.** `hidden: true` in your own layer takes a row away for you. `always: true`, only in the layer of the house, means that nobody can hide or change that row for themselves, and it stands first. It is no safety function.
   - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
+- `modules.controls`: a few things to operate on Home, straight above the rooms. `items`: which ones, in this order. Without it, or with `[]`, there are none.
+
+### Controls
+
+A thing that is in `extra_items` of a room, or in `modules.controls.items` while that module is on, can be operated. Nothing becomes a control by itself, and never because of its name.
+
+- **Which kinds:** `input_boolean`, `automation`, `script`, `scene`, `button`, `input_button`, `number`, `input_number`, `select` and `input_select`. Another kind in `modules.controls.items` shows nothing. Dates, times and texts cannot be changed from Snugboard.
+- **What it sends:** on and off, run and stop, press, one number between `min` and `max`, or one option that the thing lists. A script gets no fields.
+- **It asks first** for a script, scene, button or automation, because one of those can open a door. Only an administrator can take that away for one thing, on the screen: Security, "Safety settings", "Need not ask". No action and no file can.
+- **What it says after a press:** "Sent. Home Assistant took it." for a script, scene or button. That is not proof that the work was done.
 
 The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. `snugboard.validate_settings` warns about it.
 

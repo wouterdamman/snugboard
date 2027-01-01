@@ -1,5 +1,6 @@
 // What the services of the cards do in the demo house: the states in between come first, on the
 // clock, and a wrong code is rejected.
+import "../../../src/home/action-data.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";

@@ -11,6 +11,7 @@ import { withSettings } from "../../../src/edit/layers.ts";
 import {
   assertDeliberate,
   createIntentLedger,
+  type Listed,
   listedIn,
   requiresDeliberateAction,
 } from "../../../src/home/deliberate.ts";
@@ -49,7 +50,7 @@ test("a listed switch asks first, also in a group, and until the list is read ev
   const all = new Map([gate, lamp, group].map((one) => [one.id, one]));
   const asks = (one: Entity, listed: Parameters<typeof requiresDeliberateAction>[2]) =>
     requiresDeliberateAction(one, (id) => all.get(id), listed);
-  const list = safetyOf({ deliberate: ["switch.gate"] }).deliberate;
+  const list = safetyOf({ deliberate: ["switch.gate"] });
   assert.equal(asks(gate, undefined), false);
   assert.equal(asks(gate, list), true);
   assert.equal(asks(group, list), true);
@@ -64,16 +65,16 @@ test("a listed switch asks first, also in a group, and until the list is read ev
 
 test("the source refuses a listed switch without the question, whatever the card did", () => {
   const gate = entity("switch.gate", "off");
-  const act = (listed: ReadonlySet<string> | null) => () =>
+  const act = (listed: Listed) => () =>
     assertDeliberate({ entityId: "switch.gate", service: "turn_on" }, gate, () => undefined, {
       now: 0,
       freshness: "live",
       ledger: createIntentLedger(),
       listed,
     });
-  assert.throws(act(new Set(["switch.gate"])), /deliberate step/);
+  assert.throws(act(safetyOf({ deliberate: ["switch.gate"] })), /deliberate step/);
   assert.throws(act(null), /deliberate step/);
-  assert.doesNotThrow(act(new Set()));
+  assert.doesNotThrow(act(safetyOf({})));
 });
 
 test("the lamp button of a tile leaves out a lamp that asks, and waits for the list", () => {

@@ -91,6 +91,8 @@ export interface HomeSettings {
   readonly hiddenRooms: ReadonlySet<string>;
   /** What the pencil of a room changed, by area id (contract 2.5a). */
   readonly rooms: ReadonlyMap<string, RoomSettings>;
+  /** Helpers, scripts and the like that somebody put on a page: only these are operated (contract 3.3a). */
+  readonly controls: ReadonlySet<string>;
   /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
   readonly hiddenItems: ReadonlySet<string>;
   /** Own names, by entity id. Not cleaned: hostile, like every name. */
@@ -132,6 +134,8 @@ export interface RoomSettings {
 export interface Safety {
   /** These always ask first, like a lock. */
   readonly deliberate: ReadonlySet<string>;
+  /** A script, a scene, a button or an automation of these need not ask first. `deliberate` wins. */
+  readonly notAsked: ReadonlySet<string>;
   /** Doors and windows inside the house. */
   readonly inside: ReadonlySet<string>;
   /** Taken off the Security page. An alarm of them still shows. */

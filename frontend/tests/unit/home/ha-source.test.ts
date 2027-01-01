@@ -1,6 +1,7 @@
 // The rules of the real source that are not in the shared contract test (docs/contracts/
 // 1.2-data-layer.md, section 1): what it reads, which WebSocket messages it may send, the
 // freshness and the active check, the calls and the history, and hostile input.
+import "../../../src/home/action-data.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";

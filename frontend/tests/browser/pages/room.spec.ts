@@ -249,8 +249,8 @@ test("a hostile and a huge house: text only, and nothing hangs", async ({ page }
   const seen = await openDemo(page, "?house=hostile&settings=room");
   await page.locator("snugboard-room-tile").first().locator(".main").click();
   await page.locator(".pencil").click();
-  await expect(editor(page).locator(".part")).toHaveCount(2);
-  for (const at of [0, 1]) await editor(page).locator(".part").nth(at).click();
+  await expect(editor(page).locator(".part")).toHaveCount(3);
+  for (const at of [0, 1, 2]) await editor(page).locator(".part").nth(at).click();
   const found = await problems(page, seen, false);
   expect(found.filter((one) => !/element\(s\) built from data/.test(one))).toEqual([]);
   await openDemo(page, "?house=huge");

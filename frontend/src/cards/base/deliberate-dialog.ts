@@ -527,7 +527,11 @@ export class DeliberateDialog extends LitElement {
     if (typeof data.tilt_position === "number") {
       return t.tilt(`${formatNumber(this.language, data.tilt_position)}%`);
     }
-    return null;
+    // The number or the choice of a helper: an option is text of the house.
+    const { value, option } = data;
+    const to =
+      typeof value === "number" ? formatNumber(this.language, value, 3) : cleanName(option);
+    return to === null ? null : t.setTo(to);
   }
 
   protected override render(): TemplateResult | typeof nothing {

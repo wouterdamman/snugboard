@@ -1172,12 +1172,14 @@ test("each reason for the ring has a sign that is no colour, and the lamp says w
           hiddenRooms: new Set(),
           hiddenItems: new Set(),
           itemNames: new Map(),
+          controls: new Set(),
         };
         const rooms = new Map(
           settings.by ? [[tile.areaId, { order: [], extra: [], inUseBy: settings.by }]] : [],
         );
         const safety = {
           deliberate: new Set(settings.ask ?? []),
+          notAsked: new Set(),
           inside: new Set(),
           notWatched: new Set(),
           expected: new Set(),

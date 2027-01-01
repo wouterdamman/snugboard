@@ -19,6 +19,8 @@ export interface Step {
   readonly afterMs: number;
   /** The new state, or undefined to keep it. */
   readonly value?: string;
+  /** The new state is this moment, as of a scene and a button. */
+  readonly now?: true;
   /** Attributes to set; `null` removes one. */
   readonly attributes?: Readonly<Record<string, unknown>>;
 }
@@ -316,8 +318,30 @@ export function planService(entity: Entity, state: EntityState, action: ActionRe
     case "vacuum":
       return vacuum(entity, state, action);
     case "scene":
-      // A scene keeps the time it was last switched on. The demo only marks it.
-      if (action.service === "turn_on") return [{ afterMs: 0, value: "scening" }];
+      if (action.service === "turn_on") return [{ afterMs: 0, now: true }];
+      return reject(entity, action.service);
+    case "button":
+    case "input_button":
+      if (action.service === "press") return [{ afterMs: 0, now: true }];
+      return reject(entity, action.service);
+    case "automation":
+      return onOff(entity, state, action.service);
+    case "script":
+      if (action.service === "turn_on")
+        return [
+          { afterMs: 0, value: "on" },
+          { afterMs: MOVE_MS, value: "off" },
+        ];
+      return onOff(entity, state, action.service);
+    case "number":
+    case "input_number":
+      if (action.service === "set_value")
+        return [{ afterMs: 0, value: String(action.data?.value) }];
+      return reject(entity, action.service);
+    case "select":
+    case "input_select":
+      if (action.service === "select_option")
+        return [{ afterMs: 0, value: String(action.data?.option) }];
       return reject(entity, action.service);
     default:
       return reject(entity, action.service);

@@ -44,6 +44,7 @@ const GROUP_OF: Readonly<Record<ItemKind, GroupName>> = {
   valve: "entries",
   switch: "devices",
   vacuum: "devices",
+  control: "devices",
   other: "devices",
   temperature: "readings",
   humidity: "readings",

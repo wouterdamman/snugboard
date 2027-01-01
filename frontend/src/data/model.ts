@@ -5,7 +5,7 @@ import { domainOf, requiresDeliberateAction } from "../home/deliberate.ts";
 import { cleanName } from "../home/text.ts";
 import type { Area, Entity, Floor, HomeSettings, HomeSnapshot, Safety } from "../home/types.ts";
 import { membersOf } from "./groups.ts";
-import { domainKey, kindOf, NOT_A_ROOM_DOMAINS, UNUSED_DOMAINS } from "./kinds.ts";
+import { CAN_BE_CONTROL, domainKey, kindOf, NOT_A_ROOM_DOMAINS, UNUSED_DOMAINS } from "./kinds.ts";
 import { roomReading } from "./room-reading.ts";
 import { isWatched } from "./security.ts";
 import type { FloorGroup, HomeModel, Item, Report, Room, RoomReading } from "./types.ts";
@@ -98,7 +98,10 @@ function itemOf(
     return before;
   }
   const safety = settings?.safety;
-  const kind = kindOf(entity);
+  const kind =
+    settings?.controls.has(entity.id) && CAN_BE_CONTROL.test(domainKey(entity))
+      ? "control"
+      : kindOf(entity);
   const report = reportOf(entity);
   const next: Item = {
     id: entity.id,
@@ -106,7 +109,7 @@ function itemOf(
     entity,
     name: cleanName(settings?.itemNames.get(entity.id)) ?? cleanName(entity.name) ?? entity.id,
     roomId,
-    deliberate: requiresDeliberateAction(entity, lookup, safety?.deliberate),
+    deliberate: requiresDeliberateAction(entity, lookup, safety),
     members: membersOf(entity),
     report,
     watch: safety ? watchOf(entity.id, kind, report, safety) : undefined,

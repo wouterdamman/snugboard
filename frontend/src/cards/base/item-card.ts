@@ -351,6 +351,11 @@ export abstract class ItemCard extends LitElement {
     >${renderName(item.name, t.unnamed, "name")}${icon("forward")}</button>`;
   }
 
+  /** What a person operates at the right end of a line of a list. Null: the line only tells something. */
+  protected operated(item: Item, face: Face): TemplateResult | null {
+    return this.toggle(item) === null ? null : this.renderValue(item, face);
+  }
+
   /** The value at the right end of the line: a switch, or the state with its icon. */
   private renderValue(item: Item, face: Face): TemplateResult {
     const words = messagesFor(this.language).cards.common;
@@ -405,9 +410,9 @@ export abstract class ItemCard extends LitElement {
     const t = messagesFor(this.language).cards.common;
     const silent = this.isSilent(item);
     const calm = notice === null && !silent;
-    const toggle = silent ? null : this.toggle(item);
-    if (toggle !== null) {
-      return html`<div class="line">${this.renderTitle(item)}${this.renderValue(item, face)}</div>
+    const side = silent ? null : this.operated(item, face);
+    if (side !== null) {
+      return html`<div class="line">${this.renderTitle(item)}${side}</div>
         ${notice === null ? nothing : this.renderMeta(item, face, notice)}`;
     }
     const at = item.entity.state?.lastChanged;

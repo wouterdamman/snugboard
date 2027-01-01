@@ -14,6 +14,10 @@ export const WORDS: ModulesWords = {
       title: "Nu",
       text: "Een lijst met alleen wat er nu gebeurt. Gebeurt er niets, dan is de lijst er niet.",
     },
+    controls: {
+      title: "Bediening",
+      text: "Een paar knoppen en schakelaars die je vaak gebruikt, boven de kamers.",
+    },
   },
   show: "Tonen op Thuis",
   on: "Aan",
@@ -22,6 +26,9 @@ export const WORDS: ModulesWords = {
   noWeather: "Er is geen weer in dit huis. Je kunt het toevoegen in Home Assistant.",
   energy: "Welke meter toont de tegel energie? Zonder keuze is er geen tegel energie.",
   noEnergy: "Er is geen meter voor vermogen of energie in dit huis.",
+  controls:
+    "Kies wat je op Thuis wilt gebruiken. Het staat in de volgorde waarin je het kiest. Scripts, scènes, knoppen en automatiseringen vragen eerst. Een beheerder kan dat voor één ding veranderen, bij Beveiliging.",
+  noControls: "Er zijn geen helpers, scripts, scènes, knoppen of automatiseringen in dit huis.",
   lamps: "Hoeveel lampen aan zijn",
   things: "Wat doet mee",
   thingsText:

@@ -30,5 +30,6 @@ export const KIND_ICONS: Readonly<Record<ItemKind, IconName>> = {
   water_leak: "leak",
   valve: "valve",
   siren: "siren",
+  control: "other",
   other: "other",
 };

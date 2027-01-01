@@ -41,7 +41,7 @@ const model = buildHome(
 const ids = (list: Parameters<typeof candidates>[1]) => candidates(model, list).map(({ id }) => id);
 
 test("asks first: what can open something and does not ask by its kind", () => {
-  assert.deepEqual(ids("deliberate"), ["button.gate", "switch.pump", "cover.blind", "light.lamp"]);
+  assert.deepEqual(ids("deliberate"), ["switch.pump", "cover.blind", "light.lamp"]);
 });
 
 test("a likely name comes first and decides nothing else, blinds and lamps come after every switch", () => {
@@ -57,15 +57,15 @@ test("a likely name comes first and decides nothing else, blinds and lamps come 
         entity("light.gate", "off", {}, { name: "Gate light" }),
         entity("cover.garage", "closed", { device_class: "garage" }),
         entity("switch.pump", "off", {}, { name: "Pump" }),
-        entity("script.poort", "off", {}, { name: "Poort open" }),
-        entity("button.x", "unknown", {}, { name: "Garage" }),
+        entity("input_boolean.poort", "off", {}, { name: "Poort open" }),
+        entity("switch.x", "off", {}, { name: "Garage" }),
       ],
     }),
   );
   const all = candidates(house, "deliberate");
   assert.deepEqual(
     all.slice(0, 4).map(({ id }) => id),
-    ["button.x", "script.poort", "switch.pump", "light.gate"],
+    ["switch.x", "input_boolean.poort", "switch.pump", "light.gate"],
   );
   // Everything but the garage door, which asks by its kind.
   assert.equal(all.length, 104);

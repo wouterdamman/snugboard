@@ -39,7 +39,7 @@ function said(entities: readonly Entity[], ...layers: readonly unknown[]) {
 }
 
 test("every module is off by default, and then there is no file to fetch", () => {
-  assert.deepEqual(moduleOptions([]), { greeting: null, summary: null, now: null });
+  assert.deepEqual(moduleOptions([]), { greeting: null, summary: null, now: null, controls: null });
   for (const layer of [{}, { modules: {} }, { modules: { greeting: { on: false } } }, null])
     assert.equal(mergeSettings(layer).modules, undefined);
   assert.ok(mergeSettings({ modules: { greeting: { on: true } } }).modules);
@@ -59,7 +59,12 @@ test("options that are not ours or of a wrong type are as if they were not there
     JSON.parse('{"__proto__": {"greeting": {"on": true}}, "constructor": {"on": true}}'),
   ];
   for (const layer of nonsense)
-    assert.deepEqual(moduleOptions([layer]), { greeting: null, summary: null, now: null });
+    assert.deepEqual(moduleOptions([layer]), {
+      greeting: null,
+      summary: null,
+      now: null,
+      controls: null,
+    });
   const [row] = rowsOf([
     now({
       a: {

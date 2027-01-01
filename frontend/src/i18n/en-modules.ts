@@ -14,6 +14,10 @@ export const WORDS: ModulesWords = {
       title: "Now",
       text: "A list of only what is going on. When nothing is, it is not there.",
     },
+    controls: {
+      title: "Controls",
+      text: "A few buttons and switches that you use often, above the rooms.",
+    },
   },
   show: "Show on Home",
   on: "On",
@@ -22,6 +26,9 @@ export const WORDS: ModulesWords = {
   noWeather: "There is no weather in this home. You can add it in Home Assistant.",
   energy: "Which meter does the energy tile show? Without a choice there is no energy tile.",
   noEnergy: "There is no meter for power or energy in this home.",
+  controls:
+    "Choose what you want to use on Home. It stands in the order in which you choose it. Scripts, scenes, buttons and automations ask first. An administrator can change that for one thing, under Security.",
+  noControls: "There are no helpers, scripts, scenes, buttons or automations in this home.",
   lamps: "How many lamps are on",
   things: "What takes part",
   thingsText:

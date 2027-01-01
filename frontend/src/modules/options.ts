@@ -1,7 +1,7 @@
 // What somebody chose for the modules (docs/contracts/3.2-modules.md). Pure. The layers are hostile: they
 // can come from a file. Only the names and options below exist, what has the wrong type is as if it was
 // not there, and ids and states are only ever compared. Nothing in here can say anything about safety.
-export const MODULES = ["greeting", "summary", "now"] as const;
+export const MODULES = ["greeting", "summary", "now", "controls"] as const;
 export type ModuleName = (typeof MODULES)[number];
 
 /** What a tap on a row can open. Nothing else exists: no link and no action. */
@@ -27,6 +27,8 @@ export interface ModuleOptions {
   readonly greeting: { readonly weather: readonly string[] } | null;
   readonly summary: { readonly energy: readonly string[] } | null;
   readonly now: { readonly lamps: boolean; readonly rows: readonly NowRow[] } | null;
+  /** What can be operated from Home (contract 3.3a). */
+  readonly controls: { readonly items: readonly string[] } | null;
 }
 
 /** No home that we know needs more, and a file can have thousands. */
@@ -122,5 +124,6 @@ export function moduleOptions(layers: readonly unknown[]): ModuleOptions {
       : always.length > 0
         ? { lamps: false, rows: always }
         : null,
+    controls: on("controls") ? { items: last(of("controls"), "items", texts) ?? [] } : null,
   };
 }

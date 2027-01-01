@@ -97,15 +97,26 @@ function draw(root: HTMLElement, search: string): void {
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  if (params.settings === "modules" && !LATER_LAYERS.modules) {
+  const controls = params.settings === "controls";
+  if ((controls || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
     document.documentElement.lang = params.lang;
     const file = async () => {
-      LATER_LAYERS.modules = (await import("./modules.ts")).modulesFor;
+      if (controls) {
+        const { controlsFor, NOT_ASKED, withControls } = await import("./controls.ts");
+        Object.assign(LATER_LAYERS, {
+          later: controlsFor,
+          house: withControls,
+          safety: { not_asked: NOT_ASKED },
+        });
+      } else {
+        LATER_LAYERS.later = (await import("./modules.ts")).modulesFor;
+      }
+      LATER_LAYERS.name = params.settings;
     };
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  const house = create();
+  const house = (controls && LATER_LAYERS.house?.(create())) || create();
   // Another house has other rooms: a draft does not go along.
   keepEditor(null);
   const source = createDemoSource(house, params.network, systemClock, params);

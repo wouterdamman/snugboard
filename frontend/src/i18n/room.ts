@@ -26,6 +26,8 @@ export interface RoomWords {
   readonly nowAway: (name: string, room: string) => string;
   readonly stays: (name: string) => string;
   readonly extra: { readonly title: string; readonly text: string; readonly none: string };
+  /** Helpers, scripts, scenes, buttons and automations (contract 3.3a). */
+  readonly controls: { readonly title: string; readonly text: string; readonly none: string };
   readonly light: {
     readonly title: string;
     readonly text: string;
