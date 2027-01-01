@@ -476,6 +476,42 @@ test("what a person chose wins over the measuring, and stays on this device", as
   await expect(shown(page, "controls")).toHaveCount(4);
 });
 
+for (const moment of ["before the cards come", "just after the last card"])
+  test(`a warning shows at once, also ${moment}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 560 });
+    let free = () => {};
+    const held = new Promise<void>((resolve) => {
+      free = resolve;
+    });
+    await page.route(/chunk-/, async (route) => {
+      const text = await (await route.fetch()).text();
+      if (/define\("snugboard-(climate|media|entry)-card"/.test(text)) await held;
+      await route.fulfill({ body: text, contentType: "text/javascript" });
+    });
+    await page.goto(FAMILY);
+    await expect(home(page).locator(".wait.climate")).toBeAttached();
+    await expect(shown(page, "controls")).toHaveCount(0);
+    if (moment !== "before the cards come") {
+      free();
+      await expect(home(page).locator("snugboard-entry-card")).toBeAttached();
+      await expect(home(page).locator(".wait")).toHaveCount(0);
+    }
+    await change(page, {
+      states: { "cover.garagedeur": "open", "vacuum.stofzuiger": "error" },
+    });
+    // Two frames, and not the second and a half in which the list stays still.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await shown(page, "controls").allTextContents()).toHaveLength(1);
+    await expect(shown(page, "now").first()).toContainText("Stofzuiger", { timeout: 1 });
+    await expect(shown(page, "now").nth(1)).toContainText("Garagedeur", { timeout: 1 });
+    free();
+    await expect(shown(page, "controls").locator("snugboard-entry-card")).toBeVisible();
+    await page.waitForTimeout(1700);
+    await expect(shown(page, "controls")).toHaveCount(1);
+  });
+
 test("a garage door that is open and every warning stay when a list is folded", async ({
   page,
 }) => {

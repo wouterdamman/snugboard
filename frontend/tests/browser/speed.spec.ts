@@ -12,9 +12,9 @@ import { SPEED_BUDGET, SPEED_PROFILE, slowDown } from "./speed-profile.ts";
 
 const LOADS = 3;
 /** The condition of an exception (docs/phases/phase-3.md): stricter than the budget, in milliseconds. */
-const WITH_MODULES_MS = 1800;
+const WITH_MODULES_MS = 1500;
 /** A room with controls: 1,196 ms on GitHub since the files travel compressed (decision 0054). It was 2,070. */
-const WITH_CONTROLS_MS = 1600;
+const WITH_CONTROLS_MS = 1500;
 
 function middle(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;

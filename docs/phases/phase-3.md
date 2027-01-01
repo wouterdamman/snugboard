@@ -142,7 +142,7 @@ Speed, in the middle of 7 to 9 loads in turns on one laptop, before (694ca5f) an
 **The exception:** Home with modules is 210 to 235 ms slower on a first visit, over the 75 ms for all modules. The product owner accepted this on 2027-01-01. The reason: it is only the first visit on a slow line, it stays well under 2 seconds, a home without modules pays nothing, and the registration of the panel is a sensitive place to make more complex. The title, the line of what needs attention and the loading bars do not wait; the rooms do, because their place depends on one small file. The conditions:
 
 - A repeat visit costs at most 75 ms. It costs 19 ms (105 ms without modules, 124 with), since a browser may keep our files ([0050](../decisions/0050-a-browser-may-keep-our-files.md)). Before that it was 161 ms more than the old form when the browser asked again. Measured with a server of our own that sends the same headers, not on a real Home Assistant.
-- Home with modules stays under 1,800 ms in the middle of the loads on GitHub. The speed test fails above that.
+- Home with modules stays under 1,500 ms in the middle of the loads on GitHub. The speed test fails above that. It was 1,800 until the new form was measured there on 2027-01-01: 1,221 ms in the house "default" and 1,272 ms in "huge".
 
 **A correction to these numbers:** the demo keeps the settings with modules, and those with controls, in a file of its own, and asked for it when its page ran: one trip of about 165 ms that no real home has. It is in both columns of the last two rows of the table, so the difference between the forms is right and the times are too high. Since then the speed test asks for that file at the start. Measured that way on one laptop (the middle of three loads):
 
@@ -163,7 +163,7 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.
 
-It did, in the run of 2027-01-01 on 50d473c (the middle of three loads on the machine of GitHub): **1,196 ms** instead of 1,950 to 2,070, so the limit is 1,600 now. The other pages in the same run:
+It did, in the run of 2027-01-01 on 50d473c (the middle of three loads on the machine of GitHub): **1,196 ms** instead of 1,950 to 2,070, so the limit became 1,600, and 1,500 after the new Home (1,215 ms). The other pages in the same run:
 
 | First visit | Demo house | Huge house |
 |---|---|---|
