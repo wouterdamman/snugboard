@@ -8,11 +8,6 @@ export const WORDS: EditWords = {
     house: "Het dashboard voor iedereen",
     safety: "Voor iedereen",
   },
-  setupFor: {
-    user: "Alleen voor jou",
-    house: "Voor iedereen",
-    safety: "Voor iedereen",
-  },
   houseNote:
     "Wat je voor jezelf hebt verplaatst of verborgen, zie je nu niet. Je eigen tekstgrootte en contrast houd je.",
   everybodysLook:
@@ -144,12 +139,20 @@ export const WORDS: EditWords = {
     smaller: "Kleinere tekst",
     larger: "Grotere tekst",
     percent: (value) => `${value}%`,
+    sizes: ["Klein", "Normaal", "Groot", "Groter", "Grootst"],
     font: "Lettertype",
     fonts: { standard: "Standaard", legible: "Goed leesbaar", round: "Rond" },
     easier: "Makkelijker lezen",
-    contrast: "Meer contrast",
-    labels: "Woorden bij tekens",
-    motion: "Minder beweging",
+    wishes: {
+      high_contrast: "Meer contrast",
+      extra_labels: "Woorden bij tekens",
+      reduce_motion: "Minder beweging",
+    },
+    wishNotes: {
+      high_contrast: "Duidelijkere lijnen en tekst",
+      extra_labels: "Er staat ook bij wat een teken betekent",
+      reduce_motion: "Niets schuift of vervaagt",
+    },
     screen: "Dit scherm",
     screenNote: "Geldt alleen voor dit apparaat, en wordt meteen bewaard.",
     screens: { auto: "Automatisch", phone: "Telefoon", tablet: "Tablet", desktop: "Computer" },

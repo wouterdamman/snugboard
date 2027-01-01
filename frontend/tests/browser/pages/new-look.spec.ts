@@ -470,7 +470,7 @@ test("the ring says in use, and only a sensor makes it words and a dot", async (
       .first();
     await expect(main).toHaveAccessibleName(words);
     if (dots === 0) await expect(main).not.toHaveAccessibleName(/In use/);
-    await expect(page.locator("snugboard-room-tile .top .dot")).toHaveCount(dots);
+    await expect(page.locator("snugboard-room-tile .signs .dot")).toHaveCount(dots);
   }
   await house(page, "", [lamp("one", "a", "off")]);
   await expect(tile(page)).not.toHaveAttribute("data-in-use");

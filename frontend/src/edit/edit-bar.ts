@@ -19,12 +19,19 @@ export class EditBar extends LitElement {
     editor: { attribute: false, hasChanged: () => true },
     home: { attribute: false },
     language: {},
+    inside: { type: Boolean },
+    away: { type: Boolean },
   };
 
   declare editor: Editor | null;
   /** For the names of rooms that somebody else changed. */
   declare home: HomeSnapshot | undefined;
   declare language: string;
+
+  /** At the end of a question of the setup, with its own form. */
+  declare inside: boolean;
+  /** The page has one of its own now, so this one shows nothing. */
+  declare away: boolean;
 
   /** A test replaces it. */
   reload: () => void = () => location.reload();
@@ -33,6 +40,8 @@ export class EditBar extends LitElement {
     super();
     this.editor = null;
     this.language = "en";
+    this.inside = false;
+    this.away = false;
   }
 
   static override styles = [
@@ -56,13 +65,6 @@ export class EditBar extends LitElement {
         margin: var(--sb-space-2) var(--sb-space-3) 0 0;
         font-size: var(--sb-font-size-body);
         overflow-wrap: anywhere;
-      }
-      .short {
-        flex-basis: calc(var(--sb-height-control) * 2);
-      }
-      /* With three buttons after it: on a phone they stay together on the next line. */
-      .apart {
-        flex-basis: calc(var(--sb-height-control) * 6);
       }
       .status p {
         margin: 0;
@@ -91,6 +93,27 @@ export class EditBar extends LitElement {
         color: var(--sb-on-accent);
         border-color: var(--sb-accent);
         font-weight: var(--sb-font-weight-strong);
+      }
+      /* One wide button, and the way back before it. What went wrong stands above them. */
+      .inside {
+        margin: 0;
+      }
+      .inside .status {
+        flex: 0 0 100%;
+        margin: 0;
+      }
+      .inside .status p:not(:empty) {
+        margin: 0 0 var(--sb-space-3);
+      }
+      .inside button {
+        margin: 0;
+        padding: 0 var(--sb-space-5);
+      }
+      .inside .main {
+        flex: 1 1 0;
+      }
+      .inside .before {
+        margin-right: var(--sb-space-3);
       }
       [aria-disabled] {
         color: var(--sb-text-secondary);
@@ -177,24 +200,22 @@ export class EditBar extends LitElement {
 
   protected override render(): TemplateResult | typeof nothing {
     const editor = this.editor;
-    if (editor === null) return nothing;
+    if (editor === null || this.away) return nothing;
     const t = editWords(this.language);
     const { phase, problem } = editor;
-    const setup = editor.view === "setup";
-    const calm = problem === null && phase !== "asking" && phase !== "leaving";
     const reading = phase === "opening" && problem === null;
-    return html`<div class="row" role="region" aria-label=${t.bar}>
-      <div class="status ${setup && calm ? (editor.step > 0 ? "apart" : "short") : ""}" role="status" aria-atomic="false">
-        <p>${reading ? t.opening : (setup ? t.setupFor : t.layer)[editor.layer]}</p>
+    const { inside } = this;
+    return html`<div class="row ${inside ? "inside" : ""}" role="region" aria-label=${t.bar}>
+      <div class="status" role="status" aria-atomic="false">
+        ${inside ? nothing : html`<p>${reading ? t.opening : t.layer[editor.layer]}</p>`}
         ${this.news(editor, t)}
       </div>
-      ${phase === "leaving" ? nothing : this.ways(editor, t)}
+      ${phase === "leaving" || (inside && phase === "asking") ? nothing : this.ways(editor, t)}
     </div>`;
   }
 
   /** The ways out of this screen. Not while the page asks what has to happen with the changes. */
   private ways(editor: Editor, t: EditWords): TemplateResult {
-    const setup = editor.view === "setup";
     const wait = editor.phase === "saving" ? "true" : nothing;
     return html`${this.other(editor, t)}
       ${
@@ -202,12 +223,12 @@ export class EditBar extends LitElement {
           ? html`<button type="button" class="before" aria-disabled=${wait} @click=${() => editor.back()}>${t.before}</button>`
           : nothing
       }
-      <button
-        type="button"
-        class="cancel"
-        aria-disabled=${wait}
-        @click=${() => (setup ? void editor.skip() : editor.cancel())}
-      >${setup ? t.skip : t.cancel}</button>
+      ${
+        // In a question of the setup that is "Skip", at its top.
+        this.inside
+          ? nothing
+          : html`<button type="button" class="cancel" aria-disabled=${wait} @click=${() => editor.cancel()}>${t.cancel}</button>`
+      }
       ${this.main(editor)}`;
   }
 }

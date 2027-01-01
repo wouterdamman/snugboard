@@ -7,15 +7,22 @@ import type { Editor } from "./editor.ts";
 import { stepStyles } from "./step.ts";
 
 export class EditLeave extends LitElement {
-  static override properties = { editor: { attribute: false }, language: {} };
+  static override properties = {
+    editor: { attribute: false },
+    language: {},
+    alone: { type: Boolean, reflect: true },
+  };
 
   declare editor: Editor | null;
   declare language: string;
+  /** There is no title above it: in the setup the question is the whole page. */
+  declare alone: boolean;
 
   constructor() {
     super();
     this.editor = null;
     this.language = "en";
+    this.alone = false;
   }
 
   static override styles = [
@@ -38,6 +45,19 @@ export class EditLeave extends LitElement {
         font: inherit;
         font-size: var(--sb-font-size-body);
         cursor: pointer;
+      }
+      :host([alone]) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: calc(100vh - var(--sb-height-tile-tablet));
+      }
+      :host([alone]) section {
+        flex: 0 1 calc(var(--sb-height-tile-tablet) * 4);
+        padding: var(--sb-space-6) var(--sb-space-7) var(--sb-space-7);
+        background: var(--sb-surface-card);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: calc(var(--sb-radius-card) + var(--sb-space-2));
       }
       .keep {
         background: var(--sb-accent);
@@ -62,7 +82,11 @@ export class EditLeave extends LitElement {
         if (event.key === "Escape") editor.stay();
       }}
     >
-      <h2 id="step" tabindex="-1">${t.title}</h2>
+      ${
+        this.alone
+          ? html`<h1 id="step" tabindex="-1">${t.title}</h1>`
+          : html`<h2 id="step" tabindex="-1">${t.title}</h2>`
+      }
       <p>${t.text}</p>
       <div>
         <button type="button" class="keep" @click=${() => void editor.keep()}>${t.keep}</button>

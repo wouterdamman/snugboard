@@ -11,10 +11,8 @@ export interface SafetyWords {
   readonly fresh: SafetyWords["question"];
   /** What a thing is, by its domain. */
   readonly kinds: Readonly<Record<string, string>>;
-  /** The first list as a question of the setup (contract 2.2). */
+  /** The first list as a question of the setup (contract 2.2). Its title is with the words of the setup. */
   readonly setup: {
-    readonly title: string;
-    readonly text: string;
     /** There is no switch, button or script. */
     readonly empty: string;
     /** The part with blinds, lamps and fans. */

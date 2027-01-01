@@ -7,6 +7,7 @@ import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { SettingsRoute, SetupOpen } from "../home/types.ts";
 import { INVITE_WORDS } from "../i18n/invite.ts";
 import type { Language } from "../i18n/messages.ts";
+import { MOVED_MS } from "../pages/keep-place.ts";
 import { notNow } from "./not-now.ts";
 
 export class Invite extends LitElement {
@@ -37,18 +38,28 @@ export class Invite extends LitElement {
     baseStyles,
     focusStyles,
     css`
+      /* The page keeps its place from the first drawing, so many high (pages/home-page.ts). */
       :host {
+        display: block;
+        padding-top: var(--sb-space-2);
+      }
+      .card {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: flex-end;
-        padding: var(--sb-space-1) var(--sb-space-4) var(--sb-space-3);
-        border-bottom: var(--sb-line-hairline) solid var(--sb-line);
+        min-height: calc(var(--sb-height-tile-tablet) - var(--sb-space-2));
+        /* Low enough for three lines of text in the place that the page keeps. */
+        padding: var(--sb-space-3) var(--sb-space-5);
+        background: var(--sb-surface-card);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-card);
       }
+      /* Next to the buttons where there is room, else above them. */
       .text {
-        flex: 1 1 calc(var(--sb-height-tile-tablet) * 3);
+        flex: 99 1 calc(var(--sb-height-tile-tablet) * 3);
         min-width: 0;
-        margin: var(--sb-space-2) var(--sb-space-3) 0 0;
+        margin: 0 var(--sb-space-5) 0 0;
+        color: var(--sb-text-secondary);
         font-size: var(--sb-font-size-body);
         overflow-wrap: anywhere;
       }
@@ -56,11 +67,23 @@ export class Invite extends LitElement {
         margin: 0;
       }
       .title {
+        margin: 0 0 var(--sb-space-1);
+        color: var(--sb-text-primary);
+        font-size: var(--sb-font-size-row-title);
         font-weight: var(--sb-font-weight-strong);
       }
+      .ways {
+        /* Under the text they share the whole width. */
+        flex: 1 1 auto;
+        display: flex;
+        flex-wrap: wrap;
+        /* As much under the buttons as they have above them, so they stand in the middle. */
+        margin: 0 0 var(--sb-space-2) calc(var(--sb-space-3) * -1);
+      }
       button {
+        flex: 1 1 auto;
         min-height: var(--sb-height-control);
-        margin: var(--sb-space-2) 0 0 var(--sb-space-2);
+        margin: var(--sb-space-2) 0 0 var(--sb-space-3);
         padding: 0 var(--sb-space-6);
         background: var(--sb-surface-control);
         color: var(--sb-text-primary);
@@ -70,12 +93,35 @@ export class Invite extends LitElement {
         font-size: var(--sb-font-size-body);
         cursor: pointer;
       }
+      .start:not([aria-disabled]) {
+        background: var(--sb-accent);
+        color: var(--sb-on-accent);
+        border-color: var(--sb-accent);
+        font-weight: var(--sb-font-weight-strong);
+      }
       [aria-disabled] {
+        background: var(--sb-surface-control);
         color: var(--sb-text-secondary);
         cursor: default;
       }
     `,
   ];
+
+  /** The rooms move down when it comes and up when it goes: a press that was for one must not hit another. */
+  private hold(): void {
+    const { host } = this.getRootNode() as ShadowRoot;
+    const { style } = host as HTMLElement;
+    const press = (events: string) => {
+      style.pointerEvents = events;
+      style.setProperty("--press", events);
+    };
+    press("none");
+    setTimeout(() => press(""), MOVED_MS);
+  }
+
+  protected override firstUpdated(): void {
+    this.hold();
+  }
 
   /** Kept for the layers that were asked about. Then the settings say it, and this element goes. */
   private async later(): Promise<void> {
@@ -84,6 +130,7 @@ export class Invite extends LitElement {
     const { activeElement } = this.shadowRoot as ShadowRoot;
     const kept = await notNow(this.route, this.layer);
     this.state = kept ? "asks" : "failed";
+    if (kept) this.hold();
     // The button goes away: the title of the page is the place to go on.
     const title = (this.getRootNode() as ShadowRoot).querySelector<HTMLElement>(".page-title");
     if (kept && activeElement !== null) title?.focus({ preventScroll: true });
@@ -92,12 +139,12 @@ export class Invite extends LitElement {
   protected override render(): TemplateResult {
     const t = INVITE_WORDS[this.language];
     const { state } = this;
-    return html`<div class="text">
+    return html`<div class="card"><div class="text">
         <p class="title">${t.title}</p>
         <p>${t.text[this.layer]}</p>
         <p role="status">${state === "failed" ? t.failed : ""}</p>
       </div>
-      <button
+      <div class="ways"><button
         type="button"
         class="later"
         aria-disabled=${state === "busy" ? "true" : nothing}
@@ -110,7 +157,7 @@ export class Invite extends LitElement {
         @click=${() => {
           if (state !== "busy") void this.start();
         }}
-      >${t.start}</button>`;
+      >${t.start}</button></div></div>`;
   }
 }
 

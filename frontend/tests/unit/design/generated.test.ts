@@ -20,6 +20,8 @@ const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
   "span",
   // How large a person wants the text (design/look.ts). Without it: 1.
   "scale",
+  // The same for the two smallest kinds of text, when somebody made all text smaller. Without it: the scale.
+  "small",
   // The font of the device, while a person chose another one (design/fonts.ts).
   "font-standard",
 ]);
@@ -103,4 +105,14 @@ test("every --sb- variable used in the sources is defined in the generated CSS",
     if (LOCAL_VARIABLES.has(name)) continue;
     assert.ok(css.includes(`--sb-${name}:`), `--sb-${name} is used in the sources but not defined`);
   }
+});
+
+test("no text becomes smaller than 11 px, also at the smallest size that somebody can choose", () => {
+  const css = buildThemeCss(designTokens);
+  const look = readFileSync(join(SRC, "design/look.ts"), "utf8");
+  const least = Number(/"--sb-small", look\.textScale < ([\d.]+) \? "\1"/.exec(look)?.[1]);
+  const sizes = Array.from(css.matchAll(/--sb-font-size-[a-z-]+: calc\(([\d.]+)px \* (.+)\);/g));
+  assert.ok(sizes.length > 4);
+  for (const [line, size, scale] of sizes)
+    assert.ok(Number(size) * (scale?.includes("--sb-small") ? least : 0.8) >= 11, line);
 });

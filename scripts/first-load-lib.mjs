@@ -21,25 +21,34 @@ export const LIMITS = {
   // 6 kB more: a way back in the setup and out of every screen, which asks about what is not kept yet,
   // and the words of the fonts (decision 0043).
   // 0.1 kB more: a name of its own for the arrow that leaves the setup.
-  editFileBytes: 40_700,
+  // 1.3 kB more: the bar stands inside a question of the setup too, the page around it hands over its title
+  // and its bar, and each thing that makes reading easier has its explanation (decision 0046).
+  editFileBytes: 42_000,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
     // 1.1 kB more: the choice of a font, with its name in that font (decision 0043). The fonts are files of their own.
-    gear: 18_100,
+    // 4.4 kB more: choices are equal pictures, rows with a round mark and rows with a switch (decision 0046).
+    // 0.6 kB more: five sizes of text, in as many columns as every word fits in (decision 0046).
+    gear: 23_200,
     /** The safety settings (contract 2.5b). An administrator opens them a few times in the life of a house. */
     // 0.5 kB more for the last question of the setup: switches first, the rest folded away (decision 0041).
     // 1 kB more: what to do after the settings were damaged, and what an old state does not say.
     // 0.7 kB more: which copy they came from, a calm question after they were lost, and what each thing is.
-    safety: 19_200,
+    // 0.2 kB more: its list has switches in the setup (decision 0046).
+    safety: 19_400,
     /** The questions of the setup about the house and the person (contract 2.2): 2.8 kB, and the file of the gear menu, because a question is a part of that. The last question is the page of the safety settings. */
     // 0.7 kB more: the language is a question of its own (decision 0042).
     // 1.7 kB more: the choice of a font, and what the warnings about safety settings need.
-    setup: 22_000,
+    // 9.9 kB more: the questions are a card of their own with a small Home beside it, and share the
+    // pictures, the rows and the switches of the gear menu (decision 0046).
+    // 0.7 kB more with the same file: the sizes of text.
+    setup: 32_300,
     /** Settings in a file and back (contract 2.7b): 16.1 kB, of which about 7 kB is what other screens have too (the styles of a choice, the tile and the grid of the example). Somebody opens it to make a copy or to move. */
     file: 17_000,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
-    room: 22_000,
+    // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).
+    room: 22_200,
   },
   /** The panel and what it imports. Every other file at the start is one more request. */
   firstFiles: 2,

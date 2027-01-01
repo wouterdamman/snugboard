@@ -414,7 +414,7 @@ test("your own size of text and contrast stay, at twice the size, on every part"
   await page.locator(".gear").click();
   const larger = page.getByRole("button", { name: "Larger text" });
   while ((await larger.getAttribute("aria-disabled")) !== "true") await larger.click();
-  await page.getByRole("checkbox", { name: "Stronger contrast" }).check();
+  await page.getByRole("switch", { name: "Stronger contrast" }).check();
   await done(page);
   await page.locator('.nav-item[data-page="security"]').click();
   const size = () =>

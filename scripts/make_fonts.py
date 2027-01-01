@@ -42,11 +42,11 @@ LETTERS: Final = [
     *(0x2022, 0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122, 0x2212, 0x2248, 0x2264, 0x2265),
 ]
 FEATURES: Final = ["kern", "mark", "mkmk", "ccmp", "locl", "calt", "liga"]
-# The names on the buttons where a font is chosen, in English and Dutch: a tiny file per font, so that
-# nobody downloads a font to look at its name.
+# The buttons where a font is chosen: "Aa" and the name, in English and Dutch. A tiny file per font, so
+# that nobody downloads a font to look at it.
 NAMES: Final = {
-    "legible": sorted({ord(letter) for letter in "Easy to read Goed leesbaar"}),
-    "round": sorted({ord(letter) for letter in "Round Rond"}),
+    "legible": sorted({ord(letter) for letter in "Aa Easy to read Goed leesbaar"}),
+    "round": sorted({ord(letter) for letter in "Aa Round Rond"}),
 }
 OUT: Final = Path(__file__).resolve().parent.parent / "frontend" / "fonts"
 
