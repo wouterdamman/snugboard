@@ -127,6 +127,7 @@ export class SnugboardSlider extends LitElement {
         touch-action: pan-y;
         --fill: var(--sb-text-secondary);
         --bar: var(--sb-surface-card);
+        --side: calc((var(--sb-icon-size-large) - var(--sb-space-1)) / 2);
       }
       input:disabled {
         cursor: default;
@@ -170,23 +171,33 @@ export class SnugboardSlider extends LitElement {
         width: var(--sb-icon-size-large);
         height: var(--sb-icon-size-medium);
         margin-top: var(--sb-space-3);
-        border: 0 solid transparent;
-        border-width: 0 calc((var(--sb-icon-size-large) - var(--sb-space-1)) / 2);
-        background: var(--bar);
-        background-clip: padding-box;
+        border: solid transparent;
+        border-width: 0 var(--side);
+        background: var(--bar) padding-box;
       }
       input::-moz-range-thumb {
         box-sizing: border-box;
         width: var(--sb-icon-size-large);
         height: var(--sb-icon-size-medium);
-        border: 0 solid transparent;
-        border-width: 0 calc((var(--sb-icon-size-large) - var(--sb-space-1)) / 2);
+        border: solid transparent;
+        border-width: 0 var(--side);
         border-radius: 0;
-        background: var(--bar);
-        background-clip: padding-box;
+        background: var(--bar) padding-box;
       }
       .row {
         margin-bottom: var(--sb-space-1);
+      }
+      @media (forced-colors) {
+        input {
+          forced-color-adjust: none;
+          border: var(--sb-line-hairline) solid ButtonText;
+          --sb-surface-control: ButtonFace;
+          --sb-surface-card: ButtonFace;
+          --sb-on-accent: ButtonFace;
+          --sb-text-secondary: ButtonText;
+          --sb-accent: ButtonText;
+          --sb-track: GrayText;
+        }
       }
     `,
   ];

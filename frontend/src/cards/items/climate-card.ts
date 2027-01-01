@@ -226,9 +226,11 @@ export class ClimateCard extends ItemCard {
       icon: mode === "off" ? "power" : "temperature",
       word: t.modes[mode],
       tone: active ? "active" : "idle",
-      ...(current === null || (this.form === "brief" && !this.isSilent(item))
-        ? {}
-        : { detail: `${t.current} ${this.temperature(current)}` }),
+      // The short form has it beside the target.
+      detail:
+        current === null || (this.form === "brief" && !this.isSilent(item))
+          ? ""
+          : `${t.current} ${this.temperature(current)}`,
     };
   }
 
@@ -294,9 +296,7 @@ export class ClimateCard extends ItemCard {
           : nothing
       }`;
     if (brief)
-      return html`<div class="glance"><span class="current">${
-        current === null ? nothing : `${t.current} ${this.temperature(current)}`
-      }</span>${steppers}</div>`;
+      return html`<div class="glance"><span class="current">${current === null ? "" : `${t.current} ${this.temperature(current)}`}</span>${steppers}</div>`;
     return html`
       ${action === null ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
       ${steppers}

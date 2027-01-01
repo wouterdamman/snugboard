@@ -168,6 +168,8 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - **Nobody tried it with real speakers yet.** How late and how rounded they report is a guess (5 seconds and 3 percent), in one place in the code: `TRIAL` in `modules/group-volume.ts`.
 - Which sources are radio is a choice of a person. That was filled in by the phase owner and is easy to undo: without the setting there is no button.
 
+**Three repairs from phase 2** (2027-01-01). With the colours of the system (forced colours, a contrast theme of Windows) the current page in the bar, a pressed button on a card and the filled part of a slider can be seen. Tested with the forced colours of Chromium, not on Windows.
+
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.
 
 It did, in the run of 2027-01-01 on 50d473c (the middle of three loads on the machine of GitHub): **1,196 ms** instead of 1,950 to 2,070, so the limit became 1,600, and 1,500 after the new Home (1,215 ms). The other pages in the same run:

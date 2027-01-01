@@ -53,18 +53,15 @@ export class MediaCard extends ItemCard {
         object-fit: cover;
       }
       /* The short form: what it does, and play or pause at the end of that line. */
-      :host([form="brief"]:not([large])) .side {
+      .brief {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
       }
-      :host([form="brief"]:not([large])) .side > * {
+      .brief > * + * {
         grid-column: 1 / -1;
       }
-      :host([form="brief"]:not([large])) .side > :first-child {
-        grid-column: 1;
-      }
-      :host([form="brief"]:not([large])) .side > .buttons-compact {
+      .brief > .buttons-compact {
         grid-column: 2;
         margin-top: 0;
         margin-left: var(--sb-space-3);
@@ -229,7 +226,7 @@ export class MediaCard extends ItemCard {
       });
     }
     return html`
-      <div class="side">
+      <div class="side ${this.small ? "brief" : ""}">
         ${this.renderNow(item)}
         ${specs.length === 0 ? nothing : renderButtonRow(specs, "icons")}
       ${this.volume(item, usable)}

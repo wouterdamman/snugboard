@@ -39,7 +39,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. Wouter approved the form of the new Home on 2027-01-01, and sees its two lower cards, on the branch `phase-3`. Then Fable checks the controls, the remote, the compression and Home together, and they go to main.
+1. Wouter approved the form of the new Home on 2027-01-01, its lower cards too. Now Fable checks the controls, the remote, the compression and Home together, and they go to main.
 2. The Media page ([3.3c](contracts/3.3c-media.md)) works in the demo. Wouter sees it, then Fable checks it.
 3. Three repairs for forced colours from phase 2, then Energy and the wall tablet, each after Wouter approved a sketch.
 

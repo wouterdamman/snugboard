@@ -468,7 +468,9 @@ export const cardStyles = [
       border-style: dashed;
       cursor: default;
     }
+    /* The line shows only with the colours of the system, which take the ground and the ring away. */
     .btn[aria-pressed="true"] {
+      text-decoration: underline transparent;
       background: var(--sb-surface-selected);
       font-weight: var(--sb-font-weight-strong);
       box-shadow: inset 0 0 0 var(--sb-line-strong) var(--sb-text-primary);

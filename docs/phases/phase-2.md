@@ -258,4 +258,4 @@ Not now:
 
 - **L1**: back of the browser on the first question does not ask about a choice that is not kept ([#123](https://github.com/wouterdamman/snugboard/issues/123)).
 - **L5**: "Unavailable" breaks inside the word at 200 % on a tile of 150 px ([#124](https://github.com/wouterdamman/snugboard/issues/124)).
-- **With the colours of the system** the current page in the navigation has no mark that can be seen, a pressed button on a card (a mode, a period of the history) differs only in the weight of its word, and the thick slider shows its handle without its track. A screen reader hears all three. Not repaired yet.
+- **With the colours of the system** the current page in the navigation has no mark that can be seen, a pressed button on a card (a mode, a period of the history) differs only in the weight of its word, and the thick slider shows its handle without its track. A screen reader hears all three. Repaired in phase 3: the word of the current page and of a pressed button has a line under it there, and the slider has an edge and its filled part.

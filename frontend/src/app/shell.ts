@@ -546,9 +546,11 @@ export abstract class Shell extends LitElement {
         font-weight: var(--sb-font-weight-strong);
         --sb-icon-size: var(--sb-icon-size-large);
       }
+      /* The line under the word shows only with the colours of the system, where the ground is gone. */
       .nav-item[aria-current] {
         color: var(--sb-text-primary);
         background: var(--sb-surface-control);
+        text-decoration: underline transparent;
       }
       .nav-sign {
         position: absolute;

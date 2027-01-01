@@ -85,7 +85,9 @@ export const historyStyles = [
     .periods button {
       margin: 0 var(--sb-space-2) var(--sb-space-2) 0;
     }
+    /* The line shows only with the colours of the system, which take the ground and the ring away. */
     .periods button[aria-pressed="true"] {
+      text-decoration: underline transparent;
       background: var(--sb-surface-selected);
       font-weight: var(--sb-font-weight-strong);
       box-shadow: inset 0 0 0 var(--sb-line-strong) var(--sb-text-primary);

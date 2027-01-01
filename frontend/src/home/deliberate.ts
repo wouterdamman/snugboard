@@ -210,6 +210,8 @@ export function isUnsupportedActionDomain(entityId: string): boolean {
   return domainOf(entityId) === "group";
 }
 
+const invalid = (why: string) => new HomeSourceError("invalid", why);
+
 /**
  * Every source calls this first, before it looks at the connection or sends
  * anything. Throws a `HomeSourceError` with code "invalid".
@@ -218,9 +220,9 @@ export function assertActionShape(action: ActionRequest): void {
   const { data, entityId, service } = action;
   const problem =
     data === undefined ? null : shape ? shape(data, entityId, service) : "has no rules yet";
-  if (problem !== null) throw new HomeSourceError("invalid", `action data ${problem}`);
+  if (problem !== null) throw invalid(`action data ${problem}`);
   if (isUnsupportedActionDomain(entityId)) {
-    throw new HomeSourceError("invalid", "a group");
+    throw invalid("a group");
   }
 }
 
@@ -279,13 +281,13 @@ export function assertDeliberate(
   context: DeliberateContext,
 ): void {
   const problem = action.data && fit?.(action.data, entity, lookup);
-  if (problem) throw new HomeSourceError("invalid", `action data ${problem}`);
+  if (problem) throw invalid(`action data ${problem}`);
   if (!needsConfirmation(action, entity, lookup, context.freshness, context.listed)) return;
   if (context.freshness !== "live") {
-    throw new HomeSourceError("not_connected", "old data");
+    throw new HomeSourceError("not_connected", "old");
   }
   if (normalizedId(action.service) === "toggle") {
-    throw new HomeSourceError("invalid", "toggle");
+    throw invalid("toggle");
   }
   const intent = action.deliberate;
   const refuse = (why: string) => new HomeSourceError("deliberate_required", `confirmation ${why}`);
@@ -302,7 +304,7 @@ export function assertDeliberate(
   const at = intent.confirmedAt;
   const age = context.now - at;
   if (typeof at !== "number" || !Number.isFinite(at) || age < 0 || age > DELIBERATE_MAX_AGE_MS) {
-    throw refuse("too old");
+    throw refuse("late");
   }
   // floor-ok: use is the method of our own ledger
   if (!context.ledger.use(intent.id, at, context.now)) {
