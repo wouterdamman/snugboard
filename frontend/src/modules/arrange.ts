@@ -70,7 +70,9 @@ const SAME_SCREEN_PX = 120;
 /** Rooms shown as loading bars. */
 const BARS = 6;
 /** The size of a tile, in px of the text of the normal size: on a phone, beside the others, and on a large screen. */
-const TILE = { phone: 104, normal: 135, large: 165 };
+const TILE = { phone: 104, normal: 135, large: 165, widest: 310, height: 86, highest: 150 };
+/** The type in a tile grows with it, by this part of what the tile grows. */
+const TYPE_GROWS = 0.45;
 const LARGE_SCREEN = 1500;
 /** What stands left and right of the name in its tile. */
 const TILE_SIDES = 22;
@@ -91,7 +93,7 @@ type Pressed = "sending" | "some" | null;
 interface Thing {
   readonly key: string;
   readonly warns: boolean;
-  readonly draw: () => TemplateResult;
+  readonly look: () => TemplateResult;
 }
 
 export class Arrange extends LitElement {
@@ -296,7 +298,7 @@ export class Arrange extends LitElement {
   }
 
   /** As wide as the longest word of a name needs: no word may break, and every floor has the same tiles. */
-  private tiles(rooms: HTMLElement): void {
+  private tiles(rooms: HTMLElement, room: number): void {
     const { input } = this;
     if (!input || !("columns" in input) || input.home === undefined) return;
     const floors = rooms.querySelector<HTMLElement>(".floors");
@@ -322,9 +324,40 @@ export class Arrange extends LitElement {
     const many = Math.max(1, Math.floor((width + gap + 0.5) / (least + gap)));
     // Not more than the largest floor has: a small house fills the width with larger tiles.
     const largest = Math.max(3, ...modelOf(input.home).floors.map(({ roomIds }) => roomIds.length));
-    const count = String(Math.min(this.columns === 1 ? 3 : largest, many));
-    if (floors.style.getPropertyValue("--tiles") !== count)
-      floors.style.setProperty("--tiles", count);
+    let count = Math.min(this.columns === 1 ? 3 : largest, many);
+    const { style } = floors;
+    style.setProperty("--tiles", String(count));
+    style.removeProperty("--tile");
+    style.removeProperty("--type");
+    if (this.columns < 3) return;
+
+    // Room is left under all the floors: every tile grows, and when that is not enough there are fewer beside each
+    // other. The browser paints nothing in between.
+    const sizes = modelOf(input.home).floors.map(({ roomIds }) => roomIds.length);
+    const wide = (beside: number) => (width + gap) / beside - gap;
+    /** As high as a tile can be with so many beside each other. */
+    const high = (beside: number) => {
+      style.setProperty("--tiles", String(beside));
+      const rows = sizes.reduce((sum, size) => sum + Math.ceil(size / beside), 0);
+      const left = room - rooms.getBoundingClientRect().height;
+      return Math.min(TILE.highest * scale, TILE.height * scale + left / Math.max(1, rows));
+    };
+    let height = high(count);
+    while (
+      height >= TILE.highest * scale &&
+      count > 3 &&
+      wide(count - 1) <= TILE.widest * scale &&
+      high(count - 1) >= TILE.highest * scale
+    )
+      count -= 1;
+    style.setProperty("--tiles", String(count));
+    height = Math.floor(height);
+    if (height <= TILE.height * scale) return;
+    const grown = 1 + (height / (TILE.height * scale) - 1) * TYPE_GROWS;
+    // No word may break because of it.
+    const type = Math.max(1, Math.min(grown, (wide(count) - TILE_SIDES) / Math.ceil(word)));
+    style.setProperty("--tile", `${height}px`);
+    style.setProperty("--type", type.toFixed(3));
   }
 
   /** Whether something may fold now: never under a finger, nor what has the focus, nor while somebody reads on. */
@@ -343,9 +376,16 @@ export class Arrange extends LitElement {
   private readonly measure = (): void => {
     const rooms = this.renderRoot.querySelector<HTMLElement>(".rooms");
     if (!this.isConnected || this.input?.go == null || rooms === null) return;
-    this.tiles(rooms);
     const { clientWidth: width } = document.documentElement;
     const { innerHeight: height } = window;
+    const high = (element: Element | null | undefined) =>
+      element?.getBoundingClientRect().height ?? 0;
+    // Where the first column starts, or on a narrow screen Now: the greeting and the line above it never fold.
+    const first = this.columns > 1 ? rooms : this.renderRoot.querySelector(".left");
+    const top = (first?.getBoundingClientRect().top ?? 0) + scrollerOf(this).scrollTop;
+    const bar = high(this.around('[slot="nav"]'));
+    const room = height - top - bar - PAGE_END;
+    this.tiles(rooms, room);
     const other =
       Math.abs(width - this.size.width) > 1 ||
       Math.abs(height - this.size.height) >= SAME_SCREEN_PX;
@@ -362,8 +402,6 @@ export class Arrange extends LitElement {
       for (const cell of folded) cell.hidden = false;
       return { name, box, list, cells, folded };
     });
-    const high = (element: Element | null | undefined) =>
-      element?.getBoundingClientRect().height ?? 0;
     const pieces = parts.map(({ name, box, list, cells }): Pieces => {
       const style = list && getComputedStyle(list);
       const around = name === "now" ? this.renderRoot.querySelector(".left") : box;
@@ -377,17 +415,13 @@ export class Arrange extends LitElement {
         around: high(around) - high(list),
       };
     });
-    // Where the first column starts, or on a narrow screen Now: the greeting and the line above it never fold.
-    const first = this.columns > 1 ? rooms : this.renderRoot.querySelector(".left");
-    const top = (first?.getBoundingClientRect().top ?? 0) + scrollerOf(this).scrollTop;
-    const bar = high(this.around('[slot="nav"]'));
     const inside = high(rooms);
     for (const { folded } of parts) for (const cell of folded) cell.hidden = true;
 
     const [now, controls] = pieces as [Pieces, Pieces];
     const next = fit({
       columns: this.columns,
-      height: height - top - bar - PAGE_END,
+      height: room,
       // With the air between the parts.
       rooms: inside + (this.columns < 3 ? AIR * (3 - this.columns) : 0),
       now,
@@ -491,12 +525,16 @@ export class Arrange extends LitElement {
     sendHistory(event.currentTarget as HTMLElement, { entityId });
   }
 
-  private going({ key, name, text, to, details, sign, warns }: NowLine): TemplateResult {
+  private going({ key, name, text, spoken, to, details, sign, warns }: NowLine): TemplateResult {
     const { go } = this.input as ArrangeInput;
     const inside = html`<span class="sign">${drawSign(sign)}</span
       ><span class="both">${renderName(name, "")} <span class="says" data-warns=${warns ? "true" : nothing} dir="auto">${
         warns ? firstIcon("attention") : nothing
-      }${text}</span></span>`;
+      }${
+        spoken === null
+          ? text
+          : html`<span aria-hidden="true">${text}</span><span class="sr-only">${spoken}</span>`
+      }</span></span>`;
     return go === null || (to === null && details === null)
       ? html`<div class="thing" data-key=${key}>${inside}</div>`
       : html`<button
@@ -519,9 +557,15 @@ export class Arrange extends LitElement {
     const example = this.input?.go == null;
     const count = example ? things.length : (this.chosen(part, things) ?? this.shown[part]);
     const hidden = things.filter((thing, place) => !isShown(place, count, thing)).length;
-    // Something can fold: otherwise a button would do nothing.
+    // Something can fold: otherwise a button would do nothing. On a wide screen where everything stands, only who
+    // chose before needs it, and never does it go while it has the focus.
     const least = part === "now" ? leastOf(things) : 0;
-    const folds = things.some((thing, place) => !isShown(place, least, thing));
+    const folds =
+      things.some((thing, place) => !isShown(place, least, thing)) &&
+      (this.columns < 3 ||
+        hidden > 0 ||
+        this.folds[part] !== undefined ||
+        this.shadowRoot?.activeElement?.closest("h2")?.id === part);
     const turn = () => {
       this.folds = { ...this.folds, [part]: hidden > 0 };
       keepFolds(this.folds);
@@ -541,7 +585,7 @@ export class Arrange extends LitElement {
         things,
         ({ key }) => key,
         (thing, place) =>
-          html`<div role="listitem" ?hidden=${!isShown(place, count, thing)}>${thing.draw()}</div>`,
+          html`<div role="listitem" ?hidden=${!isShown(place, count, thing)}>${thing.look()}</div>`,
       )}</div>`;
   }
 
@@ -568,7 +612,7 @@ export class Arrange extends LitElement {
             going.map((line) => ({
               key: line.key,
               warns: line.warns,
-              draw: () => this.going(line),
+              look: () => this.going(line),
             })),
           )
     }${
@@ -614,7 +658,7 @@ export class Arrange extends LitElement {
     return {
       key: "",
       warns: false,
-      draw: () => html`<div class="thing">
+      look: () => html`<div class="thing">
         <span class="sign" data-tone=${on > 0 ? "active" : "idle"}>${drawSign("light")}</span
         ><span class="both"><span class="sb-name">${t.allLamps}</span> <span class="soft" role="status">${says}</span></span
         ><button
@@ -647,7 +691,7 @@ export class Arrange extends LitElement {
     return {
       key: item.id,
       warns,
-      draw: () =>
+      look: () =>
         go === null
           ? html`<div class="thing">${renderName(item.name, "")}</div>`
           : messagesFor(language) === undefined || !customElements.get(cardTagFor(item))
@@ -669,8 +713,9 @@ export class Arrange extends LitElement {
     const { home, language } = this.input as ArrangeInput;
     if (model === null || home === undefined) return nothing;
     const items = controlsOf(home, model, options.items);
-    const { alarm, open, silent } = securitySummary(model);
     // floor-ok: silent is our own list, not a browser API
+    const { alarm, open, silent } = securitySummary(model);
+    // floor-ok: the same
     const looks = new Set([...alarm, ...open, ...silent].map(({ id }) => id));
     const lamps = options.lamps ? this.lamps(home, model, t) : null;
     const things = items.map((item) =>
@@ -696,7 +741,7 @@ export class Arrange extends LitElement {
     }`;
   }
 
-  private tile(input: HomePageInput, areaId: string): TemplateResult {
+  private room(input: HomePageInput, areaId: string): TemplateResult {
     return html`<div role="listitem"><snugboard-small-tile
         .home=${input.home}
         .source=${input.source as HomeSource | undefined}
@@ -750,7 +795,7 @@ export class Arrange extends LitElement {
   /** All the floors under each other, or one at a time with tabs above it. */
   private rooms(input: HomePageInput, model: HomeModel | null, t: ModuleWords): TemplateResult {
     if (model === null)
-      return html`<div class="floors"><div class="tiles" role="list">${Array.from({ length: BARS }, () => this.tile(input, ""))}</div></div>`;
+      return html`<div class="floors"><div class="tiles" role="list">${Array.from({ length: BARS }, () => this.room(input, ""))}</div></div>`;
     const words = firstMessagesFor(input.language).shell;
     const floors = model.floors.filter(({ roomIds }) => roomIds.length > 0);
     const tabs = this.columns < 3 && floors.length > 1;
@@ -773,7 +818,7 @@ export class Arrange extends LitElement {
           ?hidden=${tabs && floor !== open}
         >
           ${tabs ? nothing : html`<h2 dir="auto">${floorHeading(floor, model, words)}</h2>`}
-          <div class="tiles" role="list">${repeat(floor.roomIds, String, (id) => this.tile(input, id))}</div>
+          <div class="tiles" role="list">${repeat(floor.roomIds, String, (id) => this.room(input, id))}</div>
         </section>`,
     )}</div><slot name="rest"></slot>`;
   }

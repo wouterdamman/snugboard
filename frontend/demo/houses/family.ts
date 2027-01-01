@@ -151,17 +151,17 @@ export function createFamilyHouse(): DemoHouse {
     entity(
       "sensor.wasmachine",
       "Wasmachine",
-      "nog 42 minuten",
+      "42",
       "wasruimte",
-      {},
+      { device_class: "duration", unit_of_measurement: "min" },
       { iconName: "mdi:washing-machine" },
     ),
     entity(
       "sensor.vaatwasser",
       "Vaatwasser",
-      "nog 1 uur",
+      "1",
       "keuken",
-      {},
+      { device_class: "duration", unit_of_measurement: "h" },
       { iconName: "mdi:dishwasher" },
     ),
     entity(

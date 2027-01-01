@@ -4,23 +4,24 @@ import { css } from "lit";
 import { nameStyles } from "../cards/base/text.ts";
 
 const scale = css`var(--sb-scale, 1)`;
+/** On a screen with room to spare the tiles grow, and the type in them (modules/arrange.ts). */
+const type = css`var(--sb-scale, 1) * var(--type, 1)`;
 
 export const smallTileStyles = css`
   :host([compact]) .small {
-    min-height: calc(86px * ${scale});
+    min-height: var(--tile, calc(86px * ${scale}));
     padding: 9px 10px;
     border-radius: var(--sb-radius-control);
     justify-content: space-between;
-  }
-  @media (min-width: 1500px) {
-    :host([compact]) .small {
-      min-height: calc(112px * ${scale});
-    }
+    --sb-icon-size: calc(var(--sb-icon-size-small) * var(--type, 1));
   }
   .small > span {
     position: relative;
     display: block;
     pointer-events: none;
+  }
+  .small > .sr-only {
+    position: absolute;
   }
   .small > .first,
   .small > .last {
@@ -34,20 +35,20 @@ export const smallTileStyles = css`
   .small .temp {
     flex: 0 1 auto;
     margin: 0;
-    font-size: calc(18px * ${scale});
+    font-size: calc(18px * ${type});
   }
   .small > .who {
     flex: none;
     margin: 3px 0;
-    font-size: calc(14px * ${scale});
+    font-size: calc(14px * ${type});
     line-height: 1.25;
   }
   :host([compact]) .small .name {
     margin: 0;
   }
   .small > .last {
-    min-height: calc(18px * ${scale});
-    font-size: calc(12px * ${scale});
+    min-height: calc(18px * ${type});
+    font-size: calc(12px * ${type});
     line-height: 1.3;
   }
   .small .meta {
@@ -71,9 +72,9 @@ export const smallTileStyles = css`
     padding: 0 10px;
     border-radius: var(--sb-radius-control);
     color: var(--sb-text-secondary);
-    font-size: calc(13px * ${scale});
+    font-size: calc(13px * ${type});
     font-weight: var(--sb-font-weight-strong);
-    --sb-icon-size: calc(18px * ${scale});
+    --sb-icon-size: calc(18px * ${type});
   }
   .small .corner[data-lit] {
     color: var(--sb-accent-text);

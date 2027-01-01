@@ -41,6 +41,26 @@ function said(entities: readonly Entity[], ...layers: readonly unknown[]) {
   return { lines: going.map(({ name, text }) => `${name}: ${text}`), unknown, all: going };
 }
 
+test("a length of time has whole words for a screen reader, and in Dutch also hours and days", () => {
+  const line = (language: "en" | "nl", value: string, unit: unknown, kind = "duration") => {
+    const item = entity("sensor.left", value, { device_class: kind, unit_of_measurement: unit });
+    const options = moduleOptions([
+      { now: { on: true, rows: { left: { entity: "sensor.left", above: 0 } } } },
+    ]).now;
+    assert.ok(options);
+    const [found] = nowOf(options, modelOf(homeOf([item])), language).going;
+    return found && [found.text, found.spoken];
+  };
+  assert.deepEqual(line("en", "42", "min"), ["42 min", "42 minutes"]);
+  assert.deepEqual(line("nl", "1", "min"), ["1 min", "1 minuut"]);
+  assert.deepEqual(line("en", "1", "h"), ["1 h", "1 hour"]);
+  assert.deepEqual(line("nl", "1", "h"), ["1 uur", null]);
+  assert.deepEqual(line("nl", "3", "d"), ["3 dagen", null]);
+  // Another thing with the same unit, and a unit that is not ours.
+  assert.deepEqual(line("en", "42", "min", "distance"), ["42 min", null]);
+  assert.deepEqual(line("en", "42", "constructor"), ["42 constructor", null]);
+});
+
 test("every module is off by default, and then there is no file to fetch", () => {
   assert.deepEqual(moduleOptions([]), { greeting: null, now: null, controls: null });
   for (const layer of [{}, { modules: {} }, { modules: { greeting: { on: false } } }, null])

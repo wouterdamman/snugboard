@@ -112,6 +112,22 @@ export function saysOf(item: Item, language: Language, zone: unknown): string {
   return readable(raw) ?? cleanName(raw, STATE_LIMIT) ?? t.silent;
 }
 
+/** "42 minutes" for what the screen shows as "42 min", or null when it is no length of time. */
+export function spokenOf(item: Item, language: Language): string | null {
+  const { value, attributes } = item.entity.state ?? {};
+  const unit = attributes?.get("unit_of_measurement");
+  const words = MODULE_WORDS[language].time;
+  if (
+    item.report !== "live" ||
+    attributes?.get("device_class") !== "duration" ||
+    typeof unit !== "string" ||
+    !Object.prototype.hasOwnProperty.call(words, unit)
+  )
+    return null;
+  const number = formatReported(language, value ?? "");
+  return number && `${number} ${words[unit]?.[Number(value) === 1 ? 0 : 1]}`;
+}
+
 /** What a thing itself calls wrong. */
 const TROUBLE: readonly unknown[] = ["problem", "error"];
 
@@ -120,6 +136,8 @@ export interface NowLine {
   readonly key: string;
   readonly name: string;
   readonly text: string;
+  /** The same in whole words, for a screen reader, when the text has a short form. */
+  readonly spoken: string | null;
   readonly to: Address | null;
   /** The thing whose history a tap opens. */
   readonly details: string | null;
@@ -153,11 +171,19 @@ export function nowOf(
     if (alarms.includes(item) || !shows) continue;
     const from = row.textFrom === undefined ? item : model.items.get(row.textFrom);
     const room = row.room ?? item.roomId;
+    const spoken = from === undefined ? null : spokenOf(from, language);
+    const whole = t.noShort.includes(
+      String(from?.entity.state?.attributes.get("unit_of_measurement")),
+    );
     const { open } = row;
     going.push({
       key: row.key,
       name,
-      text: from === undefined ? t.silent : saysOf(from, language, model.snapshot.timeZone),
+      text:
+        from === undefined
+          ? t.silent
+          : ((whole ? spoken : null) ?? saysOf(from, language, model.snapshot.timeZone)),
+      spoken: whole ? null : spoken,
       // Nothing leads to a room that is gone or hidden.
       to:
         open === "room"
@@ -180,6 +206,7 @@ export function nowOf(
       key: "",
       name: first.shell.lamps,
       text: t.lampsOn(lamps),
+      spoken: null,
       to: { page: "lamps" },
       details: null,
       sign: "light",

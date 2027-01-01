@@ -27,6 +27,10 @@ export interface ModuleWords {
   readonly controls: string;
   readonly failed: string;
   readonly going: Readonly<Record<GoingOn, string>>;
+  /** By the unit of Home Assistant for a length of time: one, and more. For a screen reader. */
+  readonly time: Readonly<Record<string, readonly [one: string, more: string]>>;
+  /** The units whose short form nobody says in this language: on the screen they are whole words too. */
+  readonly noShort: readonly string[];
 }
 
 export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
@@ -99,6 +103,13 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
       thunderRain: "Thunder and rain",
       severe: "Severe weather",
     },
+    time: {
+      s: ["second", "seconds"],
+      min: ["minute", "minutes"],
+      h: ["hour", "hours"],
+      d: ["day", "days"],
+    },
+    noShort: [],
   },
   nl: {
     weather: {
@@ -169,5 +180,12 @@ export const MODULE_WORDS: Readonly<Record<Language, ModuleWords>> = {
       thunderRain: "Onweer en regen",
       severe: "Extreem weer",
     },
+    time: {
+      s: ["seconde", "seconden"],
+      min: ["minuut", "minuten"],
+      h: ["uur", "uur"],
+      d: ["dag", "dagen"],
+    },
+    noShort: ["h", "d"],
   },
 };

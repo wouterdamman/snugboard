@@ -136,8 +136,9 @@ for (const [width, theme, query] of [
       await axe(page);
       // Everything open, also what did not fit.
       for (const name of ["now", "controls"] as const)
-        if ((await fold(page, name).getAttribute("aria-expanded")) === "false")
-          await fold(page, name).click();
+        if ((await fold(page, name).count()) > 0)
+          if ((await fold(page, name).getAttribute("aria-expanded")) === "false")
+            await fold(page, name).click();
       await expect(folded(page, "controls")).toHaveCount(0);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await axe(page);
@@ -153,6 +154,10 @@ test("a wall tablet shows the whole house, Now and the controls without scrollin
   await expect(folded(page, "now")).toHaveCount(0);
   await expect(folded(page, "controls")).toHaveCount(0);
   await expect(shown(page, "controls")).toHaveCount(4);
+  // Everything stands there, so there is nothing to fold or to open.
+  await expect(fold(page, "now")).toHaveCount(0);
+  await expect(fold(page, "controls")).toHaveCount(0);
+  await expect(home(page).getByRole("heading", { name: "Nu", exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
   ).toBeLessThanOrEqual(0);
@@ -170,6 +175,47 @@ test("a wall tablet shows the whole house, Now and the controls without scrollin
   expect(Math.abs((nav.x + (last?.x ?? 0) + (last?.width ?? 0)) / 2 - 640)).toBeLessThan(8);
   const pencil = await box(page, ".round.pencil");
   expect(pencil.y).toBeGreaterThan(nav.y - 10);
+});
+
+for (const [width, height, beside] of [
+  [1728, 1117, 4],
+  [1920, 1080, 4],
+] as const)
+  test(`the tiles grow until the house fills ${width} by ${height}`, async ({ page }) => {
+    await withoutBar(page);
+    await openFamily(page, width, height);
+    const sizes = () =>
+      tiles(page).evaluateAll((all) => {
+        const boxes = all.map((tile) => tile.getBoundingClientRect());
+        return {
+          high: Array.from(new Set(boxes.map((box) => Math.round(box.height)))),
+          beside: new Set(boxes.map((box) => Math.round(box.left))).size,
+        };
+      });
+    await expect.poll(sizes).toEqual({ high: [150], beside });
+    expect((await lookAtTiles(page)).broken).toEqual([]);
+    const nav = await box(page, ".nav-item");
+    const floors = await box(page, ".floors");
+    expect(floors.bottom).toBeLessThan(nav.y);
+    expect(nav.y - floors.bottom).toBeLessThan(height / 8);
+    // Shorter: they give back what they took, and nothing scrolls.
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(async () => Math.max(...(await sizes()).high)).toBeLessThan(150);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ).toBeLessThanOrEqual(0);
+  });
+
+test("a length of time is short on the screen and whole words for a screen reader", async ({
+  page,
+}) => {
+  await openFamily(page, 390, 844);
+  const washing = home(page).locator("#now-things .thing").filter({ hasText: "Wasmachine" });
+  await expect(washing.locator(".says [aria-hidden]")).toHaveText("42 min");
+  await expect(washing.locator(".says .sr-only")).toHaveText("42 minuten");
+  await expect(
+    home(page).locator("#now-things .thing").filter({ hasText: "Vaatwasser" }).locator(".says"),
+  ).toHaveText("1 uur");
 });
 
 test("a small house fills the width too", async ({ page }) => {
@@ -418,11 +464,11 @@ test("a garage door that is open and every warning stay when a list is folded", 
 
 test("the garage door asks first, also from Home", async ({ page }) => {
   await openFamily(page, 1280, 1000);
-  await home(page).getByRole("button", { name: "Open: Garagedeur" }).click();
+  await home(page).getByRole("button", { name: "Openen: Garagedeur" }).click();
   await expect(page.locator("snugboard-deliberate-dialog dialog")).toBeVisible();
   await expect(home(page).locator("snugboard-entry-card")).toContainText("Dicht");
   await page.keyboard.press("Escape");
-  await expect(home(page).getByRole("button", { name: "Open: Garagedeur" })).toBeFocused();
+  await expect(home(page).getByRole("button", { name: "Openen: Garagedeur" })).toBeFocused();
 });
 
 test("nothing folds under the focus or a finger, and it does after that", async ({ page }) => {
@@ -565,7 +611,7 @@ test("on old data nothing is said to go on, and nothing can be pressed", async (
     "aria-disabled",
     "true",
   );
-  await expect(home(page).getByRole("button", { name: "Open: Garagedeur" })).toHaveAttribute(
+  await expect(home(page).getByRole("button", { name: "Openen: Garagedeur" })).toHaveAttribute(
     "aria-disabled",
     "true",
   );

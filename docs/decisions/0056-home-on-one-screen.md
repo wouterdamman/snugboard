@@ -37,6 +37,8 @@ From 0052 stays: the page draws only the group that Home Assistant reports; the 
 | The tile of a room | It keeps the button of the lamp and the humidity. The lamp shows only how many are on | The word did not fit in a third of a phone, and a screen reader still hears it |
 | The controls with two columns | Under the rooms, not over the whole width | Otherwise there is a hole under the rooms on a screen of 1,024 px |
 | With the menu of Home Assistant open | A screen of 1,280 px leaves about 1,024 px, so Home has the form with tabs | The form follows the room that there is |
+| A large screen with room left | The tiles grow to 150 px with larger type, and then fewer stand beside each other | Asked by the product owner, because Wouter had called a large screen too empty. Four beside each other at 1920 px rather than five: with five the lower part stays empty |
+| The button in the heading when everything fits on a wide screen | It is not there, unless somebody chose before on that device | Nothing is hidden, so it would only be one more thing to read |
 | Lamps and Media in the bar | Five places | Six are too narrow on a phone. Whether Energy takes the place of another one is asked when that page comes |
 
 ## A limit, not a wish
