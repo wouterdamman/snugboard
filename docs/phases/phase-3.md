@@ -1,6 +1,6 @@
 # Phase 3: Wouter's house
 
-Status: 3.2 with Home in its new form ([0056](../decisions/0056-home-on-one-screen.md)), the controls and the remote of a TV are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). Parts go to `main` one by one, each after Fable checked it, and the first one after Wouter has seen Home.
+Status: 3.2 with Home in its new form ([0056](../decisions/0056-home-on-one-screen.md)), the controls and the remote of a TV are built on the branch `phase-3` ([0044](../decisions/0044-phase-3-starts-on-a-branch.md)). Wouter passed the gate of phase 2 on 2027-01-01 ([0055](../decisions/0055-the-gate-of-phase-2.md)). Parts go to `main` one by one, each after Fable checked it, and the first one after Wouter has seen Home.
 
 Taken from [PROJECT.md](../PROJECT.md), section 6. If the two differ, PROJECT.md wins.
 

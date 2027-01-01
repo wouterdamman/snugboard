@@ -187,6 +187,9 @@ test("for everybody: the page shows the house without what is only yours", async
 
 test("with the keyboard: arrows choose, Space ticks, and Tab reaches Done", async ({ page }) => {
   await open(page);
+  // What Home can be stands on top while nothing of it is on (decision 0056).
+  await page.keyboard.press("Tab");
+  await expect(menu(page).getByRole("button", { name: "Choose extras" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(choice(page, "Ember")).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -226,3 +229,74 @@ for (const lang of ["en", "nl"])
       expect(found.filter((one) => !/element\(s\) built from data/.test(one))).toEqual([]);
     });
   }
+
+test("the tick of a chosen picture has a place of its own, in every group of pictures", async ({
+  page,
+}) => {
+  await page.goto("/demo.html?house=default&lang=en&theme=black");
+  await page.locator(".round.gear").click();
+  const look = page.locator("snugboard-edit-look");
+  await expect(look.locator(".text_scale")).toBeVisible();
+  // The largest letters come nearest.
+  await look.locator('.text_scale [data-value="200"] input').first().check();
+  const groups = await look.locator(".grid").evaluateAll((grids) =>
+    grids.map((grid) => ({
+      name: grid.className,
+      faces: Array.from(grid.querySelectorAll(".face")).map((face) => {
+        const picture = face.querySelector(".letters, .mini") as Element;
+        // The tick is drawn by the style, so its place is read there.
+        const tick = getComputedStyle(face, "::after");
+        const top = face.getBoundingClientRect().top + Number.parseFloat(tick.top);
+        return {
+          chosen: face.parentElement?.querySelector("input")?.checked === true,
+          room: picture.getBoundingClientRect().top - top - Number.parseFloat(tick.height),
+        };
+      }),
+    })),
+  );
+  expect(groups.length).toBe(4);
+  const chosen = groups.flatMap(({ faces }) => faces.filter((face) => face.chosen));
+  expect(chosen.length).toBeGreaterThanOrEqual(3);
+  for (const { room } of chosen) expect(room, JSON.stringify(groups)).toBeGreaterThanOrEqual(4);
+});
+
+test("with the colours of the system a switch that is on is another picture than one that is off", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  const looks = (place: string) =>
+    page
+      .locator(place)
+      .locator(".flip")
+      .first()
+      .evaluate((track) => {
+        const knob = getComputedStyle(track, "::after");
+        const { backgroundColor } = getComputedStyle(track);
+        return { track: backgroundColor, knob: knob.backgroundColor, left: knob.left };
+      });
+  const both = async (place: string) => {
+    const box = page.locator(place).getByRole("switch").first();
+    await expect(box).not.toBeChecked();
+    const off = await looks(place);
+    await box.check();
+    const on = await looks(place);
+    expect(on.track).not.toBe(off.track);
+    expect(on.left).not.toBe(off.left);
+    // The knob is there in both.
+    expect(off.knob).not.toBe(off.track);
+    expect(on.knob).not.toBe(on.track);
+  };
+  await open(page);
+  await both("snugboard-edit-look");
+  await page.goto("/demo.html?house=default&settings=new&lang=en");
+  await page.locator("snugboard-invite .start").click();
+  await both("snugboard-edit-setup");
+  // The same switch in a room, and on the page of the modules.
+  await page.goto("/demo.html?house=default&settings=controls&room=living-room&lang=en");
+  await both('snugboard-control-card:has-text("Guests are staying")');
+  await page.goto("/demo.html?house=default&settings=none&lang=en");
+  await page.locator(".round.gear").click();
+  await page.locator("snugboard-edit-look .modules").click();
+  await page.locator('snugboard-edit-modules [data-part="greeting"] .part').first().click();
+  await both("snugboard-edit-modules");
+});

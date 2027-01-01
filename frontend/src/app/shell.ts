@@ -106,8 +106,7 @@ export abstract class Shell extends LitElement {
    */
   protected readonly dialog: Pick<DeliberateDialog, "open"> = {
     open: (request, origin, onSending) => {
-      const element = () =>
-        this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog");
+      const element = () => this.find("snugboard-deliberate-dialog") as DeliberateDialog | null;
       const here = this.dialogHere ? element() : null;
       if (here) return here.open(request, origin, onSending);
       return this.loadDialog().then(async (ready): Promise<DeliberateResult> => {
@@ -149,6 +148,8 @@ export abstract class Shell extends LitElement {
   private askedWith: HomeSettings | undefined;
   private stopParts: (() => void) | null = null;
   /** What gets the focus after the next draw: the title, or the tile of a room. */
+  /** What had the focus before a change. */
+  private held: Element | null = null;
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
 
   protected abstract readonly screen: ScreenController;
@@ -179,9 +180,9 @@ export abstract class Shell extends LitElement {
       this,
       // The loading bars are tiles without a room.
       'snugboard-room-tile:not([area-id=""])',
-      () => this.renderRoot.querySelector<HTMLElement>(".floors"),
+      () => this.find(".floors"),
       () => {
-        if (this.focusNext === null) this.focusTitle();
+        if (this.focusNext === null) this.find(".page-title")?.focus({ preventScroll: true });
       },
     );
     this.addEventListener(NAVIGATE_EVENT, (event) => {
@@ -258,12 +259,8 @@ export abstract class Shell extends LitElement {
     return editor !== null && sameAddress(editor.address, this.address) ? editor : null;
   }
 
-  private focusTitle(): void {
-    this.titleElement()?.focus({ preventScroll: true });
-  }
-
-  private titleElement(): HTMLElement | null | undefined {
-    return this.shadowRoot?.querySelector<HTMLElement>(".page-title");
+  private find(selector: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(selector);
   }
 
   /** The home as the pages show it: with the draft of whoever is changing it. */
@@ -379,6 +376,7 @@ export abstract class Shell extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    this.held = this.shadowRoot?.activeElement ?? null;
     const look = [this.shownHome()?.settings?.look ?? PLAIN, this.theme] as const;
     if (look.some((part, index) => part !== this.dressed[index])) dress(this, ...look);
     this.dressed = look;
@@ -421,8 +419,15 @@ export abstract class Shell extends LitElement {
 
   protected override updated(_changed: PropertyValues): void {
     this.fetchAhead();
-    const next = this.focusNext;
-    if (next === null) return;
+    const { held, focusNext: next } = this;
+    if (next === null) {
+      // The title and the round buttons stand in another place when Home gets another form.
+      if (held?.className && !held.isConnected)
+        setTimeout(() =>
+          this.find(`.${held.classList[1] ?? "page-title"}`)?.focus({ preventScroll: true }),
+        );
+      return;
+    }
     if ("tile" in next) {
       // Of the rooms here, or of the element that a Home with modules has them in.
       const places = this.shadowRoot?.querySelectorAll<
@@ -436,7 +441,7 @@ export abstract class Shell extends LitElement {
     }
     this.focusNext = null;
     scrollerOf(this).scrollTop = 0;
-    this.titleElement()?.focus();
+    this.find(".page-title")?.focus();
   }
 
   static override styles = [
@@ -512,13 +517,10 @@ export abstract class Shell extends LitElement {
       }
       .wide {
         min-height: var(--sb-height-control);
-        margin-top: var(--sb-space-3);
+        margin-top: var(--sb-space-6);
         padding: 0 var(--sb-space-4);
         border-radius: var(--sb-radius-control);
         font-size: var(--sb-font-size-body);
-      }
-      .wide.loose {
-        margin-top: var(--sb-space-6);
       }
       .nav-items {
         display: flex;

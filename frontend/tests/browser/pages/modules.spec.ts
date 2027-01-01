@@ -172,6 +172,20 @@ test("a wall tablet shows the whole house, Now and the controls without scrollin
   expect(pencil.y).toBeGreaterThan(nav.y - 10);
 });
 
+test("a small house fills the width too", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 900 });
+  await page.goto(address("modules"));
+  await expect(tiles(page).first()).toBeVisible();
+  const last = async () => {
+    const rooms = await box(page, ".rooms");
+    const places = await tiles(page).evaluateAll((all) =>
+      all.map((tile) => tile.getBoundingClientRect().right),
+    );
+    return Math.abs(Math.max(...places) - rooms.right);
+  };
+  await expect.poll(last).toBeLessThan(1);
+});
+
 test("narrower there is one floor at a time, and the controls stand under it", async ({ page }) => {
   await openFamily(page, 1024, 768);
   const tabs = home(page).getByRole("tab");
@@ -259,48 +273,71 @@ for (const [width, scale, beside] of [
   });
 
 for (const width of [360, 390, 412, 430])
-  test(`a press on what a small tile says opens the room, and only the lamp switches, ${width} px`, async ({
+  test(`every press on what a small tile says opens the room, and only the lamp switches, ${width} px`, async ({
     page,
-  }) => {
-    await openFamily(page, width, 844);
-    await change(page, {
-      states: { "binary_sensor.keukenraam": "on", "binary_sensor.voordeur": "on" },
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own widths");
+    test.setTimeout(90_000);
+    await openFamily(page, width, 900);
+    await page.evaluate(() => {
+      const did: string[] = [];
+      Object.assign(window, { did });
+      document.addEventListener(
+        "snugboard-navigate",
+        (event) => {
+          event.stopPropagation();
+          did.push("open");
+        },
+        true,
+      );
+      document.addEventListener("demo-call", () => did.push("call"), true);
     });
-    // Something changed its place: for a moment the rooms take no press.
-    await expect
-      .poll(() => page.locator(".floors").evaluate((el) => (el as HTMLElement).style.pointerEvents))
-      .toBe("");
+    const did = () => page.evaluate(() => (window as unknown as { did: string[] }).did.splice(0));
     const kitchen = home(page).locator('snugboard-small-tile[area-id="keuken"]');
-    await kitchen.evaluate((tile) => tile.scrollIntoView({ block: "center" }));
-    const places = await kitchen.evaluate((tile) => {
-      const at = (selector: string) =>
-        tile.shadowRoot?.querySelector(selector)?.getBoundingClientRect() as DOMRect;
-      const hit = (x: number, y: number) =>
-        (tile.shadowRoot?.elementFromPoint(x, y) as HTMLElement | null)?.closest("button")
-          ?.className;
-      const word = at(".meta");
-      const name = at(".name");
-      const lamp = at(".lamp");
-      const all = at(".tile");
-      const found: (string | undefined)[] = [];
-      for (const { left, right, top, bottom } of [word, name])
-        for (const y of [top + 1, (top + bottom) / 2, bottom - 1])
-          for (const x of [left + 1, (left + right) / 2, right - 1]) found.push(hit(x, y));
-      return {
-        text: tile.shadowRoot?.querySelector(".meta")?.textContent?.trim(),
-        opens: Array.from(new Set(found)),
-        lamp: hit((lamp.left + lamp.right) / 2, (lamp.top + lamp.bottom) / 2),
-        size: [lamp.width >= 44, lamp.height >= 44],
-        inside: word.right <= all.right && word.bottom <= all.bottom,
-      };
-    });
-    expect(places).toEqual({
-      text: "Open",
-      opens: ["main"],
-      lamp: expect.stringContaining("lamp"),
-      size: [true, true],
-      inside: true,
-    });
+    for (const [state, word] of [
+      ["binary_sensor.keukenraam", "Open"],
+      ["binary_sensor.rookmelder_keuken", "Alarm"],
+    ] as const)
+      for (const textScale of [0.85, 1, 1.2, 1.5, 2]) {
+        await change(page, { look: { textScale }, states: { [state]: "on" } });
+        await expect(kitchen.locator(".meta")).toContainText(word);
+        // Something changed its place: for a moment the rooms take no press.
+        await page.waitForTimeout(100);
+        await expect
+          .poll(() =>
+            page.locator(".floors").evaluate((el) => (el as HTMLElement).style.pointerEvents),
+          )
+          .toBe("");
+        await kitchen.evaluate((tile) => tile.scrollIntoView({ block: "center" }));
+        const [all, lamp, ...words] = await kitchen.evaluate((tile) =>
+          [".tile", ".lamp", ".meta", ".name", ".temp"].map((selector) => {
+            const found = tile.shadowRoot?.querySelector(selector);
+            if (!found) throw new Error(`no ${selector}`);
+            const { left, top, right, bottom } = found.getBoundingClientRect();
+            return { left, top, right, bottom };
+          }),
+        );
+        if (!all || !lamp) throw new Error("no tile");
+        const what = `${word}, text ${textScale}`;
+        let presses = 0;
+        for (const { left, top, right, bottom } of words) {
+          expect(right, what).toBeLessThanOrEqual(all.right);
+          expect(bottom, what).toBeLessThanOrEqual(all.bottom);
+          for (const y of [top + 0.5, (top + bottom) / 2, bottom - 0.5])
+            for (const x of [left + 1, (left + right) / 2, right - 1]) {
+              await page.mouse.click(x, y);
+              presses += 1;
+            }
+        }
+        const opened: string[] = [];
+        await expect.poll(async () => opened.push(...(await did())), what).toBe(presses);
+        expect(new Set(opened), what).toEqual(new Set(["open"]));
+        expect(lamp.right - lamp.left, what).toBeGreaterThanOrEqual(43.9);
+        expect(lamp.bottom - lamp.top, what).toBeGreaterThanOrEqual(43.9);
+        await page.mouse.click((lamp.left + lamp.right) / 2, (lamp.top + lamp.bottom) / 2);
+        await expect.poll(async () => (await did()).includes("call"), what).toBe(true);
+        await expect(kitchen.locator("button.lamp")).toHaveAttribute("aria-busy", "false");
+      }
   });
 
 test("when room is short the controls give way first, and then Now", async ({ page }) => {
@@ -438,6 +475,7 @@ test("all lamps off leaves a lamp that asks first as it is", async ({ page }) =>
 });
 
 test("only what opens something is a button, and the history opens from Home", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(address("modules"));
   await expect(home(page).getByRole("list", { name: "Now" }).getByRole("listitem")).toHaveCount(5);
   await expect(home(page).locator("div.thing[data-key]")).toContainText(["Washing machine"]);

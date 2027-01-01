@@ -30,7 +30,7 @@ B on a tablet and a computer, A on a phone.
   A chosen picture has a border, a soft fill and a tick in a circle, so never colour alone.
 - **Five sizes of text**: 85 (Small), 100, 120, 150 and 200 %. They stand on one line, or in rows of three, or under each other: the first where every word fits. So no picture is alone on a line. The gear menu keeps the steps of 10 % under them. Another size that somebody stored stands between the five as a percentage. The two smallest kinds of text stop at 92 %, so no text is under 11 px.
 - **The invitation is a card above the rooms**, under the line for what needs attention. The page keeps a place of 118 px for it from the moment that it knows that the questions are open. On a phone the card is higher than that. When the rooms move, the page takes no press for 0.8 seconds, as in [0024](0024-focus-and-presses-when-cards-move.md).
-- **Escape leaves the setup**, as the cross does, with the question about what is not kept yet. In a search box it empties the box.
+- **Escape leaves the setup**, as the cross does, with the question about what is not kept yet. In a search box with text it empties the box.
 
 The files with the names of the two fonts also have "Aa" now. They are 3.3 and 2.1 kB.
 
@@ -39,7 +39,7 @@ The files with the names of the two fonts also have "Aa" now. They are 3.3 and 2
 On the same day Wouter looked again. The tile in the example, and on Home, was ugly when the pill of the lamp did not fit beside the temperature with its signs: the pill went to the left and touched the name. The product owner decided the form for every room tile:
 
 - **The top line has the temperature at the left and the pill at the right**, and nothing else. Where the text is too large for both, the pill goes under the temperature, still at the right, and on tiles of one width this happens at once for the usual words.
-- **The name is at the bottom left, and the small signs are at the right in its row**: media, in use, and the lamp when a warning has the place of the pill. The lamp sign stays a button of 44 px. The humidity closes the row.
+- **The name is at the bottom left, and the small signs are at the right in its row**: media, in use, and the lamp when a warning has the place of the pill. The lamp sign stays a button of 44 px, and that button ends under the pill: a press anywhere on a warning opens the room. The humidity closes the row.
 - **On a narrow tile the humidity goes first**, to a line under the name. In a house with a humidity somewhere, every narrow tile keeps that line, so the names of a row stand at one height. Then the name wraps. Signs that leave no room for the longest word of the name go down to the line of the humidity: a word is never broken for a sign.
 - **With "Words next to signs"** the name comes right after the top line, at one height on every tile, and the lines under it have the same distances.
 - At least 8 px between a sign and the name or the temperature.

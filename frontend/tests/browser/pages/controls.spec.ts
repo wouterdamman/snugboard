@@ -45,6 +45,11 @@ async function fits(page: Page): Promise<void> {
   expect(wrong).toEqual([]);
 }
 
+// Everything that Home folds on a small screen is open (contract 3.2, section 7).
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => localStorage.setItem("snugboard.folds", '{"now":true,"controls":true}')),
+);
+
 for (const [width, theme, lang] of [
   [390, "black", "nl"],
   [820, "pastel", "en"],
@@ -104,6 +109,9 @@ for (const [width, address] of [
     for (const { name, silent, height, right, air } of rows) {
       // Only the sentence about what it does not report can make a row a little higher.
       if (silent) expect(height, name).toBeLessThanOrEqual(64);
+      // In the narrow column of a wide Home a number stands under a name that does not fit beside it.
+      else if (width === 1280 && address === HOME && name === "Evening temperature")
+        expect(height, name).toBe(96);
       else expect([60, 61], name).toContain(height);
       expect(right, name).toBe(16);
       expect(air, name).toBeGreaterThanOrEqual(7.5);
@@ -238,11 +246,11 @@ test("the row on Home moves no rooms when its file comes", async ({ page }) => {
   await page.goto(`${HOME}&lang=en&network=slow`);
   const top = () =>
     page
-      .locator("snugboard-room-tile")
+      .locator("snugboard-small-tile")
       .first()
       .evaluate((tile) => tile.getBoundingClientRect().top);
   await expect(
-    page.locator('snugboard-room-tile .tile:not([data-state="loading"])').first(),
+    page.locator('snugboard-small-tile .tile:not([data-state="loading"])').first(),
   ).toBeVisible();
   const before = await top();
   await expect(page.locator("snugboard-control-card")).toHaveCount(5);

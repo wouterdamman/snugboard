@@ -143,6 +143,9 @@ export function createFamilyHouse(): DemoHouse {
     }),
     entity("binary_sensor.voordeur", "Voordeur", "off", "hal", { device_class: "door" }),
     entity("binary_sensor.keukenraam", "Keukenraam", "off", "keuken", { device_class: "window" }),
+    entity("binary_sensor.rookmelder_keuken", "Rookmelder keuken", "off", "keuken", {
+      device_class: "smoke",
+    }),
     entity("binary_sensor.rookmelder", "Rookmelder", "off", "overloop", { device_class: "smoke" }),
     entity("binary_sensor.hal_beweging", "Beweging", "on", "hal", { device_class: "motion" }),
     entity(

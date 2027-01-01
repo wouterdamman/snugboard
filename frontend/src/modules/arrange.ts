@@ -320,7 +320,9 @@ export class Arrange extends LitElement {
     const width = floors.clientWidth;
     const least = Math.max(base, Math.ceil(word) + TILE_SIDES);
     const many = Math.max(1, Math.floor((width + gap + 0.5) / (least + gap)));
-    const count = String(this.columns === 1 ? Math.min(3, many) : many);
+    // Not more than the largest floor has: a small house fills the width with larger tiles.
+    const largest = Math.max(3, ...modelOf(input.home).floors.map(({ roomIds }) => roomIds.length));
+    const count = String(Math.min(this.columns === 1 ? 3 : largest, many));
     if (floors.style.getPropertyValue("--tiles") !== count)
       floors.style.setProperty("--tiles", count);
   }

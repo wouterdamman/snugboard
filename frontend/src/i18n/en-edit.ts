@@ -129,7 +129,8 @@ export const WORDS: EditWords = {
       nl: "Nederlands",
     },
     modules: "Extras",
-    modulesNote: "A clock, what is going on now, and things to operate on Home. It then fills your screen with what you use.",
+    modulesNote:
+      "A clock, what is going on now, and things to operate on Home. It then fills your screen with what you use.",
     modulesDo: "Choose extras",
     questions: "The first questions",
     questionsNote: "Go through them once more. What you chose before is filled in.",

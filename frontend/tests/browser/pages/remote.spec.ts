@@ -166,8 +166,15 @@ test("the keyboard: Enter and Space press, and the order is as a person sees it"
 
 test("mute, a source and power say what the TV reports", async ({ page }) => {
   await page.goto(remote("lg"));
-  await button(page, "Mute").click();
+  // The page has an arrow back of its own, so the key of the TV has its word.
+  await expect(button(page, "Back")).toHaveText("Back");
+  const mute = page_(page).locator('[aria-label^="Mute"]');
+  const sign = () => mute.locator("path").getAttribute("d");
+  const crossed = await sign();
+  await mute.click();
   await expect(page_(page).locator(".status")).toContainText("Muted");
+  await expect(mute).toHaveAccessibleName("Mute, Muted");
+  expect(await sign()).toBe(crossed);
   const source = page_(page).getByRole("button", { name: "Source: HDMI 1" });
   await source.click();
   await page_(page).getByRole("radio", { name: "Live TV" }).click();

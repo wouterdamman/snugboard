@@ -251,6 +251,11 @@ export class RoomTile extends LitElement {
       .low {
         align-items: flex-end;
         margin: var(--sb-space-2) 0 0 calc(var(--sb-space-2) * -1);
+        /* The button of a lamp sign is higher than its line. It ends 1 px under the pill: a press on a
+           warning opens the room. With large text this is less than nothing, and then it is nothing. */
+        padding-top: calc(
+          (var(--sb-height-tap-min) - var(--row)) / 2 - var(--sb-space-2) + var(--sb-line-hairline)
+        );
         line-height: var(--row);
       }
       .low > * {
@@ -519,7 +524,8 @@ export class RoomTile extends LitElement {
     ]
       .filter(Boolean)
       .join(" ");
-    return {
+    // By place and not by name: this is in the first load, and every name would be in it three times.
+    return [
       summary,
       t,
       bars,
@@ -535,8 +541,8 @@ export class RoomTile extends LitElement {
       message,
       damp,
       temperature,
-      look: summary.state === "on" && old ? "off" : summary.state,
-      main: html`<button
+      summary.state === "on" && old ? "off" : summary.state,
+      html`<button
         class="main"
         type="button"
         aria-label=${says}
@@ -544,7 +550,7 @@ export class RoomTile extends LitElement {
         aria-busy=${bars}
         @click=${() => this.onOpen(summary)}
       ></button>`,
-      lampButton: (kind: string, label: string, inside: unknown) =>
+      (kind: string, label: string, inside: unknown) =>
         html`<button
           class="lamp ${kind}"
           ?data-lit=${lit && !old}
@@ -554,12 +560,12 @@ export class RoomTile extends LitElement {
           aria-disabled=${this.busy || this.lampBlocked(summary)}
           @click=${() => this.onLamp()}
         >${inside}</button>`,
-      status: html`<span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>`,
-    };
+      html`<span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>`,
+    ] as const;
   }
 
   protected override render(): TemplateResult {
-    const {
+    const [
       summary,
       t,
       bars,
@@ -567,6 +573,7 @@ export class RoomTile extends LitElement {
       word,
       room,
       lit,
+      old,
       none,
       lampLabel,
       used,
@@ -574,9 +581,11 @@ export class RoomTile extends LitElement {
       message,
       damp,
       temperature,
+      look,
+      main,
       lampButton,
-      ...rest
-    } = this.facts();
+      status,
+    ] = this.facts();
     const worded = this.home?.settings?.look.wishes.includes("extra_labels");
     // A sign, with its word next to it when somebody asked for that.
     const sign = (its: unknown, text: string) =>
@@ -598,8 +607,8 @@ export class RoomTile extends LitElement {
       word === ""
         ? nothing
         : html`<span class="state-pill" title=${word}>${firstIcon(STATE_ICONS[summary.state])}${word}</span>`;
-    return html`<div class="tile${worded ? " worded" : ""}" data-state=${rest.look} ?data-in-use=${summary.inUse} ?data-old=${rest.old}>
-      ${rest.main}
+    return html`<div class="tile${worded ? " worded" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
+      ${main}
       <span class="head">
         ${worded ? html`<span class="strut"></span>` : nothing}
         <span class="top">
@@ -621,7 +630,7 @@ export class RoomTile extends LitElement {
               }`
         }
       </span>
-      ${rest.status}
+      ${status}
     </div>`;
   }
 }

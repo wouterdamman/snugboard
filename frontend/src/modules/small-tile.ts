@@ -16,7 +16,7 @@ export class SmallTile extends RoomTile {
 
   protected override render(): TemplateResult {
     if (this.home?.settings?.look.wishes.includes("extra_labels")) return super.render();
-    const {
+    const [
       summary,
       t,
       bars,
@@ -24,18 +24,19 @@ export class SmallTile extends RoomTile {
       word,
       room,
       lit,
+      old,
+      ,
       lampLabel,
       used,
       glyph,
       message,
       damp,
       temperature,
-      lampButton,
       look,
-      old,
       main,
+      lampButton,
       status,
-    } = this.facts();
+    ] = this.facts();
     // "On" and "Off" are what the lamp itself shows: with its number, and as another sign.
     const quietly = summary.state === "on" || summary.state === "off";
     const count = lit ? html`<span>${summary.lightsOn}</span>` : nothing;
