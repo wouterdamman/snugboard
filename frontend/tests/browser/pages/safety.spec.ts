@@ -104,9 +104,46 @@ test("that a button need not ask is less safe, so that asks for a yes", async ({
   await expect(bar(page)).toHaveCount(0);
 });
 
+test("what need not ask works with one tap, until the list asks for it again", async ({ page }) => {
+  await toSecurity(page, "&settings=controls");
+  const press = page
+    .locator("snugboard-control-card")
+    .filter({ hasText: "Water the garden" })
+    .getByRole("button", { name: "Start: Water the garden" });
+  const dialog = page.getByRole("dialog");
+  await openDemoRoom(page, "Living room");
+  await press.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('.nav-item[data-page="security"]').click();
+  await opener(page).click();
+  await part(page, /^Need not ask/).click();
+  await box(page, /Water the garden/).click();
+  await main(page).click();
+  await expect(question(page)).toBeFocused();
+  await agree(page);
+  await expect(bar(page)).toHaveCount(0);
+  await openDemoRoom(page, "Living room");
+  await press.click();
+  await expect(
+    page.locator("snugboard-control-card").filter({ hasText: "Water the garden" }),
+  ).toContainText(/Sent|Running/);
+  await expect(dialog).toBeHidden();
+  // Taking it off the list is safer, and that is no question.
+  await page.locator('.nav-item[data-page="security"]').click();
+  await opener(page).click();
+  await part(page, /^Need not ask/).click();
+  await box(page, /Water the garden/).click();
+  await done(page);
+});
+
 async function openDemoRoom(page: Page, name: string) {
   await page.locator('.nav-item[data-page="home"]').click();
-  await page.locator("snugboard-room-tile").filter({ hasText: name }).first().click();
+  await page
+    .locator("snugboard-room-tile, snugboard-small-tile")
+    .filter({ hasText: name })
+    .first()
+    .click({ position: { x: 20, y: 60 } });
   await expect(page.locator("snugboard-room-page")).toBeVisible();
 }
 

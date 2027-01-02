@@ -955,6 +955,24 @@ class WhatMayBeSaved(Case):
         refused = await self.admin.refused("safety", years, weaker=["silent_after_hours"])
         self.assertEqual(refused["errors"][0]["code"], "out_of_range")
 
+    async def test_t62_a_lock_that_need_not_ask_is_less_safe_and_takes_nothing_else_away(
+        self,
+    ) -> None:
+        """The panel does not listen to it for a lock: see ha-source-settings.test.ts."""
+        change = {"not_asked": ["lock.front_door"]}
+        refused = await self.admin.refused("safety", change)
+        self.assertEqual(refused["code"], "needs_confirmation")
+        self.assertEqual(refused["weaker"], ["not_asked/lock.front_door"])
+        self.assertEqual((await self.guest.refused("safety", change))["code"], "unauthorized")
+        weaker = ["not_asked/lock.front_door"]
+        self.assertTrue((await self.admin.save("safety", change, weaker=weaker))["success"])
+        self.assertEqual((await self.guest.get())["safety"], change)
+        # Somebody who takes a thing out of the list that asks and into this one confirms both.
+        asks = {"deliberate": ["switch.gate"]}
+        self.assertTrue((await self.admin.save("safety", asks))["success"])
+        refused = await self.admin.refused("safety", {"not_asked": ["switch.gate"]})
+        self.assertEqual(refused["weaker"], ["deliberate/switch.gate", "not_asked/switch.gate"])
+
     async def test_t24_the_log_says_who_and_never_what(self) -> None:
         with self.assertLogs(level=logging.DEBUG) as logs:
             answer = await self.admin.save("house", {"rooms": {CANARY: {"name": CANARY}}})
