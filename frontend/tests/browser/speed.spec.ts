@@ -21,10 +21,12 @@ function middle(values: number[]): number {
 }
 
 /** A word that stands only in the file of the demo with these settings. */
-const LAYERS: Readonly<Record<string, string>> = {
+const LAYERS: Readonly<Record<string, string | readonly string[]>> = {
   modules: "demo_that_is_gone",
   controls: "input_select.demo_mode",
   media: "input_select.demo_mode",
+  // Its own file, and the house that it takes its example from.
+  energy: ["Power of the solar panels", "Bijkeuken", "input_select.demo_mode"],
 };
 
 /**
@@ -33,16 +35,20 @@ const LAYERS: Readonly<Record<string, string>> = {
  * that file at the start, and the trip does not count.
  */
 async function layerAhead(page: Page, query: string): Promise<void> {
-  const word = LAYERS[/settings=(\w+)/.exec(query)?.[1] ?? ""];
-  if (word === undefined) return;
+  const words = LAYERS[/settings=(\w+)/.exec(query)?.[1] ?? ""];
+  if (words === undefined) return;
   const folder = join(process.cwd(), "dist/demo");
-  const file = readdirSync(folder).filter(
-    (name) => name.startsWith("chunk-") && readFileSync(join(folder, name), "utf8").includes(word),
-  );
-  expect(file).toHaveLength(1);
-  await page.addInitScript((name) => {
-    if (location.protocol !== "about:") void import(`/${name}`);
-  }, file[0]);
+  const files = ([] as string[]).concat(words).map((word) => {
+    const found = readdirSync(folder).filter(
+      (name) =>
+        name.startsWith("chunk-") && readFileSync(join(folder, name), "utf8").includes(word),
+    );
+    expect(found, word).toHaveLength(1);
+    return found[0];
+  });
+  await page.addInitScript((names) => {
+    if (location.protocol !== "about:") for (const name of names) void import(`/${name}`);
+  }, files);
 }
 
 /** Milliseconds from the start of the navigation until every tile is live and drawn. */
@@ -72,6 +78,16 @@ const groupSliderAfter = async (page: Page) => {
   const slider = page.locator("snugboard-arrange snugboard-group-card snugboard-slider");
   await slider.first().waitFor({ state: "attached" });
   return page.evaluate(() => performance.now());
+};
+
+/** Milliseconds from the start of the navigation until Energy has its numbers, and until the line of the day is drawn. */
+const energyAfter = async (page: Page) => {
+  const at = async (selector: string) => {
+    await page.locator(selector).first().waitFor({ state: "attached" });
+    return page.evaluate(() => performance.now());
+  };
+  const numbers = await at("snugboard-energy-page .big:not(.words)");
+  return { numbers, line: await at("snugboard-energy-chart svg path") };
 };
 
 /**
@@ -265,6 +281,24 @@ test.describe("the speed budget on a slowed-down browser", () => {
       });
     }
   }
+
+  // Energy as the first page of a visit. The line of the day waits for an answer of Home Assistant, and holds up nothing.
+  test("the Energy page is usable in time", async ({ page }) => {
+    test.setTimeout(60_000);
+    await slowDown(page);
+    await layerAhead(page, "settings=energy");
+    const runs: Awaited<ReturnType<typeof energyAfter>>[] = [];
+    for (let i = 0; i < LOADS; i += 1) {
+      await page.goto("about:blank");
+      await openDemo(page, "?house=default&settings=energy&page=energy");
+      runs.push(await energyAfter(page));
+    }
+    console.log(
+      `speed, energy page: numbers after ${runs.map((run) => Math.round(run.numbers)).join(", ")} ms, ` +
+        `the line of the day after ${runs.map((run) => Math.round(run.line)).join(", ")} ms`,
+    );
+    expect(middle(runs.map((run) => run.numbers))).toBeLessThan(WITH_MODULES_MS);
+  });
 
   // What is measured above is what people get: the integration sends its files like this too (decision 0054).
   test("our code travels compressed", async ({ page }) => {

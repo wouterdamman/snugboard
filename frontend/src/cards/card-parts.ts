@@ -54,7 +54,11 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   climate: () => import("./parts/climate.ts"),
   controls: () => import("./parts/controls.ts"),
   covers: () => import("./parts/covers.ts"),
-  energy: () => import("./parts/energy.ts"),
+  energy: () => {
+    // What asks Home Assistant for its meters comes along: else that question waits for a file of its own.
+    import("../home/energy.ts").catch(() => 0);
+    return import("./parts/energy.ts");
+  },
   entries: () => import("./parts/entries.ts"),
   group: () => import("./parts/group.ts"),
   lamps: () => import("./parts/lamps.ts"),
