@@ -278,7 +278,7 @@ export class SpeakerCard extends GroupCard {
     }
     const timer = setTimeout(() => {
       this.waits.delete(timer);
-      if (stop()) this.tell(item.name, `\u2013 ${this.words.noChange}`);
+      if (stop()) this.wrong(item.name, this.words.noChange);
     }, CHANGE_MS);
     this.waits.add(timer);
   }

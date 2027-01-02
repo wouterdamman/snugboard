@@ -3,23 +3,15 @@
 // card. A press says what is true: that Home Assistant took the call, never that a scene is "on". A number
 // and a choice only offer what the entity lists, and show what it reports: what a person chose is drawn as a
 // choice until it is sent. Names, options, limits and units are hostile input.
-import {
-  css,
-  html,
-  nothing,
-  type PropertyValues,
-  type SVGTemplateResult,
-  type TemplateResult,
-} from "lit";
+import { css, html, nothing, type SVGTemplateResult, type TemplateResult } from "lit";
 import { CAN_BE_CONTROL, domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
-import { optionsOf, rangeOf } from "../../home/control-data.ts";
+import { optionsOf, rangeOf, valueProblem } from "../../home/control-data.ts";
 import { cleanName, parseDecimal } from "../../home/text.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type CONTROL_ICON_PATHS, controlIcon } from "../../icons/control-paths.ts";
 import { icon } from "../../icons/icons.ts";
 import { cardStyles } from "../base/card-styles.ts";
-import type { DeliberateOrigin } from "../base/deliberate-dialog.ts";
 import { type Face, ItemCard, originOf, type Toggle } from "../base/item-card.ts";
 import type { Notice } from "../base/notice.ts";
 import "../base/choice.ts";
@@ -151,23 +143,23 @@ export class ControlCard extends ItemCard {
     `,
   ];
 
-  /**
-   * What the last press said stays for its time: the thing itself changes because of the press, and that
-   * would take the sentence away at once.
-   */
-  private kept = false;
-
-  private readonly number = this.wantedValue((value, origin) =>
-    this.act(origin, "set_value", { value }),
+  private readonly number = this.wantedValue<number>(
+    (value, origin) => this.act(origin, "set_value", { value }),
+    ({ entity }, value) => valueProblem({ value }, entity) === null,
   );
-  /** The place of the choice in the list. It waits a moment: a closed list changes with every arrow key. */
-  private readonly choice = this.wantedValue((place, origin) => {
-    const item = this.currentItem();
-    const option = item && optionsOf(item.entity)[place];
-    return option === undefined || (item && option === stateOf(item))
-      ? undefined
-      : this.act(origin, "select_option", { option });
-  });
+  /**
+   * What was chosen, as its text: the list can change while it waits. It waits a moment because a closed
+   * list changes with every arrow key.
+   */
+  private readonly choice = this.wantedValue<string>(
+    (option, origin) => {
+      const item = this.currentItem();
+      return item && option === stateOf(item)
+        ? undefined
+        : this.act(origin, "select_option", { option });
+    },
+    ({ entity }, option) => valueProblem({ option }, entity) === null,
+  );
 
   /** Somebody is in the box of the number: then it holds the number alone. */
   private typing = false;
@@ -205,21 +197,6 @@ export class ControlCard extends ItemCard {
 
   protected override hasHistory(): boolean {
     return false;
-  }
-
-  protected override say(text: string | null): void {
-    if (text === null && this.kept && !this.busy) return;
-    super.say(text);
-  }
-
-  protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has("itemId")) this.kept = false;
-    super.willUpdate(changed);
-  }
-
-  override disconnectedCallback(): void {
-    this.kept = false;
-    super.disconnectedCallback();
   }
 
   protected override face(item: Item): Face {
@@ -297,7 +274,6 @@ export class ControlCard extends ItemCard {
   }
 
   private async sendPress(event: Event, service: string): Promise<void> {
-    this.kept = false;
     const result = await this.act(event, service);
     if (result === undefined) return;
     if (result === "done") this.say(this.words.sent);
@@ -383,22 +359,18 @@ export class ControlCard extends ItemCard {
     if (options.length === 0) return null;
     const t = this.words;
     const pick = ({ detail }: CustomEvent<{ place: number; event: Event }>) => {
-      if (this.canAct() && !this.busy)
-        this.choose(detail.place, options.length, originOf(detail.event));
+      const option = options[detail.place];
+      if (this.canAct() && option !== undefined) this.choice.set(option, originOf(detail.event));
     };
     return html`<snugboard-choice
       label=${item.name}
       .options=${options.map((option) => cleanName(option, 255) ?? t.unnamed)}
-      .place=${this.choice.value ?? options.indexOf(stateOf(item))}
+      .place=${options.indexOf(this.choice.value ?? stateOf(item))}
       ?wanted=${this.choice.value !== null}
       ?usable=${this.canAct()}
       none=${t.noChoice}
       @choose=${pick}
     ></snugboard-choice>`;
-  }
-
-  private choose(next: number, count: number, origin: DeliberateOrigin): void {
-    this.choice.add(0, next - (this.choice.value ?? 0), { min: 0, max: count - 1 }, origin);
   }
 }
 
