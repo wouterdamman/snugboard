@@ -167,6 +167,7 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - The speaker among the controls of Home has the slider of its group too.
 - **Nobody tried it with real speakers yet.** How late and how rounded they report is a guess (5 seconds and 3 percent), in one place in the code: `TRIAL` in `modules/group-volume.ts`.
 - Which sources are radio is a choice of a person. That was filled in by the phase owner and is easy to undo: without the setting there is no button.
+- **Found by Fable in the check of 91609ce, and repaired:** after a switch changed a group, the focus could jump to the switch of another speaker, and the next key changed that one. The cause: a card that gets another place on the page loses the focus, and the page then only remembered the card and not the row. Now it goes back to the same control, and when that is gone to something that does nothing by itself. Also: the focus after "Pause all" and when a group begins on Home, a movement that waited and still went out after ten seconds, the name in the question for joining, and a target of a thermostat that started to cool in between. Each has a test that fails without the repair, and so have four mistakes that no test noticed.
 
 **Three repairs from phase 2** (2027-01-01). With the colours of the system (forced colours, a contrast theme of Windows) the current page in the bar, a pressed button on a card and the filled part of a slider can be seen. Tested with the forced colours of Chromium, not on Windows.
 
