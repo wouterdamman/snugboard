@@ -5,7 +5,7 @@
 import { render } from "lit";
 import { keepEditor } from "../src/app/kept-editor.ts";
 import { renderLoadFailure } from "../src/cards/load-failure.ts";
-import { systemClock } from "./clock.ts";
+import { DEMO_START, systemClock } from "./clock.ts";
 import { createDefaultHouse } from "./houses/default.ts";
 import { createEmptyHouse } from "./houses/empty.ts";
 import { createHugeHouse } from "./houses/huge.ts";
@@ -98,7 +98,7 @@ function draw(root: HTMLElement, search: string): void {
     fetchFirst(root, search, file, params.lang);
     return;
   }
-  const more = /^(controls|remote|media)$/.test(params.settings);
+  const more = /^(controls|remote|media|energy.*)$/.test(params.settings);
   if ((more || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
     document.documentElement.lang = params.lang;
     const file = async () => {
@@ -115,6 +115,15 @@ function draw(root: HTMLElement, search: string): void {
           later: mediaFor,
           house: withSpeakers,
           safety: REMOTE_SAFETY,
+        });
+      } else if (/^energy/.test(params.settings)) {
+        const { energyFor, withEnergy } = await import("./energy.ts");
+        const { settings } = params;
+        Object.assign(LATER_LAYERS, {
+          later: (house: DemoHouse) => energyFor(house, settings),
+          house: (house: DemoHouse) => withEnergy(house, DEMO_START, settings),
+          // One charger that asks first.
+          safety: settings === "energy-own" ? { deliberate: ["select.demo_e_mode"] } : {},
         });
       } else if (more) {
         const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./controls.ts");

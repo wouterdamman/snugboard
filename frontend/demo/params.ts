@@ -31,6 +31,14 @@ const SETTINGS: readonly DemoSettings[] = [
   "controls",
   "remote",
   "media",
+  "energy",
+  "energy-grid",
+  "energy-meters",
+  "energy-sun",
+  "energy-battery",
+  "energy-own",
+  "energy-silent",
+  "energy-none",
 ];
 const SAVES: readonly DemoSaves[] = ["work", "conflict", "silent", "fast", "disk"];
 /** The choices of the bar. */

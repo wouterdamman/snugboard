@@ -112,12 +112,15 @@ test("the login is never read: not auth, not connection, not at any step", async
   assert.deepEqual(h.fake.touched, []);
 });
 
-test("every WebSocket message goes through the allow list: ping, history and settings only", async () => {
+test("every WebSocket message goes through the allow list: ping, history, energy and settings only", async () => {
   assert.deepEqual(
     [...ALLOWED_WS_TYPES],
     [
       "ping",
       "history/history_during_period",
+      "energy/get_prefs",
+      "recorder/statistic_during_period",
+      "recorder/statistics_during_period",
       "snugboard/settings/get",
       "snugboard/settings/save_house",
       "snugboard/settings/save_user",
@@ -128,6 +131,9 @@ test("every WebSocket message goes through the allow list: ping, history and set
   );
   const h = await live();
   await h.source.history({ entityId: LAMP, start: NOW - HOUR, end: NOW, shape: "spans" });
+  // Energy only reads, and asks nothing about what is no meter of this home.
+  const energy = await h.source.energy?.();
+  await assert.rejects(Promise.resolve(energy?.today(["sensor.somewhere_else"])));
   h.clock.advance(PING_INTERVAL_MS);
   await flush();
   const types = new Set(h.fake.messages.map((message) => message.type));

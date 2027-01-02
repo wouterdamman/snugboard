@@ -151,7 +151,7 @@ export class ControlCard extends ItemCard {
    * What was chosen, as its text: the list can change while it waits. It waits a moment because a closed
    * list changes with every arrow key.
    */
-  private readonly choice = this.wantedValue<string>(
+  protected readonly choice = this.wantedValue<string>(
     (option, origin) => {
       const item = this.currentItem();
       return item && option === stateOf(item)
@@ -172,7 +172,7 @@ export class ControlCard extends ItemCard {
     });
   }
 
-  private get words(): ControlWords {
+  protected get words(): ControlWords {
     return CONTROL_WORDS[this.language === "nl" ? "nl" : "en"];
   }
 
@@ -354,7 +354,7 @@ export class ControlCard extends ItemCard {
       >${wanted === null ? nothing : t.setTo(whole(wanted))}</span></span>`;
   }
 
-  private renderSelect(item: Item): TemplateResult | null {
+  protected renderSelect(item: Item): TemplateResult | null {
     const options = optionsOf(item.entity);
     if (options.length === 0) return null;
     const t = this.words;

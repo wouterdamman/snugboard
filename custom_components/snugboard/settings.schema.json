@@ -193,6 +193,76 @@
                 }
               }
             },
+            "energy": {
+              "description": "A page with the power of the sun, the house, the grid, the battery and the charger. It reads the energy settings of Home Assistant. What is chosen here goes before them.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Use it.", "type": "boolean" },
+                "grid": {
+                  "description": "The power sensor of the grid, in place of the one of the energy settings of Home Assistant. One sensor that is positive from the grid and negative to it, or two: first what is taken, then what is given back.",
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": { "$ref": "#/$defs/entity_id" },
+                  "uniqueItems": true
+                },
+                "grid_turned": { "description": "The grid counts the other way round.", "type": "boolean" },
+                "solar": {
+                  "description": "The power sensor of the solar panels.",
+                  "type": "array",
+                  "maxItems": 1,
+                  "items": { "$ref": "#/$defs/entity_id" },
+                  "uniqueItems": true
+                },
+                "battery": {
+                  "description": "The power sensor of the home battery. One sensor that is positive out of the battery and negative into it, or two: first what comes out, then what goes in.",
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": { "$ref": "#/$defs/entity_id" },
+                  "uniqueItems": true
+                },
+                "battery_turned": { "description": "The battery counts the other way round.", "type": "boolean" },
+                "battery_level": {
+                  "description": "How full the battery is: a sensor in percent.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "home": {
+                  "description": "The power sensor of the whole house. Without it the house is worked out from the grid, the sun and the battery.",
+                  "type": "array",
+                  "maxItems": 1,
+                  "items": { "$ref": "#/$defs/entity_id" },
+                  "uniqueItems": true
+                },
+                "car_apart": { "description": "The meter of the whole house does not count the car.", "type": "boolean" },
+                "charger_power": {
+                  "description": "The power of the charger.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "charger_car": {
+                  "description": "How full the car is: a sensor in percent.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "charger_state": {
+                  "description": "What the charger says.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "charger_mode": {
+                  "description": "What chooses how it charges: a select or an input_select.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "charger_limit": {
+                  "description": "What sets the limit: a number or an input_number.",
+                  "$ref": "#/$defs/entity_id"
+                },
+                "devices": {
+                  "description": "Power sensors of devices, in place of those of the energy settings of Home Assistant.",
+                  "type": "array",
+                  "maxItems": 12,
+                  "items": { "$ref": "#/$defs/entity_id" },
+                  "uniqueItems": true
+                }
+              }
+            },
             "remote": {
               "description": "A page with the keys of a remote, from the card of a TV. Nothing is in it before somebody says so.",
               "type": "object",

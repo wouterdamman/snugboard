@@ -9,7 +9,9 @@ import { PART_ENTRIES, WORD_ENTRIES } from "./build-lib.mjs";
 export const LIMITS = {
   /** The first load of the panel of Home Assistant: its file and what that imports (111.7 kB with 1.10: which file holds which card, a cross-check of the time of Home Assistant, what belongs in a room, and where its temperature comes from). 2.2 kB more since 2.3a, and `restFileBytes` 2.1 kB less: the code that keeps every room on its own tile when the order changes moved from the other pages to the first load. 0.8 kB more so that the home takes no press just after rooms changed places, and gives the focus back. It holds the frame, the navigation, the home page and the state of every safety item. */
   // 0.1 kB more: the music sign of Media in the bar, as in the sketch that Wouter chose (decision 0056).
-  panelBytes: 116_600,
+  // 0.1 kB more: the page Energy with its sign, and the rule that Lamps leaves the bar of a phone (decision 0059). Before
+  // that 0.9 kB went out: reading the answer of a history, and the lines of Home that few homes have.
+  panelBytes: 116_700,
   /** What every page but the home fetches after the first load: the pages, the small cards, the icons and the words of one language, the longest (65.9 kB with the words of one language in place of two, and without the indentation of the pages; 74.2 kB before). 2 kB more with 2.5a: a page shows the order and the things that somebody chose, and the code that opens the history of a card moved here from the first load. 0.6 kB more: the sign for a silent thing moved here from the first load, and Security says when the safety settings are lost. 0.5 kB more with 3.2: the text of a date with a time moved here from the first load, which got the check whether a module is on in its place. 0.9 kB more: what starts an action of a card moved here from the first load. 0.5 kB more with 3.3a: the questions of scripts, scenes, buttons and automations. 3.4 kB more: a line that operates something has the sign of Now and the switch of the gear menu, which both moved here, and its own height (decision 0048). */
   // 0.5 kB more: a heating, a speaker, a garage door and blinds have a short form on Home (decision 0056).
   restFileBytes: 77_500,
@@ -21,13 +23,17 @@ export const LIMITS = {
   // 1.7 kB more: the short forms of those cards (decision 0056).
   // 0.5 kB more: the heating and the speaker on Home in fewer lines, so that a wall tablet has room to spare.
   // 0.6 kB more: a media player is the base of the card of a group too (contract 3.3c).
-  allFileBytes: 143_900,
+  // 0.1 kB more: a choice of a few options can be buttons (contract 3.3d).
+  allFileBytes: 144_000,
   /** The page with the remote of a TV, on top of the other pages (contract 3.3b): its keys, its words in two languages, the lists of names and the choice of a source. Only a home that chose a TV fetches it. */
   // 0.3 kB more: the button of the remote is shared with the Media page (contract 3.3c).
   remoteBytes: 18_200,
   /** The Media page, on top of the other pages (contract 3.3c): the card of a media player and of a group, the volume of a group, the words in two languages. Only a home that turned Media on fetches it. */
   // 2.1 kB more: the square cover with what plays beside it, the small card in two lines, and the widths of a large screen.
-  speakerBytes: 40_800,
+  // 0.1 kB more: the same buttons, in a file that it has too.
+  speakerBytes: 40_900,
+  /** The Energy page, on top of the other pages (contract 3.3d). Only a home that turned Energy on fetches it. */
+  energyBytes: 60_500,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
   groupBytes: 14_400,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -74,7 +80,10 @@ export const LIMITS = {
     // 3.7 kB more: the new form of Home (decision 0056). The example on this page is that same element, from the same file: nothing is there twice.
     // 0.6 kB more: Home keeps what fitted the last time, so that nothing comes or goes while it loads.
     // 3.1 kB more: the choices for the Media page, with the radio (contract 3.3c).
-    modules: 92_500,
+    // 0.5 kB more: Energy, whose choices are a file of their own.
+    modules: 93_000,
+    /** The part Energy of that page (contract 3.3d), fetched when somebody opens it. */
+    energy: 31_200,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */
     // 0.2 kB more: the part "Buttons and controls" (contract 3.3a).
     // 0.1 kB more: the list that it shares with the setup knows switches (decision 0046).
@@ -87,7 +96,8 @@ export const LIMITS = {
   restFiles: 3,
   /** Our own code in the first load of the demo page, without Lit, the invented houses and the demo (79.2 kB with the last look of a person on the device, decision 0039: without it the page jumps under a finger just after it opens). 0.5 kB more: what Home with modules needs before its file is here, so that nothing jumps (contract 3.2, section 7). */
   // 0.12 kB more: the music sign, measured at 122 bytes. It may not go up further.
-  productBytes: 79_920,
+  // 0.15 kB more: Energy and the rule of the bar, after 0.6 kB went out.
+  productBytes: 80_070,
   /** The files that the Cards view fetches on demand, minified (the files of the cards, their icons and the words of one language: 115.3 kB). */
   // 0.5 kB more: the sign for a silent thing, which was in the first load. 0.5 kB more: the text of a date, too.
   // 0.9 kB more: the start of an action, too. 0.1 kB more: the lightning sign of the energy tile.
@@ -99,7 +109,8 @@ export const LIMITS = {
   // 1.6 kB more: the short forms of the cards among the controls of Home (decision 0056).
   // 0.6 kB more: those two in fewer lines.
   // 0.7 kB more: a media player as the base of the card of a group (contract 3.3c).
-  cardFileBytes: 146_300,
+  // 0.1 kB more: a choice of a few options can be buttons (contract 3.3d).
+  cardFileBytes: 146_400,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };
@@ -121,7 +132,7 @@ export const ON_DEMAND = [
   /^frontend\/fonts\//,
   /^frontend\/src\/app\/(?:invite|not-now)\.ts$/,
   /^frontend\/src\/modules\//,
-  /^frontend\/src\/pages\/lost-line\.ts$/,
+  /^frontend\/src\/pages\/home-line\.ts$/,
   /^frontend\/src\/cards\/base\/(?:item-card|slider|deliberate-dialog)\.ts$/,
 ];
 
@@ -195,8 +206,9 @@ export function onDemandBytes(meta, entryName) {
     return [...staticImports(start)].filter((path) => !already.has(path));
   };
   const bytesOf = (paths) => paths.reduce((sum, path) => sum + meta.outputs[path].bytes, 0);
-  // The modules of Home, the remote of a TV, the slider of a group and the page of the speakers are no card.
+  // The Energy page, the modules of Home, the remote of a TV, the slider of a group and the page of the speakers are no card.
   const {
+    energy: _energy,
     extras: _extras,
     group: _group,
     remote: _remote,

@@ -41,9 +41,7 @@ import {
 import { agreesWithStates, parseDateHeader } from "./server-time.ts";
 import {
   CALL_TIMEOUT_MS,
-  DEFAULT_BUCKETS,
   HISTORY_TIMEOUT_MS,
-  MAX_BUCKETS,
   MAX_STATE_LENGTH,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
@@ -93,12 +91,6 @@ function saidBy(error: unknown): string {
 
 /** The wait for an answer ran out of time. */
 const noAnswer = () => new HomeSourceError("no_answer", "too late");
-
-function clampBuckets(requested: number | undefined): number {
-  const wanted =
-    typeof requested !== "number" || Number.isNaN(requested) ? DEFAULT_BUCKETS : requested;
-  return Math.min(MAX_BUCKETS, Math.max(1, Math.floor(wanted)));
-}
 
 function isoOf(time: number): string {
   try {
@@ -649,12 +641,13 @@ export function createHaSource(
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal, start, end, shape } = request;
       if (signal?.aborted) throw new HomeSourceError("aborted", "aborted");
-      if (shape !== "spans" && shape !== "numeric") {
-        throw new HomeSourceError("invalid", "not a shape");
-      }
-      if (typeof start !== "number" || typeof end !== "number" || !(start < end)) {
-        throw new HomeSourceError("invalid", "not a time");
-      }
+      if (
+        (shape !== "spans" && shape !== "numeric") ||
+        typeof start !== "number" ||
+        typeof end !== "number" ||
+        !(start < end)
+      )
+        throw new HomeSourceError("invalid", "not a request");
       requireConnection();
       const entity = entities.get(request.entityId);
       if (entity === undefined) throw new HomeSourceError("unknown_entity", "not found");
@@ -679,27 +672,23 @@ export function createHaSource(
           ? new HomeSourceError("not_connected", "lost")
           : new HomeSourceError("rejected", saidBy(error));
       }
-      const rows = read.rowsOf(answer, entity.id, MAX_STATE_LENGTH);
       // The future is judged by the clock of Home Assistant. Without it, the end that was asked for.
-      const now = source.serverNow() ?? end;
-      if (shape === "spans") {
-        return {
-          shape,
-          entityId: entity.id,
-          start,
-          end,
-          spans: read.spansOf(rows, start, end, now),
-        };
-      }
-      const unit = cleanName(entity.state?.attributes.get("unit_of_measurement"));
-      return {
-        shape,
-        entityId: entity.id,
-        start,
-        end,
-        unit,
-        buckets: read.bucketsOf(rows, start, end, clampBuckets(request.buckets), now, parseDecimal),
-      };
+      return read.resultOf(answer, request, entity, source.serverNow() ?? end, {
+        limit: MAX_STATE_LENGTH,
+        cleanName,
+        parseDecimal,
+      });
+    },
+
+    async energy() {
+      const { energyRoute } = await import("../energy.ts");
+      return energyRoute(
+        (message) => {
+          requireConnection();
+          return waitFor(send(message), HISTORY_TIMEOUT_MS, noAnswer);
+        },
+        (id) => entities.has(id),
+      );
     },
 
     dispose() {

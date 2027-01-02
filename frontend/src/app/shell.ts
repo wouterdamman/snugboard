@@ -73,10 +73,14 @@ const NAV: readonly (readonly [page: FixedPage & keyof ShellMessages, icon: Firs
   ["climate", "temperature"],
   ["media", "music"],
   ["security", "shield"],
+  ["energy", "bolt"],
 ];
 
 /** The pages with a way back. */
 const INSIDE = /^(room|loose|remote)$/;
+
+/** The pages of a module. */
+const MODULE = /^(media|energy)$/;
 
 type LoadState = "idle" | "loading" | PartResult;
 
@@ -337,7 +341,7 @@ export abstract class Shell extends LitElement {
       needCardParts(parts);
       return;
     }
-    if (page === "media" && !this.isOff(page)) parts.add("speakers");
+    if (MODULE.test(page) && !this.isOff(page)) parts.add(page === "media" ? "speakers" : "energy");
     const model = modelOf(home);
     const items =
       page === "security"
@@ -573,7 +577,7 @@ export abstract class Shell extends LitElement {
         flex: none;
         flex-direction: row;
         margin: 0 var(--sb-space-1);
-        padding: 0 var(--sb-space-6);
+        padding: 0 var(--sb-space-3);
         font-size: var(--sb-font-size-body);
       }
       .broad .nav-item .word {
@@ -590,9 +594,6 @@ export abstract class Shell extends LitElement {
       .bare > :last-child {
         justify-content: flex-end;
       }
-      .broad.bare .nav-item {
-        padding: 0 var(--sb-space-3);
-      }
       .broad .nav-sign {
         position: static;
         margin-left: var(--sb-space-2);
@@ -602,8 +603,9 @@ export abstract class Shell extends LitElement {
 
   private navigation(t: ShellMessages): TemplateResult {
     const here = this.address.page;
-    // A room, and the things without one, belong to the home.
-    const current = INSIDE.test(here) ? "home" : here;
+    const out = this.lampsOut() && "lamps";
+    // A room, the things without one, and Lamps without a place here belong to the home.
+    const current = INSIDE.test(here) || here === out ? "home" : here;
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" || state === "attention" ? state : null;
@@ -612,7 +614,7 @@ export abstract class Shell extends LitElement {
     return html`<div slot="nav" class="nav-items ${wide} ${bare ? "bare" : ""}">
       ${bare ? html`<span>${this.menu(t)}</span>` : nothing}
       ${NAV.map(([page, icon]) =>
-        this.isOff(page)
+        page === out || this.isOff(page)
           ? nothing
           : html`<button
           type="button"
@@ -628,6 +630,11 @@ export abstract class Shell extends LitElement {
       )}
       ${bare ? html`<span>${this.tools(t)}</span>` : nothing}
     </div>`;
+  }
+
+  /** All six pages are too many for the bar of a phone: then Lamps opens from Home (decision 0059). */
+  private lampsOut(): boolean {
+    return this.screen.screen === "phone" && !NAV.some(([page]) => this.isOff(page));
   }
 
   private pageTitle(t: ShellMessages): string {
@@ -660,9 +667,9 @@ export abstract class Shell extends LitElement {
     );
   }
 
-  /** Media is only there while its module is on (contract 3.3c). */
+  /** Media and Energy are only there while their module is on (contracts 3.3c and 3.3d). */
   private isOff(page: string): boolean {
-    return page === "media" && !this.home?.settings?.media;
+    return MODULE.test(page) && !this.home?.settings?.[page as "media"];
   }
 
   /** Whether the room of the address exists. Null while nobody knows. */
@@ -773,6 +780,7 @@ export abstract class Shell extends LitElement {
         language,
         screen: this.screen.screen,
         columns: this.columns(),
+        lamps: this.lampsOut(),
         go: (next) => this.go(next),
         dialog: this.dialog,
         redraw: () => this.requestUpdate(),

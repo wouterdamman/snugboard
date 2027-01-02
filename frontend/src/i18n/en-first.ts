@@ -55,6 +55,7 @@ export const enFirst: FirstMessages = {
     climate: "Climate",
     media: "Media",
     security: "Security",
+    energy: "Energy",
     loose: "No room",
     looseCount: (count) =>
       count === 1 ? "1 thing is in no room" : `${count} things are in no room`,
@@ -68,9 +69,5 @@ export const enFirst: FirstMessages = {
     rooms: "Rooms",
     look: "Settings",
     edit: "Change the dashboard",
-    allHidden: "Every room is hidden.",
-    noRooms: "There are no rooms yet.",
-    noRoomsHelp:
-      "Make them in Home Assistant, under Settings, Areas. They appear here by themselves.",
   },
 };

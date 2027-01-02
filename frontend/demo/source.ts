@@ -120,6 +120,7 @@ export function createDemoSource(
       areas: copyOf(areas, loaded),
       devices: copyOf(devices, loaded),
       entities: copyOf(entities, loaded),
+      timeZone: house.timeZone,
       settings: settings.current(),
     };
   }
@@ -386,6 +387,21 @@ export function createDemoSource(
       await wait(profile.historyMs, signal, "the history request was aborted");
       requireConnection();
       return house.history(query, serverNow());
+    },
+
+    async energy() {
+      const [{ energyRoute }, { answerEnergy }] = await Promise.all([
+        import("../src/home/energy.ts"),
+        import("./energy.ts"),
+      ]);
+      return energyRoute(
+        async (message) => {
+          requireConnection();
+          await wait(profile.historyMs, undefined, "the question was stopped");
+          return answerEnergy(house.energy, message, serverNow());
+        },
+        (id) => entities.has(id),
+      );
     },
 
     dropConnection() {

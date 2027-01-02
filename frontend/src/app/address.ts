@@ -2,7 +2,7 @@
 // is hostile input: only the exact forms below exist, and a room id is only ever looked up in the
 // model. Nothing here is shown to anyone.
 
-export type FixedPage = "home" | "lamps" | "climate" | "media" | "security" | "loose";
+export type FixedPage = "home" | "lamps" | "climate" | "media" | "security" | "energy" | "loose";
 
 export type Address =
   | { readonly page: FixedPage }
@@ -16,7 +16,14 @@ const MAX_ID = 255;
 export const HOME: Address = { page: "home" };
 const UNKNOWN: Address = { page: "unknown" };
 
-export const PAGES: readonly FixedPage[] = ["lamps", "climate", "media", "security", "loose"];
+export const PAGES: readonly FixedPage[] = [
+  "lamps",
+  "climate",
+  "media",
+  "security",
+  "energy",
+  "loose",
+];
 
 /** The address of one room or one remote. Everything that comes in can be hostile. */
 export const idAddress = (page: unknown, id: unknown): Address =>

@@ -73,6 +73,10 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     return new Set(its.on ? texts(its, "items") : []);
   };
   const controls = chosen("controls");
+  const own = (name: string) => (merged(modules, name).on ? modules : undefined);
+  // What operates the charger (contract 3.3d).
+  const { on, charger_mode: mode, charger_limit: limit } = merged(modules, "energy");
+  if (on) controls.add(mode).add(limit);
   rooms.forEach(({ extra }) => {
     for (const id of extra) controls.add(id);
   });
@@ -90,7 +94,8 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
     hiddenItems,
     controls,
     remotes: chosen("remote"),
-    media: merged(modules, "media").on ? modules : undefined,
+    media: own("media"),
+    energy: own("energy"),
     itemNames,
     look,
   };

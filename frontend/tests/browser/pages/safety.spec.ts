@@ -406,7 +406,7 @@ test("lost safety settings: everything asks, Security says so, and a yes ends it
 
 test("lost safety settings: one calm line on Home, with the way to Security", async ({ page }) => {
   await page.goto("/demo.html?house=default&lang=en&settings=lost");
-  const line = page.locator("snugboard-lost-line");
+  const line = page.locator("snugboard-home-line[kind=lost]");
   await expect(line).toHaveAttribute("role", "status");
   await expect(line).toContainText("The safety settings are gone, so everything asks first.");
   // Only somebody who cannot repair it reads who can.

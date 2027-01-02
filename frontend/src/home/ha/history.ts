@@ -6,7 +6,14 @@
 //
 // Fetched at the first history that somebody opens. It imports types only: anything that it shared
 // with the first load would become one more file of the first load.
-import type { Availability, HistoryBucket, HistorySpan } from "../types.ts";
+import type {
+  Availability,
+  Entity,
+  HistoryBucket,
+  HistoryRequest,
+  HistoryResult,
+  HistorySpan,
+} from "../types.ts";
 
 export interface Row {
   /** Milliseconds since the epoch. */
@@ -140,4 +147,43 @@ export function bucketsOf(
     });
   });
   return buckets;
+}
+
+/** Numeric history: the number of buckets when none is asked, and the limits. */
+const DEFAULT_BUCKETS = 24;
+const MAX_BUCKETS = 500;
+
+function clampBuckets(requested: number | undefined): number {
+  const wanted =
+    typeof requested !== "number" || Number.isNaN(requested) ? DEFAULT_BUCKETS : requested;
+  return Math.min(MAX_BUCKETS, Math.max(1, Math.floor(wanted)));
+}
+
+/** What the source gives along, because this file imports nothing. */
+interface Tools {
+  /** A state longer than this is dropped. */
+  readonly limit: number;
+  readonly cleanName: (value: unknown) => string | null;
+  readonly parseDecimal: (state: string) => number | null;
+}
+
+/** The whole answer to one request. `now` is the time of Home Assistant. */
+export function resultOf(
+  answer: unknown,
+  { shape, start, end, buckets }: HistoryRequest,
+  { id: entityId, state }: Entity,
+  now: number,
+  { limit, cleanName, parseDecimal }: Tools,
+): HistoryResult {
+  const rows = rowsOf(answer, entityId, limit);
+  if (shape === "spans")
+    return { shape, entityId, start, end, spans: spansOf(rows, start, end, now) };
+  return {
+    shape,
+    entityId,
+    start,
+    end,
+    unit: cleanName(state?.attributes.get("unit_of_measurement")),
+    buckets: bucketsOf(rows, start, end, clampBuckets(buckets), now, parseDecimal),
+  };
 }
