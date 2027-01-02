@@ -76,9 +76,20 @@ export const chartStyles = css`
       height: calc(110px * ${scale});
     }
   }
+  /* On a high screen the graph takes the room that is left, up to where it would be no better to read. */
+  @media (min-width: 700px) and (min-height: 900px) {
+    .plot {
+      height: calc(300px * ${scale});
+    }
+  }
   @media (min-width: 1200px) and (min-height: 900px) {
     .plot {
-      height: calc(200px * ${scale});
+      height: calc(200px * ${scale} + 100vh - 900px);
+    }
+  }
+  @media (min-width: 1200px) and (min-height: 1160px) {
+    .plot {
+      height: calc(200px * ${scale} + 260px);
     }
   }
 `;

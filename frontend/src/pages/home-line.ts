@@ -1,16 +1,18 @@
 // <snugboard-home-line>: the lines of Home that few homes have: one when the safety settings were damaged and are
 // gone, because lamp buttons do nothing then and somebody must know why; one when there are no rooms to
 // show; and one to Lamps when that page has no place in the bar (decision 0059). A file of its own that only such
-// a home fetches, with its few words in both languages. In the light DOM: it looks like the lines around it.
-import { html, LitElement, type TemplateResult } from "lit";
+// a home fetches, with its few words in both languages. The first two are in the light DOM: they look like the lines around them.
+import { css, html, LitElement, type TemplateResult } from "lit";
 import "../app/shared.ts";
 import { modelOf } from "../data/cache.ts";
 import { countedLights } from "../data/groups.ts";
 import { meaning } from "../data/meaning.ts";
+import { signStyles } from "../design/row-styles.ts";
+import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { Language } from "../i18n/messages.ts";
-import { firstIcon } from "../icons/first.ts";
+import { firstIcon, iconStyles } from "../icons/first.ts";
 import { shownItems } from "../modules/shown.ts";
 import type { HomePageInput } from "./home-page.ts";
 
@@ -50,8 +52,46 @@ export class HomeLine extends LitElement {
   declare kind: "lost" | "rooms" | "lamps";
   declare input: HomePageInput | undefined;
 
-  protected override createRenderRoot(): HTMLElement {
-    return this;
+  /** The row to Lamps, in the form of every other row. The lines that stay in the page do not see this. */
+  static override styles = [
+    baseStyles,
+    iconStyles,
+    focusStyles,
+    signStyles,
+    css`
+      .row {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        width: 100%;
+        /* With its margin as high as the place that Home keeps for it. */
+        min-height: calc(var(--sb-space-5) * 3);
+        margin: var(--sb-space-4) 0 0;
+        padding: var(--sb-space-2) var(--sb-space-3);
+        background: var(--sb-surface-card);
+        border: var(--sb-line-hairline) solid var(--sb-line);
+        border-radius: var(--sb-radius-card);
+        color: var(--sb-text-primary);
+        font: inherit;
+        font-size: var(--sb-font-size-body);
+        text-align: start;
+        cursor: pointer;
+      }
+      .name {
+        flex: 1 1 0;
+        min-width: 0;
+        font-weight: var(--sb-font-weight-strong);
+      }
+      .says,
+      .row > :last-child {
+        margin-left: var(--sb-space-2);
+        color: var(--sb-text-secondary);
+      }
+    `,
+  ];
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    return this.kind === "lamps" ? super.createRenderRoot() : this;
   }
 
   protected override render(): TemplateResult {
@@ -71,9 +111,9 @@ export class HomeLine extends LitElement {
     const on = countedLights(shownItems(model), model).filter(
       (item) => meaning(item) === "on",
     ).length;
-    return html`<button type="button" class="wide lamps" @click=${() => go({ page: "lamps" })}>${shell.lamps}: ${
-      on ? tile.on(on) : tile.off.toLowerCase()
-    }</button>`;
+    return html`<button type="button" class="row" @click=${() => go({ page: "lamps" })}
+      ><span class="sign" data-tone=${on ? "active" : "idle"}>${firstIcon(on ? "light-on" : "light")}</span><span class="name">${shell.lamps}</span
+      > <span class="says">${on ? tile.on(on) : tile.off}</span>${firstIcon("forward")}</button>`;
   }
 }
 

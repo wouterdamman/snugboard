@@ -249,9 +249,18 @@ test("with six pages Lamps leaves the bar of a phone, and has a line on Home", a
   const phone = info.project.name === "phone";
   await page.goto("/demo.html?house=family&settings=energy&lang=en");
   await expect(bar).toHaveCount(phone ? 5 : 6);
-  const line = page.getByRole("button", { name: /^Lamps: \d+ on$/ });
+  const line = page
+    .locator("snugboard-home-line[kind=lamps]")
+    .getByRole("button", { name: /^Lamps \d+ on$/ });
   await expect(line).toHaveCount(phone ? 1 : 0);
   if (!phone) return;
+  // A row as every other: over the full width, 60 px high.
+  const room = await page.locator("snugboard-home-line[kind=lamps]").boundingBox();
+  const row = await line.boundingBox();
+  expect(row?.width).toBe(room?.width);
+  expect(row?.height).toBe(60);
+  // The place that Home keeps before the file is here is as high: nothing jumps.
+  expect(room?.height).toBe(76);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await axe(page);
   await line.click();
@@ -293,4 +302,36 @@ test("Extras says in words which way a meter counts, and turns it round", async 
   );
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await axe(page);
+});
+
+test("the graph takes the room of a high screen, and the page still fits", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "it chooses its own sizes");
+  const high: number[] = [];
+  for (const height of [900, 1080, 1160, 1600]) {
+    await page.setViewportSize({ width: 1920, height });
+    await page.goto("/demo.html?house=family&settings=energy&page=energy&lang=nl");
+    const plot = page.locator("snugboard-energy-chart .plot");
+    await expect(plot).toBeVisible();
+    high.push((await plot.boundingBox())?.height ?? 0);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+  }
+  expect(high).toEqual([200, 380, 460, 460]);
+});
+
+test("six pages stand in one row on a tablet, and today has its three numbers on one line on a phone", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "desktop", "the sizes of a phone and a tablet");
+  for (const lang of ["en", "nl"]) {
+    await page.goto(`/demo.html?house=family&settings=energy&page=energy&lang=${lang}`);
+    await expect(page.locator(".three .middle").first()).toContainText("kWh");
+    const tops = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((all) => new Set(all.map((one) => one.getBoundingClientRect().top)).size);
+    expect(await tops(".nav-item")).toBe(1);
+    expect(await tops(".three .middle")).toBe(1);
+  }
 });

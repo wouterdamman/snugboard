@@ -459,7 +459,7 @@ export class EnergyPage extends LitElement {
           );
     const only = back.length + sun.length === 0 || (plan.grid?.from.length ?? 0) === 0;
     const parts = [
-      [only ? t.used : t.fromGrid, used],
+      [only ? t.used : t.from, used],
       [t.back, back],
       [t.sun, sun],
     ] as const;

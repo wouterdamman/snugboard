@@ -577,7 +577,7 @@ export abstract class Shell extends LitElement {
         flex: none;
         flex-direction: row;
         margin: 0 var(--sb-space-1);
-        padding: 0 var(--sb-space-6);
+        padding: 0 var(--sb-space-3);
         font-size: var(--sb-font-size-body);
       }
       .broad .nav-item .word {
@@ -593,9 +593,6 @@ export abstract class Shell extends LitElement {
       }
       .bare > :last-child {
         justify-content: flex-end;
-      }
-      .broad.bare .nav-item {
-        padding: 0 var(--sb-space-3);
       }
       .broad .nav-sign {
         position: static;

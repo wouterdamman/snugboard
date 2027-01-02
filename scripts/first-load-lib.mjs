@@ -33,7 +33,7 @@ export const LIMITS = {
   // 0.1 kB more: the same buttons, in a file that it has too.
   speakerBytes: 40_900,
   /** The Energy page, on top of the other pages (contract 3.3d). Only a home that turned Energy on fetches it. */
-  energyBytes: 60_500,
+  energyBytes: 60_200,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
   groupBytes: 14_400,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */

@@ -10,13 +10,15 @@ export interface EnergyWords {
   readonly houseWithCar: string;
   readonly fromGrid: string;
   readonly toGrid: string;
+  /** The same two in the small boxes of today: three beside each other on a phone. */
+  readonly from: string;
+  readonly back: string;
   readonly notKnown: string;
   /** Before the parts of the bar. */
   readonly goes: string;
   readonly to: Readonly<Record<ShareName, string>>;
   readonly today: string;
   readonly used: string;
-  readonly back: string;
   /** After a heading whose numbers are old. */
   readonly until: (time: string) => string;
   readonly day: string;
@@ -54,12 +56,13 @@ export const ENERGY_WORDS: Readonly<Record<Language, EnergyWords>> = {
     houseWithCar: "House with the car",
     fromGrid: "From the grid",
     toGrid: "To the grid",
+    from: "From grid",
+    back: "To grid",
     notKnown: "Not known",
     goes: "Where the sun goes",
     to: { house: "House", car: "Car", battery: "Battery", grid: "Grid" },
     today: "Today",
     used: "Used",
-    back: "Given back",
     until: (time) => `until ${time}`,
     day: "Last 24 hours",
     perHour: "per hour",
@@ -93,12 +96,13 @@ export const ENERGY_WORDS: Readonly<Record<Language, EnergyWords>> = {
     houseWithCar: "Huis met de auto",
     fromGrid: "Van het net",
     toGrid: "Naar het net",
+    from: "Van net",
+    back: "Naar net",
     notKnown: "Niet bekend",
     goes: "Zo verdeelt de zon zich",
     to: { house: "Huis", car: "Auto", battery: "Accu", grid: "Net" },
     today: "Vandaag",
     used: "Verbruikt",
-    back: "Terug",
     until: (time) => `tot ${time}`,
     day: "Laatste 24 uur",
     perHour: "per uur",
