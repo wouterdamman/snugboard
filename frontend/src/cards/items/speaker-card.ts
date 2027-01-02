@@ -192,7 +192,7 @@ export class SpeakerCard extends GroupCard {
     const title = super.renderTitle(item);
     return this.large || this.isSilent(item)
       ? title
-      : html`<div class="who">${title}<div class="soft">${this.face(item).word} \u00b7 ${this.level(item)}</div></div>`;
+      : html`<div class="who">${title}<div class="soft">${this.face(item).word} \u00b7 ${this.loudness(item)}</div></div>`;
   }
 
   protected override renderValue(item: Item, face: Face): TemplateResult {
@@ -319,7 +319,7 @@ export class SpeakerCard extends GroupCard {
     const mine = live && member && this.large;
     return html`<div class="speaker" role="listitem" data-id=${item.id}>
       <div class="line"><div class="who">${renderName(item.name, "", "name")}${
-        mine ? html`<div class="soft">${this.level(item)}</div>` : nothing
+        mine ? html`<div class="soft">${this.loudness(item)}</div>` : nothing
       }</div><span class="right"><span class="soft">${says}</span>${
         item === group.leader || !live
           ? nothing
@@ -345,7 +345,7 @@ export class SpeakerCard extends GroupCard {
   }
 
   /** "Volume 34%", or what it will be. The slider tells it to a screen reader. */
-  private level(item: Item): TemplateResult {
+  private loudness(item: Item): TemplateResult {
     const { words: t } = this;
     if (!this.sets(item)) return html`${t.noVolume}`;
     const to = this.draft?.get(item.id);

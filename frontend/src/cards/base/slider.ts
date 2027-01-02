@@ -189,6 +189,7 @@ export class SnugboardSlider extends LitElement {
       }
       @media (forced-colors) {
         input {
+          /* floor-ok: a browser without it never has forced colours, or draws its own slider */
           forced-color-adjust: none;
           border: var(--sb-line-hairline) solid ButtonText;
           --sb-surface-control: ButtonFace;
