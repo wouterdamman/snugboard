@@ -129,7 +129,13 @@ export abstract class ItemCard extends LitElement {
   private seen: Item | undefined;
   private seenId = "";
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly wanteds: WantedValue[] = [];
+  /** What waits, with what looks whether it can still be sent. */
+  private readonly wanteds = new Map<WantedValue<never>, (item: Item, value: never) => boolean>();
+  /**
+   * What was said stays for its time, also when the thing reports: it is about a press, and the report
+   * can come from that press.
+   */
+  protected kept = false;
   /** The sentence of the age as it was drawn, and a way to work it out again. */
   private ageDrawn: string | null = null;
   private ageNow: (() => string | null) | null = null;
@@ -177,10 +183,16 @@ export abstract class ItemCard extends LitElement {
     return item.report !== "live" || meaning(item) === "unreported";
   }
 
-  /** Makes a wanted value (a plus and a minus). It is dropped by the base when it must be. */
-  protected wantedValue(send: WantedSend): WantedValue {
+  /**
+   * Makes a wanted value (a plus and a minus, or a choice). `fits` looks whether it can still be sent when
+   * the item reports something else: if not, the base drops it and says so.
+   */
+  protected wantedValue<T>(
+    send: WantedSend<T>,
+    fits: (item: Item, value: T) => boolean,
+  ): WantedValue<T> {
     const wanted = new WantedValue(this, send);
-    this.wanteds.push(wanted);
+    this.wanteds.set(wanted as never, fits);
     return wanted;
   }
 
@@ -263,6 +275,7 @@ export abstract class ItemCard extends LitElement {
     this.busy = true;
     const asking = new AbortController();
     this.asking = asking;
+    this.kept = false;
     this.say(null);
     const result = await startAction(
       { source: this.source, home: this.home, dialog: this.dialog },
@@ -299,16 +312,17 @@ export abstract class ItemCard extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     const item = this.currentItem();
     const other = changed.has("itemId") && this.itemId !== this.seenId;
-    if (other) {
-      this.run += 1;
-      this.asking?.abort();
-      this.busy = false;
-      this.sending = false;
-    }
-    if (other || item !== this.seen) this.say(null);
-    if (other || item !== this.seen || !this.canAct()) {
-      for (const wanted of this.wanteds) wanted.discard(false);
-    }
+    if (other) this.stop();
+    if (other || (item !== this.seen && !this.kept)) this.say(null);
+    const usable = this.canAct();
+    this.wanteds.forEach((fits, wanted) => {
+      const { value, timer } = wanted;
+      if (value === null || (!other && usable && item && fits(item, value))) return;
+      wanted.discard();
+      if (other || timer === undefined) return;
+      this.say(this.sentenceOf(usable ? "changed" : "refused"));
+      this.kept = true;
+    });
     this.seen = item;
     this.seenId = this.itemId;
   }
@@ -320,6 +334,14 @@ export abstract class ItemCard extends LitElement {
     this.stopMinute ??= minuteTimer.subscribe(() => this.minutePassed());
   }
 
+  /** The answer of a call that is still running is dropped (run), so nothing else would end it. */
+  private stop(): void {
+    this.run += 1;
+    this.asking?.abort();
+    this.busy = false;
+    this.sending = false;
+  }
+
   /** A minute passed: the card is drawn again only when its sentence of the age is another one. */
   private minutePassed(): void {
     const now = this.ageNow;
@@ -329,11 +351,13 @@ export abstract class ItemCard extends LitElement {
   override disconnectedCallback(): void {
     this.stopMinute?.();
     this.stopMinute = null;
-    // The answer of a call that is still running is dropped (run), so nothing else would end it.
-    this.run += 1;
-    this.asking?.abort();
-    this.busy = false;
-    this.sending = false;
+    this.stop();
+    // Who leaves the page right after a press did press: it is sent now. What asks first is not: its question
+    // goes away with the card.
+    this.wanteds.forEach((_, wanted) => {
+      wanted.flush();
+      this.stop();
+    });
     this.say(null);
     this.hold.dispose(); // floor-ok: our own tap-hold object, not a browser API
     super.disconnectedCallback();

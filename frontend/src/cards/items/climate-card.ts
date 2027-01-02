@@ -77,6 +77,17 @@ export function rangeOf(item: Item): { low: number; high: number } | null {
   return low === null || high === null || low > high ? null : { low, high };
 }
 
+/** Whether a target that somebody pressed can still be sent: the device is on and takes it. */
+const canSet =
+  (of: (item: Item) => unknown) =>
+  (item: Item, value: number): boolean => {
+    const limits = settable(item);
+    return limits !== null && value >= limits.min && value <= limits.max && of(item) !== null;
+  };
+
+/** Between what its targets can be set, while it is on. */
+const settable = (item: Item) => (item.entity.state?.value === "off" ? null : limitsOf(item));
+
 export function currentOf(item: Item): number | null {
   return numberAttr(item, "current_temperature", DEGREES);
 }
@@ -190,16 +201,25 @@ export class ClimateCard extends ItemCard {
 
   readonly wide = new WideController(this);
 
-  private readonly single = this.wantedValue((value, origin) =>
-    this.act(origin, "set_temperature", { temperature: value }),
+  private readonly single = this.wantedValue<number>(
+    (value, origin) => this.act(origin, "set_temperature", { temperature: value }),
+    canSet(targetOf),
   );
-  private readonly low = this.wantedValue((value, origin) => this.sendRange("low", value, origin));
-  private readonly high = this.wantedValue((value, origin) =>
-    this.sendRange("high", value, origin),
+  private readonly low = this.wantedValue<number>(
+    (value, origin) => this.sendRange("low", value, origin),
+    canSet(rangeOf),
+  );
+  private readonly high = this.wantedValue<number>(
+    (value, origin) => this.sendRange("high", value, origin),
+    canSet(rangeOf),
   );
 
   /** One end of the range is sent with the other end as it is reported now, or as it waits. */
-  private sendRange(end: "low" | "high", value: number, origin: DeliberateOrigin) {
+  private sendRange(
+    end: "low" | "high",
+    value: number,
+    origin: DeliberateOrigin,
+  ): Promise<unknown> | undefined {
     const item = this.currentItem();
     const range = item === undefined ? null : rangeOf(item);
     if (range === null) return undefined;
@@ -274,7 +294,7 @@ export class ClimateCard extends ItemCard {
   protected override controls(item: Item, usable: boolean): TemplateResult {
     const t = messagesFor(this.language).cards.climate;
     const state = item.entity.state?.value;
-    const limits = limitsOf(item);
+    const limits = settable(item);
     const action = actionOf(item);
     const range = rangeOf(item);
     const target = range === null ? targetOf(item) : null;
@@ -282,16 +302,15 @@ export class ClimateCard extends ItemCard {
     const modes = modesOf(item);
     const presets = presetsOf(item);
     const preset = currentPreset(item);
-    const on = state !== "off";
     const current = currentOf(item);
     const steppers = html`${
-      limits !== null && on && range !== null
+      limits !== null && range !== null
         ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}
             ${this.renderStepper(t.high, range.high, this.high, { min: this.low.value ?? range.low, max: limits.max }, limits.step, usable)}`
         : nothing
     }
       ${
-        limits !== null && on && target !== null
+        limits !== null && target !== null
           ? this.renderStepper(t.target, target, this.single, limits, limits.step, usable)
           : nothing
       }`;

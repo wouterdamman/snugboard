@@ -92,7 +92,8 @@ export class DemoRoot extends Shell {
       "click",
       (event) => {
         const link = event.composedPath().find((one) => one instanceof HTMLAnchorElement);
-        if (link === undefined) return;
+        // A file that is saved here is no page.
+        if (link === undefined || link.hasAttribute("download")) return;
         event.preventDefault();
         this.dispatchEvent(new CustomEvent("demo-link", { detail: link.getAttribute("href") }));
       },

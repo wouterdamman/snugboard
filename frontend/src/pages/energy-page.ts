@@ -685,11 +685,7 @@ export class EnergyPage extends LitElement {
   protected override render(): TemplateResult {
     const { home, edit } = this.input ?? {};
     const { t, language, prefs } = this;
-    if (
-      home === undefined ||
-      home.freshness === "loading" ||
-      (prefs === null && !this.failed)
-    )
+    if (home === undefined || home.freshness === "loading" || (prefs === null && !this.failed))
       return html`<p>${renderNotice("loading", language)}</p>`;
     const options = this.options();
     const plan = planOf(prefs ?? NO_PREFS, options);

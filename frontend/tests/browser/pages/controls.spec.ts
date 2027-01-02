@@ -281,6 +281,54 @@ test("a person chooses a control for a room, and nothing was chosen before", asy
   await page.locator("snugboard-edit-bar .main").click();
   await expect(page.locator("snugboard-control-card")).toHaveCount(1);
   await expect(control(page, order).locator(".open")).toBeVisible();
+  // And away again.
+  await page.getByRole("button", { name: /^Change/ }).click();
+  await fold.locator(".part").click();
+  await fold.getByRole("switch", { name: new RegExp(order) }).uncheck();
+  await page.locator("snugboard-edit-bar .main").click();
+  await expect(page.locator("snugboard-control-card")).toHaveCount(0);
+});
+
+test("a person chooses in Extras what stands on Home, in the order of choosing", async ({
+  page,
+}) => {
+  await page.goto("/demo.html?house=default&settings=none&lang=en");
+  const extras = page.locator('snugboard-edit-modules section[data-part="controls"]');
+  const open = async () => {
+    await page.locator(".round.gear").click();
+    await page.locator("snugboard-edit-look .modules").click();
+    await extras.locator(".part").first().click();
+  };
+  const done = async () => {
+    await page.locator("snugboard-edit-bar .main").click();
+    await expect(page.locator("snugboard-edit-bar")).toHaveCount(0);
+  };
+  const names = page.locator("snugboard-arrange #controls-things").locator(".name, .sb-name");
+  await open();
+  // Nothing is chosen before, also not when the block goes on.
+  const show = extras.getByRole("switch", { name: "Show on Home" });
+  await expect(show).not.toBeChecked();
+  await show.check();
+  await expect(
+    extras.locator("snugboard-pick-list").getByRole("switch", { checked: true }),
+  ).toHaveCount(0);
+  // With the keyboard, and by looking for a name.
+  await extras.getByRole("switch", { name: /^Side gate/ }).focus();
+  await page.keyboard.press("Space");
+  await extras.getByRole("searchbox").fill("night");
+  await extras.getByRole("switch", { name: /^Good night/ }).check();
+  await extras.getByRole("searchbox").fill("");
+  await extras.getByRole("switch", { name: /^Kitchen plug/ }).check();
+  await extras.getByRole("switch", { name: /turns off all lights/ }).check();
+  await axe(page);
+  await done();
+  await expect(names).toHaveText(["Side gate", "Good night", "Kitchen plug", "All lights"]);
+  // And off again.
+  await open();
+  await extras.getByRole("switch", { name: /^Good night/ }).uncheck();
+  await extras.getByRole("switch", { name: /turns off all lights/ }).uncheck();
+  await done();
+  await expect(names).toHaveText(["Side gate", "Kitchen plug"]);
 });
 
 test("a person takes the row off Home, and the example operates nothing", async ({ page }) => {

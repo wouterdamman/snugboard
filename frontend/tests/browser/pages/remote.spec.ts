@@ -250,3 +250,31 @@ test("Extras offers only what can have a remote", async ({ page }) => {
   await expect(list.getByText("Living room TV", { exact: true })).toHaveCount(0);
   await axe(page);
 });
+
+test("a person chooses in Extras which TV gets a remote", async ({ page }) => {
+  await page.goto(`${SETTINGS}&lang=en`);
+  const list = page.locator(
+    'snugboard-edit-modules section[data-part="remote"] snugboard-pick-list',
+  );
+  const tv = list.getByRole("switch", { name: /^Television/ });
+  const choose = async (on: boolean) => {
+    await page.locator('.nav-item[data-page="home"]').click();
+    await page.locator(".round.gear").click();
+    await page.locator("snugboard-edit-look .modules").click();
+    await page.locator('snugboard-edit-modules section[data-part="remote"] .part').first().click();
+    await tv.setChecked(on);
+    await page.locator("snugboard-edit-bar .main").click();
+    await expect(page.locator("snugboard-edit-bar")).toHaveCount(0);
+    await page.locator("snugboard-room-tile").filter({ hasText: "Living room" }).first().click();
+  };
+  const key = page
+    .locator("snugboard-media-card")
+    .filter({ hasText: "Television" })
+    .getByRole("button", { name: "Remote" });
+  await choose(false);
+  await expect(page.locator("snugboard-media-card").first()).toBeVisible();
+  await expect(key).toHaveCount(0);
+  await choose(true);
+  await key.click();
+  await expect(button(page, "OK")).toBeVisible();
+});

@@ -114,7 +114,6 @@ export class GroupCard extends MediaCard {
     clearTimeout(this.saidTimer);
     this.movement = null;
     this.draft = null;
-    this.wanted = null;
     this.held = false;
   }
 
@@ -138,7 +137,6 @@ export class GroupCard extends MediaCard {
     if (this.movement?.goesOn(this.volumes(), performance.now()) === false) {
       this.movement = null;
       this.draft = null;
-      this.wanted = null;
     }
     if (!this.held) this.whole = this.volumes().size > 1;
     if (!changed.has("home") || before === undefined || this.group === undefined) return;
@@ -159,8 +157,12 @@ export class GroupCard extends MediaCard {
   ): Promise<DeliberateResult> {
     const result = await this.send(to.id, service, data, originOf(event));
     const sentence = this.sentenceOf(result);
-    if (sentence !== null) this.tell(item.name, `\u2013 ${sentence}`);
+    if (sentence !== null) this.wrong(item.name, sentence);
     return result;
+  }
+
+  protected wrong(name: string, why: string | null): void {
+    this.tell(name, `\u2013 ${why}`);
   }
 
   protected tell(name: string, what: string): void {
@@ -222,13 +224,22 @@ export class GroupCard extends MediaCard {
     // The group ended under the finger: this slider has nobody left to move.
     if (this.volumes().size < 2) return;
     this.wanted = event.detail.value;
-    this.movement ??= new Movement(this.volumes());
-    this.movement.target = this.wanted;
     this.requestUpdate();
     if (this.running) return;
     this.running = true;
     const origin = originOf(event);
-    while (this.wanted !== null && this.movement !== null && this.canAct()) {
+    // Who leaves the page right after a press did press: this goes on.
+    while (this.wanted !== null) {
+      const volumes = this.volumes();
+      const usable = this.canAct();
+      // Nobody may think that a press worked when it did not.
+      if (!usable || volumes.size < 2) {
+        this.wrong(this.t.group, this.sentenceOf(usable ? "changed" : "refused"));
+        this.wanted = null;
+        break;
+      }
+      // Somebody else changed a volume: what was not sent yet still counts, from what the speakers have now.
+      this.movement ??= new Movement(volumes);
       const { movement } = this;
       const asked = Array.from(movement.ask(this.wanted, performance.now()));
       this.wanted = null;
@@ -241,10 +252,9 @@ export class GroupCard extends MediaCard {
       const wrong = asked.find((_, at) => results[at] !== "done");
       const item = this.speakers.find(({ id }) => id === wrong?.[0]);
       if (item !== undefined) {
-        this.tell(item.name, `\u2013 ${this.t.failed}`);
+        this.wrong(item.name, this.t.failed);
         // What is reported counts again, and not what was asked.
         this.movement = null;
-        this.wanted = null;
       }
     }
     this.running = false;
@@ -259,26 +269,24 @@ export class GroupCard extends MediaCard {
     if (group === undefined || !this.whole)
       return html`${super.volume(item, usable)}${this.sound(item, usable)}`;
     const rest = group.members.filter(({ id }) => !volumes.has(id));
+    const over = () => {
+      this.keyboard = false;
+      if (!this.running) this.movement = null;
+    };
     return html`<snugboard-slider
         label=${t.group}
         .min=${0}
         .max=${100}
         .step=${1}
-        .value=${this.movement !== null && (this.running || this.keyboard) ? this.movement.target : averageOf(volumes)}
+        .value=${this.wanted ?? (this.movement !== null && (this.running || this.keyboard) ? this.movement.target : averageOf(volumes))}
         .format=${(value: number) => this.percent(value)}
         language=${this.language}
         ?disabled=${!usable}
         @keydown=${() => {
           this.keyboard = true;
         }}
-        @pointerdown=${() => {
-          this.keyboard = false;
-          if (!this.running) this.movement = null;
-        }}
-        @focusout=${() => {
-          this.keyboard = false;
-          if (!this.running) this.movement = null;
-        }}
+        @pointerdown=${over}
+        @focusout=${over}
         @slider-draft=${(event: CustomEvent<number | null>) => this.onDraft(event.detail)}
         @slider-commit=${(event: CustomEvent<{ value: number }>) => void this.onCommit(event)}
       ></snugboard-slider>

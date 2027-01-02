@@ -4,6 +4,7 @@ import { css, type TemplateResult } from "lit";
 import { domainKey } from "../../data/kinds.ts";
 import type { Item } from "../../data/types.ts";
 import { optionsOf } from "../../home/control-data.ts";
+import { cleanName } from "../../home/text.ts";
 import { renderChoice } from "../base/controls.ts";
 import type { Face } from "../base/item-card.ts";
 import { originOf } from "../base/item-card.ts";
@@ -49,16 +50,16 @@ export class ModeCard extends ControlCard {
     if (few) this.setAttribute("few", "");
     else this.removeAttribute("few");
     if (!few) return super.operated(item, face);
-    const wanted = this.choice.value;
     return renderChoice({
       label: item.name,
-      options: options.map((value) => ({ value, label: value })),
+      options: options.map((value) => ({
+        value,
+        label: cleanName(value, 255) ?? this.words.unnamed,
+      })),
       selected: item.entity.state?.value ?? null,
-      wanted: wanted === null ? null : (options[wanted] ?? null),
+      wanted: this.choice.value,
       disabled: !this.canAct(),
-      onPick: (value, event) => {
-        if (!this.busy) this.choose(options.indexOf(value), options.length, originOf(event));
-      },
+      onPick: (value, event) => this.choice.set(value, originOf(event)),
     });
   }
 }
