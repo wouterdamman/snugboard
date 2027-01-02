@@ -128,6 +128,10 @@ export class SpeakerCard extends GroupCard {
         background: var(--sb-accent);
         color: var(--sb-on-accent);
       }
+      :host([large]) .meta > * {
+        display: inline-block;
+        margin-bottom: var(--sb-space-2);
+      }
       :host(:not([large])) .more {
         margin: 0;
       }
@@ -147,7 +151,8 @@ export class SpeakerCard extends GroupCard {
         border-top: 0;
       }
       .who {
-        flex: 1 1 calc(var(--sb-height-row-large) * 2);
+        /* Large text takes the whole line, and is not broken inside a word. */
+        flex: 1 1 calc(var(--sb-font-size-row-title) * 8);
         min-width: 0;
         padding-right: var(--sb-space-2);
       }
@@ -191,8 +196,7 @@ export class SpeakerCard extends GroupCard {
   }
 
   protected override renderValue(item: Item, face: Face): TemplateResult {
-    if (this.isSilent(item) || (this.large && this.currentNotice() !== null))
-      return super.renderValue(item, face);
+    if (this.isSilent(item)) return super.renderValue(item, face);
     // It stands beside the song.
     if (this.large) return html``;
     return html`<span class="right">${
@@ -212,7 +216,7 @@ export class SpeakerCard extends GroupCard {
 
   protected override renderNow(item: Item): TemplateResult | typeof nothing {
     const song = PLAYS.includes(meaning(item)) ? super.renderNow(item) : nothing;
-    if (!this.large || this.currentNotice() !== null) return song;
+    if (!this.large) return song;
     const face = this.face(item);
     return html`<div class="cover place">${icon("music")}</div>
       <span class="pill">${icon(face.icon)}${face.word}</span>${song}`;

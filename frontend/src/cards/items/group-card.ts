@@ -91,6 +91,7 @@ export class GroupCard extends MediaCard {
         font-size: var(--sb-font-size-meta);
       }
       .sound {
+        align-items: center;
         margin-top: var(--sb-space-2);
       }
     `,

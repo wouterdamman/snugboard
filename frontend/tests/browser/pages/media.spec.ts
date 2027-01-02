@@ -268,6 +268,16 @@ test("old data: nothing can be pressed, and the page says why", async ({ page })
   await page.goto(`${MEDIA}&lang=en&network=dropping`);
   const turn = row(cardOf(page, "big"), "bath").getByRole("switch");
   await expect(turn).toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
+  // The form stays: what it does, the buttons and then the slider.
+  const big = cardOf(page, "big");
+  const tops = await Promise.all(
+    [
+      big.locator(".side > .pill"),
+      big.getByRole("button", { name: "Previous" }),
+      big.locator(".side > snugboard-slider"),
+    ].map(async (one) => (await one.boundingBox())?.y ?? 0),
+  );
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await axe(page);
 });
 

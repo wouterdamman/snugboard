@@ -17,9 +17,10 @@ Wouter chose the form of the Media page from a sketch. What does it do where the
 | A speaker that asks first | The slider of the group and "Pause all" leave it alone, and its name stands there | One yes for several speakers at once is a yes to more than somebody reads |
 | What is radio | A person chooses at most 8 sources. Without a choice there is no button | Home Assistant does not say which source is radio, and Snugboard does not guess from a name |
 | How to make a group before anything plays | A small card has a button "Speakers" that unfolds the list | In the sketch only a speaker that plays could be joined |
+| The cover | A square with the song and the buttons beside it, and not the wide picture of the sketch. Without a cover the square has a sign of music | Real covers are square, and a strip cuts the picture |
 | The speaker on Home | It has the slider of its group too, and no list | One group should not have two meanings of one slider |
 
-Wouter has not seen the choice of the radio apart. To undo it: take `radio` out of `modules.media`, and the button goes.
+Wouter saw the page built in the demo on 2027-01-02, with the square cover, and approved it. With that the form of Media is final. That demo house has no TV and no radio, so he has not seen the row with those buttons, nor the choice of the radio. To undo it: take `radio` out of `modules.media`, and the button goes.
 
 ## Not verified
 

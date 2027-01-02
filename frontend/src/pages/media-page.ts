@@ -29,6 +29,8 @@ import type { RemoteInput } from "./remote-page.ts";
 
 /** What the row says goes away after this. */
 const SAID_MS = 20_000;
+/** Waves that go out. The music sign is that of the page itself. */
+const RADIO_SIGN = "motion";
 const SOUNDS: readonly string[] = ["playing", "buffering"];
 
 interface MediaInput extends RemoteInput {
@@ -116,11 +118,11 @@ export class MediaPage extends LitElement {
       .list {
         margin-top: var(--sb-space-3);
       }
-      .unfold > .sb-icon {
+      .unfold > .label + .sb-icon {
         margin: 0 0 0 var(--sb-space-1);
         transform: rotate(90deg);
       }
-      .unfold[aria-expanded="true"] > .sb-icon {
+      .unfold[aria-expanded="true"] > .label + .sb-icon {
         transform: rotate(-90deg);
       }
     `,
@@ -241,7 +243,7 @@ export class MediaPage extends LitElement {
       void this.send(event, [{ item, service: "select_source", data: { source } }]);
     const [only] = stations;
     if (only !== undefined && stations.length === 1)
-      add({ label: t.radio, icon: "music", onPress: (event) => play(event, only) });
+      add({ label: t.radio, icon: RADIO_SIGN, onPress: (event) => play(event, only) });
     else if (only !== undefined)
       buttons.push(html`<button
         type="button"
@@ -250,7 +252,7 @@ export class MediaPage extends LitElement {
         @click=${() => {
           this.stations = !this.stations;
         }}
-      ><span class="label">${t.radio}</span>${icon("forward")}</button>`);
+      >${icon(RADIO_SIGN)}<span class="label">${t.radio}</span>${icon("forward")}</button>`);
     const sounds = [...groups.map(({ leader }) => leader), ...tvs].filter(
       (item) =>
         item.report === "live" &&
