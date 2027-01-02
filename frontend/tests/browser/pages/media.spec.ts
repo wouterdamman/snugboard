@@ -88,7 +88,8 @@ test("the cover is a square, and each screen shows what it can", async ({ page }
       expect(other.left).toBeGreaterThan(cover?.right ?? Number.POSITIVE_INFINITY);
     const cards = await boxes("snugboard-speaker-card");
     expect(cards).toHaveLength(2);
-    expect(cards[1]?.height).toBeLessThan(150);
+    // Small beside the large one. Not in px: the letters of each system make another line.
+    expect(cards[1]?.height).toBeLessThan((cards[0]?.height ?? 0) / 2);
     // The small one under the group, and beside it on a large screen.
     expect((cards[1]?.top ?? 0) < (cards[0]?.bottom ?? 0)).toBe(width === 1920);
   }
