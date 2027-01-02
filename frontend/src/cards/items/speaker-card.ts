@@ -8,6 +8,7 @@ import { hasFeature } from "../../data/features.ts";
 import { meaning } from "../../data/meaning.ts";
 import { MEDIA_FEATURES, volumeOf } from "../../data/media.ts";
 import type { Item } from "../../data/types.ts";
+import { coverSize } from "../../design/media-styles.ts";
 import { belongTogether } from "../../home/speaker-check.ts";
 import { languageOf } from "../../i18n/first.ts";
 import { messagesFor } from "../../i18n/index.ts";
@@ -83,14 +84,7 @@ export class SpeakerCard extends GroupCard {
       .side > .soft {
         grid-column: 1 / -1;
       }
-      :host([large][data-wide]) .side {
-        --cover: calc(var(--sb-height-row-large) * 2);
-      }
-      @media (min-width: 1200px) {
-        :host([large][data-wide]) .side {
-          --cover: calc(var(--sb-height-row-large) * 2.5);
-        }
-      }
+      ${coverSize}
       :host([large]) .now {
         display: contents;
       }
@@ -165,7 +159,6 @@ export class SpeakerCard extends GroupCard {
       }
       .right {
         display: flex;
-        flex: 0 1 auto;
         align-items: center;
         min-width: 0;
         margin-left: auto;
