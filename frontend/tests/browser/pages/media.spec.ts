@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { doubleText } from "../double-text.ts";
 import { expect, test } from "../fixtures.ts";
+import { listen, sent, sentTo, report as tell } from "./house.ts";
 
 const SETTINGS = "/demo.html?house=default&settings=media";
 const MEDIA = `${SETTINGS}&page=media`;
@@ -389,4 +390,181 @@ test("Extras: a source becomes a button under Radio", async ({ page }) => {
   await source.click();
   await expect(source).not.toBeChecked();
   await axe(page);
+});
+
+/** Where the focus is: the name of the control, and the speaker of the card and of the row around it. */
+const focusOf = (page: Page) =>
+  page.evaluate(() => {
+    let at = document.activeElement;
+    let card = "";
+    while (at?.shadowRoot?.activeElement) {
+      card = at.getAttribute("item-id") ?? card;
+      at = at.shadowRoot.activeElement;
+    }
+    const short = (id?: string | null) => id?.replace("media_player.demo_s_", "") ?? "";
+    return {
+      tag: at?.localName,
+      name: at?.getAttribute("aria-label") ?? "",
+      card: short(card),
+      row: short(at?.closest<HTMLElement>("[data-id]")?.dataset.id),
+    };
+  });
+
+test("the focus stays on the switch of the same speaker when its card gets another place", async ({
+  page,
+}) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  await expect(whole(cardOf(page, "big"))).toBeVisible();
+  // The one that leads stands after the one that leaves, with another card in between: then its card moves.
+  const group = ["bath", "big"];
+  await report(page, { big: group, small: ["small"], bath: group });
+  const card = cardOf(page, "bath");
+  const turn = row(card, "big").getByRole("switch", { name: "Living room plays along" });
+  await turn.focus();
+  await listen(card);
+  await report(page, { big: ["big"], bath: ["bath"] });
+  await expect(turn).toHaveAttribute("aria-checked", "false");
+  await expect(cardOf(page, "big")).toBeVisible();
+  const here = { tag: "button", name: "Living room plays along", card: "bath", row: "big" };
+  await expect.poll(() => focusOf(page)).toEqual(here);
+  await page.keyboard.press("Space");
+  await expect
+    .poll(() => sent(page))
+    .toEqual(['join {"group_members":["media_player.demo_s_big"]}']);
+  expect(await sentTo(page)).toEqual(["media_player.demo_s_bath"]);
+});
+
+test("a switch that goes leaves the focus on something that does nothing", async ({ page }) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const big = cardOf(page, "big");
+  await row(big, "small").getByRole("switch").focus();
+  await listen(big);
+  // Now that speaker leads, and the one that led is a member.
+  await report(page, { big: ["small", "big"], small: ["small", "big"] });
+  const small = cardOf(page, "small");
+  await expect(row(small, "big").getByRole("switch")).toBeVisible();
+  await expect
+    .poll(() => focusOf(page))
+    .toEqual({ tag: "div", name: "", card: "small", row: "small" });
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  // And when it does not report any more.
+  await row(small, "big").getByRole("switch").focus();
+  await tell(page, "media_player.demo_s_big", { value: "unavailable" });
+  await expect.poll(async () => (await focusOf(page)).tag).toBe("div");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(500);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("the button of a speaker that joins does not become its switch", async ({ page }) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const more = cardOf(page, "bath").getByRole("button", { name: "Speakers: Bathroom" });
+  await more.focus();
+  const group = ["big", "small", "bath"];
+  await report(page, { big: group, small: group, bath: group });
+  await expect(cardOf(page, "bath")).toHaveCount(0);
+  await expect
+    .poll(() => focusOf(page))
+    .toEqual({ tag: "div", name: "", card: "big", row: "bath" });
+});
+
+test("after Pause all the page says what was asked, and keeps the focus", async ({ page }) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const at = page.locator("snugboard-media-page");
+  // One that asks first plays too: it is left alone.
+  await tell(page, "media_player.demo_s_asks", { value: "playing" });
+  await listen(cardOf(page, "big"));
+  const all = at.getByRole("button", { name: "Pause all" });
+  await all.press("Enter");
+  await expect(at.locator(".foot > [role=status]")).toHaveText(
+    /^Asked to pause: Living room, .*\. Not paused, because it asks first: A speaker that asks first$/,
+  );
+  const calls = await sentTo(page);
+  expect(calls).toContain("media_player.demo_s_big");
+  expect(calls).not.toContain("media_player.demo_s_asks");
+  await expect(all).toHaveCount(0);
+  expect(
+    await page.evaluate(() => {
+      let now = document.activeElement;
+      while (now?.shadowRoot?.activeElement) now = now.shadowRoot.activeElement;
+      return now?.className;
+    }),
+  ).toBe("foot");
+  await axe(page);
+});
+
+test("a button that goes does not become the next one", async ({ page }) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const at = page.locator("snugboard-media-page");
+  await at.getByRole("button", { name: /^Turn off: Television/ }).focus();
+  await listen(cardOf(page, "big"));
+  await tell(page, "media_player.demo_tv", { value: "unavailable" });
+  await expect(at.getByRole("button", { name: /^Turn off: Television/ })).toHaveCount(0);
+  await expect.poll(async () => (await focusOf(page)).tag).toBe("div");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("a station that left the list has no button, and the focus is not on another one", async ({
+  page,
+}) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const at = page.locator("snugboard-media-page");
+  await at.getByRole("button", { name: "Radio", exact: true }).click();
+  const stations = at.getByRole("group", { name: "Radio" }).getByRole("button");
+  await expect(stations).toHaveCount(2);
+  await stations.first().focus();
+  await listen(cardOf(page, "big"));
+  await tell(page, "media_player.demo_s_big", {
+    attributes: { source_list: ["Radio <i>South</i>", "Line in"] },
+  });
+  // One is left: that is the button itself, and the one with the focus is gone.
+  await expect(stations).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  expect(await sent(page)).toEqual([]);
+  await at.getByRole("button", { name: "Radio", exact: true }).click();
+  await expect.poll(() => sent(page)).toEqual(['select_source {"source":"Radio <i>South</i>"}']);
+  await tell(page, "media_player.demo_s_big", { attributes: { source_list: ["Line in"] } });
+  await expect(at.getByRole("button", { name: "Radio", exact: true })).toHaveCount(0);
+});
+
+test("the question for joining names the speaker that asks first", async ({ page }) => {
+  await page.goto(`${MEDIA}&lang=en`);
+  const name = page.getByRole("dialog").locator(".name");
+  const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancel" });
+  await row(cardOf(page, "big"), "asks").getByRole("switch").click();
+  await expect(name).toHaveText("A speaker that asks first");
+  await cancel.click();
+  // The other way around: the one that leads asks first.
+  const asks = cardOf(page, "asks");
+  await asks.getByRole("button", { name: /^Speakers/ }).click();
+  await row(asks, "bath").getByRole("switch").click();
+  await expect(name).toHaveText("A speaker that asks first");
+  await cancel.click();
+});
+
+test("with a key too a slider on Home does not become the other one", async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 800, height: 2400 });
+  await page.goto(`${SETTINGS}&lang=en`);
+  const card = page.locator("snugboard-arrange snugboard-group-card");
+  const own = card.getByRole("slider", { name: "Volume: Living room" });
+  await whole(card).focus();
+  await listen(card);
+  // The group ends: the focus is on the card, and a key does nothing.
+  await report(page, { big: ["big"], small: ["small"] });
+  await expect(own).toBeVisible();
+  await expect.poll(() => focusOf(page)).toMatchObject({ tag: "div", card: "big" });
+  await page.keyboard.press("ArrowRight");
+  // A group begins: the slider with the focus stays what it is, until the focus goes.
+  await own.focus();
+  await report(page, { big: ["big", "small"], small: ["big", "small"] });
+  await expect(own).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => sent(page)).toEqual(['volume_set {"volume_level":0.61}']);
+  await own.blur();
+  await expect(whole(card)).toBeVisible();
+  await expect(own).toHaveCount(0);
 });

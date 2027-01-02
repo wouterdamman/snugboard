@@ -9,7 +9,8 @@ import { originOf } from "../cards/base/item-card.ts";
 import { renderNotice } from "../cards/base/notice.ts";
 import { startAction } from "../cards/base/start-action.ts";
 import { renderName } from "../cards/base/text.ts";
-import { isLarge, type SpeakerCard } from "../cards/items/speaker-card.ts";
+import { focusFell, restOn } from "../cards/items/group-card.ts";
+import { type Held, isLarge, type SpeakerCard } from "../cards/items/speaker-card.ts";
 import { sendNavigate } from "../cards/navigate.ts";
 import { modelOf } from "../data/cache.ts";
 import { hasFeature } from "../data/features.ts";
@@ -52,8 +53,8 @@ export class MediaPage extends LitElement {
   declare private stations: boolean;
   declare private busy: boolean;
   private saidTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The speaker whose card had the focus. */
-  private held: string | null = null;
+  /** The control that had the focus, and the speaker in whose card it was. */
+  private focused: { readonly at: HTMLElement; readonly on: Held | null } | null = null;
 
   constructor() {
     super();
@@ -121,20 +122,30 @@ export class MediaPage extends LitElement {
   }
 
   protected override willUpdate(_changed: PropertyValues): void {
-    const active = this.shadowRoot?.activeElement;
-    this.held =
-      active?.localName === "snugboard-speaker-card" ? active.getAttribute("item-id") : null;
+    const card = this.shadowRoot?.activeElement;
+    let at = card;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    this.focused = at
+      ? { at: at as HTMLElement, on: (card as Partial<SpeakerCard>).holds?.() ?? null }
+      : null;
   }
 
-  /** A small card goes when its speaker joins: then the focus goes to its row in the large one. */
+  /**
+   * A card that gets another place loses the focus, and so does one that goes. It comes back to the same control,
+   * wherever that is now, and when that is gone to something that does nothing by itself.
+   */
   protected override updated(): void {
-    const { held } = this;
-    if (held === null || this.shadowRoot?.activeElement != null) return;
+    const { focused } = this;
+    if (focused === null) return;
     const cards = Array.from(
       this.renderRoot.querySelectorAll<SpeakerCard>("snugboard-speaker-card"),
     );
     void Promise.all(cards.map((card) => card.updateComplete)).then(() => {
-      if (this.shadowRoot?.activeElement == null) cards.some((card) => card.focusSpeaker(held));
+      if (!this.isConnected || !focusFell()) return;
+      const { at, on } = focused;
+      at.focus({ preventScroll: true });
+      if (focusFell() && !(on !== null && cards.some((card) => card.focusOn(on))))
+        restOn(this.renderRoot.querySelector<HTMLElement>(".foot, p"));
     });
   }
 
@@ -188,15 +199,17 @@ export class MediaPage extends LitElement {
   ): TemplateResult | typeof nothing {
     const { t } = this;
     const usable = home.freshness === "live" && home.connection === "connected" && !this.busy;
-    const buttons: TemplateResult[] = [];
+    // By key: a button that goes must not turn into the next one under the focus.
+    const buttons = new Map<string, TemplateResult>();
     const add = (spec: Omit<ButtonSpec, "disabled">) =>
-      buttons.push(renderButton({ ...spec, disabled: !usable }));
+      buttons.set(spec.icon ?? "", renderButton({ ...spec, disabled: !usable }));
     const several = tvs.length > 1;
     for (const tv of tvs) {
       if (tv.report !== "live") continue;
       const off = meaning(tv) === "off";
       if (hasFeature(tv, off ? MEDIA_FEATURES.turnOn : MEDIA_FEATURES.turnOff))
-        buttons.push(
+        buttons.set(
+          tv.id,
           this.withName(
             tv,
             off ? t.turnOn : t.turnOff,
@@ -208,7 +221,8 @@ export class MediaPage extends LitElement {
     }
     for (const tv of tvs)
       if (home.settings?.remotes?.has(tv.id))
-        buttons.push(
+        buttons.set(
+          `remote ${tv.id}`,
           this.withName(several ? tv : null, t.remote, "other", true, () =>
             sendNavigate(this, { page: "remote", id: tv.id }),
           ),
@@ -228,14 +242,17 @@ export class MediaPage extends LitElement {
     if (only !== undefined && stations.length === 1)
       add({ label: t.radio, icon: RADIO_SIGN, onPress: (event) => play(event, only) });
     else if (only !== undefined)
-      buttons.push(html`<button
+      buttons.set(
+        RADIO_SIGN,
+        html`<button
         type="button"
         class="btn unfold"
         aria-expanded=${this.stations ? "true" : "false"}
         @click=${() => {
           this.stations = !this.stations;
         }}
-      >${icon(RADIO_SIGN)}<span class="label">${t.radio}</span>${icon("forward")}</button>`);
+      >${icon(RADIO_SIGN)}<span class="label">${t.radio}</span>${icon("forward")}</button>`,
+      );
     const sounds = [...groups.map(({ leader }) => leader), ...tvs].filter(
       (item) =>
         item.report === "live" &&
@@ -254,16 +271,22 @@ export class MediaPage extends LitElement {
           void this.send(
             event,
             calm.map((item) => ({ item, service: "media_pause" })),
-            asks.length === 0 ? "" : html`${t.asks}: ${this.names(asks)}`,
+            html`${t.paused}: ${this.names(calm)}${asks.length === 0 ? "" : html`. ${t.asks}: ${this.names(asks)}`}`,
           ),
       });
-    return html`${
-      buttons.length === 0
+    return html`<div class="foot">${
+      buttons.size === 0
         ? nothing
-        : html`<div class="buttons" role="group" aria-label=${t.tvs}>${buttons}</div>`
+        : html`<div class="buttons" role="group" aria-label=${t.tvs}>${repeat(
+            Array.from(buttons),
+            ([key]) => key,
+            ([, button]) => button,
+          )}</div>`
     }${
       this.stations && stations.length > 1
-        ? html`<div class="buttons list" role="group" aria-label=${t.radio}>${stations.map(
+        ? html`<div class="buttons list" role="group" aria-label=${t.radio}>${repeat(
+            stations,
+            ({ item, source }) => `${item.id} ${source}`,
             (station) => html`<button
               type="button"
               class="btn"
@@ -274,7 +297,7 @@ export class MediaPage extends LitElement {
             >${renderName(station.source, "")}</button>`,
           )}</div>`
         : nothing
-    }<p class="soft" role="status">${this.said}</p>`;
+    }<p class="soft" role="status">${this.said}</p></div>`;
   }
 
   /** A button with the name of a thing of the house in it: that is text of the house, and isolated. */

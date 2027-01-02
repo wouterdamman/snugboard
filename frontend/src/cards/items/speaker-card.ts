@@ -18,7 +18,7 @@ import { canJoin, type Group, groupsOf } from "../../modules/speakers.ts";
 import { type ButtonSpec, renderButton } from "../base/controls.ts";
 import type { Face } from "../base/item-card.ts";
 import { renderName } from "../base/text.ts";
-import { GroupCard } from "./group-card.ts";
+import { GroupCard, restOn } from "./group-card.ts";
 
 /** So long a switch waits for Home Assistant to report the change. */
 const CHANGE_MS = 10_000;
@@ -30,6 +30,11 @@ export const isLarge = ({ leader, members }: Group, speakers: readonly Item[]): 
   (leader.report === "live" &&
     PLAYS.includes(meaning(leader)) &&
     speakers.some((other) => canJoin(leader, other)));
+
+export interface Held {
+  readonly id: string;
+  readonly turns: boolean;
+}
 
 export class SpeakerCard extends GroupCard {
   static override properties = {
@@ -44,6 +49,8 @@ export class SpeakerCard extends GroupCard {
   declare private open: boolean;
   /** The speakers that were asked to join (true) or to leave (false), until that is reported. */
   declare private waiting: ReadonlyMap<string, boolean>;
+  /** It had the focus before the page gave it another place, which takes the focus away. */
+  private used = false;
   private readonly waits = new Set<ReturnType<typeof setTimeout>>();
 
   constructor() {
@@ -234,7 +241,9 @@ export class SpeakerCard extends GroupCard {
     const before = this.group;
     super.willUpdate(changed);
     // Nothing goes away under a hand: a group that ends here stays unfolded.
-    if (changed.get("large") === true && this.shadowRoot?.activeElement != null) this.open = true;
+    if (changed.get("large") === true && (this.used || this.shadowRoot?.activeElement != null))
+      this.open = true;
+    this.used = false;
     if (!changed.has("home") || before === undefined || this.group === undefined) return;
     const now = new Set(this.group.members.map(({ id }) => id));
     const left = Array.from(this.waiting).filter(([id, joins]) => now.has(id) !== joins);
@@ -248,14 +257,33 @@ export class SpeakerCard extends GroupCard {
     this.waiting = new Map();
   }
 
-  /** Gives the focus to the switch of a speaker, when its own card is gone. */
-  focusSpeaker(id: string): boolean {
-    const row = Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".speaker")).find(
-      (one) => one.dataset.id === id,
-    );
-    const target = row?.querySelector<HTMLElement>("button");
-    target?.focus({ preventScroll: true });
-    return target != null;
+  /** The page asks before it is drawn again: the speaker with the focus, and whether that is on its switch. */
+  holds(): Held | null {
+    const active = this.shadowRoot?.activeElement ?? null;
+    this.used = active !== null;
+    return active && { id: this.speakerAt(active), turns: active.matches(".speaker .switch") };
+  }
+
+  /**
+   * Takes the focus when the card that had it is gone: on the same switch, and else on what stands for the
+   * speaker. Never on a control of another one. False: this speaker is not in this group.
+   */
+  focusOn({ id, turns }: Held): boolean {
+    if (!this.group?.members.some((one) => one.id === id)) return false;
+    const place = this.placeOf(id);
+    const same = turns ? place?.querySelector<HTMLElement>(".switch") : null;
+    if (same) same.focus({ preventScroll: true });
+    else restOn(place);
+    return true;
+  }
+
+  protected override speakerAt(control: Element): string {
+    return control.closest<HTMLElement>(".speaker")?.dataset.id ?? super.speakerAt(control);
+  }
+
+  protected override placeOf(id: string): HTMLElement | null {
+    const rows = Array.from(this.renderRoot.querySelectorAll<HTMLElement>(".speaker"));
+    return rows.find((one) => one.dataset.id === id) ?? super.placeOf(id);
   }
 
   // ---- The speakers ----

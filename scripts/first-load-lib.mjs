@@ -21,15 +21,18 @@ export const LIMITS = {
   // 1.7 kB more: the short forms of those cards (decision 0056).
   // 0.5 kB more: the heating and the speaker on Home in fewer lines, so that a wall tablet has room to spare.
   // 0.6 kB more: a media player is the base of the card of a group too (contract 3.3c).
-  allFileBytes: 143_900,
+  // 0.2 kB more: a target for heating is not sent when the thermostat cools in between.
+  allFileBytes: 144_100,
   /** The page with the remote of a TV, on top of the other pages (contract 3.3b): its keys, its words in two languages, the lists of names and the choice of a source. Only a home that chose a TV fetches it. */
   // 0.3 kB more: the button of the remote is shared with the Media page (contract 3.3c).
   remoteBytes: 18_200,
   /** The Media page, on top of the other pages (contract 3.3c): the card of a media player and of a group, the volume of a group, the words in two languages. Only a home that turned Media on fetches it. */
   // 2.1 kB more: the square cover with what plays beside it, the small card in two lines, and the widths of a large screen.
-  speakerBytes: 40_800,
+  // 2 kB more: the focus stays with the same speaker when a group changes, and never comes on the button of another one (found by Fable). 0.9 of it is in the slider of a group below.
+  speakerBytes: 42_800,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
-  groupBytes: 14_400,
+  // 0.8 kB more: the focus when a group begins or ends, and what waited too long is dropped and said.
+  groupBytes: 15_200,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
   // 0.4 kB more: a person keeps their own text size and contrast while they change something for everybody.
   // 1.3 kB more: the setup goes from the person to the house (decision 0042), a layer can have two
@@ -99,7 +102,8 @@ export const LIMITS = {
   // 1.6 kB more: the short forms of the cards among the controls of Home (decision 0056).
   // 0.6 kB more: those two in fewer lines.
   // 0.7 kB more: a media player as the base of the card of a group (contract 3.3c).
-  cardFileBytes: 146_300,
+  // 0.2 kB more: the thermostat, as above.
+  cardFileBytes: 146_500,
   /** The files that the history dialog fetches on its first tap (23.5 kB). */
   historyFileBytes: 24_700,
 };

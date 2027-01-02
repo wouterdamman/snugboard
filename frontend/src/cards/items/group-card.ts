@@ -28,6 +28,16 @@ const SAID_MS = 20_000;
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** What had the focus went away: then the browser gives it to the page. */
+export const focusFell = (): boolean => (document.activeElement ?? document.body) === document.body;
+
+/** Gives the focus to a place that does nothing by itself: the next key must not change something else. */
+export function restOn(place: HTMLElement | null): void {
+  if (place === null) return;
+  place.tabIndex = -1;
+  place.focus({ preventScroll: true });
+}
+
 export class GroupCard extends MediaCard {
   static override properties = {
     ...MediaCard.properties,
@@ -54,6 +64,10 @@ export class GroupCard extends MediaCard {
   /** The slider shows the whole group. Under a finger it never becomes the other one. */
   protected whole = false;
   private held = false;
+  /** The last press was a key: then the own slider with the focus does not become the other one either. */
+  private keyed = false;
+  /** The speaker with the focus before the card was drawn again. */
+  private focused: string | null = null;
 
   constructor() {
     super();
@@ -64,7 +78,16 @@ export class GroupCard extends MediaCard {
     this.draft = null;
     this.addEventListener("pointerdown", () => {
       this.held = true;
+      this.keyed = false;
     });
+    this.addEventListener("keydown", () => {
+      this.keyed = true;
+    });
+    this.addEventListener("focusin", () => {
+      this.keyed = !this.held;
+    });
+    // The slider of the group may come now.
+    this.addEventListener("focusout", () => this.requestUpdate());
   }
 
   static override styles = [
@@ -138,13 +161,33 @@ export class GroupCard extends MediaCard {
       this.movement = null;
       this.draft = null;
     }
-    if (!this.held) this.whole = this.volumes().size > 1;
+    const active = this.shadowRoot?.activeElement ?? null;
+    this.focused = active && this.speakerAt(active);
+    const own = this.keyed && !this.whole && active?.matches(".side > snugboard-slider");
+    if (!this.held && !own) this.whole = this.volumes().size > 1;
     if (!changed.has("home") || before === undefined || this.group === undefined) return;
     const was = new Set(before.members.map(({ id }) => id));
     const now = new Set(this.group.members.map(({ id }) => id));
     const other = this.speakers.find(({ id }) => was.has(id) !== now.has(id));
     if (other !== undefined)
       this.tell(other.name, now.has(other.id) ? this.t.nowJoined : this.t.nowApart);
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.focused === null || !focusFell()) return;
+    restOn(this.placeOf(this.focused));
+    this.requestUpdate();
+  }
+
+  /** The speaker that a control of this card is about. */
+  protected speakerAt(_control: Element): string {
+    return this.itemId;
+  }
+
+  /** What stands for a speaker in this card, and does nothing by itself. */
+  protected placeOf(_id: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(".card");
   }
 
   /** One call for one speaker of the list, and a sentence when it did not work. */
@@ -232,10 +275,8 @@ export class GroupCard extends MediaCard {
     while (this.wanted !== null) {
       const volumes = this.volumes();
       const usable = this.canAct();
-      // Nobody may think that a press worked when it did not.
       if (!usable || volumes.size < 2) {
-        this.wrong(this.t.group, this.sentenceOf(usable ? "changed" : "refused"));
-        this.wanted = null;
+        this.giveUp(usable ? "changed" : "refused");
         break;
       }
       // Somebody else changed a volume: what was not sent yet still counts, from what the speakers have now.
@@ -249,10 +290,11 @@ export class GroupCard extends MediaCard {
         ),
         pause(ROUND_MS),
       ]);
-      const wrong = asked.find((_, at) => results[at] !== "done");
-      const item = this.speakers.find(({ id }) => id === wrong?.[0]);
+      const wrong = asked.findIndex((_, at) => results[at] !== "done");
+      const item = this.speakers.find(({ id }) => id === asked[wrong]?.[0]);
       if (item !== undefined) {
-        this.wrong(item.name, this.t.failed);
+        const silent = results[wrong] === "unknown";
+        this.wrong(item.name, silent ? this.sentenceOf("unknown") : this.t.failed);
         // What is reported counts again, and not what was asked.
         this.movement = null;
       }
@@ -261,6 +303,12 @@ export class GroupCard extends MediaCard {
     this.draft = null;
     if (!this.keyboard) this.movement = null;
     this.requestUpdate();
+  }
+
+  /** What waits is not sent, and the card says so: nobody may think that a press worked when it did not. */
+  private giveUp(why: DeliberateResult): void {
+    this.wanted = null;
+    this.wrong(this.t.group, this.sentenceOf(why));
   }
 
   protected override volume(item: Item, usable: boolean): TemplateResult | typeof nothing {

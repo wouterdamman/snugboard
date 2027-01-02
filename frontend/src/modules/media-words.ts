@@ -27,7 +27,9 @@ export interface MediaWords {
   readonly remote: string;
   readonly radio: string;
   readonly pauseAll: string;
-  /** Before the names that "Pause all" left alone. */
+  /** Before the names that "Pause all" asked. */
+  readonly paused: string;
+  /** Before the names that it left alone. */
   readonly asks: string;
 }
 
@@ -59,6 +61,7 @@ export const MEDIA_WORDS: Readonly<Record<Language, MediaWords>> = {
     remote: "Remote",
     radio: "Radio",
     pauseAll: "Pause all",
+    paused: "Asked to pause",
     asks: "Not paused, because it asks first",
   },
   nl: {
@@ -88,6 +91,7 @@ export const MEDIA_WORDS: Readonly<Record<Language, MediaWords>> = {
     remote: "Afstandsbediening",
     radio: "Radio",
     pauseAll: "Alles pauzeren",
+    paused: "Gevraagd te pauzeren",
     asks: "Niet gepauzeerd, want het vraagt eerst",
   },
 };
