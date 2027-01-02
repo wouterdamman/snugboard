@@ -177,6 +177,8 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - The first load went up by 143 bytes, after 0.6 kB went out of it: the lines of Home that few homes have came in a file of their own, and reading the answer of a history moved to the file of the history.
 - **Nobody tried it with a real meter, battery or charger yet.** The three questions to Home Assistant are tested against a real Home Assistant in CI, as a user who is no administrator.
 
+**The speed of Energy** (2027-01-02). As the first page of a visit, on one laptop with the slowed-down browser: its numbers after 1,484 ms in the middle of three loads, and the line of the day right after them. The limit is 1,500 ms, as for the other pages with extras. The first measurement was 1,947 ms. Two trips of that were of the demo only. One was ours: the file that asks Home Assistant for the meters came after the page, and now comes with it.
+
 **3.3e, the wall tablet at rest** (2027-01-02, on a branch of its own). [Contract](../contracts/3.3e-rest.md), form chosen by Wouter ([0060](../decisions/0060-the-wall-tablet-at-rest.md)).
 
 - A device on which somebody turned it on shows a clock after a while without a touch, and at night only the time. An alarm comes at once over everything.

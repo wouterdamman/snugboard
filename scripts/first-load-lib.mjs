@@ -38,7 +38,7 @@ export const LIMITS = {
   /** A tablet on the wall at rest (contract 3.3e), on top of Home with modules. Only a device on which somebody turned it on fetches it. */
   wallBytes: 14_500,
   /** Its choices in the gear menu, on top of that menu. */
-  wallChoiceBytes: 6_400,
+  wallChoiceBytes: 7_000,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
   groupBytes: 14_400,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */

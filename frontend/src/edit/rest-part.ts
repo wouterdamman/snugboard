@@ -75,7 +75,7 @@ export class EditRest extends LitElement {
         height: auto;
         min-height: var(--sb-height-control);
         margin: var(--sb-space-1) 0 0;
-        padding: 0 var(--sb-space-3);
+        padding: 0 var(--sb-space-4);
         background: var(--sb-surface-control);
         color: var(--sb-text-primary);
         border: var(--sb-line-hairline) solid var(--sb-text-secondary);
@@ -83,6 +83,32 @@ export class EditRest extends LitElement {
         font: inherit;
         font-weight: var(--sb-font-weight-regular);
         opacity: 1;
+      }
+      /* The arrow of a choice as it is everywhere (cards/base/choice.ts): as far from its edge as the words. */
+      select {
+        padding-right: var(--sb-space-7);
+        text-overflow: ellipsis;
+        cursor: pointer;
+        -webkit-appearance: none;
+        /* floor-ok: the prefixed form on the line above covers the floor */
+        appearance: none;
+      }
+      .pick {
+        position: relative;
+        display: block;
+      }
+      .pick::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: var(--sb-space-4);
+        width: var(--sb-space-2);
+        height: var(--sb-space-2);
+        margin-top: calc(var(--sb-space-2) * -0.5);
+        border: solid var(--sb-text-secondary);
+        border-width: 0 var(--sb-line-strong) var(--sb-line-strong) 0;
+        transform: rotate(45deg);
+        pointer-events: none;
       }
       /* A black sign of the browser, which nobody sees on a dark background. Its place still opens the list. */
       input::-webkit-calendar-picker-indicator {
@@ -119,14 +145,14 @@ export class EditRest extends LitElement {
     const t = EDIT_REST_WORDS[this.language];
     const now = this.times[key];
     const all = choices.includes(now) ? choices : [...choices, now].sort((a, b) => a - b);
-    return html`<label class="field">${word}<select
+    return html`<label class="field">${word}<span class="pick"><select
       name=${key}
       @change=${(event: Event) =>
         this.keep({ [key]: Number((event.target as HTMLSelectElement).value) })}
     >${all.map(
       (count) =>
         html`<option value=${count} ?selected=${count === now}>${count === 0.5 ? t.seconds : t.long(count)}</option>`,
-    )}</select></label>`;
+    )}</select></span></label>`;
   }
 
   private field(key: "from" | "to", word: string): TemplateResult {
@@ -158,7 +184,7 @@ export class EditRest extends LitElement {
     const below = insideOf(editor.below);
     const now = insideOf(editor.settings) ?? below;
     const here = sensors.some(({ id }) => id === now);
-    return html`<label class="field">${t.inside}<select
+    return html`<label class="field">${t.inside}<span class="pick"><select
         name="inside"
         aria-describedby="inside-note"
         ?disabled=${editor.phase !== "editing"}
@@ -181,7 +207,7 @@ export class EditRest extends LitElement {
               roomId === null ? "" : ` (${model?.rooms.get(roomId)?.name ?? ""})`
             }</option>`,
         )}
-      </select></label>
+      </select></span></label>
       <p class="note" id="inside-note">${t.insideNote}</p>`;
   }
 

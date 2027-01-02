@@ -80,8 +80,15 @@ const sent = (page: Page) => page.evaluate(() => (window as never as { sent: unk
 test("a device where nobody turned it on never rests, and fetches nothing for it", async ({
   page,
 }) => {
+  const files: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (/\/chunk-[^/]+\.js$/.test(response.url())) files.push(response.text().catch(() => ""));
+  });
   await open(page, null);
   await minutes(page, 90);
+  const code = await Promise.all(files);
+  expect(code.length).toBeGreaterThan(5);
+  expect(code.filter((text) => text.includes('define("snugboard-rest"'))).toEqual([]);
   await expect(page.locator("snugboard-rest")).toHaveCount(0);
   expect(await page.evaluate(() => customElements.get("snugboard-rest") === undefined)).toBe(true);
 });
@@ -395,6 +402,19 @@ test.describe("an alarm", () => {
       await expect(page.locator("snugboard-edit-bar").getByRole("alert")).toBeInViewport();
     }
   });
+});
+
+test("in forced colours everything is there, and the button has its name", async ({ page }) => {
+  // Without axe: it weighs our own colours against the ground of the system.
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page, DAY);
+  await minutes(page, 5);
+  await expect(face(page).locator(".clock")).toBeVisible();
+  await expect(face(page).getByRole("button", { name: "Back to Home" })).toBeFocused();
+  await report(page, "on");
+  await expect(face(page).getByRole("button", { name: "Go to Security" })).toBeFocused();
+  await expect(face(page).locator(".alarm strong")).toHaveText("Smoke");
+  await expect(face(page).locator(".big .sb-icon")).toBeVisible();
 });
 
 test("without a connection it says so and the rows go, by day and at night", async ({ page }) => {
