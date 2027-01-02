@@ -1,59 +1,10 @@
 // A press that waits its moment is not lost in silence (contract 1.4 to 1.7, "Wanted value"): it is sent, also when
 // the thing reports in between or the person leaves the page, and when it cannot be sent the card says so.
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures.ts";
+import { idOf, listen, report, sent, timesOf } from "./house.ts";
 
 const ROOM = "/demo.html?house=default&settings=controls&room=living-room&lang=en";
-
-/** Writes down every call, and gives it to the demo. With a time it only answers, after that time: nothing is reported. */
-const listen = (card: Locator, ms = 0) =>
-  card.evaluate((element, ms) => {
-    type Action = { entityId: string; service: string; data?: object };
-    type Source = { call(action: Action): Promise<void> };
-    const { source } = element as unknown as { source: Source };
-    const sent: string[] = [];
-    Object.assign(window, { sent });
-    const call = source.call.bind(source);
-    source.call = async (action) => {
-      sent.push(`${action.service} ${JSON.stringify(action.data ?? null)}`);
-      if (ms > 0) return new Promise((resolve) => setTimeout(resolve, ms));
-      return call(action);
-    };
-  }, ms);
-const sent = (page: Page) => page.evaluate(() => (window as never as { sent: string[] }).sent);
-
-/** What Home Assistant reports about one thing, that the line with it is gone, or that nobody knows what asks first. */
-const report = (
-  page: Page,
-  id: string,
-  next: { value?: string; attributes?: object; lost?: boolean; safety?: null },
-) =>
-  page.locator("snugboard-demo-root").evaluate(
-    (root, [id, to]) => {
-      type State = { value: string; attributes: ReadonlyMap<string, unknown> };
-      type Home = { entities: ReadonlyMap<string, { state: State }>; settings: object };
-      const page = root as unknown as { home: Home };
-      const entity = page.home.entities.get(id);
-      if (entity === undefined) throw new Error(id);
-      const { state } = entity;
-      const attributes = new Map([
-        ...Array.from(state.attributes),
-        ...Object.entries(to.attributes ?? {}),
-      ]);
-      const entities = new Map(page.home.entities).set(id, {
-        ...entity,
-        state: { ...state, value: to.value ?? state.value, attributes },
-      });
-      page.home = {
-        ...page.home,
-        entities,
-        ...(to.safety === null ? { settings: { ...page.home.settings, safety: null } } : {}),
-        ...(to.lost ? { connection: "reconnecting", freshness: "stale" } : {}),
-      };
-    },
-    [id, next] as const,
-  );
-const idOf = async (card: Locator) => (await card.getAttribute("item-id")) ?? "";
 
 test.describe("a choice", () => {
   const start = async (page: Page) => {
@@ -144,6 +95,29 @@ test.describe("a plus", () => {
   });
 });
 
+test("a plus is not for the next thing that the card shows", async ({ page }) => {
+  await page.goto(ROOM);
+  const card = page.locator("snugboard-control-card").filter({ hasText: "Evening temperature" });
+  await expect(card.getByRole("textbox")).toHaveValue("19.5 \u00b0C");
+  await listen(card);
+  await card.evaluate((element) => {
+    type Home = { entities: ReadonlyMap<string, object> };
+    const one = element as unknown as { home: Home; itemId: string };
+    const same = one.home.entities.get(one.itemId);
+    const entities = new Map(one.home.entities).set("input_number.next", {
+      ...same,
+      id: "input_number.next",
+    });
+    one.home = { ...one.home, entities };
+  });
+  await card.getByRole("button").last().click();
+  await card.evaluate((element) => {
+    (element as unknown as { itemId: string }).itemId = "input_number.next";
+  });
+  await page.waitForTimeout(900);
+  expect(await sent(page)).toEqual([]);
+});
+
 test.describe("a thermostat", () => {
   const start = async (page: Page) => {
     await page.setViewportSize({ width: 1280, height: 1000 });
@@ -173,15 +147,34 @@ test.describe("a thermostat", () => {
   });
 });
 
+test("a target for heating is not sent when it cools in between", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto("/demo.html?house=family&settings=modules&lang=en");
+  const card = page.locator("snugboard-climate-card");
+  await listen(card);
+  const id = await idOf(card);
+  await report(page, id, { value: "heat", attributes: { hvac_modes: ["off", "heat", "cool"] } });
+  await card.getByRole("button", { name: "Warmer" }).click();
+  await expect(card.locator(".wanted")).toBeVisible();
+  await report(page, id, { value: "cool" });
+  await expect(card.getByText("It changed, check and try again")).toBeVisible();
+  await expect(card.locator(".wanted")).toHaveCount(0);
+  await page.waitForTimeout(900);
+  expect(await sent(page)).toEqual([]);
+  // The next press is for what it does now.
+  await card.getByRole("button", { name: "Warmer" }).click();
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+});
+
 test.describe("the slider of a group", () => {
   const SMALL = "media_player.demo_s_small";
   /** The first key is on its way for half a second, and the second one waits. */
-  const start = async (page: Page) => {
+  const start = async (page: Page, code?: string) => {
     await page.goto("/demo.html?house=default&settings=media&page=media&lang=en");
     const card = page.locator('snugboard-speaker-card[item-id="media_player.demo_s_big"]');
     const slider = card.getByRole("slider", { name: "Whole group" });
     await expect(slider).toHaveValue("40");
-    await listen(card, 500);
+    await listen(card, 500, code);
     await slider.focus();
     await slider.press("ArrowRight");
     await expect.poll(async () => (await sent(page)).length).toBe(2);
@@ -200,6 +193,42 @@ test.describe("the slider of a group", () => {
     await expect
       .poll(async () => (await sent(page)).slice(2))
       .toEqual(['volume_set {"volume_level":1}', 'volume_set {"volume_level":1}']);
+  });
+
+  test("does not send what waits when the connection is back", async ({ page }) => {
+    const card = await start(page);
+    // Away and back before the first answer is there.
+    await report(page, SMALL, { lost: true });
+    await page.waitForTimeout(20);
+    await report(page, SMALL, { lost: false });
+    await page.waitForTimeout(1200);
+    expect(await sent(page)).toHaveLength(2);
+    await expect(card.getByText("Whole group \u2013 Not possible now")).toBeVisible();
+  });
+
+  test("does not send what waits when no answer came", async ({ page }) => {
+    const card = await start(page, "no_answer");
+    await expect(card.getByText(/^Whole group \u2013 No answer/)).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(await sent(page)).toHaveLength(2);
+  });
+
+  test("sends at most one round in 0.3 seconds", async ({ page }) => {
+    await page.goto("/demo.html?house=default&settings=media&page=media&lang=en");
+    const card = page.locator('snugboard-speaker-card[item-id="media_player.demo_s_big"]');
+    const slider = card.getByRole("slider", { name: "Whole group" });
+    await expect(slider).toHaveValue("40");
+    await listen(card);
+    await slider.focus();
+    for (let at = 0; at < 12; at += 1) {
+      await slider.press("ArrowRight");
+      await page.waitForTimeout(60);
+    }
+    await expect(slider).toHaveValue("52");
+    const rounds = (await timesOf(page)).filter((_, at) => at % 2 === 0);
+    expect(rounds.length).toBeGreaterThan(1);
+    const between = rounds.slice(1).map((time, at) => time - (rounds[at] ?? 0));
+    expect(Math.min(...between)).toBeGreaterThanOrEqual(290);
   });
 
   test("says so when what waits cannot be sent", async ({ page }) => {

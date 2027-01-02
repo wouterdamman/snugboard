@@ -151,6 +151,8 @@ export class GroupCard extends MediaCard {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // What waits for an answer does not go out later, when the connection is back.
+    if (this.wanted !== null && this.running && !this.canAct()) this.giveUp("refused");
     const { home, group: before } = this;
     const ready = home !== undefined && home.freshness !== "loading";
     this.speakers = ready ? playersOf(home, modelOf(home), this.scope).speakers : [];
@@ -298,6 +300,8 @@ export class GroupCard extends MediaCard {
         // What is reported counts again, and not what was asked.
         this.movement = null;
       }
+      // Without an answer what waits is old by now.
+      if (this.wanted !== null && results.includes("unknown")) this.giveUp("unknown");
     }
     this.running = false;
     this.draft = null;
