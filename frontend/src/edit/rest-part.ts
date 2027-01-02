@@ -84,6 +84,13 @@ export class EditRest extends LitElement {
         font-weight: var(--sb-font-weight-regular);
         opacity: 1;
       }
+      /* A black sign of the browser, which nobody sees on a dark background. Its place still opens the list. */
+      input::-webkit-calendar-picker-indicator {
+        opacity: 0;
+      }
+      .note {
+        margin-top: var(--sb-space-2);
+      }
       .last {
         margin-top: var(--sb-space-3);
       }
