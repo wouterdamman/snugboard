@@ -73,22 +73,35 @@ const usableAfter = (page: Page) =>
     return performance.now();
   });
 
-/** Milliseconds from the start of the navigation until the slider of a whole group is there on Home. */
-const groupSliderAfter = async (page: Page) => {
-  const slider = page.locator("snugboard-arrange snugboard-group-card snugboard-slider");
-  await slider.first().waitFor({ state: "attached" });
-  return page.evaluate(() => performance.now());
-};
+/**
+ * Milliseconds from the start of the navigation until `selector` is there in an element `host`. Looked up in the
+ * page at every frame: a test that waits from outside asks at ever longer moments, and that counted too.
+ */
+const thereAfter = (page: Page, host: string, selector: string) =>
+  page.evaluate(
+    async ([host, selector]) => {
+      const there = (root: ParentNode): boolean =>
+        Array.from(root.querySelectorAll("*")).some(
+          ({ localName, shadowRoot }) =>
+            shadowRoot !== null &&
+            ((localName === host && shadowRoot.querySelector(selector) !== null) ||
+              there(shadowRoot)),
+        );
+      while (!there(document)) await new Promise((resolve) => requestAnimationFrame(resolve));
+      return performance.now();
+    },
+    [host, selector] as const,
+  );
 
-/** Milliseconds from the start of the navigation until Energy has its numbers, and until the line of the day is drawn. */
-const energyAfter = async (page: Page) => {
-  const at = async (selector: string) => {
-    await page.locator(selector).first().waitFor({ state: "attached" });
-    return page.evaluate(() => performance.now());
-  };
-  const numbers = await at("snugboard-energy-page .big:not(.words)");
-  return { numbers, line: await at("snugboard-energy-chart svg path") };
-};
+/** Until the slider of a whole group is there on Home. */
+const groupSliderAfter = (page: Page) =>
+  thereAfter(page, "snugboard-group-card", "snugboard-slider");
+
+/** Until Energy has its numbers, and until the line of the day is drawn. */
+const energyAfter = async (page: Page) => ({
+  numbers: await thereAfter(page, "snugboard-energy-page", ".big:not(.words)"),
+  line: await thereAfter(page, "snugboard-energy-chart", "svg path"),
+});
 
 /**
  * Milliseconds from the start of the navigation until the Cards view is usable: every card that is
