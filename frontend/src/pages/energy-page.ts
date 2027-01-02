@@ -38,6 +38,7 @@ import {
 } from "../modules/energy-plan.ts";
 import { powerIn, powerText } from "../modules/energy-text.ts";
 import { ENERGY_WORDS, type EnergyWords } from "../modules/energy-words.ts";
+import { sizeAll } from "../modules/size-all.ts";
 import type { RemoteInput } from "./remote-page.ts";
 
 const MINUTE = 60_000;
@@ -45,8 +46,6 @@ const EVERY = 5 * MINUTE;
 /** So many devices, that use at least so much. */
 const DEVICES = 6;
 const DEVICE_KW = 0.005;
-/** The energy page of Home Assistant. Every user has it. */
-const PERIODS = "/energy";
 
 export interface EnergyInput extends RemoteInput {
   readonly dialog: SpeakerCard["dialog"];
@@ -182,6 +181,12 @@ export class EnergyPage extends LitElement {
         box-sizing: border-box;
         /* To be seen with the colours of the system, where the ground is gone. */
         border: var(--sb-line-hairline) solid transparent;
+      }
+      .bar > i {
+        flex: var(--size) 1 0;
+      }
+      .meter > i {
+        width: calc(var(--size) * 1%);
       }
       .bar > i + i {
         margin-left: var(--sb-line-strong);
@@ -321,6 +326,7 @@ export class EnergyPage extends LitElement {
   }
 
   protected override updated(_changed: PropertyValues): void {
+    sizeAll(this.renderRoot);
     this.ask();
   }
 
@@ -432,7 +438,7 @@ export class EnergyPage extends LitElement {
     const { t, language } = this;
     if (shares === null || shares.length === 0) return nothing;
     return html`<div class="bar" aria-hidden="true">${shares.map(
-      ({ goal, tenths }) => html`<i data-to=${goal} style=${`flex:${tenths} 1 0`}></i>`,
+      ({ goal, tenths }) => html`<i data-to=${goal} data-size=${tenths}></i>`,
     )}</div>
       <p class="sr-only" id="goes">${t.goes}:</p>
       <ul class="key" aria-labelledby="goes">${shares.map(
@@ -551,7 +557,7 @@ export class EnergyPage extends LitElement {
       }<div class="end"><p class=${kw && kw <= -AT_REST_KW ? "to" : ""}><strong>${does}</strong></p>${
         full === null ? nothing : html`<p class="soft">${t.full(this.time(full))}</p>`
       }</div></div>
-      ${typeof percent === "number" ? html`<div class="meter" aria-hidden="true"><i style=${`width:${percent}%`}></i></div>` : nothing}
+      ${typeof percent === "number" ? html`<div class="meter" aria-hidden="true"><i data-size=${percent}></i></div>` : nothing}
     </div>`;
   }
 
@@ -639,7 +645,8 @@ export class EnergyPage extends LitElement {
     const { t, language } = this;
     const any = plan.devices.length > 0;
     const devices = any ? this.devicesNow(home, plan) : [];
-    const link = html`<div class="rows"><a href=${PERIODS} @click=${this.leave}><span>${t.periods}</span>${icon("forward")}</a></div>`;
+    // The energy page of Home Assistant. Every user has it.
+    const link = html`<div class="rows"><a @click=${this.leave} href="/energy"><span>${t.periods}</span>${icon("forward")}</a></div>`;
     return html`<section
       class="devices"
       @pointerenter=${() => {
@@ -677,7 +684,7 @@ export class EnergyPage extends LitElement {
     )
       return;
     event.preventDefault();
-    history.pushState(null, "", PERIODS);
+    history.pushState(null, "", "/energy");
     // floor-ok: a plain event, as Home Assistant's own navigate sends it
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }

@@ -10,6 +10,7 @@ import { formatNumber } from "../i18n/format.ts";
 import { DAY, type Day, highest, type Spot, topOf } from "./energy-day.ts";
 import { powerIn } from "./energy-text.ts";
 import { ENERGY_WORDS } from "./energy-words.ts";
+import { sizeAll } from "./size-all.ts";
 
 const WIDE = 1000;
 const HIGH = 100;
@@ -96,6 +97,9 @@ export class EnergyChart extends LitElement {
         fill-opacity: 0.25;
         stroke: none;
       }
+      [data-size] {
+        left: calc(var(--size) * 1%);
+      }
       .cursor {
         position: absolute;
         top: 0;
@@ -119,6 +123,7 @@ export class EnergyChart extends LitElement {
       }
       .tip {
         position: absolute;
+        transform: translateX(calc(var(--size) * -1%));
         top: 0;
         max-width: 100%;
         padding: 0 var(--sb-space-2);
@@ -218,6 +223,10 @@ export class EnergyChart extends LitElement {
     this.at = Math.max(0, Math.min(last, next));
   }
 
+  protected override updated(): void {
+    sizeAll(this.renderRoot);
+  }
+
   protected override render(): TemplateResult | typeof nothing {
     const { day, language, t } = this;
     if (day === undefined || day.spots.length === 0) return nothing;
@@ -271,19 +280,19 @@ export class EnergyChart extends LitElement {
               }),
             )}
           </svg>
-          ${at === null ? nothing : html`<span class="cursor" style=${`left:${share}%`}></span>`}
+          ${at === null ? nothing : html`<span class="cursor" data-size=${share}></span>`}
         </div>
         <div class="times" aria-hidden="true">${day.spots
           .map(({ at: from }) => ({ share: (from - day.start) / DAY, time: this.timeOf(from) }))
           .filter(({ share, time }) => ROUND.test(time) && share > 1 - NEAR_END && share < NEAR_END)
           .map(
-            ({ share, time }) => html`<span style=${`left:${share * 100}%`}>${time}</span>`,
+            ({ share, time }) => html`<span data-size=${share * 100}>${time}</span>`,
           )}<span>${t.nowTime}</span></div>
       </div>
       ${
         at === null
           ? nothing
-          : html`<span class="tip" aria-hidden="true" style=${`left:${share}%;transform:translateX(-${share}%)`}>${this.sentence(day.spots[at])}</span>`
+          : html`<span class="tip" aria-hidden="true" data-size=${share}>${this.sentence(day.spots[at])}</span>`
       }
       <p class="sr-only">${lines
         .map((line) => {
