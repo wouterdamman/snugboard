@@ -7,11 +7,14 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
 });
 
-const line = (word: Locator) =>
-  word.evaluate((el) => {
-    const { textDecorationLine, textDecorationColor, color } = getComputedStyle(el);
-    return textDecorationLine === "underline" && textDecorationColor === color;
+/** Whether a line under the word can be seen. The browser does not tell which colour it forces, so the picture does. */
+const line = async (word: Locator) => {
+  const before = await word.screenshot({ animations: "disabled" });
+  await word.evaluate((el) => {
+    (el as HTMLElement).style.textDecoration = "none";
   });
+  return !before.equals(await word.screenshot({ animations: "disabled" }));
+};
 
 test("the current page in the bar", async ({ page }) => {
   await page.goto("/demo.html?house=default&page=climate&lang=en");
