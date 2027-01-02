@@ -73,7 +73,8 @@ test("what comes in goes out: grid, sun and battery are the house and the car, f
             Math.round(sun * 10),
             "the parts are the sun",
           );
-          const part = (name: string) => (shares.find(({ to }) => to === name)?.tenths ?? 0) / 10;
+          const part = (name: string) =>
+            (shares.find(({ goal }) => goal === name)?.tenths ?? 0) / 10;
           // No part is more than what it used, within the rounding.
           assert.ok(part("house") <= house + 0.1 && part("car") <= car + 0.1);
           assert.ok(part("grid") <= Math.max(0, -grid) + 0.1);

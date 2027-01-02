@@ -399,8 +399,8 @@ export class EnergyPage extends LitElement {
 
   private number(kw: number | null, size = "big"): TemplateResult {
     if (kw === null) return html`<span class="${size} words">${this.t.notKnown}</span>`;
-    const [number, unit] = powerText(this.language, kw);
-    return html`<span class="${size} ${this.live() ? "" : "old"}">${number} <small>${unit}</small></span>`;
+    const [number, measure] = powerText(this.language, kw);
+    return html`<span class="${size} ${this.live() ? "" : "old"}">${number} <small>${measure}</small></span>`;
   }
 
   private renderNow(flow: Flow, plan: EnergyPlan): TemplateResult | typeof nothing {
@@ -432,19 +432,19 @@ export class EnergyPage extends LitElement {
     const { t, language } = this;
     if (shares === null || shares.length === 0) return nothing;
     return html`<div class="bar" aria-hidden="true">${shares.map(
-      ({ to, tenths }) => html`<i data-to=${to} style=${`flex:${tenths} 1 0`}></i>`,
+      ({ goal, tenths }) => html`<i data-to=${goal} style=${`flex:${tenths} 1 0`}></i>`,
     )}</div>
       <p class="sr-only" id="goes">${t.goes}:</p>
       <ul class="key" aria-labelledby="goes">${shares.map(
-        ({ to, tenths }) =>
-          html`<li><i data-to=${to}></i>${t.to[to]} ${formatNumber(language, tenths / 10, 1)}</li>`,
+        ({ goal, tenths }) =>
+          html`<li><i data-to=${goal}></i>${t.goal[goal]} ${formatNumber(language, tenths / 10, 1)}</li>`,
       )}<li aria-hidden="true">${t.goes}</li></ul>`;
   }
 
   /** The heading of what was asked, with until when it holds while there is no connection. */
   private heading(word: string, more = ""): TemplateResult {
     const old = this.asked !== null && !this.live();
-    return html`<h2>${word}${more}${old ? html` · ${this.t.until(this.time(this.asked?.at ?? 0))}` : nothing}</h2>`;
+    return html`<h2>${word}${more}${old ? html` · ${this.t.upTo(this.time(this.asked?.at ?? 0))}` : nothing}</h2>`;
   }
 
   private renderToday(plan: EnergyPlan): TemplateResult | typeof nothing {
@@ -576,7 +576,7 @@ export class EnergyPage extends LitElement {
           : car >= AT_REST_KW
             ? t.charging
             : t.notCharging;
-    const sun = (sharesOf(flow)?.find(({ to }) => to === "car")?.tenths ?? 0) / 10;
+    const sun = (sharesOf(flow)?.find(({ goal }) => goal === "car")?.tenths ?? 0) / 10;
     const whence = !car || sun < 0.1 ? "" : sun >= car - 0.1 ? `, ${t.allSun}` : `, ${t.partSun}`;
     const percent =
       charger.charger_car === null ? undefined : percentOf(home.entities.get(charger.charger_car));

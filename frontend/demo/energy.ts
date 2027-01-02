@@ -277,17 +277,17 @@ export function answerEnergy(
   const start = Math.ceil(Date.parse(String(message.start_time)) / step) * step;
   // Home Assistant has the last minutes a little later.
   const end = Math.min(now - MINUTES, Date.parse(String(message.end_time)));
-  return Object.fromEntries(
-    (message.statistic_ids as string[])
+  return Object.assign(
+    {},
+    ...(message.statistic_ids as string[])
       .filter((meter) => kw(meter, now) !== null)
-      .map((meter) => [
-        meter,
-        Array.from({ length: Math.max(0, Math.floor((end - start) / step)) }, (_, at) => {
+      .map((meter) => ({
+        [meter]: Array.from({ length: Math.max(0, Math.floor((end - start) / step)) }, (_, at) => {
           const from = start + at * step;
           return hourly
             ? { start: from, end: from + step, change: kwh(meter, from, from + step) }
             : { start: from, end: from + step, mean: kw(meter, from) };
         }),
-      ]),
+      })),
   );
 }

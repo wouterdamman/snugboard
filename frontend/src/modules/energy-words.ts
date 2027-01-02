@@ -16,11 +16,11 @@ export interface EnergyWords {
   readonly notKnown: string;
   /** Before the parts of the bar. */
   readonly goes: string;
-  readonly to: Readonly<Record<ShareName, string>>;
+  readonly goal: Readonly<Record<ShareName, string>>;
   readonly today: string;
   readonly used: string;
   /** After a heading whose numbers are old. */
-  readonly until: (time: string) => string;
+  readonly upTo: (time: string) => string;
   readonly day: string;
   readonly perHour: string;
   readonly noDay: string;
@@ -60,10 +60,10 @@ export const ENERGY_WORDS: Readonly<Record<Language, EnergyWords>> = {
     back: "To grid",
     notKnown: "Not known",
     goes: "Where the sun goes",
-    to: { house: "House", car: "Car", battery: "Battery", grid: "Grid" },
+    goal: { house: "House", car: "Car", battery: "Battery", grid: "Grid" },
     today: "Today",
     used: "Used",
-    until: (time) => `until ${time}`,
+    upTo: (time) => `until ${time}`,
     day: "Last 24 hours",
     perHour: "per hour",
     noDay: "Home Assistant has no history of this yet.",
@@ -100,10 +100,10 @@ export const ENERGY_WORDS: Readonly<Record<Language, EnergyWords>> = {
     back: "Naar net",
     notKnown: "Niet bekend",
     goes: "Zo verdeelt de zon zich",
-    to: { house: "Huis", car: "Auto", battery: "Accu", grid: "Net" },
+    goal: { house: "Huis", car: "Auto", battery: "Accu", grid: "Net" },
     today: "Vandaag",
     used: "Verbruikt",
-    until: (time) => `tot ${time}`,
+    upTo: (time) => `tot ${time}`,
     day: "Laatste 24 uur",
     perHour: "per uur",
     noDay: "Home Assistant heeft hier nog geen geschiedenis van.",

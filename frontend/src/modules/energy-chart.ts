@@ -152,7 +152,7 @@ export class EnergyChart extends LitElement {
   }
 
   /** Where a step stands, as a part of the width: in its middle. */
-  private share(spot: number): number {
+  private wide(spot: number): number {
     return Math.min(1, ((spot + 0.5) * (this.day as Day).step) / DAY);
   }
 
@@ -178,13 +178,13 @@ export class EnergyChart extends LitElement {
     (this.day as Day).spots.forEach((spot, at) => {
       const kw = spot[line];
       if (typeof kw === "number")
-        parts[parts.length - 1]?.push([this.share(at) * WIDE, HIGH - (kw / top) * HIGH]);
+        parts[parts.length - 1]?.push([this.wide(at) * WIDE, HIGH - (kw / top) * HIGH]);
       else if (parts[parts.length - 1]?.length) parts.push([]);
     });
     return parts.filter((part) => part.length > 0);
   }
 
-  private path(part: readonly (readonly [number, number])[]): string {
+  private line(part: readonly (readonly [number, number])[]): string {
     const points = part.map(([x, y]) => `${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`);
     // One step alone is a dot: a line without length has round ends.
     return `M${points.join("L")}${points.length === 1 ? `L${points[0]}` : ""}`;
@@ -230,7 +230,7 @@ export class EnergyChart extends LitElement {
     const filled: Line = lines.includes("sun") ? "sun" : "house";
     const last = day.spots.length - 1;
     const at = this.at === null ? null : Math.min(this.at, last);
-    const share = at === null ? 0 : this.share(at) * 100;
+    const share = at === null ? 0 : this.wide(at) * 100;
     const leave = () => {
       this.at = null;
     };
@@ -261,7 +261,7 @@ export class EnergyChart extends LitElement {
             ${[0, HIGH / 2, HIGH].map((y) => svg`<path class="guide" d=${`M0 ${y}H${WIDE}`}></path>`)}
             ${lines.map((line) =>
               this.parts(line, top).map((part) => {
-                const d = this.path(part);
+                const d = this.line(part);
                 const ends = [part[0]?.[0], part[part.length - 1]?.[0]];
                 return svg`${
                   line === filled

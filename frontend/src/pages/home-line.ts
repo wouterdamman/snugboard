@@ -107,13 +107,13 @@ export class HomeLine extends LitElement {
       return html`${(model.rooms.size ? [words.hidden] : words.none).map(
         (text) => html`<p class="no-rooms">${text}</p>`,
       )}`;
-    const { shell, tile } = firstMessagesFor(language);
+    const { shell, tile: says } = firstMessagesFor(language);
     const on = countedLights(shownItems(model), model).filter(
       (item) => meaning(item) === "on",
     ).length;
     return html`<button type="button" class="row" @click=${() => go({ page: "lamps" })}
       ><span class="sign" data-tone=${on ? "active" : "idle"}>${firstIcon(on ? "light-on" : "light")}</span><span class="name">${shell.lamps}</span
-      > <span class="says">${on ? tile.on(on) : tile.off}</span>${firstIcon("forward")}</button>`;
+      > <span class="says">${on ? says.on(on) : says.off}</span>${firstIcon("forward")}</button>`;
   }
 }
 

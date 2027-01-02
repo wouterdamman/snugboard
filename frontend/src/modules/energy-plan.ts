@@ -63,21 +63,21 @@ function sideOf(
 
 export function planOf(prefs: EnergyPrefs, options: EnergyOptions): EnergyPlan {
   const { power, turned } = options;
-  const [first] = prefs.battery;
+  const [one] = prefs.battery;
   return {
     grid: sideOf(prefs.grid, power.grid, turned.grid),
     solar: sideOf(prefs.solar, power.solar),
     battery: sideOf(prefs.battery, power.battery, turned.battery),
     home: sideOf(prefs.home, power.home),
     batteries:
-      power.battery.length > 0 || first === undefined
+      power.battery.length > 0 || one === undefined
         ? power.battery.length > 0 || options.level !== null
           ? [
               {
                 name: null,
                 power: chosen(power.battery, turned.battery),
-                level: options.level ?? first?.level ?? null,
-                capacity: first?.capacity ?? null,
+                level: options.level ?? one?.level ?? null,
+                capacity: one?.capacity ?? null,
               },
             ]
           : []
@@ -209,7 +209,7 @@ export function flowOf(plan: EnergyPlan, read: (id: string) => number | null): F
 
 export type ShareName = "house" | "car" | "battery" | "grid";
 export interface Share {
-  readonly to: ShareName;
+  readonly goal: ShareName;
   /** In tenths of a kW: the parts add up to the number of the sun. */
   readonly tenths: number;
 }
@@ -238,13 +238,13 @@ export function sharesOf({ sun, grid, battery, house, car }: Flow): readonly Sha
     Math.round(sun * 10) - parts.reduce((sum, [, kw]) => sum + Math.floor(kw * 10 + 1e-9), 0);
   const up = new Set(
     parts
-      .map(([to, kw]) => ({ to, lost: kw * 10 - Math.floor(kw * 10 + 1e-9) }))
+      .map(([goal, kw]) => ({ goal, lost: kw * 10 - Math.floor(kw * 10 + 1e-9) }))
       .sort((a, b) => b.lost - a.lost)
       .filter(() => left-- > 0)
-      .map(({ to }) => to),
+      .map(({ goal }) => goal),
   );
   return parts
-    .map(([to, kw]) => ({ to, tenths: Math.floor(kw * 10 + 1e-9) + (up.has(to) ? 1 : 0) }))
+    .map(([goal, kw]) => ({ goal, tenths: Math.floor(kw * 10 + 1e-9) + (up.has(goal) ? 1 : 0) }))
     .filter(({ tenths }) => tenths > 0);
 }
 
