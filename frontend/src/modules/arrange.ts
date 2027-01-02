@@ -129,6 +129,8 @@ export class Arrange extends LitElement {
   private size = { width: 0, height: 0 };
   /** The screen for which cards were on their way: as high as they usually are, not yet as high as they will be. */
   private first = "";
+  /** So much showed there first. */
+  private firstShown = EVERYTHING;
   /** Until then the page still loads: the last card came a moment ago, and a picture of it can fail. */
   private calm = 0;
   /** How high everything was when the page was there. */
@@ -464,11 +466,13 @@ export class Arrange extends LitElement {
       // Also when the files were there already: a card draws itself in steps.
       shown = readFitted(screen) ?? shown;
       this.first = screen;
+      this.firstShown = shown;
       this.calm = coming ? Number.POSITIVE_INFINITY : performance.now() + CALM_MS;
     } else if (controls.all.length > 0) {
       keepFitted(screen, shown);
       if (this.first === screen && performance.now() < this.calm) this.settled = heights;
-      if (this.settled === heights) shown = this.shown;
+      // Not what shows now: that can still be of another screen, when a tablet turned and turned back.
+      if (this.settled === heights) shown = this.firstShown;
     }
     if (shown.now !== this.shown.now || shown.controls !== this.shown.controls) this.shown = shown;
     this.watchRooms();

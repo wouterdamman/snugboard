@@ -765,6 +765,31 @@ for (const height of [700, 660, 620, 580, 540])
     }
   });
 
+// Within the moment in which nothing comes or goes, the screen becomes another one and then the first one again.
+for (const [first, other, during] of [
+  [[768, 1024], [1024, 768], 40],
+  [[390, 900], [390, 844], 400],
+  [[1024, 600], [1024, 768], 300],
+  [[1280, 800], [800, 1280], 500],
+] as const)
+  test(`a screen that comes back shows what it showed, ${first.join(" by ")}`, async ({ page }) => {
+    await withoutBar(page);
+    await openFamily(page, first[0], first[1]);
+    const counts = async () => [
+      await shown(page, "now").count(),
+      await shown(page, "controls").count(),
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ];
+    const before = await counts();
+    await page.setViewportSize({ width: other[0], height: other[1] });
+    await page.waitForTimeout(during);
+    await page.setViewportSize({ width: first[0], height: first[1] });
+    await expect.poll(counts).toEqual(before);
+    // Also when the page is calm again.
+    await page.waitForTimeout(1800);
+    expect(await counts()).toEqual(before);
+  });
+
 test("a list that changes its height moves the rooms, and a press then opens none", async ({
   page,
 }) => {
