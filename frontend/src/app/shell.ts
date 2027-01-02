@@ -134,7 +134,7 @@ export abstract class Shell extends LitElement {
   /** The file of the history dialog is on its way after a tap: the page says so at once. */
   declare waitingForHistory: boolean;
   /** Somebody is changing the dashboard (contract 2.3a). */
-  declare protected editor: Editor | null;
+  declare editor: Editor | null;
   private readonly editHost = {
     page: this,
     source: () => this.sourceNow(),
@@ -158,14 +158,19 @@ export abstract class Shell extends LitElement {
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
 
   protected abstract readonly screen: ScreenController;
-  protected abstract sourceNow(): HomeSource | undefined;
+  abstract sourceNow(): HomeSource | undefined;
   /** The language when the settings name none: of the profile in Home Assistant, or of the demo. */
   protected abstract profileLanguage(): unknown;
-  protected languageNow(): Language {
+  languageNow(): Language {
     return languageOf(this.shownHome()?.settings?.look.language ?? this.profileLanguage());
   }
   /** Puts a page in the address of the browser, as a new history entry. */
   protected abstract writeAddress(address: Address): void;
+  /** The tablet at rest (contract 3.3e) hears here that something changed. While it rests, nothing under it is drawn. */
+  atRest: (() => boolean) | undefined;
+  protected override shouldUpdate(): boolean {
+    return !this.atRest?.();
+  }
   /** What stands above the page. The demo has its choices there. */
   protected renderHeader(): TemplateResult | typeof nothing {
     return nothing;
@@ -215,7 +220,7 @@ export abstract class Shell extends LitElement {
   }
 
   /** Opens a page because a person asked for it on the page itself. */
-  protected go(next: Address): void {
+  go(next: Address): void {
     if (sameAddress(next, this.address)) {
       this.focusNext = { title: true };
       this.requestUpdate();

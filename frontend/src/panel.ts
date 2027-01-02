@@ -115,7 +115,7 @@ export class SnugboardPanel extends Shell {
     this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
   };
 
-  protected override sourceNow(): HomeSource | undefined {
+  override sourceNow(): HomeSource | undefined {
     return this.source;
   }
 

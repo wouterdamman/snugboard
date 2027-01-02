@@ -112,6 +112,8 @@ export interface HomeSettings {
    * `moduleOptions` reads it. Missing: every module is off.
    */
   readonly modules?: readonly unknown[] | undefined;
+  /** The same, whatever is on: a tablet at rest shows the weather also without the greeting (contract 3.3e). */
+  readonly layers?: readonly unknown[] | undefined;
   /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
   readonly safety?: Safety | null | undefined;
   /** They were damaged and there was no copy: null until an administrator saved them again. */

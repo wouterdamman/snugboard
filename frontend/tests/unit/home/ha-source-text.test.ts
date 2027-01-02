@@ -57,14 +57,21 @@ const KEPT =
   /\blocalStorage\.(?:(?:getItem|setItem)\("snugboard\.(?:screen|look)"|removeItem\("snugboard\.look")(?=[,)])/g;
 /** And which lists of Home a person folded on this device (contract 3.2), in a file that is fetched with them. */
 const FOLDS = /\blocalStorage\.(?:getItem|setItem)\("snugboard\.folds"(?=[,)])/g;
+/** And when a tablet on the wall goes to rest (contract 3.3e). The second file only looks whether it is on. */
+const REST = /\blocalStorage\.(?:getItem|setItem)\("snugboard\.rest"(?=[,)])/g;
+const HEAR_REST = /\blocalStorage\.getItem\("snugboard\.rest"(?=\))/g;
 const withoutKept = (name: string, text: string) =>
   name === "layout/device-store.ts"
     ? text.replace(KEPT, "")
     : name === "modules/kept-folds.ts"
       ? text.replace(FOLDS, "")
-      : text;
+      : name === "modules/kept-rest.ts"
+        ? text.replace(REST, "")
+        : name === "app/hear-rest.ts"
+          ? text.replace(HEAR_REST, "")
+          : text;
 
-test("the exception for browser storage is two files, three keys and five calls", () => {
+test("the exception for browser storage is four files, each with its own keys and calls", () => {
   const store = "layout/device-store.ts";
   const left = (name: string, text: string) => /\blocalStorage\b/.test(withoutKept(name, text));
   for (const key of ["screen", "look"]) {
@@ -90,6 +97,15 @@ test("the exception for browser storage is two files, three keys and five calls"
   ])
     assert.equal(left(folds, other), true, other);
   assert.equal(left(store, 'localStorage.getItem("snugboard.folds")'), true);
+  const get = 'localStorage.getItem("snugboard.rest")';
+  const set = 'localStorage.setItem("snugboard.rest", text)';
+  assert.deepEqual(
+    [left("modules/kept-rest.ts", get), left("modules/kept-rest.ts", set)],
+    [false, false],
+  );
+  assert.deepEqual([left("app/hear-rest.ts", get), left("app/hear-rest.ts", set)], [false, true]);
+  assert.equal(left(folds, get), true);
+  assert.equal(left("modules/kept-rest.ts", 'localStorage.getItem("snugboard.look")'), true);
 });
 
 test("no file reads the login or the token storage, or names a token command", () => {

@@ -89,6 +89,7 @@ EVERY_KEY: dict[str, Any] = {
             "devices": ["sensor.dishwasher_power"],
         },
         "remote": {"on": True, "items": ["media_player.tv"]},
+        "rest": {"inside": "sensor.hall_temperature"},
         "now": {
             "on": True,
             "lamps": True,
