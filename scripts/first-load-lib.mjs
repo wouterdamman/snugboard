@@ -33,7 +33,12 @@ export const LIMITS = {
   // 0.1 kB more: the same buttons, in a file that it has too.
   speakerBytes: 40_900,
   /** The Energy page, on top of the other pages (contract 3.3d). Only a home that turned Energy on fetches it. */
-  energyBytes: 60_500,
+  // 0.1 kB more: a tablet at rest shares files with it, so there are more, smaller files.
+  energyBytes: 60_600,
+  /** A tablet on the wall at rest (contract 3.3e), on top of Home with modules. Only a device on which somebody turned it on fetches it. */
+  wallBytes: 14_500,
+  /** Its choices in the gear menu, on top of that menu. */
+  wallChoiceBytes: 6_400,
   /** What Home fetches on top of the card of a media player, when a speaker that can play along stands among its controls (contract 3.3c): the slider of the group and its sums, and the check of who may join. About 3 kB of it Home has already. */
   groupBytes: 14_400,
   /** The edit mode, fetched when somebody starts to change the dashboard: the pencil on the home, the editor, the bar, the words of the pencil and the gear menu, and the code that fetches the other screens. The gear menu was in it until 2.2 (41 kB with our own colour picker): now who moves rooms does not download it. Only who edits downloads any of this. */
@@ -47,7 +52,8 @@ export const LIMITS = {
   // 0.6 kB more: the page "Extras" (contract 3.2) has its title, its words in the gear menu and its place here.
   // 1.3 kB more: the bar stands inside a question of the setup too, the page around it hands over its title
   // and its bar, and each thing that makes reading easier has its explanation (decision 0046).
-  editFileBytes: 42_700,
+  // 0.5 kB more: an alarm is in sight in the bar, on every page where somebody changes something (contract 3.3e).
+  editFileBytes: 43_200,
   /** Screens of the edit mode in a file of their own, on top of the edit mode, with the words of one language. */
   editPageBytes: {
     /** The gear menu with our own colour picker (contract 2.3b, decision 0038), without its words: those are with the edit mode. */
@@ -81,7 +87,8 @@ export const LIMITS = {
     // 0.6 kB more: Home keeps what fitted the last time, so that nothing comes or goes while it loads.
     // 3.1 kB more: the choices for the Media page, with the radio (contract 3.3c).
     // 0.5 kB more: Energy, whose choices are a file of their own.
-    modules: 93_000,
+    // 0.1 kB more: as the Energy page, shared with the tablet at rest.
+    modules: 93_100,
     /** The part Energy of that page (contract 3.3d), fetched when somebody opens it. */
     energy: 31_200,
     /** The pencil of a room (contract 2.5a). Apart, so who changes the home does not download it. */

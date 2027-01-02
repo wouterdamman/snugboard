@@ -2,10 +2,10 @@
 // With `areaId` null it shows the things that are in no room.
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { renderNotice } from "../cards/base/notice.ts";
-import { modelOf } from "../data/cache.ts";
 import { type GroupName, SteadyGroups } from "../data/order.ts";
-import { messagesFor } from "../i18n/index.ts";
+import type { HomeModel } from "../data/types.ts";
+import type { PageWords } from "../i18n/messages-pages.ts";
+import { renderInOrder } from "./cells.ts";
 import { PageBase } from "./page-base.ts";
 import { QuietOrder } from "./quiet-order.ts";
 
@@ -32,12 +32,8 @@ export class RoomPage extends PageBase {
     );
   }
 
-  protected override render(): TemplateResult {
-    const home = this.home;
-    if (home === undefined || home.freshness === "loading")
-      return html`<p>${renderNotice("loading", this.language)}</p>`;
-    const t = messagesFor(this.language).pages.rooms;
-    const groups = this.steady.of(modelOf(home), this.areaId);
+  protected override fill(model: HomeModel, t: PageWords): TemplateResult {
+    const groups = this.steady.of(model, this.areaId);
     if (groups.length === 0) return html`<p>${t.emptyRoom}</p>`;
     // One kind of thing needs no heading: the title of the page says enough.
     const [only] = groups;
@@ -53,7 +49,12 @@ export class RoomPage extends PageBase {
             (group) => group.name,
             (group) => html`<section data-group=${group.name}>
               <h2>${t.groups[group.name]}</h2>
-              ${group.name === "attention" ? this.inOrder(group.items) : this.cells(group.items)}
+              ${
+                // What needs attention: the worst first, whatever its form.
+                group.name === "attention"
+                  ? renderInOrder(group.items, this.context())
+                  : this.cells(group.items)
+              }
             </section>`,
           )}</div>`;
     };

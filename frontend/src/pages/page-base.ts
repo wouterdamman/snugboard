@@ -1,11 +1,14 @@
 // What the pages that are fetched on demand share: what the shell gives them, and cards in a grid.
-import { css, LitElement, type PropertyDeclarations, type TemplateResult } from "lit";
+import { css, html, LitElement, type PropertyDeclarations, type TemplateResult } from "lit";
 import type { DeliberateDialog } from "../cards/base/deliberate-dialog.ts";
-import { noticeStyles } from "../cards/base/notice.ts";
-import type { Item } from "../data/types.ts";
+import { noticeStyles, renderNotice } from "../cards/base/notice.ts";
+import { modelOf } from "../data/cache.ts";
+import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
-import { cellStyles, renderCells, renderInOrder } from "./cells.ts";
+import { messagesFor } from "../i18n/index.ts";
+import type { PageWords } from "../i18n/messages-pages.ts";
+import { cellStyles, renderCells } from "./cells.ts";
 
 export abstract class PageBase extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -29,7 +32,7 @@ export abstract class PageBase extends LitElement {
   // floor-ok: serverNow is our own HomeSource method, not the browser one
   private readonly now = () => this.source?.serverNow() ?? null;
 
-  private context() {
+  protected context() {
     return {
       home: this.home,
       source: this.source,
@@ -43,9 +46,14 @@ export abstract class PageBase extends LitElement {
     return renderCells(items, this.context());
   }
 
-  /** What needs attention: the worst first, whatever its form. */
-  protected inOrder(items: readonly Item[]): TemplateResult {
-    return renderInOrder(items, this.context());
+  /** The page itself, once the home is here. */
+  protected abstract fill(model: HomeModel, t: PageWords): TemplateResult;
+
+  protected override render(): TemplateResult {
+    const { home, language } = this;
+    return home === undefined || home.freshness === "loading"
+      ? html`<p>${renderNotice("loading", language)}</p>`
+      : this.fill(modelOf(home), messagesFor(language).pages.rooms);
   }
 
   static override styles = [

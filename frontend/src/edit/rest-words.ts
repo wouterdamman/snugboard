@@ -11,7 +11,7 @@ export interface EditRestWords {
   readonly night: string;
   readonly from: string;
   readonly to: string;
-  readonly minutes: (count: number) => string;
+  readonly long: (count: number) => string;
   readonly seconds: string;
   readonly inside: string;
   readonly insideNote: string;
@@ -33,7 +33,7 @@ export const EDIT_REST_WORDS: Readonly<Record<Language, EditRestWords>> = {
     night: "At night, after",
     from: "The night begins at",
     to: "The night ends at",
-    minutes: (count) => (count === 1 ? "1 minute" : `${half(count, ".")} minutes`),
+    long: (count) => (count === 1 ? "1 minute" : `${half(count, ".")} minutes`),
     seconds: "30 seconds",
     inside: "Temperature inside",
     insideNote:
@@ -53,7 +53,7 @@ export const EDIT_REST_WORDS: Readonly<Record<Language, EditRestWords>> = {
     night: "'s Nachts na",
     from: "De nacht begint om",
     to: "De nacht eindigt om",
-    minutes: (count) => (count === 1 ? "1 minuut" : `${half(count, ",")} minuten`),
+    long: (count) => (count === 1 ? "1 minuut" : `${half(count, ",")} minuten`),
     seconds: "30 seconden",
     inside: "Temperatuur binnen",
     insideNote:

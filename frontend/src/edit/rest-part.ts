@@ -3,7 +3,6 @@
 // sensors are hostile input: text only.
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import "../app/shared.ts";
-import { REST_EVENT } from "../app/hear-rest.ts";
 import { modelOf } from "../data/cache.ts";
 import { switchStyles } from "../design/row-styles.ts";
 import type { HomeSnapshot } from "../home/types.ts";
@@ -95,11 +94,21 @@ export class EditRest extends LitElement {
     const t = EDIT_REST_WORDS[this.language];
     this.times = { ...this.times, ...change };
     this.editor?.say(keepRest(this.times) ? t.kept : t.notKept);
-    // The page hears that it goes to rest from now on, or not any more.
-    this.dispatchEvent(new CustomEvent(REST_EVENT, { bubbles: true, composed: true }));
+    void this.tell();
   }
 
-  private delay(key: "day" | "night", word: string, choices: readonly number[]): TemplateResult {
+  /** The page goes to rest from now on, with other times, or not any more. */
+  private async tell(): Promise<void> {
+    let page: Element | null = this;
+    // The root of the page is the last one that is ours.
+    while (page !== null && !("sourceNow" in page))
+      page = (page.getRootNode() as Partial<ShadowRoot>).host ?? null;
+    if (page === null) return;
+    if (this.times.on) (await import("../app/at-rest.ts")).restOn(page as unknown as HTMLElement);
+    else page.shadowRoot?.querySelector("snugboard-rest")?.remove();
+  }
+
+  private idle(key: "day" | "night", word: string, choices: readonly number[]): TemplateResult {
     const t = EDIT_REST_WORDS[this.language];
     const now = this.times[key];
     const all = choices.includes(now) ? choices : [...choices, now].sort((a, b) => a - b);
@@ -109,21 +118,21 @@ export class EditRest extends LitElement {
         this.keep({ [key]: Number((event.target as HTMLSelectElement).value) })}
     >${all.map(
       (count) =>
-        html`<option value=${count} ?selected=${count === now}>${count === 0.5 ? t.seconds : t.minutes(count)}</option>`,
+        html`<option value=${count} ?selected=${count === now}>${count === 0.5 ? t.seconds : t.long(count)}</option>`,
     )}</select></label>`;
   }
 
-  private at(key: "from" | "to", word: string): TemplateResult {
+  private field(key: "from" | "to", word: string): TemplateResult {
     return html`<label class="field">${word}<input
       type="time"
       name=${key}
       required
       .value=${clock(this.times[key])}
       @change=${(event: Event) => {
-        const [hours = Number.NaN, minutes = Number.NaN] = (event.target as HTMLInputElement).value
+        const [hh = Number.NaN, mm = Number.NaN] = (event.target as HTMLInputElement).value
           .split(":")
           .map(Number);
-        const minute = hours * 60 + minutes;
+        const minute = hh * 60 + mm;
         // Cleared: what it was stays.
         if (minute >= 0 && minute < 24 * 60) this.keep({ [key]: minute });
         else this.requestUpdate();
@@ -180,8 +189,8 @@ export class EditRest extends LitElement {
       ${
         times.on
           ? html`<div class="fields">
-                ${this.delay("day", t.day, DAY_CHOICES)}${this.delay("night", t.night, NIGHT_CHOICES)}
-                ${this.at("from", t.from)}${this.at("to", t.to)}
+                ${this.idle("day", t.day, DAY_CHOICES)}${this.idle("night", t.night, NIGHT_CHOICES)}
+                ${this.field("from", t.from)}${this.field("to", t.to)}
               </div>
               ${this.inside(editor)}
               <p class="last">${t.screen}</p>`

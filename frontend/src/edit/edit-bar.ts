@@ -3,10 +3,13 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { keptEditor } from "../app/kept-editor.ts";
 import { modelOf } from "../data/cache.ts";
+import { securitySummary } from "../data/security.ts";
 import { baseStyles, focusStyles } from "../design/styles.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { type EditWords, editWords } from "../i18n/edit.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
+import { securityLineWords } from "../i18n/security-line.ts";
+import { firstIcon, iconStyles } from "../icons/first.ts";
 import type { Editor } from "./editor.ts";
 import { keepSteps } from "./steps.ts";
 
@@ -47,10 +50,21 @@ export class EditBar extends LitElement {
   static override styles = [
     baseStyles,
     focusStyles,
+    iconStyles,
     css`
       :host {
         display: block;
         padding: var(--sb-space-3) var(--sb-space-4);
+      }
+      .alarm {
+        margin: 0 0 var(--sb-space-3);
+        color: var(--sb-alarm);
+        font-size: var(--sb-font-size-body);
+        font-weight: var(--sb-font-weight-strong);
+        overflow-wrap: anywhere;
+      }
+      .alarm .sb-icon {
+        vertical-align: middle;
       }
       .row {
         display: flex;
@@ -181,6 +195,20 @@ export class EditBar extends LitElement {
     return `${words.before} ${parts.join(", ")}${words.after}`;
   }
 
+  /** An alarm is in sight wherever somebody is in here, also far down a long page. Names are data: text only. */
+  private alarm(): TemplateResult | typeof nothing {
+    const all = this.home === undefined ? [] : securitySummary(modelOf(this.home)).alarm;
+    const rest = all.length - SHOWN;
+    return all.length === 0
+      ? nothing
+      : html`<p class="alarm" role="alert">${firstIcon("alarm")} ${
+          securityLineWords(this.language).alarmNames
+        }: ${all
+          .slice(0, SHOWN)
+          .map(({ name }) => name || firstMessagesFor(this.language).tile.unnamed)
+          .join(", ")}${rest > 0 ? ` +${rest}` : ""}</p>`;
+  }
+
   /** The same changes for the house, or only for the person. Administrators only. */
   private other(editor: Editor, t: EditWords): TemplateResult | typeof nothing {
     if (
@@ -205,7 +233,7 @@ export class EditBar extends LitElement {
     const { phase, problem } = editor;
     const reading = phase === "opening" && problem === null;
     const { inside } = this;
-    return html`<div class="row ${inside ? "inside" : ""}" role="region" aria-label=${t.bar}>
+    return html`${this.alarm()}<div class="row ${inside ? "inside" : ""}" role="region" aria-label=${t.bar}>
       <div class="status" role="status" aria-atomic="false">
         ${inside ? nothing : html`<p>${reading ? t.opening : t.layer[editor.layer]}</p>`}
         ${this.news(editor, t)}

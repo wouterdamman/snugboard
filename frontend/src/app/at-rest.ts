@@ -10,7 +10,6 @@ import "./shared.ts";
 import "../modules/arrange.ts";
 import { stateText } from "../cards/base/state-text.ts";
 import { renderName } from "../cards/base/text.ts";
-import { formatTime } from "../cards/history/format.ts";
 import { modelOf } from "../data/cache.ts";
 import { isLive, securitySummary } from "../data/security.ts";
 import type { HomeModel, Item } from "../data/types.ts";
@@ -39,8 +38,8 @@ export interface RestPage extends HTMLElement {
   readonly address: Address;
   /** Somebody changes the dashboard, in the pencil or the gear menu. */
   readonly editor: unknown;
-  /** Called at every change. True: the page is not drawn. */
-  atRest: (() => boolean) | undefined;
+  /** What Lit asks at every change. Here it gets one of its own while this screen is there. */
+  shouldUpdate?: () => boolean;
   sourceNow(): HomeSource | undefined;
   languageNow(): Language;
   go(to: Address): void;
@@ -60,8 +59,8 @@ const NO_CLICK_MS = 400;
 const TOUCHES = ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "keydown"];
 
 const minuteOf = (at: number, zone: unknown) => {
-  const [hours = 0, minutes = 0] = clockOf(at, zone).split(":").map(Number);
-  return hours * 60 + minutes;
+  const [hh = 0, mm = 0] = clockOf(at, zone).split(":").map(Number);
+  return hh * 60 + mm;
 };
 
 export class RestScreen extends LitElement {
@@ -109,9 +108,10 @@ export class RestScreen extends LitElement {
     for (const type of TOUCHES)
       window.addEventListener(type, this.onTouch, { capture: true, passive: true });
     document.addEventListener("visibilitychange", this.tick);
-    this.page.atRest = () => {
+    // Every change of the house and of the page comes by here. While the tablet rests nothing under it is drawn.
+    this.page.shouldUpdate = () => {
       this.look();
-      return this.rests && !this.leaves;
+      return !this.rests || this.leaves;
     };
     this.look();
     this.tick();
@@ -123,7 +123,8 @@ export class RestScreen extends LitElement {
     document.removeEventListener("visibilitychange", this.tick);
     clearTimeout(this.timer);
     clearTimeout(this.lifted);
-    this.page.atRest = undefined;
+    // Then it is the one of Lit again.
+    delete this.page.shouldUpdate;
     this.dialog?.close();
     this.rests = this.leaves = false;
     this.untouched = true;
@@ -260,6 +261,11 @@ export class RestScreen extends LitElement {
     }, LEAVE_MS);
   };
 
+  /** The browser closed it, for example a second Escape. Not one of before, that says so late. */
+  private readonly onClose = ({ target }: Event): void => {
+    if (target === this.dialog && !this.dialog?.open) this.wake();
+  };
+
   private readonly onUp = (): void => {
     clearTimeout(this.lifted);
     this.lifted = setTimeout(this.wake, NO_CLICK_MS);
@@ -278,10 +284,10 @@ export class RestScreen extends LitElement {
     const now = this.now();
     const zone = home?.timeZone;
     const language = this.page.languageNow();
-    // Of another day it says which one.
+    // As the large clock. Of another day it says which one.
     return now !== null && now - at > 20 * 60 * MINUTE
       ? formatDateTime(language, at, zone)
-      : formatTime(language, at, zone);
+      : clockOf(at, zone);
   }
 
   /** "Smoke detector, Kitchen": the name that a person gave it, and its room when the name does not say it. */
@@ -300,8 +306,8 @@ export class RestScreen extends LitElement {
     const language = this.page.languageNow();
     return html`${firstIcon("alarm")}${standing.map(
       ({ item, since, silent }) => html`<div class="alarm">
-        <strong>${stateText(item, language) || t.alarm}</strong>
-        ${renderName(this.whereOf(item, model), "")} ${t.since(this.clockAt(since))}
+        <strong>${t.danger[item.kind] ?? t.alarm}</strong>
+        ${renderName(this.whereOf(item, model), "")}${t.danger[item.kind] ? "" : `, ${stateText(item, language)}`}, ${t.began(this.clockAt(since))}
         ${silent ? html`<div>${t.silent}</div>` : nothing}
       </div>`,
     )}${this.live() ? nothing : html`<div class="old">${this.offline(t)}. ${t.old}</div>`}`;
@@ -311,7 +317,11 @@ export class RestScreen extends LitElement {
   private notes(model: HomeModel, t: RestWords): readonly string[] {
     return [
       ...this.alarms.ended.map(({ item, since, until }) =>
-        t.ended(this.whereOf(item, model), this.clockAt(since), this.clockAt(until)),
+        t.ended(
+          `${t.danger[item.kind] ?? t.alarm}: ${this.whereOf(item, model)}`,
+          this.clockAt(since),
+          this.clockAt(until),
+        ),
       ),
       ...(this.live() ? [] : [this.offline(t)]),
     ];
@@ -322,6 +332,7 @@ export class RestScreen extends LitElement {
     const quiet = silent.length;
     const looks = [
       ...open.map((item) => html`${renderName(item.name, "")} ${stateText(item, language)}`),
+      // floor-ok: our own words, not a browser API
       ...(quiet > 0 ? [html`${securityLineWords(language).silent(quiet)}`] : []),
     ];
     const warn = (inside: unknown) =>
@@ -417,7 +428,7 @@ export class RestScreen extends LitElement {
     this.said = standing
       .map(
         ({ item, since }) =>
-          `${t.alarm}: ${stateText(item, language)}, ${this.whereOf(item, modelOf(home))}, ${t.since(this.clockAt(since))}.`,
+          `${t.alarm}: ${t.danger[item.kind] ?? stateText(item, language)}, ${this.whereOf(item, modelOf(home))}, ${t.began(this.clockAt(since))}.`,
       )
       .join(" ");
   }
@@ -428,18 +439,15 @@ export class RestScreen extends LitElement {
     const language = this.page.languageNow();
     const t = REST_WORDS[language];
     const { name, body } = this.face(modelOf(home));
-    const [x, y] = PLACES[this.minutes % PLACES.length] as readonly [number, number];
-    // At night also a little higher and lower, by turns.
-    const size = name === "night" && this.minutes % 2 === 1 ? 0.96 : 1;
     return html`<dialog
       lang=${language}
       data-face=${name}
       ?data-leaves=${this.leaves}
       aria-label=${name === "alarm" ? t.alarm : t.home}
       @cancel=${(event: Event) => event.preventDefault()}
-      @close=${this.wake}
+      @close=${this.onClose}
     >
-      <button
+      <div class="all"><div class="sr-only" role="alert">${this.said}</div><span class="block" id="face" data-place=${this.minutes % PLACES}>${body}</span><button
         type="button"
         aria-label=${name === "alarm" ? t.toSecurity : t.home}
         aria-describedby="face"
@@ -447,16 +455,19 @@ export class RestScreen extends LitElement {
         @pointerup=${this.onUp}
         @keydown=${this.onKey}
         @keyup=${this.onKey}
-      ><span class="block" id="face" style=${`transform:translate(${x}px,${y}px) scale(${size})`}>${body}</span></button>
-      <div class="sr-only" role="alert">${this.said}</div>
+      ></button></div>
     </dialog>`;
   }
 }
 
 if (!customElements.get("snugboard-rest")) customElements.define("snugboard-rest", RestScreen);
 
-/** Once per page, and again after another choice. */
-export function restOn(page: RestPage): void {
+/**
+ * Once per page, and again after another choice. `of`: the page (Shell), which the first load knows and this file not:
+ * it has everything of RestPage.
+ */
+export function restOn(of: HTMLElement): void {
+  const page = of as RestPage;
   const root = page.shadowRoot;
   if (root === null) return;
   const here = root.querySelector<RestScreen>("snugboard-rest");

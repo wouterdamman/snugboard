@@ -165,8 +165,14 @@ test("the colours of a tablet at rest can be read", () => {
 });
 
 test("the block never stands more than 12 px from the middle, and never twice in the same place", () => {
-  for (const [x, y] of PLACES) assert.ok(Math.abs(x) <= 12 && Math.abs(y) <= 12);
-  assert.equal(new Set(PLACES.map(String)).size, PLACES.length);
+  const places = Array.from(
+    restStyles.cssText.matchAll(/data-place="\d"\] \{\s*--x: (-?\d+)px;\s*--y: (-?\d+)px/g),
+    ([, x, y]) => [Number(x), Number(y)] as const,
+  );
+  // And the middle itself.
+  assert.equal(places.length, PLACES - 1);
+  for (const [x, y] of places) assert.ok(Math.abs(x) <= 12 && Math.abs(y) <= 12);
+  assert.equal(new Set(["0,0", ...places.map(String)]).size, PLACES);
 });
 
 test("both languages say everything", () => {
@@ -175,5 +181,5 @@ test("both languages say everything", () => {
     for (const all of [words.en, words.nl])
       for (const text of Object.values(all)) assert.ok(typeof text === "function" || text !== "");
   }
-  assert.equal(EDIT_REST_WORDS.nl.minutes(1.5), "1,5 minuten");
+  assert.equal(EDIT_REST_WORDS.nl.long(1.5), "1,5 minuten");
 });

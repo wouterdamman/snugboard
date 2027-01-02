@@ -2,15 +2,12 @@
 // 1.9, section 5). A room without such things is left out.
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { renderNotice } from "../cards/base/notice.ts";
-import { modelOf } from "../data/cache.ts";
 import { countedLights } from "../data/groups.ts";
 import type { ItemKind } from "../data/kinds.ts";
 import { meaning } from "../data/meaning.ts";
 import { inOwnOrder, ofKinds, orderOf } from "../data/order.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { messagesFor } from "../i18n/index.ts";
 import type { PageWords } from "../i18n/messages-pages.ts";
 import { cellCount } from "./cells.ts";
 import { floorHeading } from "./heading.ts";
@@ -112,12 +109,7 @@ export class KindPage extends PageBase {
     return out;
   }
 
-  protected override render(): TemplateResult {
-    const home = this.home;
-    if (home === undefined || home.freshness === "loading")
-      return html`<p>${renderNotice("loading", this.language)}</p>`;
-    const t = messagesFor(this.language).pages.rooms;
-    const model = modelOf(home);
+  protected override fill(model: HomeModel, t: PageWords): TemplateResult {
     if (this.page === "lamps") {
       const rooms = this.rooms(model, LAMPS, t);
       return rooms.length === 0 ? html`<p>${t.noLamps}</p>` : sections(rooms);

@@ -12,13 +12,12 @@ import type { ScreenType } from "../layout/screen.ts";
 import "../pages/kind-page.ts";
 import "../pages/room-page.ts";
 import type { Address } from "./address.ts";
-import type { RestPage } from "./at-rest.ts";
 import { type HistoryHost, hearHistory as hear } from "./hear-history.ts";
 import { hearRest } from "./hear-rest.ts";
 import "./shared.ts";
 
 /** What the page does for these files, once they are here: the history pop-up, and a tablet on the wall goes to rest. */
-export function hearHistory(page: HistoryHost & RestPage): void {
+export function hearHistory(page: HTMLElement & HistoryHost): void {
   hear(page);
   hearRest(page);
 }

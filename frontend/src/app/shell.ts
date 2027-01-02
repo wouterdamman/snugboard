@@ -166,11 +166,6 @@ export abstract class Shell extends LitElement {
   }
   /** Puts a page in the address of the browser, as a new history entry. */
   protected abstract writeAddress(address: Address): void;
-  /** The tablet at rest (contract 3.3e) hears here that something changed. While it rests, nothing under it is drawn. */
-  atRest: (() => boolean) | undefined;
-  protected override shouldUpdate(): boolean {
-    return !this.atRest?.();
-  }
   /** What stands above the page. The demo has its choices there. */
   protected renderHeader(): TemplateResult | typeof nothing {
     return nothing;

@@ -1,14 +1,18 @@
 // The wall tablet at rest (docs/contracts/3.3e-rest.md): when it rests, what it shows, that an alarm comes at once and
-// stays, and that the first tap does nothing but take it away. The clock of the demo starts at 06:00 UTC.
+// stays, and that the first tap does nothing but take it away. In the demo it is one o'clock in the afternoon.
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "../fixtures.ts";
+import { expect, test } from "../fixtures.ts";
 
 const HOME = "/demo.html?house=family&settings=energy&lang=en";
 /** By day, and with a night that is now. The hours are those of the home, in Amsterdam. */
 const DAY = { on: true, day: 5, night: 1.5, from: 21 * 60, to: 6 * 60 + 30 };
-const NIGHT = { ...DAY, from: 6 * 60, to: 9 * 60 };
+const NIGHT = { ...DAY, from: 12 * 60, to: 20 * 60 };
+const CLOCK = /^\s*\d\d:\d\d\s*$/;
 const SMOKE = "binary_sensor.test_smoke";
 
+const axe = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 const open = async (page: Page, kept: object | null, address = HOME) => {
   await page.clock.install({ time: new Date("2027-01-02T12:00:00Z") });
   await page.addInitScript((text) => {
@@ -91,7 +95,7 @@ test("by day it shows the time, the weather, what needs attention and two rows o
   await minutes(page, 1);
   await expect(face(page)).toBeVisible();
   await expect(face(page)).toHaveAttribute("data-face", "day");
-  await expect(face(page).locator(".clock")).toHaveText(/^\d\d:\d\d$/);
+  await expect(face(page).locator(".clock")).toHaveText(CLOCK);
   await expect(face(page).locator(".date")).toHaveText(/^[A-Z][a-z]+ \d+ [A-Z][a-z]+$/);
   await expect(face(page).locator(".row:not(.warns)")).toHaveCount(2);
   const time = await face(page).locator(".clock").innerText();
@@ -114,7 +118,7 @@ test("at night there is only the time, and it rests sooner", async ({ page }) =>
   await open(page, NIGHT);
   await minutes(page, 1.5);
   await expect(face(page)).toHaveAttribute("data-face", "night");
-  await expect(face(page).locator("#face")).toHaveText(/^\s*\d\d:\d\d\s*$/);
+  await expect(face(page).locator("#face")).toHaveText(CLOCK);
   await axe(page);
 });
 
@@ -124,7 +128,8 @@ test("every minute it stands in another place, at most 12 px from the middle", a
   const seen = new Set<string>();
   for (let turn = 0; turn < 4; turn += 1) {
     await expect(face(page)).toBeVisible();
-    seen.add(await face(page).locator("#face").evaluate((block) => (block as HTMLElement).style.transform));
+    const box = await face(page).locator("#face").boundingBox();
+    seen.add(`${Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2)} ${Math.round(box?.y ?? 0)}`);
     await minutes(page, 1);
   }
   expect(seen.size).toBe(4);
@@ -145,7 +150,7 @@ test("a touch starts the time again, and a finger that is down waits", async ({ 
   await expect(face(page)).toBeVisible();
 });
 
-test("from a room it goes to Home, and the first tap does nothing else", async ({ page }, info) => {
+test("from a room it goes to Home, and the first tap does nothing else", async ({ page }) => {
   await open(page, DAY);
   await listen(page);
   await page.evaluate(() => {
@@ -159,7 +164,7 @@ test("from a room it goes to Home, and the first tap does nothing else", async (
   await minutes(page, 5);
   await expect(face(page)).toBeVisible();
   const view = page.viewportSize() ?? { width: 0, height: 0 };
-  // On every place, twice in a hurry, and with a finger on a screen that has one.
+  // On every place, twice in a hurry.
   for (const [x, y] of [
     [0.5, 0.5],
     [0.9, 0.3],
@@ -167,10 +172,7 @@ test("from a room it goes to Home, and the first tap does nothing else", async (
     [0.1, 0.6],
   ] as const) {
     const at = [view.width * x, view.height * y] as const;
-    if (info.project.name === "phone") {
-      await page.touchscreen.tap(...at);
-      await page.touchscreen.tap(...at);
-    } else await page.mouse.dblclick(...at);
+    await page.mouse.dblclick(...at);
     await page.clock.runFor(1000);
     await expect(face(page)).toHaveCount(0);
     await expect(page.locator(".nav-item[aria-current]")).toHaveText(/Home/);
@@ -179,6 +181,38 @@ test("from a room it goes to Home, and the first tap does nothing else", async (
     await expect(face(page)).toBeVisible();
   }
   expect(await sent(page)).toEqual([]);
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+  test("a tap, a second one and a long press operate nothing", async ({ page }) => {
+    await open(page, DAY);
+    await listen(page);
+    const view = page.viewportSize() ?? { width: 0, height: 0 };
+    for (const [x, y] of [
+      [0.5, 0.5],
+      [0.9, 0.3],
+      [0.5, 0.97],
+    ] as const) {
+      await minutes(page, 5);
+      await expect(face(page)).toBeVisible();
+      await page.touchscreen.tap(view.width * x, view.height * y);
+      await page.touchscreen.tap(view.width * x, view.height * y);
+      await page.clock.runFor(1000);
+      await expect(face(page)).toHaveCount(0);
+      await expect(page.locator(".nav-item[aria-current]")).toHaveText(/Home/);
+    }
+    // A finger that was down for long gives no click: it goes away when the finger is up.
+    await minutes(page, 5);
+    const button = face(page).getByRole("button");
+    await button.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch" });
+    await page.clock.runFor(3000);
+    await expect(face(page)).toBeVisible();
+    await button.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch" });
+    await page.clock.runFor(1000);
+    await expect(face(page)).toHaveCount(0);
+    expect(await sent(page)).toEqual([]);
+  });
 });
 
 test("a key takes it away when it is up again, and presses nothing", async ({ page }) => {
@@ -237,7 +271,7 @@ test.describe("an alarm", () => {
       await expect(alarm).toContainText("Smoke detector, Keuken");
       await expect(alarm).toContainText(/since \d\d:\d\d/);
       await expect(face(page).getByRole("alert")).toContainText(
-        /^Alarm: .+, Smoke detector, Keuken, since \d\d:\d\d\.$/,
+        /^Alarm: Smoke, Smoke detector, Keuken, since \d\d:\d\d\.$/,
       );
       await expect(face(page).getByRole("button", { name: "Go to Security" })).toBeFocused();
       await axe(page);
@@ -296,7 +330,9 @@ test.describe("an alarm", () => {
     await minutes(page, 5);
     await report(page, "on");
     await report(page, "on", true);
-    await expect(face(page)).toContainText(/No connection since \d\d:\d\d\. This can have changed\./);
+    await expect(face(page)).toContainText(
+      /No connection since \d\d:\d\d\. This can have changed\./,
+    );
     await expect(face(page).locator(".alarm")).toHaveCount(1);
     // Old data that says something else, and live data without the detector.
     await report(page, "off", true);
@@ -353,7 +389,10 @@ test.describe("an alarm", () => {
       await report(page, "on");
       await minutes(page, 30);
       await expect(face(page)).toHaveCount(0);
-      await expect(page.getByText(/Alarm: Smoke detector/)).toBeVisible();
+      await expect(page.locator("snugboard-edit-bar").getByRole("alert")).toHaveText(
+        "Alarm: Smoke detector",
+      );
+      await expect(page.locator("snugboard-edit-bar").getByRole("alert")).toBeInViewport();
     }
   });
 });
@@ -382,9 +421,9 @@ test("the gear menu turns it on for this device, with its times and the temperat
   await part.getByLabel("By day, after").selectOption("1");
   await part.getByLabel("The night begins at").fill("22:30");
   await axe(page);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("snugboard.rest") ?? ""))).toEqual(
-    { on: true, day: 1, night: 1.5, from: 22 * 60 + 30, to: 390 },
-  );
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("snugboard.rest") ?? "")),
+  ).toEqual({ on: true, day: 1, night: 1.5, from: 22 * 60 + 30, to: 390 });
   const sensor = part.getByLabel("Temperature inside");
   await sensor.selectOption({ index: 1 });
   await page.getByRole("button", { name: "Done" }).click();

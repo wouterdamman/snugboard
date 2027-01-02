@@ -4,17 +4,11 @@ import { css } from "lit";
 
 const scale = css`var(--sb-scale, 1)`;
 
-/** So far from the middle the block stands, in px: another place every minute, along a fixed row. */
-export const PLACES: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [8, -4],
-  [12, 6],
-  [4, 12],
-  [-6, 8],
-  [-12, 0],
-  [-8, -10],
-  [2, -12],
-];
+/**
+ * Another place every minute, along a fixed row, at most 12 px from the middle. At night also a little smaller, by
+ * turns. Written out: a template may not put numbers in a style.
+ */
+export const PLACES = 8;
 
 export const restStyles = css`
   :host {
@@ -53,7 +47,9 @@ export const restStyles = css`
   dialog[data-leaves] {
     opacity: 0;
   }
-  button {
+  /* What is seen, and over it one button without words of its own: every place is the same tap. */
+  .all {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -61,27 +57,64 @@ export const restStyles = css`
     box-sizing: border-box;
     width: 100%;
     min-height: 100%;
-    margin: 0;
     padding: 24px;
+    font-size: calc(18px * ${scale});
+    text-align: center;
+  }
+  button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
     background: none;
     border: 0;
     color: inherit;
-    font: inherit;
-    font-size: calc(18px * ${scale});
-    text-align: center;
+    /* No ring: the whole screen is this one button, and every key uses it. A ring would burn in on a wall. */
+    outline: 0;
     cursor: default;
     touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
+    -webkit-tap-highlight-color: transparent; /* floor-ok: only takes a flash away */
     -webkit-user-select: none;
-    user-select: none;
-  }
-  button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -8px;
+    user-select: none; /* floor-ok: the line before is for Safari */
   }
   .block {
     display: block;
     max-width: 100%;
+    transform: translate(var(--x, 0), var(--y, 0)) scale(var(--less, 1));
+  }
+  [data-place="1"] {
+    --x: 8px;
+    --y: -4px;
+  }
+  [data-place="2"] {
+    --x: 12px;
+    --y: 6px;
+  }
+  [data-place="3"] {
+    --x: 4px;
+    --y: 12px;
+  }
+  [data-place="4"] {
+    --x: -6px;
+    --y: 8px;
+  }
+  [data-place="5"] {
+    --x: -12px;
+    --y: 0px;
+  }
+  [data-place="6"] {
+    --x: -8px;
+    --y: -10px;
+  }
+  [data-place="7"] {
+    --x: 2px;
+    --y: -12px;
+  }
+  [data-face="night"] [data-place]:not([data-place="0"]):not([data-place="2"]):not([data-place="4"]):not([data-place="6"]) {
+    --less: 0.96;
   }
   .clock {
     font-size: 96px;
@@ -183,7 +216,7 @@ export const restStyles = css`
     .date {
       font-size: calc(30px * ${scale});
     }
-    button {
+    .all {
       font-size: calc(21px * ${scale});
     }
     .alarm {
