@@ -24,6 +24,7 @@ function middle(values: number[]): number {
 const LAYERS: Readonly<Record<string, string>> = {
   modules: "demo_that_is_gone",
   controls: "input_select.demo_mode",
+  media: "input_select.demo_mode",
 };
 
 /**
@@ -65,6 +66,13 @@ const usableAfter = (page: Page) =>
     while (!live()) await new Promise((resolve) => requestAnimationFrame(resolve));
     return performance.now();
   });
+
+/** Milliseconds from the start of the navigation until the slider of a whole group is there on Home. */
+const groupSliderAfter = async (page: Page) => {
+  const slider = page.locator("snugboard-arrange snugboard-group-card snugboard-slider");
+  await slider.first().waitFor({ state: "attached" });
+  return page.evaluate(() => performance.now());
+};
 
 /**
  * Milliseconds from the start of the navigation until the Cards view is usable: every card that is
@@ -165,17 +173,26 @@ test.describe("the speed budget on a slowed-down browser", () => {
   test.skip(({ viewport }) => viewport?.width !== 820, "measured at the size of a tablet");
 
   // Also with every module on top of Home (contract 3.2).
-  for (const house of ["default", "huge", "default&settings=modules", "huge&settings=modules"]) {
+  // And with a speaker that plays together with another one (contract 3.3c).
+  for (const house of [
+    "default",
+    "huge",
+    "default&settings=modules",
+    "huge&settings=modules",
+    "default&settings=media",
+  ]) {
     test(`the ${house} house is usable in time`, async ({ page }) => {
       test.setTimeout(60_000);
       await slowDown(page);
       await layerAhead(page, house);
       const usable: number[] = [];
       const download: number[] = [];
+      const slider: number[] = [];
       for (let i = 0; i < LOADS; i += 1) {
         await page.goto("about:blank");
         await openDemo(page, `?house=${house}`);
         usable.push(await usableAfter(page));
+        if (house.includes("media")) slider.push(await groupSliderAfter(page));
         download.push(
           await page.evaluate(
             () =>
@@ -187,12 +204,15 @@ test.describe("the speed budget on a slowed-down browser", () => {
       }
       console.log(
         `speed, ${house} house: usable after ${usable.map(Math.round).join(", ")} ms; ` +
-          `the script took ${download.map(Math.round).join(", ")} ms`,
+          `the script took ${download.map(Math.round).join(", ")} ms` +
+          (slider.length > 0
+            ? `; the slider of the group after ${slider.map(Math.round).join(", ")} ms`
+            : ""),
       );
       // The brake is really on: without it the script arrives in a few milliseconds.
       expect(Math.min(...download)).toBeGreaterThan(SPEED_PROFILE.latencyMs * 2);
       expect(middle(usable)).toBeLessThan(
-        house.includes("modules") ? WITH_MODULES_MS : SPEED_BUDGET.usableMs,
+        house.includes("settings") ? WITH_MODULES_MS : SPEED_BUDGET.usableMs,
       );
     });
   }
