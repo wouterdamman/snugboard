@@ -4,12 +4,17 @@
 // `aria-disabled`, so it keeps its place and its name, and a press on it does nothing. The look
 // is in card-styles.ts.
 import { html, nothing, type TemplateResult } from "lit";
+import { COVER_FEATURES, hasFeature } from "../../data/features.ts";
+import { meaning } from "../../data/meaning.ts";
+import type { Item } from "../../data/types.ts";
 import { type IconName, icon } from "../../icons/icons.ts";
 import { renderName } from "./text.ts";
 
 export interface ButtonSpec {
   /** Our own words, and what a screen reader says. Never text of the house. */
   readonly label: string;
+  /** What a screen reader says instead, when the button stands apart from its thing. */
+  readonly name?: string;
   readonly icon?: IconName;
   /** Only the icon shows; the label is still the name of the button. */
   readonly iconOnly?: boolean;
@@ -26,7 +31,7 @@ export function renderButton(spec: ButtonSpec): TemplateResult {
   return html`<button
     class="btn"
     type="button"
-    aria-label=${spec.iconOnly === true ? spec.label : nothing}
+    aria-label=${spec.name ?? (spec.iconOnly === true ? spec.label : nothing)}
     aria-disabled=${disabled ? "true" : "false"}
     aria-pressed=${spec.pressed === undefined ? nothing : spec.pressed ? "true" : "false"}
     data-wanted=${spec.wanted === true ? "true" : nothing}
@@ -38,6 +43,13 @@ export function renderButton(spec: ButtonSpec): TemplateResult {
       spec.iconOnly === true ? nothing : html`<span class="label">${spec.label}</span>`
     }
   </button>`;
+}
+
+/** The one thing to do next with what opens and closes, for a line with one button. */
+export function moveOf(item: Item): "open" | "close" | "stop" | null {
+  const state = meaning(item);
+  const move = state === "closed" ? "open" : state === "open" ? "close" : "stop";
+  return hasFeature(item, COVER_FEATURES[move]) ? move : null;
 }
 
 /**

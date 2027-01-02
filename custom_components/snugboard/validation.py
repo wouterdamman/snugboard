@@ -43,6 +43,7 @@ _CHECKED: Final = {
     "enum",
     "items",
     "maximum",
+    "maxItems",
     "maxLength",
     "minimum",
     "minLength",
@@ -51,6 +52,7 @@ _CHECKED: Final = {
     "type",
     "uniqueItems",
     "x-colour",
+    "x-house-only",
     "x-visible",
 }
 
@@ -107,7 +109,7 @@ def _hidden_in(text: str, allowed: str) -> str | None:
     return None
 
 
-def _join(path: str, key: str) -> str:
+def join(path: str, key: str) -> str:
     """Add one key to a JSON pointer (RFC 6901)."""
     return f"{path}/{shown(key).replace('~', '~0').replace('/', '~1')}"
 
@@ -162,7 +164,7 @@ class _Copier:
             if not isinstance(key, str):
                 raise _Refused(path, "wrong_type", "Every key must be a text.")
             clean = _plain_text(key, path)
-            out[clean] = self.copy(inner, _join(path, clean), depth + 1)
+            out[clean] = self.copy(inner, join(path, clean), depth + 1)
         return out
 
 
@@ -179,17 +181,19 @@ def _resolve(node: Mapping[str, Any]) -> dict[str, Any]:
     return merged
 
 
-_TYPES: Final[dict[str, tuple[type, str]]] = {
+_TYPES: Final[dict[str, tuple[type | tuple[type, ...], str]]] = {
     "object": (dict, "an object"),
     "array": (list, "a list"),
     "string": (str, "a text"),
     "integer": (int, "a whole number"),
+    "number": ((int, float), "a number"),
     "boolean": (bool, "true or false"),
 }
 
 
 class _Checker:
-    def __init__(self) -> None:
+    def __init__(self, layer: str) -> None:
+        self.layer = layer
         self.errors: list[SettingsError] = []
         self.not_applied: list[str] = []
         self.ids: list[tuple[str, str, str]] = []
@@ -202,10 +206,15 @@ class _Checker:
         rule = _resolve(node)
         if rule.get("x-not-used-yet"):
             self.not_applied.append(path)
+        if rule.get("x-house-only") and self.layer != "house":
+            self._add(path, "house_only", "Only the layer of the house can say this.")
+            return
         kind = rule.get("type")
         if kind is not None:
             wanted, words = _TYPES[kind]
-            if not isinstance(value, wanted) or (kind == "integer" and isinstance(value, bool)):
+            if not isinstance(value, wanted) or (
+                kind in ("integer", "number") and isinstance(value, bool)
+            ):
                 self._add(path, "wrong_type", f"This must be {words}.")
                 return
         if "enum" in rule:
@@ -245,6 +254,9 @@ class _Checker:
                 )
 
     def _list(self, value: list[Any], rule: Mapping[str, Any], path: str) -> None:
+        most = rule.get("maxItems", len(value))
+        if len(value) > most:
+            self._add(path, "out_of_range", f"This can have at most {most}, not {len(value)}.")
         seen: set[str] = set()
         for index, entry in enumerate(value):
             here = f"{path}/{index}"
@@ -258,7 +270,7 @@ class _Checker:
         known = rule.get("properties", {})
         others = rule.get("additionalProperties", False)
         for key, inner in value.items():
-            here = _join(path, key)
+            here = join(path, key)
             if "propertyNames" in rule:
                 self._length(key, _resolve(rule["propertyNames"]), here)
             if key in known:
@@ -290,13 +302,101 @@ def check_settings(layer: str, settings: Any) -> Checked:
     if size > MAX_BYTES:
         message = f"Settings may be at most {MAX_BYTES} bytes, these are {size}."
         return Checked({}, [{"path": "", "code": "too_large", "message": message}], [], size, [])
-    checker = _Checker()
+    checker = _Checker(layer)
     checker.check(plain, SCHEMA["$defs"][layer], "")
     return Checked(plain, checker.errors, checker.not_applied, size, checker.ids)
 
 
+CONDITIONS: Final = ("is", "is_not", "above", "below")
+# Their state always says something, so without a condition nothing ever starts or ends.
+_NEEDS_CONDITION: Final = (
+    "sensor",
+    "select",
+    "input_select",
+    "number",
+    "input_number",
+    "input_text",
+    "text",
+)
+
+
+def rows_that_never_show(settings: Mapping[str, Any]) -> list[str]:
+    """Paths of the rows of Now that name an entity and can never show. Of checked settings only.
+
+    A row without an entity is fine: a person hides a row of the house that way."""
+    rows = settings.get("modules", {}).get("now", {}).get("rows", {})
+    return [
+        join("/modules/now/rows", key)
+        for key, row in rows.items()
+        if row.get("is") == []
+        or (
+            row.get("entity", "").split(".")[0] in _NEEDS_CONDITION
+            and not any(name in row for name in CONDITIONS)
+        )
+    ]
+
+
+# The states that Home Assistant defines, for what can take part in Now. The page "Extras" has the
+# same list (frontend/src/edit/modules.ts); a test compares them.
+KNOWN_STATES: Final = {
+    "binary_sensor": "on off",
+    "climate": "off heat cool heat_cool auto dry fan_only",
+    "cover": "open closed opening closing",
+    "fan": "on off",
+    "group": "on off open closed locked unlocked home not_home ok problem",
+    "humidifier": "on off",
+    "input_boolean": "on off",
+    "lawn_mower": "docked error idle mowing paused returning",
+    "light": "on off",
+    "media_player": "off on idle playing paused buffering standby",
+    "remote": "on off",
+    "script": "on off",
+    "switch": "on off",
+    "timer": "active idle paused",
+    "vacuum": "cleaning docked error idle paused returning",
+    "valve": "open closed opening closing",
+    "weather": "clear-night cloudy exceptional fog hail lightning "
+    "lightning-rainy partlycloudy pouring rainy snowy snowy-rainy sunny windy windy-variant",
+}
+
+
+def _bare(state: str) -> str:
+    """Without capitals, spaces and the signs that a device writes for a space."""
+    return re.sub(r"[\s_-]+", "", state.lower())
+
+
+def odd_states(
+    row: Mapping[str, Any], entity: str, now: str | None, options: Any
+) -> list[tuple[str, str, str]]:
+    """The states of a row that its entity does not have now and does not list: the path in the row,
+    the code and the message. `now` is None when nobody knows the state.
+
+    States are compared exactly on the dashboard, so `Run` never matches `run`."""
+    usual = KNOWN_STATES.get(entity.split(".")[0], "").split()
+    listed = [s for s in options if isinstance(s, str)] if isinstance(options, list) else usual
+    if now is not None:
+        listed = [*listed, now]
+    found: list[tuple[str, str, str]] = []
+    for key in ("is", "is_not"):
+        for index, state in enumerate(row.get(key, ())):
+            if state in listed:
+                continue
+            known = next((other for other in listed if _bare(other) == _bare(state)), None)
+            if known is not None:
+                message = (
+                    f"Home Assistant writes {shown(known)}, and {shown(state)} is another text."
+                )
+                found.append((f"/{key}/{index}", "state_differs", message))
+                continue
+            message = f"{shown(state)} only counts when Home Assistant writes it exactly like that."
+            if now is not None:
+                message += f" Now it says {shown(now)}."
+            found.append((f"/{key}/{index}", "state_not_listed", message))
+    return found
+
+
 _LESS_SAFE_WITHOUT: Final = ("deliberate", "expected")
-_LESS_SAFE_WITH: Final = ("inside", "not_watched")
+_LESS_SAFE_WITH: Final = ("inside", "not_asked", "not_watched")
 DEFAULT_SILENT_HOURS: Final = 24
 
 

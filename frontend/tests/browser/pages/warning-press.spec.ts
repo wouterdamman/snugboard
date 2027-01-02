@@ -38,7 +38,7 @@ test.describe("sets its own widths, once is enough", () => {
               "snugboard-navigate",
               (event) => {
                 event.stopPropagation();
-                did.push(`open ${(event as CustomEvent<{ areaId: string }>).detail.areaId}`);
+                did.push(`open ${(event as CustomEvent<{ id: string }>).detail.id}`);
               },
               true,
             );

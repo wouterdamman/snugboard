@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CSP, DEFAULT_PORT, portFrom } from "../../../scripts/serve.mjs";
+import { acceptsGzip, CSP, DEFAULT_PORT, portFrom } from "../../../scripts/serve.mjs";
 
 test("the port defaults to 4173 and PORT overrides it", () => {
   assert.equal(DEFAULT_PORT, 4173);
@@ -66,4 +66,11 @@ test("only the chunks that the last build of the panel lists are served for the 
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+test("a file goes out compressed only to who asks for it", () => {
+  for (const yes of ["gzip", "gzip, deflate, br, zstd", "br,GZIP"])
+    assert.ok(acceptsGzip(yes), yes);
+  for (const no of [undefined, "", "identity", "gzip;q=0", "x-gzip-not"])
+    assert.ok(!acceptsGzip(no), no);
 });

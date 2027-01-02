@@ -1,7 +1,8 @@
 // The rooms while somebody changes the home (docs/contracts/2.4-pencil.md). Invented ids.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergeSettings, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings } from "../../../src/data/settings.ts";
+import { withSettings } from "../../../src/edit/layers.ts";
 import { moved, orderBelow, withFloorOrder, withHiddenRooms } from "../../../src/edit/rooms.ts";
 import { area, snapshotOf } from "../data/support/snapshots.ts";
 

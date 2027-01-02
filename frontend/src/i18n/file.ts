@@ -38,6 +38,7 @@ export interface FileWords {
     readonly text: PerLayer;
     readonly look: string;
     readonly order: string;
+    readonly modules: string;
     readonly hidden: { readonly rooms: string; readonly items: string };
     readonly shown: { readonly rooms: string; readonly items: string };
     readonly renamed: string;

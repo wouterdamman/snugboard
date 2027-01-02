@@ -2,12 +2,12 @@
 // can pass, and (with `broken`) that it fails when a rule is broken. The demo
 // house (0.5.1) and the real source (1.2) are tested with the same suite.
 
+import { dataProblem } from "../../../../src/home/action-data.ts";
 import {
   assertActionShape,
   assertDeliberate,
   createIntentLedger,
   DELIBERATE_MAX_AGE_MS,
-  dataProblem,
   isUnsupportedActionDomain,
   requiresDeliberateAction,
 } from "../../../../src/home/deliberate.ts";

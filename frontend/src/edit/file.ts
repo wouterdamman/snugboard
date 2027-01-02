@@ -1,6 +1,15 @@
 // What a file with settings has and what it changes, as plain data (docs/contracts/2.7b-file-page.md).
 // Pure. Ids and names are hostile input: they are compared and given back, never turned into anything.
-import { isLayer, type Layer, LOOK_KEYS, mapOf, own, SAFETY_LISTS, same } from "./layers.ts";
+import {
+  isLayer,
+  type Layer,
+  LOOK_KEYS,
+  mapOf,
+  own,
+  ownRows,
+  SAFETY_LISTS,
+  same,
+} from "./layers.ts";
 import { HOURS_KEY } from "./safety.ts";
 
 /** What makes a dashboard easier to read says something about a person (threat T51). */
@@ -19,10 +28,14 @@ export const MAX_FILE = 256 * 1024;
 
 /** What a layer has that can say something about a person. */
 export function personal(settings: Layer): { readonly names: number; readonly easier: boolean } {
-  let names = 0;
+  // A source that somebody called radio can be a favourite with a name in it.
+  const radio = own(mapOf(mapOf(settings.modules).media), "radio");
+  let names = Array.isArray(radio) ? radio.length : 0;
+  const has = (entry: unknown, key: string) => own(mapOf(entry), key) !== undefined;
   for (const group of GROUPS)
     for (const entry of Object.values(mapOf(own(settings, group))))
-      if (own(mapOf(entry), "name") !== undefined) names += 1;
+      if (has(entry, "name")) names += 1;
+  for (const row of Object.values(ownRows(settings))) if (has(row, "title")) names += 1;
   return { names, easier: EASIER_KEYS.some((key) => own(settings, key) !== undefined) };
 }
 
@@ -37,6 +50,8 @@ export interface Renamed {
 export interface FileChanges {
   readonly look: boolean;
   readonly order: boolean;
+  /** What stands on top of Home. */
+  readonly modules: boolean;
   readonly hidden: Readonly<Record<Group, readonly string[]>>;
   readonly shown: Readonly<Record<Group, readonly string[]>>;
   readonly renamed: readonly Renamed[];
@@ -73,6 +88,7 @@ export function fileChanges(before: Layer, after: Layer, below: Layer): FileChan
   return {
     look: LOOK_KEYS.some((key) => differs(key)),
     order: differs("rooms_order"),
+    modules: differs("modules"),
     hidden,
     shown,
     renamed,

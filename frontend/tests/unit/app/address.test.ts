@@ -10,7 +10,7 @@ test("every page has an address that reads back as the same page", () => {
     { page: "security" },
     { page: "loose" },
     ...["kitchen", "a/b", "../x", "50%", "?q#h", " ", "\u00e9\u4e00", "__proto__", "<b>"].map(
-      (areaId): Address => ({ page: "room", areaId }),
+      (areaId): Address => ({ page: "room", id: areaId }),
     ),
   ];
   for (const address of pages) {
@@ -25,7 +25,7 @@ test("the forms of the home and one slash at the end", () => {
   for (const path of [undefined, null, "", "/"])
     assert.deepEqual(parsePath(path), { page: "home" });
   assert.deepEqual(parsePath("/lamps/"), { page: "lamps" });
-  assert.deepEqual(parsePath("/room/kitchen/"), { page: "room", areaId: "kitchen" });
+  assert.deepEqual(parsePath("/room/kitchen/"), { page: "room", id: "kitchen" });
 });
 
 test("anything else is unknown, and nothing throws", () => {
@@ -55,5 +55,5 @@ test("anything else is unknown, and nothing throws", () => {
   for (const path of hostile)
     assert.deepEqual(parsePath(path), { page: "unknown" }, String(path).slice(0, 40));
   // Decoded once: a second round would turn this into a slash.
-  assert.deepEqual(parsePath("/room/%252F"), { page: "room", areaId: "%2F" });
+  assert.deepEqual(parsePath("/room/%252F"), { page: "room", id: "%2F" });
 });

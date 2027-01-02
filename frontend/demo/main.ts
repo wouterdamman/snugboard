@@ -19,6 +19,7 @@ import {
   QUIET_KEYS,
 } from "./params.ts";
 import { DemoRoot } from "./root.ts";
+import { LATER_LAYERS } from "./settings.ts";
 import { createDemoSource } from "./source.ts";
 import { demoStrings } from "./strings.ts";
 import type { DemoHouse, DemoHouseId } from "./types.ts";
@@ -35,6 +36,7 @@ const HOUSES: Partial<Record<DemoHouseId, () => DemoHouse>> = {
 
 const LATER: Partial<Record<DemoHouseId, () => Promise<() => DemoHouse>>> = {
   small: () => import("./houses/small.ts").then((file) => file.createSmallHouse),
+  family: () => import("./houses/family.ts").then((file) => file.createFamilyHouse),
   hostile: () => import("./houses/hostile.ts").then((file) => file.createHostileHouse),
 };
 
@@ -53,16 +55,20 @@ function sameChoices(a: string, b: string): boolean {
   );
 }
 
-/** Fetches the file of a house, then draws the page again. Says so while it waits or fails. */
-function fetchHouse(root: HTMLElement, search: string, id: DemoHouseId, language: "en" | "nl") {
+/** Fetches a file of the demo, then draws the page again. Says so while it waits or fails. */
+function fetchFirst(
+  root: HTMLElement,
+  search: string,
+  file: () => Promise<unknown>,
+  language: "en" | "nl",
+) {
   const mine = drawing;
   const box = document.createElement("div");
   root.textContent = "";
   root.appendChild(box);
   render(demoStrings(language).roomLoading, box);
-  LATER[id]?.().then(
-    (create) => {
-      HOUSES[id] = create;
+  file().then(
+    () => {
       if (mine === drawing) draw(root, search);
     },
     () => {
@@ -84,10 +90,48 @@ function draw(root: HTMLElement, search: string): void {
   const create = HOUSES[params.house];
   if (!create) {
     document.documentElement.lang = params.lang;
-    fetchHouse(root, search, params.house, params.lang);
+    const id = params.house;
+    const file = async () => {
+      const load = LATER[id];
+      if (load) HOUSES[id] = await load();
+    };
+    fetchFirst(root, search, file, params.lang);
     return;
   }
-  const house = create();
+  const more = /^(controls|remote|media)$/.test(params.settings);
+  if ((more || params.settings === "modules") && LATER_LAYERS.name !== params.settings) {
+    document.documentElement.lang = params.lang;
+    const file = async () => {
+      if (params.settings === "controls") {
+        const { controlsFor, NOT_ASKED, withControls } = await import("./controls.ts");
+        Object.assign(LATER_LAYERS, {
+          later: controlsFor,
+          house: withControls,
+          safety: { not_asked: NOT_ASKED },
+        });
+      } else if (params.settings === "media") {
+        const { mediaFor, REMOTE_SAFETY, withSpeakers } = await import("./controls.ts");
+        Object.assign(LATER_LAYERS, {
+          later: mediaFor,
+          house: withSpeakers,
+          safety: REMOTE_SAFETY,
+        });
+      } else if (more) {
+        const { REMOTE_SAFETY, remotesFor, withRemotes } = await import("./controls.ts");
+        Object.assign(LATER_LAYERS, {
+          later: remotesFor,
+          house: withRemotes,
+          safety: REMOTE_SAFETY,
+        });
+      } else {
+        LATER_LAYERS.later = (await import("./modules.ts")).modulesFor;
+      }
+      LATER_LAYERS.name = params.settings;
+    };
+    fetchFirst(root, search, file, params.lang);
+    return;
+  }
+  const house = (more && LATER_LAYERS.house?.(create())) || create();
   // Another house has other rooms: a draft does not go along.
   keepEditor(null);
   const source = createDemoSource(house, params.network, systemClock, params);

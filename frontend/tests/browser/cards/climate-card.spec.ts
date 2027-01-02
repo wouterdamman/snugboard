@@ -43,7 +43,7 @@ test("plus taps are added up and sent once, with the step of the device", async 
   await expect(target).not.toContainText("Set to");
 });
 
-test("minus goes down by the step, and the number that waits is dropped when the item changes", async ({
+test("minus goes down by the step, and what a person sees waiting is sent when the target changes in between", async ({
   page,
   baseURL,
 }) => {
@@ -52,9 +52,13 @@ test("minus goes down by the step, and the number that waits is dropped when the
   await target.getByRole("button", { name: "Cooler" }).click();
   await expect(target).toContainText("Set to 20.5\u00b0");
   await card.show({ ...HEAT, attributes: { ...HEAT.attributes, temperature: 19 } });
-  await expect(target).not.toContainText("Set to");
-  await page.waitForTimeout(900);
-  expect(await card.calls()).toEqual([]);
+  await expect(target.locator(".stepper-number")).toHaveText("19.0\u00b0");
+  await expect(target).toContainText("Set to 20.5\u00b0");
+  await expect
+    .poll(() => card.calls())
+    .toEqual([
+      { entityId: "climate.hall", service: "set_temperature", data: { temperature: 20.5 } },
+    ]);
 });
 
 test("the number that waits is dropped when the data goes old, and then nothing is sent", async ({

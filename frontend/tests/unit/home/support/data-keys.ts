@@ -1,4 +1,4 @@
-import { ALLOWED_SERVICE_DATA } from "../../../../src/home/deliberate.ts";
+import { ALLOWED_SERVICE_DATA } from "../../../../src/home/action-data.ts";
 
 /** Every key of every pair. */
 export const ALLOWED_DATA_KEYS: readonly string[] = (() => {

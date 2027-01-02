@@ -5,11 +5,13 @@ import { summariseRoom } from "../../../src/cards/room-state.ts";
 import { buildHome } from "../../../src/data/model.ts";
 import { counts, securitySummary, speaksOnTile } from "../../../src/data/security.ts";
 import { leftOut } from "../../../src/data/security-page.ts";
-import { mergeSettings, safetyOf, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings, safetyOf } from "../../../src/data/settings.ts";
 import type { HomeModel, Item } from "../../../src/data/types.ts";
+import { withSettings } from "../../../src/edit/layers.ts";
 import {
   assertDeliberate,
   createIntentLedger,
+  type Listed,
   listedIn,
   requiresDeliberateAction,
 } from "../../../src/home/deliberate.ts";
@@ -48,7 +50,7 @@ test("a listed switch asks first, also in a group, and until the list is read ev
   const all = new Map([gate, lamp, group].map((one) => [one.id, one]));
   const asks = (one: Entity, listed: Parameters<typeof requiresDeliberateAction>[2]) =>
     requiresDeliberateAction(one, (id) => all.get(id), listed);
-  const list = safetyOf({ deliberate: ["switch.gate"] }).deliberate;
+  const list = safetyOf({ deliberate: ["switch.gate"] });
   assert.equal(asks(gate, undefined), false);
   assert.equal(asks(gate, list), true);
   assert.equal(asks(group, list), true);
@@ -63,16 +65,16 @@ test("a listed switch asks first, also in a group, and until the list is read ev
 
 test("the source refuses a listed switch without the question, whatever the card did", () => {
   const gate = entity("switch.gate", "off");
-  const act = (listed: ReadonlySet<string> | null) => () =>
+  const act = (listed: Listed) => () =>
     assertDeliberate({ entityId: "switch.gate", service: "turn_on" }, gate, () => undefined, {
       now: 0,
       freshness: "live",
       ledger: createIntentLedger(),
       listed,
     });
-  assert.throws(act(new Set(["switch.gate"])), /deliberate step/);
-  assert.throws(act(null), /deliberate step/);
-  assert.doesNotThrow(act(new Set()));
+  assert.throws(act(safetyOf({ deliberate: ["switch.gate"] })), /confirmation missing/);
+  assert.throws(act(null), /confirmation missing/);
+  assert.doesNotThrow(act(safetyOf({})));
 });
 
 test("the lamp button of a tile leaves out a lamp that asks, and waits for the list", () => {

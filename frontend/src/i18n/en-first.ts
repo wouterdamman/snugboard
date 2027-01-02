@@ -53,6 +53,7 @@ export const enFirst: FirstMessages = {
     home: "Home",
     lamps: "Lamps",
     climate: "Climate",
+    media: "Media",
     security: "Security",
     loose: "No room",
     looseCount: (count) =>

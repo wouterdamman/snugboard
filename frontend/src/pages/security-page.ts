@@ -24,7 +24,7 @@ import { leftOut, SECURITY_GROUPS, securityLine } from "../data/security-page.ts
 import type { HomeModel, Item } from "../data/types.ts";
 import { baseStyles } from "../design/styles.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
-import { formatDateTime } from "../i18n/format.ts";
+import { formatDateTime } from "../i18n/format-date.ts";
 import { messagesFor } from "../i18n/index.ts";
 import { type FirstIconName, firstIcon, iconStyles } from "../icons/first.ts";
 import type { ScreenType } from "../layout/screen.ts";

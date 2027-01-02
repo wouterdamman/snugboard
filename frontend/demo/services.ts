@@ -19,6 +19,8 @@ export interface Step {
   readonly afterMs: number;
   /** The new state, or undefined to keep it. */
   readonly value?: string;
+  /** The new state is this moment, as of a scene and a button. */
+  readonly now?: true;
   /** Attributes to set; `null` removes one. */
   readonly attributes?: Readonly<Record<string, unknown>>;
 }
@@ -224,6 +226,33 @@ function fan(entity: Entity, state: EntityState, action: ActionRequest): Step[] 
   return onOff(entity, state, action.service);
 }
 
+/** The speakers that change when one joins or leaves: who plays along, and what with. The first one leads. */
+export function regroup(
+  entities: ReadonlyMap<string, Entity>,
+  { entityId, service, data }: ActionRequest,
+): ReadonlyMap<string, Readonly<Record<string, unknown>>> {
+  const changes = new Map<string, Readonly<Record<string, unknown>>>();
+  if (service !== "join" && service !== "unjoin") return changes;
+  const moves = service === "join" ? String(data?.group_members) : entityId;
+  const groupOf = (id: string) => {
+    const state = entities.get(id)?.state;
+    const ids = state ? listOf(state, "group_members").map(String) : [];
+    return ids.length === 0 ? [id] : ids;
+  };
+  const left = groupOf(moves).filter((id) => id !== moves);
+  for (const id of left) changes.set(id, { group_members: left });
+  if (service === "unjoin") return changes.set(moves, { group_members: [moves] });
+  const together = [...groupOf(entityId).filter((id) => id !== moves), moves];
+  const song = entities.get(entityId)?.state?.attributes;
+  for (const id of together) changes.set(id, { group_members: together });
+  return changes.set(moves, {
+    group_members: together,
+    media_title: song?.get("media_title") ?? null,
+    media_artist: song?.get("media_artist") ?? null,
+    entity_picture: song?.get("entity_picture") ?? null,
+  });
+}
+
 function media(entity: Entity, state: EntityState, action: ActionRequest): Step[] {
   const data = action.data ?? {};
   switch (action.service) {
@@ -242,6 +271,21 @@ function media(entity: Entity, state: EntityState, action: ActionRequest): Step[
       return [{ afterMs: 0, attributes: {} }];
     case "volume_set":
       return [{ afterMs: 0, attributes: { volume_level: numberOf(data.volume_level, 0) } }];
+    case "volume_up":
+    case "volume_down": {
+      const level = Math.round(numberOf(state.attributes.get("volume_level"), 0) * 100);
+      const next = level + (action.service === "volume_up" ? 2 : -2);
+      return [{ afterMs: 0, attributes: { volume_level: Math.max(0, Math.min(100, next)) / 100 } }];
+    }
+    // Who plays along is the work of demo/source.ts: that changes more than one.
+    case "join":
+    case "unjoin":
+      return [{ afterMs: 0, attributes: {} }];
+    case "select_source":
+      return [{ afterMs: 0, attributes: { source: data.source } }];
+    // A key: a TV does not say what it did with it.
+    case "button":
+      return [{ afterMs: 0, attributes: {} }];
     case "volume_mute":
       return [{ afterMs: 0, attributes: { is_volume_muted: data.is_volume_muted === true } }];
     default:
@@ -313,11 +357,38 @@ export function planService(entity: Entity, state: EntityState, action: ActionRe
       return climate(entity, state, action);
     case "media_player":
       return media(entity, state, action);
+    case "remote":
+      if (action.service === "send_command") return [{ afterMs: 0, attributes: {} }];
+      if (action.service === "turn_on")
+        return [{ afterMs: 0, attributes: { current_activity: action.data?.activity } }];
+      return reject(entity, action.service);
     case "vacuum":
       return vacuum(entity, state, action);
     case "scene":
-      // A scene keeps the time it was last switched on. The demo only marks it.
-      if (action.service === "turn_on") return [{ afterMs: 0, value: "scening" }];
+      if (action.service === "turn_on") return [{ afterMs: 0, now: true }];
+      return reject(entity, action.service);
+    case "button":
+    case "input_button":
+      if (action.service === "press") return [{ afterMs: 0, now: true }];
+      return reject(entity, action.service);
+    case "automation":
+      return onOff(entity, state, action.service);
+    case "script":
+      if (action.service === "turn_on")
+        return [
+          { afterMs: 0, value: "on" },
+          { afterMs: MOVE_MS, value: "off" },
+        ];
+      return onOff(entity, state, action.service);
+    case "number":
+    case "input_number":
+      if (action.service === "set_value")
+        return [{ afterMs: 0, value: String(action.data?.value) }];
+      return reject(entity, action.service);
+    case "select":
+    case "input_select":
+      if (action.service === "select_option")
+        return [{ afterMs: 0, value: String(action.data?.option) }];
       return reject(entity, action.service);
     default:
       return reject(entity, action.service);

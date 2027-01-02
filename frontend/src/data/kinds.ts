@@ -31,6 +31,8 @@ export const ITEM_KINDS = [
   "water_leak",
   "valve",
   "siren",
+  // Never from `kindOf`: what somebody chose to operate (contract 3.3a), see data/model.ts.
+  "control",
   "other",
 ] as const;
 
@@ -92,6 +94,10 @@ const SENSOR_KINDS: ReadonlyMap<string, { readonly kind: ItemKind; readonly unit
     ["humidity", { kind: "humidity", units: ["%"] }],
     ["battery", { kind: "battery", units: ["%"] }],
   ]);
+
+/** What can be a control when somebody chooses it (contract 3.3a). A type of its own for each. */
+export const CAN_BE_CONTROL =
+  /^(input_(boolean|button|number|select)|button|number|select|sc(ene|ript)|automation)$/;
 
 function attributeText(entity: Entity, key: string): string | null {
   const value = entity.state?.attributes.get(key);

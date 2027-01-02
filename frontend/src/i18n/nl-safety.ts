@@ -32,7 +32,7 @@ export const WORDS: SafetyWords = {
     fan: "Ventilator",
   },
   setup: {
-    empty: "Er zijn geen schakelaars, knoppen of scripts in dit huis.",
+    empty: "Er zijn geen schakelaars in dit huis.",
     others: "Zonwering, lampen en ventilatoren",
     othersText:
       "Opent een hiervan een deur, poort of garage? Vink die dan aan. Een garagedeur of poort die Home Assistant als zodanig kent, staat er niet bij: daarbij vraagt Snugboard het al.",
@@ -40,8 +40,14 @@ export const WORDS: SafetyWords = {
   lists: {
     deliberate: {
       title: "Eerst vragen",
-      text: "Is er een schakelaar, knop, script of rolgordijn dat een deur, poort of garage opent? Kies het hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Sloten, alarmpanelen, garagedeuren, poorten en kleppen vragen het altijd.",
-      none: "Er zijn geen schakelaars, knoppen, scripts, lampen of rolgordijnen in dit huis.",
+      text: "Is er een schakelaar of rolgordijn dat een deur, poort of garage opent? Kies het hier, dan vraagt Snugboard het eerst voor er iets gebeurt. Knoppen, scripts, scènes, automatiseringen, sloten, alarmpanelen, garagedeuren, poorten en kleppen vragen het altijd.",
+      none: "Er zijn geen schakelaars, lampen of rolgordijnen in dit huis.",
+      less: (name) => `${name}: één tik is genoeg, er wordt niets gevraagd`,
+    },
+    not_asked: {
+      title: "Hoeft niet te vragen",
+      text: "Scripts, scènes, knoppen en automatiseringen vragen altijd eerst, omdat ze een deur kunnen openen en niets in Home Assistant dat zegt. Kies de dingen die alleen iets onschuldigs doen, dan is één tik genoeg. Wat je bij Eerst vragen koos blijft vragen, en een scène met een slot erin ook.",
+      none: "Er zijn geen scripts, scènes, knoppen of automatiseringen in dit huis die het zonder vragen kunnen.",
       less: (name) => `${name}: één tik is genoeg, er wordt niets gevraagd`,
     },
     inside: {

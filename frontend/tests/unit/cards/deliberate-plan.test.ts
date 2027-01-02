@@ -89,10 +89,18 @@ test("an action without words of ours is refused", () => {
 test("something harmless by its kind has words too: an administrator can put it on the list", () => {
   assert.equal(reason(house(), { entityId: "light.lamp", service: "turn_on" }), "ok");
   assert.equal(deliberateActionKey("switch", "turn_off"), "turn_off");
-  assert.equal(deliberateActionKey("button", "press"), "other");
+  assert.equal(deliberateActionKey("input_number", "set_value"), "other");
   assert.equal(deliberateActionKey("constructor", "__proto__"), "other");
   // What protects something keeps its own list: a word that says too little is no answer there.
-  for (const domain of ["lock", "alarm_control_panel", "cover", "valve", "siren", "group"]) {
+  for (const domain of [
+    "lock",
+    "alarm_control_panel",
+    "cover",
+    "valve",
+    "siren",
+    "group",
+    "script",
+  ]) {
     assert.equal(deliberateActionKey(domain, "press"), null, domain);
   }
 });

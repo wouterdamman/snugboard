@@ -6,7 +6,7 @@ import type { IconName } from "../../icons/icons.ts";
 export const KIND_ICONS: Readonly<Record<ItemKind, IconName>> = {
   light: "light",
   light_group: "light",
-  switch: "toggle-off",
+  switch: "bolt",
   cover: "blinds",
   garage_door: "garage",
   gate: "gate",
@@ -30,5 +30,6 @@ export const KIND_ICONS: Readonly<Record<ItemKind, IconName>> = {
   water_leak: "leak",
   valve: "valve",
   siren: "siren",
+  control: "other",
   other: "other",
 };

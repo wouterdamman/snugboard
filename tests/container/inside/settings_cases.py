@@ -40,6 +40,7 @@ import custom_components.snugboard as snugboard
 from custom_components.snugboard import backups, layout, saving, validation
 from custom_components.snugboard import store as store_module
 from custom_components.snugboard.const import SETTINGS_VERSION as VERSION
+from custom_components.snugboard.panel_files import PanelFiles
 
 PREFIX = "snugboard/settings/"
 FILE = "snugboard.settings"
@@ -121,7 +122,7 @@ class Case(unittest.IsolatedAsyncioTestCase):
         hass.config_entries = ConfigEntries(hass, {})
         assert await async_load_base_functionality(hass)
         hass.auth = await auth_manager_from_config(hass, [], [])
-        hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
+        hass.http = SimpleNamespace(register_view=MagicMock())
         hass.data.setdefault(websocket_api.DOMAIN, {})
         await self.start(hass)
         return hass
@@ -138,7 +139,9 @@ class Case(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(panel_custom, "async_register_panel", register),
             patch.object(frontend, "async_panel_exists", return_value=False),
-            patch.object(snugboard, "panel_module_url", return_value="/panel.js?v=1"),
+            patch.object(
+                snugboard, "read_panel_files", return_value=PanelFiles("0" * 12, {"a.js": b"1"})
+            ),
         ):
             assert await snugboard.async_setup_entry(hass or self.hass, entry)
         self.panel_config: dict[str, Any] = register.call_args.kwargs["config"]
@@ -260,6 +263,56 @@ class Layers(Case):
         self.assertEqual(self.panel_config["first"], look)
         await self.admin.save("house", {})
         self.assertEqual(self.panel_config["first"], {})
+
+    async def test_t60_the_first_draw_has_the_modules_of_the_house_and_of_nobody(self) -> None:
+        row = {"entity": "sensor.dishwasher", "is": ["run"], "title": "Dishes", "always": True}
+        modules = {"now": {"on": True, "rows": {"dishes": row}}}
+        self.assertTrue((await self.admin.save("house", {"modules": modules}))["success"])
+        mine = {"modules": {"greeting": {"on": True, "weather": ["weather.secret"]}}}
+        self.assertTrue((await self.guest.save("user", mine))["success"])
+        self.assertEqual(self.panel_config["first"], {"modules": modules})
+        self.assertNotIn("weather.secret", json.dumps(self.panel_config))
+        # Large ones come one question later.
+        many = {f"row{i}": {"entity": f"light.lamp_{i}"} for i in range(400)}
+        await self.admin.save("house", {"modules": {"now": {"on": True, "rows": many}}})
+        self.assertEqual(self.panel_config["first"], {})
+
+    async def test_t58_an_agent_changes_the_modules_and_hears_what_is_wrong(self) -> None:
+        def now(row: dict[str, Any]) -> dict[str, Any]:
+            return {"modules": {"now": {"on": True, "rows": {"a": row}}}}
+
+        async def check(layer: str, settings: dict[str, Any]) -> dict[str, Any]:
+            data = {"layer": layer, "settings": settings}
+            result: dict[str, Any] = await self.action("validate_settings", data)
+            return result
+
+        self.hass.states.async_set("sensor.dishwasher", "run")
+        silent = await check("user", now({"entity": "sensor.dishwasher"}))
+        self.assertTrue(silent["valid"])
+        self.assertEqual([w["code"] for w in silent["warnings"]], ["never_shows"])
+        typed = await check(
+            "user", now({"entity": "sensor.dishwasher", "is": ["Run"], "is_not": ["spin"]})
+        )
+        self.assertTrue(typed["valid"])
+        self.assertEqual(
+            [(w["path"], w["code"]) for w in typed["warnings"]],
+            [
+                ("/modules/now/rows/a/is/0", "state_differs"),
+                ("/modules/now/rows/a/is_not/0", "state_not_listed"),
+            ],
+        )
+        self.assertIn("Now it says run.", typed["warnings"][1]["message"])
+        always = await check("user", now({"entity": "sensor.dishwasher", "always": True}))
+        self.assertEqual([e["code"] for e in always["errors"]], ["house_only"])
+        link = await check(
+            "house", now({"entity": "sensor.dishwasher", "open": "http://x.invalid"})
+        )
+        self.assertEqual([e["code"] for e in link["errors"]], ["not_one_of"])
+        good = now({"entity": "sensor.dishwasher", "is": ["run"], "open": "details"})
+        base = (await self.guest.get())["revisions"]["user"]
+        data = {"layer": "user", "settings": good, "base_revision": base}
+        await self.action("save_settings", data, self.guest_user)
+        self.assertEqual((await self.guest.get())["user"], good)
 
 
 HOSTILE = "<img src=x onerror=alert(1)>"
@@ -902,6 +955,24 @@ class WhatMayBeSaved(Case):
         refused = await self.admin.refused("safety", years, weaker=["silent_after_hours"])
         self.assertEqual(refused["errors"][0]["code"], "out_of_range")
 
+    async def test_t62_a_lock_that_need_not_ask_is_less_safe_and_takes_nothing_else_away(
+        self,
+    ) -> None:
+        """The panel does not listen to it for a lock: see ha-source-settings.test.ts."""
+        change = {"not_asked": ["lock.front_door"]}
+        refused = await self.admin.refused("safety", change)
+        self.assertEqual(refused["code"], "needs_confirmation")
+        self.assertEqual(refused["weaker"], ["not_asked/lock.front_door"])
+        self.assertEqual((await self.guest.refused("safety", change))["code"], "unauthorized")
+        weaker = ["not_asked/lock.front_door"]
+        self.assertTrue((await self.admin.save("safety", change, weaker=weaker))["success"])
+        self.assertEqual((await self.guest.get())["safety"], change)
+        # Somebody who takes a thing out of the list that asks and into this one confirms both.
+        asks = {"deliberate": ["switch.gate"]}
+        self.assertTrue((await self.admin.save("safety", asks))["success"])
+        refused = await self.admin.refused("safety", {"not_asked": ["switch.gate"]})
+        self.assertEqual(refused["weaker"], ["deliberate/switch.gate", "not_asked/switch.gate"])
+
     async def test_t24_the_log_says_who_and_never_what(self) -> None:
         with self.assertLogs(level=logging.DEBUG) as logs:
             answer = await self.admin.save("house", {"rooms": {CANARY: {"name": CANARY}}})
@@ -1217,6 +1288,52 @@ class TheFile(Case):
                 self.assertEqual(answer["house"].get("theme"), "white", (key, wrong))
                 self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, None))
 
+    async def test_m1_a_wrong_shape_in_the_modules_never_stops_the_start(self) -> None:
+        gate = {"deliberate": ["switch.gate"]}
+        row = {"entity": "sensor.dishwasher", "is": ["run"], "title": "Dishes"}
+        house = {"theme": "white", "modules": {"now": {"on": True, "rows": {"a": row}}}}
+        self.assertTrue((await self.admin.save("house", house))["success"])
+        await self.admin.save("safety", gate)
+        good = self.path.read_bytes()
+        shapes: tuple[Any, ...] = (["grey"], {"a": ["b"]}, 5, None, "x", True)
+
+        def wrong_ones() -> Any:
+            for value in shapes:
+                yield {"modules": value}
+                for name in ("greeting", "now", "controls"):
+                    yield {"modules": {name: value}}
+                yield {"modules": {"greeting": {"weather": value}}}
+                yield {"modules": {"controls": {"lamps": value}}}
+                yield {"modules": {"controls": {"items": value}}}
+                yield {"modules": {"now": {"rows_order": {"a": value}}}}
+                yield {"modules": {"now": {"rows": value}}}
+                yield {"modules": {"now": {"rows": {"a": value}}}}
+                for key in ("is", "is_not", "above", "below", "open"):
+                    yield {"modules": {"now": {"rows": {"a": {**row, key: value}}}}}
+
+        for wrong in wrong_ones():
+            if not validation.check_settings("user", wrong).errors:
+                # Right after all, such as the number 5 for "above".
+                continue
+            self.fresh_pace()
+            refused = await self.guest.refused("user", wrong)
+            self.assertEqual(refused["code"], "invalid_settings", wrong)
+        for wrong in (
+            {"modules": ["now"]},
+            {"modules": {"now": {"rows": ["a"]}}},
+            {"modules": {"now": {"rows": {"a": {"entity": ["x"]}}}}},
+            {"modules": {"now": {"rows": {"a": {"entity": "sensor.a", "is": {"b": 1}}}}}},
+            {"modules": {"now": {"rows": {"a": {"entity": "sensor.a", "open": ["room"]}}}}},
+            {"modules": {"now": {"rows": {"a": {"entity": "sensor.a", "above": "5"}}}}},
+        ):
+            envelope = json.loads(good)
+            envelope["data"]["house"]["settings"] = wrong
+            await self.start_with(json.dumps(envelope))
+            answer = await self.admin.get()
+            self.assertEqual((answer["problem"], answer["house"]), (None, house), wrong)
+            self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, None), wrong)
+            self.assertEqual(self.panel_config["first"].get("modules"), house["modules"], wrong)
+
     async def test_m1_a_mistake_of_ours_never_stops_the_start(self) -> None:
         """Whatever goes wrong while one file is read: the copies, or a start where everything
         asks first."""
@@ -1241,13 +1358,25 @@ class TheFile(Case):
             answer = await self.guest.get()
             self.assertEqual((answer["safety"], answer["safety_problem"]), (gate, "from_copy"))
             self.assertEqual(answer["house"], {"theme": "white"})
-            # A copy with the same mistake is no copy.
+            # The copies fail too: nobody knows whether the file is good. It stays as it is, and
+            # everything asks first.
             for file in [*self.files("backup"), *self.files("safety")]:
                 file.write_text(bad)
-            await self.start_with(bad)
+            data = await self.start_with(bad)
             answer = await self.guest.get()
-            self.assertEqual((answer["safety"], answer["safety_problem"]), (None, "lost"))
-            self.assertEqual(answer["house"], {"theme": "white"})
+            self.assertEqual(
+                (answer["problem"], answer["house"], answer["safety"], answer["safety_problem"]),
+                ("unreadable", {}, None, "lost"),
+            )
+            self.assertEqual((await self.admin.refused("house", {}))["code"], "read_only")
+            self.assertEqual(self.path.read_bytes(), data)
+        # The mistake is repaired: everything is there again.
+        await self.start_with(bad)
+        answer = await self.guest.get()
+        self.assertEqual((answer["problem"], answer["house"]), (None, {"theme": "white"}))
+        self.assertEqual(
+            (answer["safety"], answer["safety_problem"]), ({"deliberate": ["switch.bad"]}, None)
+        )
         for where in ("newest_backup", "copy_aside"):
             with patch.object(backups, where, side_effect=LookupError):
                 await self.start_with(bad.replace('"revision"', '"x"'))

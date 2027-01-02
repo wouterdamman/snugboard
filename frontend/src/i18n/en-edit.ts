@@ -15,6 +15,7 @@ export const WORDS: EditWords = {
   safety: "Safety settings",
   setup: "A few questions",
   file: "Settings in a file",
+  modules: "Extras",
   skip: "Skip",
   further: "Next",
   before: "Back",
@@ -127,6 +128,10 @@ export const WORDS: EditWords = {
       en: "English",
       nl: "Nederlands",
     },
+    modules: "Extras",
+    modulesNote:
+      "A clock, what is going on now, and things to operate on Home. It then fills your screen with what you use.",
+    modulesDo: "Choose extras",
     questions: "The first questions",
     questionsNote: "Go through them once more. What you chose before is filled in.",
     questionsDo: "Show the questions",

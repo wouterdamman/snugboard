@@ -122,16 +122,21 @@ test("the files of the parts: what the rest asks for is not in another part, and
     outputs: {
       "o/snugboard-panel.js": file(undefined, "o/first.js"),
       "o/first.js": file(undefined),
-      "o/rest.js": file("rest.ts", "o/first.js", "o/shared.js"),
-      "o/shared.js": file(undefined),
-      "o/lamps.js": file("lamps.ts", "o/shared.js", "o/slider.js", "o/first.js"),
-      "o/slider.js": file(undefined),
+      "o/chunk-RRRRRRRR.js": file("rest.ts", "o/first.js", "o/chunk-SSSSSSSS.js"),
+      "o/chunk-SSSSSSSS.js": file(undefined),
+      "o/chunk-LLLLLLLL.js": file(
+        "lamps.ts",
+        "o/chunk-SSSSSSSS.js",
+        "o/chunk-DDDDDDDD.js",
+        "o/first.js",
+      ),
+      "o/chunk-DDDDDDDD.js": file(undefined),
     },
   };
   const entries = { rest: "rest.ts", lamps: "lamps.ts", none: "none.ts" };
   assert.equal(
     partFiles(meta, "snugboard-panel.js", entries),
-    "rest:rest.js,shared.js;lamps:lamps.js,slider.js",
+    "rest:RRRRRRRR,SSSSSSSS;lamps:DDDDDDDD,LLLLLLLL",
   );
 });
 
@@ -140,12 +145,8 @@ test("the list goes into the entry in the place of the word, and nowhere else", 
   try {
     const text = readFileSync(join(one.outdir, "snugboard-panel.js"), "utf8");
     assert.ok(text.includes(PARTS_PLACEHOLDER));
-    const filled = fillPlaceholder(
-      text,
-      PARTS_PLACEHOLDER,
-      "rest:chunk-AAAAAAAA.js,chunk-BBBBBBBB.js",
-    );
-    assert.ok(filled.includes("chunk-AAAAAAAA.js,chunk-BBBBBBBB.js"));
+    const filled = fillPlaceholder(text, PARTS_PLACEHOLDER, "rest:AAAAAAAA,BBBBBBBB");
+    assert.ok(filled.includes("AAAAAAAA,BBBBBBBB"));
     assert.ok(!filled.includes(PARTS_PLACEHOLDER));
   } finally {
     rmSync(one.dir, { recursive: true, force: true });
@@ -168,7 +169,7 @@ test("without a part on demand the panel is one file and nothing is lost", async
 
 test("a list that nobody asks for is a broken build", () => {
   assert.throws(
-    () => fillPlaceholder("export{}", PARTS_PLACEHOLDER, "rest:chunk-AAAAAAAA.js"),
+    () => fillPlaceholder("export{}", PARTS_PLACEHOLDER, "rest:AAAAAAAA"),
     /lost its list/,
   );
 });

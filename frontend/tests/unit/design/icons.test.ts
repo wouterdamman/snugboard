@@ -3,12 +3,14 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { CONTROL_ICON_PATHS } from "../../../src/icons/control-paths.ts";
 import { EDIT_ICON_PATHS } from "../../../src/icons/edit-paths.ts";
+import { HOME_ICON_PATHS } from "../../../src/icons/home-paths.ts";
 import { FALLBACK_ICON, iconPath, isIconName } from "../../../src/icons/icons.ts";
 import { ICON_PATHS } from "../../../src/icons/paths.ts";
 
 /** Every path that ships, whichever file it comes with. */
-const ALL_PATHS = { ...ICON_PATHS, ...EDIT_ICON_PATHS };
+const ALL_PATHS = { ...ICON_PATHS, ...EDIT_ICON_PATHS, ...HOME_ICON_PATHS, ...CONTROL_ICON_PATHS };
 const ALL_NAMES = Object.keys(ALL_PATHS);
 
 const dir = fileURLToPath(new URL("../../../src/icons/", import.meta.url));

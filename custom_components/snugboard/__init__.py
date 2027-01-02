@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 
 from homeassistant.auth import EVENT_USER_REMOVED
 from homeassistant.components import frontend, panel_custom
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
@@ -15,23 +14,23 @@ from homeassistant.helpers.event import async_track_time_interval
 from .const import (
     DOMAIN,
     FRONTEND_DIR,
-    MODULE_URL,
+    PANEL_FILE_NAME,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
     PANEL_WEBCOMPONENT,
-    START_URL,
-    STATIC_URL_PATH,
+    START_FILE_NAME,
 )
-from .panel_files import PanelFileError, panel_module_url
+from .panel_files import PanelFileError, read_panel_files
+from .panel_view import PANEL_FILES_KEY, PanelFilesView
 from .saving import STORE_KEY
 from .services import async_register_services, async_remove_services
 from .store import SettingsStore
 from .websocket_api import async_register_commands
 
-# hass.data key: static paths cannot be unregistered, so they are added once
-# per Home Assistant run and survive reloads of the entry.
-_STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+# hass.data key: a view cannot be unregistered, so it is added once
+# per Home Assistant run and survives reloads of the entry.
+_VIEW_REGISTERED = f"{DOMAIN}_view_registered"
 # hass.data key: websocket commands are registered once per Home Assistant run.
 _COMMANDS_REGISTERED = f"{DOMAIN}_commands_registered"
 # hass.data key: the actions are registered while the entry is set up.
@@ -40,19 +39,18 @@ _SERVICES_REGISTERED = f"{DOMAIN}_services_registered"
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the frontend files, register the Snugboard panel and the settings API."""
-    # The address of the panel carries a hash of the file. Reading a file blocks, so it runs in the
+    # The address of the panel carries a hash of all its files. Reading blocks, so it runs in the
     # executor; a missing file is a clear setup error, not a stack of internals.
     try:
-        module_url = await hass.async_add_executor_job(panel_module_url, FRONTEND_DIR)
+        files = await hass.async_add_executor_job(read_panel_files, FRONTEND_DIR)
     except PanelFileError as err:
         raise ConfigEntryError(str(err)) from None
 
     data = hass.data.setdefault(DOMAIN, {})
-    if not data.get(_STATIC_REGISTERED):
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(STATIC_URL_PATH, str(FRONTEND_DIR), False)]
-        )
-        data[_STATIC_REGISTERED] = True
+    data[PANEL_FILES_KEY] = files
+    if not data.get(_VIEW_REGISTERED):
+        hass.http.register_view(PanelFilesView(hass, DOMAIN))
+        data[_VIEW_REGISTERED] = True
 
     # Every setup loads the settings from disk, so a reload keeps what was saved. A damaged file
     # does not stop the setup: the store says what is wrong and goes on.
@@ -86,8 +84,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_WEBCOMPONENT,
-        module_url=module_url,
-        js_url=module_url.replace(MODULE_URL, START_URL),
+        module_url=files.address(PANEL_FILE_NAME),
+        js_url=files.address(START_FILE_NAME),
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         # The order of the house for the first draw (decision 0031). The store changes this object

@@ -2,7 +2,8 @@
 // Intl.RelativeTimeFormat, which the floor (Chrome 67 to 70) does not have.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDateTime, formatNumber } from "../../../src/i18n/format.ts";
+import { formatNumber } from "../../../src/i18n/format.ts";
+import { formatDateTime } from "../../../src/i18n/format-date.ts";
 import { formatMoment, formatRelative } from "../../../src/i18n/format-relative.ts";
 
 const MIN = 60_000;

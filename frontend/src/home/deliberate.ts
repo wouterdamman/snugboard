@@ -1,5 +1,12 @@
 import { HomeSourceError } from "./errors.ts";
-import type { ActionData, ActionRequest, Entity, Freshness, HomeSettings } from "./types.ts";
+import type {
+  ActionData,
+  ActionRequest,
+  Entity,
+  Freshness,
+  HomeSettings,
+  Safety,
+} from "./types.ts";
 
 /** A `DeliberateIntent` older than this is refused. */
 export const DELIBERATE_MAX_AGE_MS = 15_000;
@@ -20,36 +27,38 @@ const ALWAYS_DELIBERATE = ["lock", "alarm_control_panel", "valve", "siren"];
  */
 export const HARMLESS_COVER_CLASSES = ["awning", "blind", "curtain", "damper", "shade", "shutter"];
 
-/** Domains whose members are listed in the attribute `entity_id`. */
-const GROUP_DOMAINS = ["group", "scene"];
+/**
+ * These can do anything, such as opening a door, and nothing in Home Assistant says so. They ask first
+ * until an administrator says for that one thing that it need not (decision 0047).
+ */
+const CAN_DO_ANYTHING = ["scene", "script", "button", "input_button", "automation"];
 
 /**
  * For a member that is not in the snapshot we only know the id, so the domains
  * whose class or members we cannot see count too: a cover may be a garage
  * door, a group or a scene may hold a lock.
  */
-const UNKNOWN_MEANS_DELIBERATE = [...ALWAYS_DELIBERATE, "cover", ...GROUP_DOMAINS];
+const UNKNOWN_MEANS_DELIBERATE = [...ALWAYS_DELIBERATE, "cover", "group", ...CAN_DO_ANYTHING];
 
 /** The domain of an id, in the form Home Assistant uses: no spaces, lower case. */
 export function domainOf(id: string): string {
-  return (id.trim().toLowerCase().split(".")[0] ?? "").trim();
+  return (normalizedId(id).split(".")[0] ?? "").trim();
 }
 
 function normalizedId(id: string): string {
   return id.trim().toLowerCase();
 }
 
-/** The things that an administrator put on the list. Null: not known yet. Undefined: there is no list. */
-export type Listed = ReadonlySet<string> | null | undefined;
+/** What an administrator said about asking first. Null: not known yet. Undefined: there are no settings. */
+export type Listed = Pick<Safety, "deliberate" | "notAsked"> | null | undefined;
 
-export const listedIn = (settings: HomeSettings | undefined): Listed =>
-  settings?.safety && settings.safety.deliberate;
+export const listedIn = (settings: HomeSettings | undefined): Listed => settings?.safety;
 
 /**
  * True when the action needs a deliberate step. Every service of: a lock, an
  * alarm panel, a valve, a siren, a cover that is not visibly harmless (see
  * HARMLESS_COVER_CLASSES), and an entity whose `entity_id` attribute lists such
- * a member, at any depth. A group or scene whose member list is not visible
+ * a member, at any depth. A group whose member list is not visible
  * (no state, unavailable) counts too, and so does any entity whose `entity_id`
  * attribute is not a list of texts. A history or info tap never makes such a
  * call.
@@ -59,9 +68,10 @@ export const listedIn = (settings: HomeSettings | undefined): Listed =>
  * spaces. A tree of more than DELIBERATE_MAX_VISITED entities counts as "needs
  * it". Only a cycle, or a member that is visibly harmless, ends in false.
  *
- * A `switch`, `button`, `script` or `input_boolean` that opens something looks harmless: nothing in the
- * data tells us. `listed` has the ones that an administrator named (contract 2.5b), also as a member
- * of a group. Null: the list is not known, and then everything needs the step.
+ * A `switch` or `input_boolean` that opens something looks harmless: nothing in the data tells us.
+ * `listed.deliberate` has the ones that an administrator named (contract 2.5b), also as a member of a
+ * group. `listed.notAsked` takes away only the rule of CAN_DO_ANYTHING, for that one thing (contract 3.3a):
+ * a scene that lists a lock still asks. Null: nothing is known, and then everything needs the step.
  *
  * One rule, shared by every source and by the cards, so they cannot disagree.
  */
@@ -79,19 +89,20 @@ export function requiresDeliberateAction(
     if (visited.has(key)) continue;
     if (visited.size >= DELIBERATE_MAX_VISITED) return true;
     visited.add(key);
-    if (listed?.has(key)) return true;
-    const domain = domainOf(current.id) || current.domain.trim().toLowerCase();
+    if (listed?.deliberate.has(key)) return true;
+    const domain = domainOf(current.id) || normalizedId(current.domain);
     if (ALWAYS_DELIBERATE.includes(domain)) return true;
+    if (CAN_DO_ANYTHING.includes(domain) && !listed?.notAsked.has(key)) return true;
     const attributes = current.state?.attributes;
     if (domain === "cover") {
       const deviceClass = attributes?.get("device_class");
       if (typeof deviceClass !== "string") return true;
-      if (!HARMLESS_COVER_CLASSES.includes(deviceClass.trim().toLowerCase())) return true;
+      if (!HARMLESS_COVER_CLASSES.includes(normalizedId(deviceClass))) return true;
     }
     const members = attributes?.get("entity_id");
     if (members === undefined) {
-      // A group or scene without a visible member list may hold anything.
-      if (GROUP_DOMAINS.includes(domain)) return true;
+      // A group without a visible member list may hold anything.
+      if (domain === "group") return true;
       continue;
     }
     // A member list of a shape we do not know (one text, a list in a list) may hold anything too.
@@ -101,7 +112,10 @@ export function requiresDeliberateAction(
       if (visited.has(normalizedId(id))) continue;
       const member = lookup(id) ?? lookup(normalizedId(id));
       if (member !== undefined) stack.push(member);
-      else if (UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id)) || listed?.has(normalizedId(id)))
+      else if (
+        UNKNOWN_MEANS_DELIBERATE.includes(domainOf(id)) ||
+        listed?.deliberate.has(normalizedId(id))
+      )
         return true;
     }
   }
@@ -155,167 +169,37 @@ export function needsConfirmation(
   freshness: Freshness,
   listed?: Listed,
 ): boolean {
+  // A speaker that joins another one (contract 3.3c) is operated too. Its id is checked by the source.
+  // The text of a list of one id is that id, and a source refuses any other list before this.
+  const joins = lookup(String(Object(action.data).group_members));
   return (
-    requiresDeliberateAction(entity, lookup, listed) && !stopsAtOnce(action, entity, freshness)
+    [entity, joins].some((one) => one && requiresDeliberateAction(one, lookup, listed)) &&
+    !stopsAtOnce(action, entity, freshness)
   );
 }
 
 /**
- * The only keys that service data may have, per domain and service (threat T03b). Everything
- * else is refused, because Home Assistant adds the target of a call to the service data
- * (`service_data.update(target)`, core.py in 2026.12.3): `area_id`, `device_id`, `floor_id` and
- * `label_id` would add more targets, and a blind with `area_id` in its data could open a garage
- * door in that area without the deliberate step.
- *
- * Only our own cards build service data. A card that needs another pair adds it here, with a
- * test and a look at what Home Assistant does with it. Never add a key that names a target.
- * The field names and ranges are those of Home Assistant's own `services.yaml` (core 2026.12).
+ * The rules for service data (threat T03b) are in home/action-data.ts, which comes after the page is drawn, or
+ * with the first action that needs it (cards/base/start-action.ts): the first load only switches lamps. Until it is there every call with data is refused.
  */
-export type DataRule = (value: unknown) => boolean;
-
-function between(min: number, max: number): DataRule {
-  // NaN fails both comparisons, and the limits keep Infinity out.
-  return (value) => typeof value === "number" && value >= min && value <= max;
-}
-
-/** The longest code of a lock or an alarm panel, and the longest preset name, that is sent. */
-const MAX_TEXT_LENGTH = 64;
-/** The modes of a thermostat, as Home Assistant names them (`HVACMode`). */
-const HVAC_MODES: readonly string[] = [
-  "off",
-  "heat",
-  "cool",
-  "heat_cool",
-  "auto",
-  "dry",
-  "fan_only",
-];
-/** Control and format characters (Unicode Cc and Cf), as `cleanName` removes them. */
-const INVISIBLE = /[\p{Cc}\p{Cf}]/u;
-
-// Constants and not one object: the build gives them short names.
-const percent = between(0, 100);
-const wholePercent: DataRule = (value) => Number.isInteger(value) && percent(value);
-const kelvin = between(1000, 20_000);
-const seconds = between(0, 300);
-const degrees = between(-100, 400);
-const flag: DataRule = (value) => typeof value === "boolean";
-const code: DataRule = (value) =>
-  typeof value === "string" && value !== "" && value.length <= MAX_TEXT_LENGTH;
-const label: DataRule = (value) => code(value) && !INVISIBLE.test(value as string);
-const hvacMode: DataRule = (value) => HVAC_MODES.includes(value as string);
-
-const CODE = { code };
-
-/** `domain`, then `service`, then the keys of that pair with their value rule. */
-const SERVICE_DATA_SOURCE: Readonly<
-  Record<string, Readonly<Record<string, Readonly<Record<string, DataRule>>>>>
-> = {
-  light: {
-    turn_on: {
-      brightness: between(0, 255),
-      brightness_pct: percent,
-      color_temp_kelvin: kelvin,
-      transition: seconds,
-    },
-    turn_off: { transition: seconds },
-  },
-  cover: {
-    set_cover_position: { position: percent },
-    set_cover_tilt_position: { tilt_position: percent },
-  },
-  lock: { lock: CODE, unlock: CODE, open: CODE },
-  alarm_control_panel: {
-    alarm_arm_home: CODE,
-    alarm_arm_away: CODE,
-    alarm_arm_night: CODE,
-    alarm_arm_vacation: CODE,
-    alarm_arm_custom_bypass: CODE,
-    alarm_disarm: CODE,
-  },
-  climate: {
-    set_temperature: {
-      temperature: degrees,
-      target_temp_low: degrees,
-      target_temp_high: degrees,
-      hvac_mode: hvacMode,
-    },
-    set_hvac_mode: { hvac_mode: hvacMode },
-    set_preset_mode: { preset_mode: label },
-  },
-  fan: { set_percentage: { percentage: wholePercent }, oscillate: { oscillating: flag } },
-  media_player: {
-    volume_set: { volume_level: between(0, 1) },
-    volume_mute: { is_volume_muted: flag },
-  },
+type Shape = (data: unknown, entityId: string, service: string) => string | null;
+type Fit = (
+  data: ActionData,
+  entity: Entity,
+  lookup: (id: string) => Entity | undefined,
+) => string | null;
+let shape: Shape | undefined;
+let fit: Fit | undefined;
+/** What is wrong with the keys and the kind of the values. */
+export const setDataRules = (its: Shape | undefined): void => {
+  shape = its;
 };
-
-/**
- * domain -> service -> key -> value rule. Maps, so that a service called `constructor` or a key
- * called `__proto__` is just a name that is not there.
- */
-export const ALLOWED_SERVICE_DATA: ReadonlyMap<
-  string,
-  ReadonlyMap<string, ReadonlyMap<string, DataRule>>
-> = new Map(
-  Object.entries(SERVICE_DATA_SOURCE).map(([domain, services]) => [
-    domain,
-    new Map(
-      Object.entries(services).map(([service, keys]) => [service, new Map(Object.entries(keys))]),
-    ),
-  ]),
-);
-
-/**
- * What is wrong with service data for one entity and service, or null. It must be a plain object:
- * a list, a Map or an object with a prototype of its own can carry a target that `Object.keys`
- * does not show. A key must be on the list of this domain and this service, and its value must
- * pass the rule of the key. The service is read exactly as it is sent: a service with other
- * capitals or spaces has no keys. It never repeats a value, because a value can be the code of a
- * lock. No data, or an empty object, is always fine: the service itself is judged elsewhere.
- */
-export function dataProblem(data: unknown, entityId: string, service: string): string | null {
-  if (data === undefined) return null;
-  if (typeof data !== "object" || data === null || Array.isArray(data)) return "is not an object";
-  const prototype: unknown = Object.getPrototypeOf(data);
-  if (prototype !== Object.prototype && prototype !== null) return "is not a plain object";
-  const keys = ALLOWED_SERVICE_DATA.get(domainOf(entityId))?.get(service);
-  for (const key of Reflect.ownKeys(data)) {
-    if (typeof key !== "string") return "has a key that is not a text";
-    const rule = keys?.get(key);
-    if (rule === undefined) {
-      return `has a key that is not allowed for this service: ${key.slice(0, 64)}`;
-    }
-    const property = Object.getOwnPropertyDescriptor(data, key);
-    // A getter could give another value when the call is sent.
-    if (property === undefined || !("value" in property) || !property.enumerable) {
-      return `has a value that is not plain: ${key}`;
-    }
-    if (!rule(property.value)) return `has a value that is not valid: ${key}`;
-  }
-  if (domainOf(entityId) === "climate" && service === "set_temperature") {
-    return temperatureProblem(data as Readonly<Record<string, unknown>>);
-  }
-  return null;
-}
-
-/**
- * `climate.set_temperature` takes one target (`temperature`) or a range (`target_temp_low` and
- * `target_temp_high` together, low not above high), never both, never neither. Home Assistant's
- * own schema for this was not read from the pinned source, so this is the stricter rule.
- */
-function temperatureProblem(data: Readonly<Record<string, unknown>>): string | null {
-  const single = "temperature" in data;
-  const low = "target_temp_low" in data;
-  const high = "target_temp_high" in data;
-  if (
-    low !== high ||
-    single === low ||
-    (low && (data.target_temp_low as number) > (data.target_temp_high as number))
-  )
-    return "needs one temperature, or a range from low to high";
-  return null;
-}
+export const hasDataRules = (): boolean => shape !== undefined;
+/** What is wrong with the values for this entity as it is now (home/control-data.ts). */
+export const hasFit = (): boolean => fit !== undefined;
+export const setFit = (its: Fit): void => {
+  fit = its;
+};
 
 /**
  * The old `group` domain has the services reload, set and remove, and no
@@ -326,15 +210,19 @@ export function isUnsupportedActionDomain(entityId: string): boolean {
   return domainOf(entityId) === "group";
 }
 
+const invalid = (why: string) => new HomeSourceError("invalid", why);
+
 /**
  * Every source calls this first, before it looks at the connection or sends
  * anything. Throws a `HomeSourceError` with code "invalid".
  */
 export function assertActionShape(action: ActionRequest): void {
-  const problem = dataProblem(action.data, action.entityId, action.service);
-  if (problem !== null) throw new HomeSourceError("invalid", `action data ${problem}`);
-  if (isUnsupportedActionDomain(action.entityId)) {
-    throw new HomeSourceError("invalid", "the group domain has no actions, act on the members");
+  const { data, entityId, service } = action;
+  const problem =
+    data === undefined ? null : shape ? shape(data, entityId, service) : "has no rules yet";
+  if (problem !== null) throw invalid(`action data ${problem}`);
+  if (isUnsupportedActionDomain(entityId)) {
+    throw invalid("a group");
   }
 }
 
@@ -376,8 +264,8 @@ export interface DeliberateContext {
 
 /**
  * The whole check for an action, in one place: every source calls it after the
- * connection and the entity are checked. Does nothing for an action that needs
- * no deliberate step, nor for a stop that may go at once (`stopsAtOnce`). Otherwise it refuses, in
+ * connection and the entity are checked. First the data must fit the entity as it is now. Then it does
+ * nothing for an action that needs no deliberate step, nor for a stop that may go at once (`stopsAtOnce`). Otherwise it refuses, in
  * this order:
  * - data that is not live (a deliberate call is never made on old data),
  * - `toggle` (a person confirms "close", and it must not open),
@@ -392,19 +280,18 @@ export function assertDeliberate(
   lookup: (id: string) => Entity | undefined,
   context: DeliberateContext,
 ): void {
+  const problem = action.data && fit?.(action.data, entity, lookup);
+  if (problem) throw invalid(`action data ${problem}`);
   if (!needsConfirmation(action, entity, lookup, context.freshness, context.listed)) return;
   if (context.freshness !== "live") {
-    throw new HomeSourceError("not_connected", "this action needs live data, and the data is old");
+    throw new HomeSourceError("not_connected", "old");
   }
-  if (action.service.trim().toLowerCase() === "toggle") {
-    throw new HomeSourceError(
-      "invalid",
-      "toggle is not allowed here, say open or close, lock or unlock",
-    );
+  if (normalizedId(action.service) === "toggle") {
+    throw invalid("toggle");
   }
   const intent = action.deliberate;
-  const refuse = (why: string) => new HomeSourceError("deliberate_required", why);
-  if (intent === undefined) throw refuse("this action needs a deliberate step");
+  const refuse = (why: string) => new HomeSourceError("deliberate_required", `confirmation ${why}`);
+  if (intent === undefined) throw refuse("missing");
   if (
     typeof intent.id !== "string" ||
     intent.id === "" ||
@@ -412,15 +299,15 @@ export function assertDeliberate(
     intent.service !== action.service ||
     dataKey(intent.data) !== dataKey(action.data)
   ) {
-    throw refuse("the confirmation is for another action");
+    throw refuse("other");
   }
   const at = intent.confirmedAt;
   const age = context.now - at;
   if (typeof at !== "number" || !Number.isFinite(at) || age < 0 || age > DELIBERATE_MAX_AGE_MS) {
-    throw refuse("the confirmation is too old or not valid");
+    throw refuse("late");
   }
   // floor-ok: use is the method of our own ledger
   if (!context.ledger.use(intent.id, at, context.now)) {
-    throw refuse("the confirmation was used already");
+    throw refuse("used");
   }
 }

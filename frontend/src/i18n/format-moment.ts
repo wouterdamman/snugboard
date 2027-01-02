@@ -3,7 +3,7 @@
 // else (a different shape, a month 13, "2026-02-30", a year of six digits) is null, so the caller
 // keeps the text. No `Date.parse` of free text, which each browser reads in its own way.
 import { languageOf } from "./first.ts";
-import { formatDateTime } from "./format.ts";
+import { formatDateTime } from "./format-date.ts";
 
 const MAX_INPUT = 40;
 const MIN_YEAR = 1000;

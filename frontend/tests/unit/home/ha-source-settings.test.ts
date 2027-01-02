@@ -294,6 +294,22 @@ test("the first draw has the last look of this person, and every answer renews i
   other.source.dispose();
 });
 
+test("a lock in the list of what need not ask is refused without a confirmation all the same", async () => {
+  const h = start();
+  const entityId = "lock.front_door";
+  const listed = { ...answer({}), safety: { not_asked: [entityId, "scene.good_night"] } };
+  h.fake.settingsAnswer = () => Promise.resolve(listed);
+  await h.connect();
+  const last = h.seen[h.seen.length - 1];
+  assert.equal(last?.settings?.safety?.notAsked.has(entityId), true);
+  assert.ok(last?.entities.has(entityId));
+  await assert.rejects(h.source.call({ entityId, service: "unlock" }), {
+    code: "deliberate_required",
+  });
+  assert.equal(h.fake.calls.length, 0);
+  h.source.dispose();
+});
+
 test("lost safety settings are not empty ones: everything asks first until they are saved again", async () => {
   const h = start();
   const last = () => h.seen[h.seen.length - 1]?.settings;

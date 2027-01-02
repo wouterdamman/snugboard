@@ -26,6 +26,8 @@ const SWITCHES: readonly string[] = [
   "automation",
   "scene",
 ];
+/** These ask by themselves, until somebody says that one of them need not (contract 3.3a). */
+const ASKS: readonly string[] = ["script", "scene", "button", "input_button", "automation"];
 const CAN_OPEN: readonly string[] = [...SWITCHES, "cover", "light", "fan"];
 
 /** Words in a name that make a thing likely. They only put it higher in the list. */
@@ -51,6 +53,15 @@ export function candidates(model: HomeModel, list: SafetyList): readonly Item[] 
         return (
           CAN_OPEN.includes(domainKey(item.entity)) &&
           !requiresDeliberateAction(item.entity, lookup)
+        );
+      case "not_asked":
+        // What would go on asking, such as a scene with a lock in it, is not a choice.
+        return (
+          ASKS.includes(domainKey(item.entity)) &&
+          !requiresDeliberateAction(item.entity, lookup, {
+            deliberate: new Set(),
+            notAsked: new Set([item.id.toLowerCase()]),
+          })
         );
       case "inside":
         return item.kind === "door" || item.kind === "window";

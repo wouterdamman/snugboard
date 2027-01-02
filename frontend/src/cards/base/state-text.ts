@@ -12,7 +12,7 @@ import { domainKey } from "../../data/kinds.ts";
 import { STATE_WORDS, type StateWord, stateWordOf } from "../../data/state-words.ts";
 import type { Item } from "../../data/types.ts";
 import { cleanName } from "../../home/text.ts";
-import { formatDateTime } from "../../i18n/format.ts";
+import { formatDateTime } from "../../i18n/format-date.ts";
 import {
   formatDate,
   formatTimeOfDay,

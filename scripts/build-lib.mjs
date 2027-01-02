@@ -35,6 +35,10 @@ export const EDIT_PAGES = {
     entry: "frontend/src/edit/file-page.ts",
     words: ["frontend/src/i18n/en-file.ts", "frontend/src/i18n/nl-file.ts"],
   },
+  modules: {
+    entry: "frontend/src/edit/modules-page.ts",
+    words: ["frontend/src/i18n/en-modules.ts", "frontend/src/i18n/nl-modules.ts"],
+  },
   room: {
     entry: "frontend/src/edit/room-page.ts",
     words: ["frontend/src/i18n/en-room.ts", "frontend/src/i18n/nl-room.ts"],
@@ -51,10 +55,17 @@ export const PART_ENTRIES = {
   lamps: "frontend/src/cards/parts/lamps.ts",
   entries: "frontend/src/cards/parts/entries.ts",
   climate: "frontend/src/cards/parts/climate.ts",
+  controls: "frontend/src/cards/parts/controls.ts",
   covers: "frontend/src/cards/parts/covers.ts",
   media: "frontend/src/cards/parts/media.ts",
+  camera: "frontend/src/cards/parts/camera.ts",
+  // Home with modules (contract 3.2). Not a card.
+  extras: "frontend/src/modules/arrange.ts",
   other: "frontend/src/cards/parts/other.ts",
+  remote: "frontend/src/cards/parts/remote.ts",
   security: "frontend/src/cards/parts/security.ts",
+  group: "frontend/src/cards/parts/group.ts",
+  speakers: "frontend/src/cards/parts/speakers.ts",
 };
 /** Replaced after the build by the files of the parts. See `partFiles` and `fillPlaceholder`. */
 export const PARTS_PLACEHOLDER = "@@part-files@@";
@@ -121,8 +132,12 @@ export function filesForPart(meta, entryName, entryPoint) {
     .sort();
 }
 
+/** Every file that is not the entry is named so (`chunkNames`). */
+const CHUNK = /^chunk-([A-Z0-9]{8})\.js$/;
+
 /**
- * The files of every part, as "rest:a.js,b.js;lamps:c.js". What the rest already asks for is left
+ * The files of every part, as "rest:A,B;lamps:C" for chunk-A.js and so on: a name without what every name
+ * has, because this list is in the first load. What the rest already asks for is left
  * out of the other parts, because no part is used without the rest.
  */
 export function partFiles(meta, entryName, entries = PART_ENTRIES) {
@@ -133,7 +148,11 @@ export function partFiles(meta, entryName, entries = PART_ENTRIES) {
       return [name, name === "rest" ? files : files.filter((file) => !rest.includes(file))];
     })
     .filter(([, files]) => files.length > 0)
-    .map(([name, files]) => `${name}:${files.join(",")}`)
+    .map(([name, files]) => {
+      const odd = files.find((file) => !CHUNK.test(file));
+      if (odd !== undefined) throw new Error(`the file ${odd} of a part has another form of name`);
+      return `${name}:${files.map((file) => file.replace(CHUNK, "$1")).join(",")}`;
+    })
     .join(";");
 }
 

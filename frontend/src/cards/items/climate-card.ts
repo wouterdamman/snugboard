@@ -77,6 +77,9 @@ export function rangeOf(item: Item): { low: number; high: number } | null {
   return low === null || high === null || low > high ? null : { low, high };
 }
 
+/** Between what its targets can be set, while it is on. */
+const settable = (item: Item) => (item.entity.state?.value === "off" ? null : limitsOf(item));
+
 export function currentOf(item: Item): number | null {
   return numberAttr(item, "current_temperature", DEGREES);
 }
@@ -154,6 +157,21 @@ export class ClimateCard extends ItemCard {
         letter-spacing: var(--sb-tracking-number);
         white-space: nowrap;
       }
+      /* The short form: what it is now, and the target beside it. */
+      .glance {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .glance > .current {
+        margin-right: var(--sb-space-2);
+        color: var(--sb-text-secondary);
+      }
+      .glance .stepper {
+        grid-template-columns: var(--sb-height-tap-min) auto var(--sb-height-tap-min);
+        grid-gap: var(--sb-space-3);
+      }
       .wanted {
         margin: var(--sb-space-2) 0 0;
         padding: var(--sb-space-1) var(--sb-space-2);
@@ -175,16 +193,42 @@ export class ClimateCard extends ItemCard {
 
   readonly wide = new WideController(this);
 
-  private readonly single = this.wantedValue((value, origin) =>
-    this.act(origin, "set_temperature", { temperature: value }),
+  /** What it did when somebody pressed: a target for heating is none for cooling. */
+  private mode: string | undefined;
+
+  /** Whether a target that somebody pressed can still be sent: the device does the same and takes it. */
+  private readonly canSet =
+    (of: (item: Item) => unknown) =>
+    (item: Item, value: number): boolean => {
+      const limits = settable(item);
+      return (
+        limits !== null &&
+        value >= limits.min &&
+        value <= limits.max &&
+        of(item) !== null &&
+        item.entity.state?.value === this.mode
+      );
+    };
+
+  private readonly single = this.wantedValue<number>(
+    (value, origin) => this.act(origin, "set_temperature", { temperature: value }),
+    this.canSet(targetOf),
   );
-  private readonly low = this.wantedValue((value, origin) => this.sendRange("low", value, origin));
-  private readonly high = this.wantedValue((value, origin) =>
-    this.sendRange("high", value, origin),
+  private readonly low = this.wantedValue<number>(
+    (value, origin) => this.sendRange("low", value, origin),
+    this.canSet(rangeOf),
+  );
+  private readonly high = this.wantedValue<number>(
+    (value, origin) => this.sendRange("high", value, origin),
+    this.canSet(rangeOf),
   );
 
   /** One end of the range is sent with the other end as it is reported now, or as it waits. */
-  private sendRange(end: "low" | "high", value: number, origin: DeliberateOrigin) {
+  private sendRange(
+    end: "low" | "high",
+    value: number,
+    origin: DeliberateOrigin,
+  ): Promise<unknown> | undefined {
     const item = this.currentItem();
     const range = item === undefined ? null : rangeOf(item);
     if (range === null) return undefined;
@@ -211,7 +255,11 @@ export class ClimateCard extends ItemCard {
       icon: mode === "off" ? "power" : "temperature",
       word: t.modes[mode],
       tone: active ? "active" : "idle",
-      ...(current === null ? {} : { detail: `${t.current} ${this.temperature(current)}` }),
+      // The short form has it beside the target.
+      detail:
+        current === null || (this.form === "brief" && !this.isSilent(item))
+          ? ""
+          : `${t.current} ${this.temperature(current)}`,
     };
   }
 
@@ -225,8 +273,10 @@ export class ClimateCard extends ItemCard {
   ): TemplateResult {
     const t = messagesFor(this.language).cards.climate;
     const shown = waiting.value ?? reported;
-    const move = (delta: number) => (event: Event) =>
+    const move = (delta: number) => (event: Event) => {
+      this.mode = this.currentItem()?.entity.state?.value;
       waiting.add(reported, delta, limits, originOf(event));
+    };
     return html`<div role="group" aria-label=${label}>
       <div class="stepper">
         ${renderButton({
@@ -255,27 +305,31 @@ export class ClimateCard extends ItemCard {
   protected override controls(item: Item, usable: boolean): TemplateResult {
     const t = messagesFor(this.language).cards.climate;
     const state = item.entity.state?.value;
-    const limits = limitsOf(item);
+    const limits = settable(item);
     const action = actionOf(item);
     const range = rangeOf(item);
     const target = range === null ? targetOf(item) : null;
+    const brief = this.form === "brief";
     const modes = modesOf(item);
     const presets = presetsOf(item);
     const preset = currentPreset(item);
-    const on = state !== "off";
-    return html`
-      ${action === null ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
-      ${
-        limits !== null && on && range !== null
-          ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}
+    const current = currentOf(item);
+    const steppers = html`${
+      limits !== null && range !== null
+        ? html`${this.renderStepper(t.low, range.low, this.low, { min: limits.min, max: this.high.value ?? range.high }, limits.step, usable)}
             ${this.renderStepper(t.high, range.high, this.high, { min: this.low.value ?? range.low, max: limits.max }, limits.step, usable)}`
-          : nothing
-      }
+        : nothing
+    }
       ${
-        limits !== null && on && target !== null
+        limits !== null && target !== null
           ? this.renderStepper(t.target, target, this.single, limits, limits.step, usable)
           : nothing
-      }
+      }`;
+    if (brief)
+      return html`<div class="glance"><span class="current">${current === null ? "" : `${t.current} ${this.temperature(current)}`}</span>${steppers}</div>`;
+    return html`
+      ${action === null ? nothing : html`<p class="doing">${t.actions[action]}</p>`}
+      ${steppers}
       ${
         modes.length === 0
           ? nothing

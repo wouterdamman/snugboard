@@ -2,11 +2,12 @@
 // is hostile input: only the exact forms below exist, and a room id is only ever looked up in the
 // model. Nothing here is shown to anyone.
 
-export type FixedPage = "home" | "lamps" | "climate" | "security" | "loose";
+export type FixedPage = "home" | "lamps" | "climate" | "media" | "security" | "loose";
 
 export type Address =
   | { readonly page: FixedPage }
-  | { readonly page: "room"; readonly areaId: string }
+  /** The id of an area, or of the media player of a TV with a remote (contract 3.3b). */
+  | { readonly page: "room" | "remote"; readonly id: string }
   | { readonly page: "unknown" };
 
 /** Home Assistant makes area ids from names; none comes near this. */
@@ -15,13 +16,17 @@ const MAX_ID = 255;
 export const HOME: Address = { page: "home" };
 const UNKNOWN: Address = { page: "unknown" };
 
-const PAGES: readonly FixedPage[] = ["lamps", "climate", "security", "loose"];
+export const PAGES: readonly FixedPage[] = ["lamps", "climate", "media", "security", "loose"];
 
-export function roomAddress(areaId: unknown): Address {
-  return typeof areaId === "string" && areaId !== "" && areaId.length <= MAX_ID
-    ? { page: "room", areaId }
+/** The address of one room or one remote. Everything that comes in can be hostile. */
+export const idAddress = (page: unknown, id: unknown): Address =>
+  (page === "room" || page === "remote") &&
+  typeof id === "string" &&
+  id !== "" &&
+  id.length <= MAX_ID
+    ? { page, id }
     : UNKNOWN;
-}
+export const roomAddress = (id: unknown): Address => idAddress("room", id);
 
 /** `path` is the part of the address after the address of the panel. Never throws. */
 export function parsePath(path: unknown): Address {
@@ -36,27 +41,21 @@ export function parsePath(path: unknown): Address {
     const page = PAGES.find((name) => name === kind);
     return page ? { page } : UNKNOWN;
   }
-  if (parts.length !== 2 || kind !== "room" || id === undefined) return UNKNOWN;
+  if (parts.length !== 2 || id === undefined) return UNKNOWN;
   try {
-    return roomAddress(decodeURIComponent(id));
+    return idAddress(kind, decodeURIComponent(id));
   } catch {
     // "%" without two digits after it.
     return UNKNOWN;
   }
 }
 
-export function pathOf(address: Address): string {
-  switch (address.page) {
-    case "home":
-    case "unknown":
-      return "";
-    case "room":
-      return `/room/${encodeURIComponent(address.areaId)}`;
-    default:
-      return `/${address.page}`;
-  }
-}
+export const pathOf = (address: Address): string =>
+  "id" in address
+    ? `/${address.page}/${encodeURIComponent(address.id)}`
+    : /^(home|unknown)$/.test(address.page)
+      ? ""
+      : `/${address.page}`;
 
-export function sameAddress(a: Address, b: Address): boolean {
-  return a.page === b.page && (a.page !== "room" || (b.page === "room" && a.areaId === b.areaId));
-}
+export const sameAddress = (a: Address, b: Address): boolean =>
+  a.page === b.page && pathOf(a) === pathOf(b);

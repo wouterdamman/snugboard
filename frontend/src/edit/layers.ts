@@ -2,10 +2,18 @@
 // Pure: every function gives a new layer and changes nothing. Ids are hostile, so a key is only read
 // when the object itself has it: `__proto__` is an id like any other.
 
+import type { HomeSettings, HomeSnapshot } from "../home/types.ts";
+
 export type Layer = Readonly<Record<string, unknown>>;
 
 /** The lists of the safety settings, by their key (contract 2.5b). */
-export const SAFETY_LISTS = ["deliberate", "inside", "not_watched", "expected"] as const;
+export const SAFETY_LISTS = [
+  "deliberate",
+  "not_asked",
+  "inside",
+  "not_watched",
+  "expected",
+] as const;
 
 export const isLayer = (value: unknown): value is Layer =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -13,6 +21,10 @@ export const isLayer = (value: unknown): value is Layer =>
 const has = (from: Layer, key: string): boolean => Object.prototype.hasOwnProperty.call(from, key);
 export const own = (from: Layer, key: string): unknown => (has(from, key) ? from[key] : undefined);
 export const mapOf = (value: unknown): Layer => (isLayer(value) ? value : {});
+
+/** The rows of the module Now that this layer says something about, by their key. */
+export const ownRows = (layer: Layer): Layer =>
+  ["modules", "now", "rows"].reduce<Layer>((from, key) => mapOf(own(from, key)), layer);
 
 /** The same settings, whatever the order of the keys. */
 export function same(a: unknown, b: unknown): boolean {
@@ -160,3 +172,12 @@ export function otherChanges(base: Layer, mine: Layer, theirs: Layer, below: Lay
   if (rest) found.push({ what: "other", mine: false });
   return found;
 }
+
+/**
+ * The same home with other settings, for a preview: nothing is sent and nothing is stored. The safety
+ * settings stay: they are in no layer.
+ */
+export const withSettings = (home: HomeSnapshot, settings: HomeSettings): HomeSnapshot => ({
+  ...home,
+  settings: { ...home.settings, ...settings },
+});

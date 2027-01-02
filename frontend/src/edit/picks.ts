@@ -7,7 +7,7 @@ export interface Option {
   readonly value: string;
   readonly word: string;
   /** What it looks like, above the word. Only in a grid. */
-  readonly picture?: TemplateResult;
+  readonly picture?: TemplateResult | undefined;
   /** The word is in this language. */
   readonly lang?: string;
 }
@@ -62,7 +62,7 @@ export function renderSwitch(
     >
     <span class="face"><span class="word" dir="auto"><span id=${`${id}-word`}>${word}</span>${
       note === "" ? nothing : html`<span class="note" id=${`${id}-note`}>${note}</span>`
-    }</span><span class="switch"></span></span>
+    }</span><span class="flip"></span></span>
   </label>`;
 }
 

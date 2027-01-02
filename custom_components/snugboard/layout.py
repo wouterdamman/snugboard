@@ -18,6 +18,14 @@ MAX_REVISION: Final = 2**53
 type Section = dict[str, Any]
 type Layout = dict[str, Any]
 
+# Errors that say nothing about what is in the file: no memory, a disk, a broken installation.
+_NOT_THE_CONTENTS: Final = (MemoryError, OSError, ImportError, NameError)
+
+
+class OwnMistake(Exception):
+    """Our own code failed while it read a part, so nobody knows whether that part is good. The file
+    must stay as it is: after the fault is gone, everything in it counts again."""
+
 
 def empty_section() -> Section:
     """A layer that nobody has changed."""
@@ -72,6 +80,11 @@ def _from_4(data: Any) -> Any:
     return data
 
 
+def _from_5(data: Any) -> Any:
+    """Version 6 adds the modules. Everything old stays good, and every module is off."""
+    return data
+
+
 # From this version to the next one. A migration keeps what it does not understand: reading the
 # result finds what is damaged.
 MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
@@ -79,6 +92,7 @@ MIGRATIONS: Final[dict[int, Callable[[Any], Any]]] = {
     2: _from_2,
     3: _from_3,
     4: _from_4,
+    5: _from_5,
 }
 
 
@@ -90,7 +104,7 @@ def migrate(version: int, data: Any) -> Any:
 
 
 def _read_section(layer: str, raw: Any) -> Section | None:
-    """A good section as a plain copy, or None when it is damaged."""
+    """A good section as a plain copy, or None when it is damaged. Raises OwnMistake."""
     if not isinstance(raw, Mapping):
         return None
     revision = raw.get("revision")
@@ -103,11 +117,12 @@ def _read_section(layer: str, raw: Any) -> Section | None:
         return None
     try:
         checked = check_settings(layer, raw.get("settings"))
+    except _NOT_THE_CONTENTS:
+        raise
     except Exception as err:
-        # A mistake of ours. It costs this section, and the copies are tried: never the start of the
-        # integration. Only the kind of error is logged, because its text may hold a name.
+        # Only the kind of error is logged, because its text may hold a name.
         _LOGGER.error("The %s settings could not be checked: %s", layer, type(err).__name__)
-        return None
+        raise OwnMistake from None
     if checked.errors:
         return None
     section: Section = {"revision": revision, "settings": checked.settings}
@@ -125,40 +140,56 @@ def _read_section(layer: str, raw: Any) -> Section | None:
 
 
 def read_layout(
-    raw: Any, backup: Layout | None = None, revision: int = 0
+    raw: Any, backup: Layout | None = None, revision: int = 0, *, last: bool = False
 ) -> tuple[Layout, list[str]]:
-    """Read the data of the file. Never raises.
+    """Read the data of the file.
 
     Returns the layout and the names of the damaged parts. A damaged part comes from `backup`, or is
     empty: one bad layer never takes the others with it. Safety settings without a backup are lost
     and not empty, because empty means that nothing asks first. It gets at least `revision`: the
     number in a backup is older than what somebody may have read already.
+
+    With `last` the answer is what will be written. Then it raises OwnMistake when a part is not in
+    the backup and nobody knows whether it was really damaged: our own code failed on the part, or
+    on the copies (`unsure` in the backup).
     """
     source: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
-    spare = backup or {**empty_layout(), "safety": lost_section()}
-
-    def restored(section: Section) -> Section:
-        return {**section, "revision": max(section["revision"], revision)}
-
+    spare = backup or {}
+    unsure = spare.get("unsure", ())
+    none: Layout = {"house": empty_section(), "safety": lost_section()}
     layout = empty_layout()
     damaged: list[str] = []
+
+    def read(layer: str, value: Any, copy: Section | None) -> Section | None:
+        """The section, else its copy. None when there is neither."""
+        mistake = False
+        try:
+            section = _read_section(layer, value)
+        except OwnMistake:
+            section, mistake = None, True
+        if section is not None:
+            return section
+        damaged.append(layer)
+        if copy is not None:
+            return {**copy, "revision": max(copy["revision"], revision)}
+        if last and (mistake or layer in unsure):
+            raise OwnMistake
+        return None
+
     for name in ("house", "safety"):
-        section = _read_section(name, source.get(name))
-        if section is None:
-            damaged.append(name)
-            section = restored(spare[name])
-        layout[name] = section
+        section = read(name, source.get(name), spare.get(name))
+        layout[name] = section or {**none[name], "revision": revision}
+    copies: Mapping[str, Section] = spare.get("users", {})
     users = source.get("users")
     if not isinstance(users, Mapping):
         damaged.append("users")
-        layout["users"] = {key: restored(value) for key, value in spare["users"].items()}
+        if last and "user" in unsure:
+            raise OwnMistake
+        for user_id, copy in copies.items():
+            layout["users"][user_id] = {**copy, "revision": max(copy["revision"], revision)}
         return layout, damaged
     for user_id, value in users.items():
-        section = _read_section("user", value)
-        if section is None:
-            damaged.append("user")
-            kept = spare["users"].get(user_id)
-            section = restored(kept) if kept else None
+        section = read("user", value, copies.get(user_id))
         if section is not None:
             layout["users"][str(user_id)] = section
     return layout, damaged

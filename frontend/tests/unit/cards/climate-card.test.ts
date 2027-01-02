@@ -74,13 +74,11 @@ test("the current temperature is the detail, apart from the target", () => {
 });
 
 test("without a reported current temperature there is no detail", () => {
-  assert.equal(faceOf(ClimateCard, climate("heat", { temperature: 22 })).detail, undefined);
+  // Empty and not there are the same: the head draws neither.
+  assert.ok(!faceOf(ClimateCard, climate("heat", { temperature: 22 })).detail);
   for (const bad of BAD_NUMBERS) {
-    assert.equal(
-      faceOf(ClimateCard, climate("heat", { current_temperature: bad })).detail,
-      undefined,
-      String(bad),
-    );
+    const { detail } = faceOf(ClimateCard, climate("heat", { current_temperature: bad }));
+    assert.ok(!detail, String(bad));
   }
 });
 

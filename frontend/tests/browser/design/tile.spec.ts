@@ -213,7 +213,7 @@ test("Tab visits every tile and then its lamp, with the shared focus ring; Enter
     await page.locator('snugboard-room-tile[data-scene="on"] .main').focus();
     await page.keyboard.press(key);
     expect(await page.evaluate(() => window.__navigations), key).toEqual([
-      { page: "room", areaId: "living-room" },
+      { page: "room", id: "living-room" },
     ]);
     expect(await page.evaluate(() => window.__calls.length), key).toBe(0);
   }
@@ -1178,12 +1178,14 @@ test("each reason for the ring has a sign that is no colour, and the lamp says w
           hiddenRooms: new Set(),
           hiddenItems: new Set(),
           itemNames: new Map(),
+          controls: new Set(),
         };
         const rooms = new Map(
           settings.by ? [[tile.areaId, { order: [], extra: [], inUseBy: settings.by }]] : [],
         );
         const safety = {
           deliberate: new Set(settings.ask ?? []),
+          notAsked: new Set(),
           inside: new Set(),
           notWatched: new Set(),
           expected: new Set(),

@@ -31,6 +31,11 @@ export const WORDS: RoomWords = {
     text: "Choose what this page shows as well. It stays in its own room too, and the lamp button of the tile does not switch it.",
     none: "There is nothing in another room.",
   },
+  controls: {
+    title: "Buttons and controls",
+    text: "Choose which helpers, scripts, scenes, buttons and automations you can use on this page. Scripts, scenes, buttons and automations ask first. An administrator can change that for one thing, under Security.",
+    none: "There are no helpers, scripts, scenes, buttons or automations in this home. You can make them in Home Assistant.",
+  },
   light: {
     title: "What lights this room up",
     text: "The tile gets a coloured line when the room is in use.",

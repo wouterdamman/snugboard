@@ -9,7 +9,7 @@ import type {
   HistoryResult,
 } from "../src/home/types.ts";
 
-export type DemoHouseId = "default" | "small" | "empty" | "huge" | "hostile";
+export type DemoHouseId = "default" | "small" | "empty" | "huge" | "hostile" | "family";
 
 /**
  * How the fake connection behaves.
@@ -37,11 +37,24 @@ export type DemoScreen = "auto" | "phone" | "tablet" | "desktop";
 
 /** The address: `?house=huge&network=slow&theme=black&lang=nl&screen=tablet`. */
 /**
- * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room, or
- * safety settings that never arrive.
+ * Settings to look at: none, a new order with a hidden room, every room hidden, safety settings, a changed room,
+ * safety settings that never arrive, the modules of Home, controls on Home and in the first room,
+ * or TVs with a remote.
  */
 export type DemoSettings =
-  "none" | "example" | "hidden" | "safety" | "unread" | "lost" | "copy" | "room" | "new";
+  | "none"
+  | "example"
+  | "hidden"
+  | "safety"
+  | "unread"
+  | "lost"
+  | "copy"
+  | "room"
+  | "new"
+  | "modules"
+  | "controls"
+  | "remote"
+  | "media";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was

@@ -11,6 +11,7 @@ import type { Item } from "../data/types.ts";
 import type { HomeSnapshot, HomeSource } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
 import type { DeliberateDialog } from "./base/deliberate-dialog.ts";
+import type { CardForm } from "./base/item-card.ts";
 import { noticeStyles, renderNotice } from "./base/notice.ts";
 import { nameStyles, renderName } from "./base/text.ts";
 import { COVER_ENTRIES, needCardParts, onCardParts, partOf } from "./card-parts.ts";
@@ -27,16 +28,19 @@ export type CardTag =
   | "snugboard-camera-card"
   | "snugboard-climate-card"
   | "snugboard-contact-card"
+  | "snugboard-control-card"
   | "snugboard-cover-card"
   | "snugboard-detector-card"
   | "snugboard-entry-card"
   | "snugboard-fallback-card"
   | "snugboard-fan-card"
+  | "snugboard-group-card"
   | "snugboard-lamp-card"
   | "snugboard-lock-card"
   | "snugboard-media-card"
   | "snugboard-motion-card"
   | "snugboard-reading-card"
+  | "snugboard-speaker-card"
   | "snugboard-switch-card"
   | "snugboard-vacuum-card";
 
@@ -68,6 +72,7 @@ const BY_KIND: Readonly<Record<ItemKind, CardTag>> = {
   water_leak: "snugboard-detector-card",
   valve: "snugboard-fallback-card",
   siren: "snugboard-fallback-card",
+  control: "snugboard-control-card",
   other: "snugboard-fallback-card",
 };
 
@@ -82,6 +87,7 @@ export function cardTagFor(item: Pick<Item, "kind" | "entity">): CardTag {
 const ROW_TAGS: ReadonlySet<CardTag> = new Set<CardTag>([
   "snugboard-battery-card",
   "snugboard-contact-card",
+  "snugboard-control-card",
   "snugboard-detector-card",
   "snugboard-fallback-card",
   "snugboard-motion-card",
@@ -123,7 +129,7 @@ export class SnugboardCard extends LitElement {
 
   declare itemId: string;
   declare tag: CardTag;
-  declare form: "card" | "row";
+  declare form: CardForm;
   declare home: HomeSnapshot | undefined;
   declare source: HomeSource | undefined;
   declare dialog: Pick<DeliberateDialog, "open"> | null;
@@ -240,12 +246,13 @@ if (!customElements.get("snugboard-card")) {
 export function renderCard(
   item: Item,
   context: CardContext,
-  form: "card" | "row" = "card",
+  form: CardForm = "card",
+  tag: CardTag = cardTagFor(item),
 ): TemplateResult {
   return html`<snugboard-card
     item-id=${item.id}
     form=${form}
-    tag=${cardTagFor(item)}
+    tag=${tag}
     .home=${context.home}
     .source=${context.source}
     .dialog=${context.dialog}

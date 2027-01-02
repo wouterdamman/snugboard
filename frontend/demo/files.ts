@@ -1,11 +1,20 @@
 // The files of the demo: what the integration does with `export` and `import` (contract 2.7a), as far as
 // somebody can see it. The rules themselves are in exchange.py; the container tests are about those.
 import { personal } from "../src/edit/file.ts";
-import { isLayer, type Layer, mapOf, put } from "../src/edit/layers.ts";
+import { isLayer, type Layer, mapOf, ownRows, put } from "../src/edit/layers.ts";
 import type { DemoHouse } from "./types.ts";
 
 const EASIER = ["text_scale", "font", "high_contrast", "extra_labels", "reduce_motion"];
-const KNOWN = [...EASIER, "theme", "accent", "language", "rooms_order", "rooms", "items"];
+const KNOWN = [
+  ...EASIER,
+  "theme",
+  "accent",
+  "language",
+  "rooms_order",
+  "rooms",
+  "items",
+  "modules",
+];
 const MAX = 256 * 1024;
 
 const refuse = (path: string, code: string): never => {
@@ -27,11 +36,28 @@ function named(settings: Layer, change: (group: string, id: string, entry: Layer
   return next;
 }
 
+function withoutTitles(all: Layer): Layer {
+  const media = mapOf(mapOf(all.modules).media);
+  const settings =
+    media.radio === undefined
+      ? all
+      : put(all, "modules", put(mapOf(all.modules), "media", put(media, "radio", undefined)));
+  const rows = ownRows(settings);
+  const keys = Object.keys(rows).filter((key) => mapOf(rows[key]).title !== undefined);
+  if (keys.length === 0) return settings;
+  const modules = mapOf(settings.modules);
+  const kept = keys.reduce<Layer>(
+    (all, key) => put(all, key, put(mapOf(all[key]), "title", undefined)),
+    rows,
+  );
+  return put(settings, "modules", put(modules, "now", put(mapOf(modules.now), "rows", kept)));
+}
+
 export function exportFile(version: number, settings: Layer, data: Layer): unknown {
   let kept = without(settings, ["setup_done"]);
   if (data.accessibility !== true) kept = without(kept, EASIER);
   if (data.names !== true)
-    kept = named(kept, (_group, _id, entry) => put(entry, "name", undefined));
+    kept = withoutTitles(named(kept, (_group, _id, entry) => put(entry, "name", undefined)));
   const left_out = [
     ...(data.accessibility === true ? [] : ["accessibility"]),
     ...(data.names === true ? [] : ["names"]),
@@ -60,6 +86,8 @@ export function importFile(version: number, now: Layer, house: DemoHouse, data: 
   for (const key of Object.keys(settings))
     if (!KNOWN.includes(key)) refuse(`/${key}`, "unknown_key");
   const out = Array.isArray(left) ? left : [];
+  // It says that names are left out: then a title is not from who made it (exchange.py).
+  if (Array.isArray(file.left_out) && out.includes("names")) settings = withoutTitles(settings);
   if (now.setup_done !== undefined) settings = put(settings, "setup_done", now.setup_done);
   if (out.includes("accessibility"))
     for (const key of EASIER) settings = { [key]: now[key], ...settings };
@@ -80,12 +108,19 @@ export function importFile(version: number, now: Layer, house: DemoHouse, data: 
     Object.keys(settings).filter((key) => settings[key] === undefined),
   );
   const rooms = new Set(house.areas.map(({ id }) => id));
+  const rows = ownRows(settings);
   const things = new Set(house.entities.map(({ id }) => id));
   const order = Array.isArray(settings.rooms_order) ? (settings.rooms_order as unknown[]) : [];
   const paths = [
     ...order.map((id, index) => (rooms.has(String(id)) ? "" : `/rooms_order/${index}`)),
     ...Object.keys(mapOf(settings.rooms)).map((id) => (rooms.has(id) ? "" : `/rooms/${id}`)),
     ...Object.keys(mapOf(settings.items)).map((id) => (things.has(id) ? "" : `/items/${id}`)),
+    ...Object.keys(rows).map((key) => {
+      const { entity } = mapOf(rows[key]);
+      return entity === undefined || things.has(String(entity))
+        ? ""
+        : `/modules/now/rows/${key}/entity`;
+    }),
   ];
   const warnings = paths
     .filter((path) => path !== "")

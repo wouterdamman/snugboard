@@ -10,6 +10,7 @@ import type { HomeSnapshot } from "../home/types.ts";
 import { editWords } from "../i18n/edit.ts";
 import type { FileWords } from "../i18n/file.ts";
 import type { Language } from "../i18n/messages.ts";
+import type { ModulesWords } from "../i18n/modules.ts";
 import type { RoomWords } from "../i18n/room.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
 import type { SetupWords } from "../i18n/setup.ts";
@@ -39,6 +40,11 @@ const PAGES = {
     en: () => import("../i18n/en-file.ts"),
     nl: () => import("../i18n/nl-file.ts"),
   },
+  modules: {
+    file: () => import("./modules-page.ts"),
+    en: () => import("../i18n/en-modules.ts"),
+    nl: () => import("../i18n/nl-modules.ts"),
+  },
   room: {
     file: () => import("./room-page.ts"),
     en: () => import("../i18n/en-room.ts"),
@@ -59,6 +65,7 @@ const TAGS = {
   safety: "snugboard-edit-safety",
   setup: "snugboard-edit-setup",
   file: "snugboard-edit-file",
+  modules: "snugboard-edit-modules",
   room: "snugboard-edit-room",
 } as const;
 
@@ -250,13 +257,23 @@ export class EditPage extends LitElement {
           language=${this.language}
         ></snugboard-edit-file>`,
       );
+    if (view === "modules")
+      return this.page(
+        "modules",
+        (words: ModulesWords) => html`<snugboard-edit-modules
+          .editor=${editor}
+          .home=${this.home}
+          .words=${words}
+          language=${this.language}
+        ></snugboard-edit-modules>`,
+      );
     if (page.page === "room" || page.page === "loose")
       return this.page(
         "room",
         (words: RoomWords) => html`<snugboard-edit-room
           .editor=${editor}
           .home=${this.home}
-          .areaId=${page.page === "room" ? page.areaId : null}
+          .areaId=${page.page === "room" ? page.id : null}
           .words=${words}
           language=${this.language}
         ></snugboard-edit-room>`,

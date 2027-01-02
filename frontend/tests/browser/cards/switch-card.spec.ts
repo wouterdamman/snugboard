@@ -19,7 +19,8 @@ test("the value is the switch: it says its state and what it does, and sends exa
   const toggle = card.surface.getByRole("switch", { name: ON_SWITCH });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toHaveAttribute("aria-disabled", "false");
-  await expect(toggle).toContainText("On");
+  // The word is for a screen reader, and for the eye when somebody asked for words next to signs.
+  await expect(toggle).toHaveText("");
   // No separate button to turn it on or off.
   await expect(card.surface.getByRole("button", { name: /Turn o/ })).toHaveCount(0);
   await toggle.click();
@@ -40,10 +41,8 @@ test("the card never draws the state that it expects: it waits for Home Assistan
   await card.surface.getByRole("switch", { name: ON_SWITCH }).click();
   await expect.poll(async () => (await card.calls()).length).toBe(1);
   await expect(card.surface.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-  await expect(card.surface).toContainText("On");
-  await expect(card.surface).not.toContainText("Off");
   await card.show(OFF);
-  await expect(card.surface).toContainText("Off");
+  await expect(card.surface.getByRole("switch")).toHaveAttribute("aria-checked", "false");
 });
 
 test("old data, no connection and loading: nothing can be pressed and nothing is sent", async ({
@@ -67,17 +66,10 @@ test("old data, no connection and loading: nothing can be pressed and nothing is
   expect(await card.calls()).toEqual([]);
 });
 
-test("the switch is at least 64 px wide, whatever its word, so that a finger finds it", async ({
-  page,
-  baseURL,
-}) => {
+test("the switch is at least 64 px wide, so that a finger finds it", async ({ page, baseURL }) => {
   for (const spec of [ON, OFF]) {
     const card = await openCard(page, baseURL, spec);
     const toggle = card.surface.getByRole("switch");
-    // Without its word, so that the font of this machine does not decide the width.
-    await toggle.locator(".switch-face > span").evaluate((el) => {
-      el.textContent = "";
-    });
     const box = await toggle.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(64);
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -202,7 +194,6 @@ for (const language of ["en", "nl"]) {
     );
     await card.fitsNarrow();
     await card.doubleText();
-    await expect(card.surface).toContainText(language === "nl" ? "Aan" : "On");
     await expect(card.surface.getByRole("switch")).toHaveAccessibleName(
       language === "nl"
         ? "Aan, Kitchen plug of the long wall aan- of uitzetten"

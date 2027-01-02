@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHome } from "../../../src/data/model.ts";
 import { groupsOf } from "../../../src/data/order.ts";
-import { mergeSettings, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings } from "../../../src/data/settings.ts";
 import type { Layer } from "../../../src/edit/layers.ts";
+import { withSettings } from "../../../src/edit/layers.ts";
 import {
   automatic,
   canLightUp,

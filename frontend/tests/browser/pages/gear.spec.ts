@@ -187,6 +187,9 @@ test("for everybody: the page shows the house without what is only yours", async
 
 test("with the keyboard: arrows choose, Space ticks, and Tab reaches Done", async ({ page }) => {
   await open(page);
+  // What Home can be stands on top while nothing of it is on (decision 0056).
+  await page.keyboard.press("Tab");
+  await expect(menu(page).getByRole("button", { name: "Choose extras" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(choice(page, "Ember")).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -264,7 +267,7 @@ test("with the colours of the system a switch that is on is another picture than
   const looks = (place: string) =>
     page
       .locator(place)
-      .locator(".switch")
+      .locator(".flip")
       .first()
       .evaluate((track) => {
         const knob = getComputedStyle(track, "::after");
@@ -288,4 +291,12 @@ test("with the colours of the system a switch that is on is another picture than
   await page.goto("/demo.html?house=default&settings=new&lang=en");
   await page.locator("snugboard-invite .start").click();
   await both("snugboard-edit-setup");
+  // The same switch in a room, and on the page of the modules.
+  await page.goto("/demo.html?house=default&settings=controls&room=living-room&lang=en");
+  await both('snugboard-control-card:has-text("Guests are staying")');
+  await page.goto("/demo.html?house=default&settings=none&lang=en");
+  await page.locator(".round.gear").click();
+  await page.locator("snugboard-edit-look .modules").click();
+  await page.locator('snugboard-edit-modules [data-part="greeting"] .part').first().click();
+  await both("snugboard-edit-modules");
 });

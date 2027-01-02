@@ -57,6 +57,7 @@ export interface EditWords {
   readonly setup: string;
   /** The title of the page with the files. */
   readonly file: string;
+  readonly modules: string;
   /** In the setup: this question without an answer, and the way to the next one. */
   readonly skip: string;
   readonly further: string;
@@ -132,6 +133,9 @@ export interface EditWords {
     /** The languages have their own name in every language. */
     readonly languages: Readonly<Record<"home_assistant" | Language, string>>;
     /** The questions of the setup, once more. */
+    readonly modules: string;
+    readonly modulesNote: string;
+    readonly modulesDo: string;
     readonly questions: string;
     readonly questionsNote: string;
     readonly questionsDo: string;

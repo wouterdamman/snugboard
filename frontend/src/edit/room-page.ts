@@ -30,7 +30,9 @@ import type { Pick } from "./pick-list.ts";
 import "./pick-list.ts";
 import {
   automatic,
+  canBeControl,
   canLightUp,
+  controlsIn,
   extraIds,
   inUseIds,
   NAME_LIMIT,
@@ -526,6 +528,7 @@ export class EditRoom extends LitElement implements DragOwner {
     const t = this.words;
     if (things.length === 0) return html`<p>${none}</p>`;
     return html`<snugboard-pick-list
+      switches
       .things=${things}
       .chosen=${chosen}
       ?usable=${this.ready}
@@ -556,11 +559,32 @@ export class EditRoom extends LitElement implements DragOwner {
 
   private extras(model: HomeModel, editor: Editor, areaId: string): TemplateResult {
     const t = this.words;
-    const chosen = extraIds(editor.settings, editor.below, areaId);
+    const chosen = this.chosenExtras(model, editor, areaId, false);
     return this.fold("extra", t.extra.title, t.chosen(chosen.length), () => {
-      const things = this.picks(model, this.visible(model, areaId).others, chosen);
+      const others = this.visible(model, areaId).others.filter((item) => !canBeControl(item));
+      const things = this.picks(model, others, chosen);
       return html`<p>${t.extra.text}</p>
         ${this.pickList(things, chosen, t.extra.none, (id, on) =>
+          this.change((settings, below) => withExtra(settings, below, areaId, id, on)),
+        )}`;
+    });
+  }
+
+  /** One list in the settings, in two parts on the screen: what can be operated has a part of its own. */
+  private chosenExtras(model: HomeModel, editor: Editor, areaId: string, controls: boolean) {
+    return extraIds(editor.settings, editor.below, areaId).filter((id) => {
+      const item = model.items.get(id);
+      return (item !== undefined && canBeControl(item)) === controls;
+    });
+  }
+
+  private controls(model: HomeModel, editor: Editor, areaId: string): TemplateResult {
+    const t = this.words;
+    const chosen = this.chosenExtras(model, editor, areaId, true);
+    return this.fold("controls", t.controls.title, t.chosen(chosen.length), () => {
+      const things = this.picks(model, controlsIn(model), chosen);
+      return html`<p>${t.controls.text}</p>
+        ${this.pickList(things, chosen, t.controls.none, (id, on) =>
           this.change((settings, below) => withExtra(settings, below, areaId, id, on)),
         )}`;
     });
@@ -652,7 +676,11 @@ export class EditRoom extends LitElement implements DragOwner {
       ${
         areaId === null
           ? nothing
-          : [this.extras(model, editor, areaId), this.light(model, editor, areaId)]
+          : [
+              this.controls(model, editor, areaId),
+              this.extras(model, editor, areaId),
+              this.light(model, editor, areaId),
+            ]
       }`;
   }
 }

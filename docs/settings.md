@@ -41,6 +41,33 @@ Everybody who signs in can read the settings of the house. An administrator of H
   "items": {
     "light.ceiling": { "name": "Big lamp" },
     "switch.old_plug": { "hidden": true }
+  },
+  "modules": {
+    "greeting": { "on": true, "weather": ["weather.home"] },
+    "now": {
+      "on": true,
+      "lamps": true,
+      "rows_order": ["dishwasher"],
+      "rows": {
+        "dishwasher": {
+          "entity": "sensor.dishwasher",
+          "is": ["run", "finished"],
+          "title": "Dishwasher",
+          "text_from": "sensor.dishwasher_time_left",
+          "open": "details",
+          "icon": "dishwasher"
+        },
+        "robot": { "entity": "vacuum.downstairs", "open": "room" },
+        "power": { "entity": "sensor.power_now", "above": 3000, "open": "room", "room": "hall" }
+      }
+    },
+    "controls": { "on": true, "items": ["climate.living_room", "media_player.kitchen", "cover.garage", "script.water_the_garden"], "lamps": true },
+    "media": {
+      "on": true,
+      "items": ["media_player.kitchen", "media_player.living_room_tv"],
+      "radio": [{ "entity": "media_player.kitchen", "source": "Radio North" }]
+    },
+    "remote": { "on": true, "items": ["media_player.living_room_tv"] }
   }
 }
 ```
@@ -57,9 +84,53 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - `rooms`, then the id of a room, `hidden`: the room is gone from Home, and it and everything in it from Lamps and Climate. Security always shows everything, and the address of the room still works. Use `false` in your own layer to show a room that the house hides.
 - `name` of a room or a thing: another name on every page, at most 80 characters. The question before a lock or a door opens also says the name in Home Assistant.
 - `items_order`: these things come first in their group on the page of the room, and on Lamps and Climate. Your list comes first, then the list of the house, then the rest.
-- `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off.
+- `extra_items`: things from other rooms that this page shows too. They stay in their own room as well. Your list takes the place of the list of the house, so `[]` takes them off. A helper, script, scene, button, number, choice or automation in this list becomes something to operate, also when it is in this room already or in no room at all ([which ones](#controls)).
 - `in_use_by`: what makes the room light up on Home, in place of a lamp, media or a sensor that sees somebody. `[]` means that nothing does.
 - `items`, then the id of a thing, `hidden`: gone from the pages, and it does not count on the tile. Security still shows a door or a detector, and an alarm always shows.
+
+**Modules** are optional parts. Each is off until `on` is `true`, and the names are a fixed list: nothing else can be added. Your own layer says only what is different, so `{"now": {"on": false}}` turns off for you what the house turned on. With one on, Home has another form. On a wide screen the clock and the list of what goes on stand at the left, the rooms in the middle and the controls at the right. On a narrower one you see one floor at a time, with tabs. Home shows as much as fits on the screen and folds the rest under a heading that says how many more there are. A tap on that heading is your choice, and this device remembers it. A warning never folds.
+
+- `modules.greeting`: a clock with the date, in the time of Home Assistant, and a greeting on a phone. `weather`: where the weather comes from, a list of `weather` entities. The first one that reports is used, with its temperature when it has one. Without it, or with `[]`, there is no weather.
+- `modules.now`: a list of only what is going on. When nothing is, there is no list. Nothing takes part before somebody says so.
+  - `lamps`: one row that says how many lamps are on.
+  - `rows`: the rows, each under a key that you choose. `rows_order` has the keys that come first.
+- One row of `rows`:
+  - **When it shows.** `entity` decides. Without a condition the row shows while that thing is on, open, playing, cleaning, heating or running, and for a `weather` entity while it rains, snows or storms. With `is` it shows while the state is one of a list, with `is_not` while it is none of a list, with `above` and `below` while the number is higher or lower. More than one: all of them must be true. States are written exactly as Home Assistant has them under Developer tools, States. A `sensor` or a `select` always says something, so it needs a condition. The check command warns with `never_shows` when it has none. `Run` is not `run`: the check warns with `state_differs` when only capitals, spaces, `_` or `-` differ from a state that the entity has or lists, and names the right one. With `state_not_listed` it says that the entity does not have or list that state now, so it only counts when Home Assistant ever writes it exactly so.
+  - **What it says.** `title`, or else the name of the entity. After it stands the state of `text_from`, or else that of the entity.
+  - **Its sign.** `icon` is `washer`, `dishwasher`, `car`, `bin`, `tv`, `music`, `light`, `power`, `heat`, `water`, `vacuum`, `door`, `motion`, `print`, `clock` or `other`. Without it the sign follows from the icon of the entity in Home Assistant, or else from what it is.
+  - **What a tap opens.** `open` is `room` (the room of the entity, or the one in `room`), `lamps`, `climate`, `security` or `details` (the history, for things that have one). Without it the row cannot be pressed. A link or an action is not possible.
+  - **For whom.** `hidden: true` in your own layer takes a row away for you. `always: true`, only in the layer of the house, means that nobody can hide or change that row for themselves, and it stands first. It is no safety function.
+  - **When the entity does not report**, the row does not disappear in silence: a line under the list says "Not known now" with its name. The same when its state is empty, or when `above` or `below` asks for a number and the state is none.
+  - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
+- `modules.controls`: a few things to operate on Home. When room is short the last ones fold first. `items`: which ones, in this order: a thermostat (`climate`), a media player, a blind, a garage door, a gate, a plug (`switch`), or one of [these](#controls). Without it, or with `[]`, there are none. `lamps`: a last line to turn all the lamps off. It leaves a lamp that asks first as it is.
+- `modules.media`: a page in the bar with the speakers, which of them play together, and the TVs ([more](#the-page-media)). `items`: what is on it, `media_player` entities. Without it, or with `[]`, every one that is shown in a room. `radio`: at most 8 sources that the button Radio can start, each with the speaker in `entity` and the source in `source`, exactly as the attribute `source_list` of that speaker has it. Without it there is no such button. A source can be a favourite with a name in it, so a file without names has none of them.
+- `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
+
+### The page Media
+
+- **A group** is what Home Assistant reports: two speakers that each name the other. The page changes after the speakers did, and not before.
+- **Who can play together:** speakers of one integration that Home Assistant can group. What happens to the others when the one that started the group leaves is up to the brand: with some they play on, with others they stop.
+- **The slider of the whole group** shows the average. It moves everybody by the same number and keeps the difference, also when somebody slides to 0 or 100 and back before letting go. Nothing is sent before that. Somebody who lets go at 0 has all speakers at 0: Snugboard does not remember the old volumes.
+- **A speaker in `deliberate`** is not moved by that slider, and "Pause all" leaves it alone. Its name stands there. Its own slider asks first, and so does letting it play along.
+- **Nobody tried it with real speakers yet.** It was built from the source code of Home Assistant.
+
+### The remote of a TV
+
+- **Which TVs:** those of the integrations Android TV Remote (`androidtv_remote`), Apple TV (`apple_tv`), LG webOS (`webostv`), Philips (`philips_js`), Roku (`roku`), Samsung (`samsungtv`) and Sony Bravia (`braviatv`). Except for LG, Home Assistant has to have a `remote` entity of the same device and the same integration, and it has to be enabled. Another TV gets a page that says that there is no remote for it.
+- **Nobody tried it on a real TV yet**, of any brand. The names of the keys come from the documentation of Home Assistant ([per brand](contracts/3.3b-remote.md#1-which-tvs)).
+- **What it can do:** arrows, OK, back and home, and when the TV can: louder, softer, mute, on and off, and its sources or apps. The names of the keys are fixed. Nothing in the settings can add a command.
+- **Holding** an arrow or the volume repeats it, until you let go and never longer than 10 seconds.
+- **A TV that is in `deliberate`** has no keys: it would ask at every one. Turn on "Ask first" for a TV or a remote, and this page says so.
+- It says what the TV reports, and never that a key worked. Some TVs cannot be turned on over the network when they are off: see the page of the integration in Home Assistant.
+
+### Controls
+
+A thing that is in `extra_items` of a room, or in `modules.controls.items` while that module is on, can be operated. Nothing becomes a control by itself, and never because of its name.
+
+- **Which kinds:** `input_boolean`, `automation`, `script`, `scene`, `button`, `input_button`, `number`, `input_number`, `select` and `input_select`. In `modules.controls.items` also `climate`, `media_player`, `cover` and `switch`, with their own card in a short form. Another kind there, such as a lock, shows nothing. Dates, times and texts cannot be changed from Snugboard.
+- **What it sends:** on and off, run and stop, press, one number between `min` and `max`, or one option that the thing lists. A script gets no fields.
+- **It asks first** for a script, scene, button or automation, because one of those can open a door. Only an administrator can take that away for one thing, on the screen: Security, "Safety settings", "Need not ask". No action and no file can.
+- **What it says after a press:** "Sent. Home Assistant took it." for a script, scene or button. That is not proof that the work was done.
 
 The ids of rooms are the area ids of Home Assistant, the ids of things are its entity ids. An id that does not exist is kept and ignored. `snugboard.validate_settings` warns about it.
 
@@ -141,7 +212,7 @@ data:
 
 Copy what the answer has under `file` and keep it. Two things are left out, because they can say something about a person: the names that somebody gave to rooms and things, and larger text, contrast and the like. For a copy that stays with you, add `names: true` and `accessibility: true`. **Look at the file before you share it:** ids stay in it, and an id such as `light.anna` holds a name too. Safety settings are never in a file.
 
-`snugboard.import_settings` with `layer` and that `file` first only shows what would happen, with a warning for every room or thing that does not exist here. Add the `revision` from the answer as `base_revision` to store it. It takes the place of that layer. What the file left out stays as it is.
+`snugboard.import_settings` with `layer` and that `file` first only shows what would happen, with a warning for every room or thing that does not exist here. Add the `revision` from the answer as `base_revision` to store it. It takes the place of that layer. What the file left out stays as it is. A file that says its names are left out never brings a title for a row of "Now".
 
 Only import a file from somebody you trust as much as you trust their taste: it cannot open, switch or unlock anything and it cannot change a safety setting, but it can hide rooms.
 

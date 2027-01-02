@@ -1,6 +1,8 @@
 // The rules of the real source that are not in the shared contract test (docs/contracts/
 // 1.2-data-layer.md, section 1): what it reads, which WebSocket messages it may send, the
 // freshness and the active check, the calls and the history, and hostile input.
+import "../../../src/home/action-data.ts";
+import "../../../src/home/remote-check.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createManualClock } from "../../../demo/clock.ts";
@@ -208,6 +210,32 @@ test("a call has exactly the entity as target, never data in the target, and no 
   }
   assert.deepEqual(h.fake.calls[0]?.data, { brightness: 100 });
   assert.deepEqual(h.fake.calls[1]?.data, {});
+  h.source.dispose();
+});
+
+test("a key of an LG TV goes to the service of its integration, and nothing else leaves its domain", async () => {
+  const tv = "media_player.living_room_tv";
+  const key = { entityId: tv, service: "button", data: { button: "UP" } };
+  // Of another integration: no key of ours fits, so nothing is sent.
+  const other = await live();
+  assert.equal(await code(other.source.call(key)), "invalid");
+  assert.equal(other.fake.calls.length, 0);
+  other.source.dispose();
+  const house = createDefaultHouse();
+  const entities = house.entities.map((one) =>
+    one.id === tv ? { ...one, platform: "webostv" } : one,
+  );
+  const h = createHaHarness({ ...house, entities }, null);
+  await h.settle();
+  await h.source.call(key);
+  await h.source.call({ entityId: tv, service: "turn_off" });
+  assert.deepEqual(
+    h.fake.calls.map(({ domain, service, target }) => [domain, service, target]),
+    [
+      ["webostv", "button", { entity_id: tv }],
+      ["media_player", "turn_off", { entity_id: tv }],
+    ],
+  );
   h.source.dispose();
 });
 

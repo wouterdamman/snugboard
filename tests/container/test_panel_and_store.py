@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
+import gzip
+import re
 import time
-import urllib.request
 from typing import Any
 
 import ha_harness as h
@@ -28,19 +28,67 @@ def test_entry_is_loaded_and_panel_is_registered_for_every_user(ha: Any) -> None
         guest_ws.close()
 
 
-def test_the_panel_address_carries_the_hash_of_the_file_that_is_served(ha: Any) -> None:
-    """Contract 1.9, section 7: ?v=<first 12 hex of the SHA-256 of snugboard-panel.js>."""
+def test_every_file_is_served_under_the_hash_of_all_of_them_and_may_be_kept(ha: Any) -> None:
+    """Contract 1.9, section 7. A file that is added later and is not served fails here."""
     panels = ha.owner_ws.send({"type": "get_panels"})["result"]
-    url = panels["snugboard"]["config"]["_panel_custom"]["module_url"]
-    path, _, query = url.partition("?v=")
-    assert path == "/snugboard_static/snugboard-panel.js"
-    with urllib.request.urlopen(ha.inst.base_url + path, timeout=30) as response:
-        served = response.read()
-    assert query == hashlib.sha256(served).hexdigest()[:12]
-    start = panels["snugboard"]["config"]["_panel_custom"]["js_url"]
-    assert start == f"/snugboard_static/snugboard-start.js?v={query}"
-    with urllib.request.urlopen(ha.inst.base_url + start, timeout=30) as response:
-        assert b"snugboard-panel.js" in response.read()
+    registered = panels["snugboard"]["config"]["_panel_custom"]
+    folder, _, name = registered["module_url"].rpartition("/")
+    assert name == "snugboard-panel.js"
+    assert re.fullmatch(r"/snugboard_static/[0-9a-f]{12}", folder)
+    assert registered["js_url"] == f"{folder}/snugboard-start.js"
+    on_disk = [p for p in (h.REPO_COMPONENT / "frontend").iterdir() if not p.name.startswith(".")]
+    assert len(on_disk) > 10
+    for path in on_disk:
+        status, headers, body = h.fetch(ha.inst.base_url + f"{folder}/{path.name}")
+        assert (status, body) == (200, path.read_bytes()), path.name
+        assert headers["Cache-Control"] == "public, max-age=2678400", path.name
+        assert headers["Vary"] == "Accept-Encoding", path.name
+        assert "Content-Encoding" not in headers, path.name
+
+
+def test_a_browser_gets_our_code_compressed_and_only_when_it_accepts_that(ha: Any) -> None:
+    """Decision 0054. A silent fall back to plain bytes makes every page slow, so it fails here."""
+    panels = ha.owner_ws.send({"type": "get_panels"})["result"]
+    folder = panels["snugboard"]["config"]["_panel_custom"]["module_url"].rpartition("/")[0]
+    frontend = h.REPO_COMPONENT / "frontend"
+    plain = (frontend / "snugboard-panel.js").read_bytes()
+    address = f"{ha.inst.base_url}{folder}/snugboard-panel.js"
+    status, headers, body = h.fetch(address, "gzip, deflate, br, zstd")
+    assert status == 200
+    assert headers["Content-Encoding"] == "gzip"
+    assert headers["Vary"] == "Accept-Encoding"
+    assert headers["Cache-Control"] == "public, max-age=2678400"
+    assert int(headers["Content-Length"]) == len(body) < len(plain) / 2
+    assert gzip.decompress(body) == plain
+    for accept in ("gzip;q=0, *", "br", "identity"):
+        status, headers, body = h.fetch(address, accept)
+        assert (status, body) == (200, plain), accept
+        assert "Content-Encoding" not in headers, accept
+    # Only the headers, and the same ones.
+    status, headers, body = h.fetch(address, "gzip", "HEAD")
+    assert (status, body, headers["Content-Encoding"]) == (200, b"", "gzip")
+    # A font is compressed already, and what is not there never says that it is.
+    font = next(path.name for path in frontend.iterdir() if path.suffix == ".woff2")
+    for name, expected in ((font, 200), ("chunk-AAAAAAAA.js", 404)):
+        status, headers, _ = h.fetch(f"{ha.inst.base_url}{folder}/{name}", "gzip")
+        assert status == expected, name
+        assert "Content-Encoding" not in headers, name
+
+
+def test_what_is_not_a_file_of_this_version_is_not_there_and_is_not_kept(ha: Any) -> None:
+    panels = ha.owner_ws.send({"type": "get_panels"})["result"]
+    folder = panels["snugboard"]["config"]["_panel_custom"]["module_url"].rpartition("/")[0]
+    for address in (
+        "/snugboard_static/000000000000/snugboard-panel.js",
+        f"{folder}/chunk-AAAAAAAA.js",
+        f"{folder}/.gitkeep",
+        f"{folder}/..%2f..%2fmanifest.json",
+        f"{folder}/%2e%2e%2fmanifest.json",
+    ):
+        status, headers, _ = h.fetch(ha.inst.base_url + address)
+        # Home Assistant refuses an address that tries to leave its folder by itself, with 400.
+        assert status in (400, 404), address
+        assert "max-age" not in headers.get("Cache-Control", ""), address
 
 
 def test_running_version_is_the_requested_one(ha: Any) -> None:

@@ -148,7 +148,7 @@ test("things that are no safety state keep their last word, quiet, and their swi
   const plug = { id: "switch.plug", state: "on", name: "Plug", attributes: {} };
   const card = await openCodeCard(page, baseURL, plug, { freshness: "stale" });
   const toggle = card.surface.getByRole("switch");
-  await expect(toggle).toHaveText("On");
+  await expect(toggle).toHaveAccessibleName(/^On, /);
   await expect(toggle).toHaveAttribute("aria-disabled", "true");
   await toggle.click({ force: true });
   expect(await card.calls()).toEqual([]);

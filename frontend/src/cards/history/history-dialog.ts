@@ -22,7 +22,7 @@ import type {
   HomeSnapshot,
   HomeSource,
 } from "../../home/types.ts";
-import { formatDateTime } from "../../i18n/format.ts";
+import { formatDateTime } from "../../i18n/format-date.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { icon } from "../../icons/icons.ts";
 import { ageText } from "../base/age.ts";

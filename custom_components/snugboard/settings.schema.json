@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Snugboard settings, version 5",
-  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme.",
+  "title": "Snugboard settings, version 6",
+  "description": "The layers house and user, and the safety settings. Every key is optional: a missing key means as the layer below. x-not-used-yet marks what is stored but not used by the dashboard yet. x-visible refuses characters that nobody can see. x-colour allows #rrggbb and theme. x-house-only is refused in the layer of a user.",
   "$defs": {
     "house": {
       "description": "What differs from the automatic dashboard, for everybody.",
@@ -74,7 +74,7 @@
                 "$ref": "#/$defs/entity_ids"
               },
               "extra_items": {
-                "description": "Entity ids from elsewhere that this room shows too.",
+                "description": "Entity ids that this room shows too, from elsewhere. Helpers, scripts, scenes, buttons, numbers, selects and automations in this list can be operated.",
                 "$ref": "#/$defs/entity_ids"
               },
               "in_use_by": {
@@ -102,6 +102,110 @@
               }
             }
           }
+        },
+        "modules": {
+          "description": "Optional parts of the dashboard. The names are a fixed list, and each one is off until on is true.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "greeting": {
+              "description": "On Home: a greeting with the date, a clock and the weather.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "weather": {
+                  "description": "Where the weather comes from: weather entities, the first one that reports. Missing or an empty list means no weather.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
+            },
+            "now": {
+              "description": "On Home: a list of only what is going on. Nothing takes part before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "lamps": {
+                  "description": "One line that says how many lamps are on.",
+                  "type": "boolean"
+                },
+                "rows_order": {
+                  "description": "Keys of rows that come first, in this order. The other rows follow as they were.",
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/row_key" },
+                  "uniqueItems": true
+                },
+                "rows": {
+                  "description": "The rows, each under a key that you choose. A key is never shown.",
+                  "type": "object",
+                  "propertyNames": { "$ref": "#/$defs/row_key" },
+                  "additionalProperties": { "$ref": "#/$defs/now_row" }
+                }
+              }
+            },
+            "controls": {
+              "description": "On Home, beside or under the rooms: a few things to operate. Nothing is in it before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Show it.", "type": "boolean" },
+                "items": {
+                  "description": "What can be operated, in this order: climate, media_player, cover and switch entities, and input_boolean, input_button, input_number, input_select, button, number, select, scene, script and automation entities. Others are left out.",
+                  "$ref": "#/$defs/entity_ids"
+                },
+                "lamps": {
+                  "description": "After them a line that turns off every light that is on. A light that asks first stays as it is.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "media": {
+              "description": "A page with the speakers, which of them play together, and the TVs. It gets a place in the bar.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Use it.", "type": "boolean" },
+                "items": {
+                  "description": "What is on the page: media_player entities. Missing or an empty list means every one that is shown in a room.",
+                  "$ref": "#/$defs/entity_ids"
+                },
+                "radio": {
+                  "description": "The sources that the button Radio can start. Snugboard cannot tell which source is radio, so without this there is no button.",
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "entity": {
+                        "description": "The speaker.",
+                        "$ref": "#/$defs/entity_id"
+                      },
+                      "source": {
+                        "description": "One of its sources, exactly as its attribute source_list has it.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "remote": {
+              "description": "A page with the keys of a remote, from the card of a TV. Nothing is in it before somebody says so.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": { "description": "Use it.", "type": "boolean" },
+                "items": {
+                  "description": "The TVs that get a remote: media_player entities of the integrations androidtv_remote, apple_tv, braviatv, philips_js, roku, samsungtv and webostv. Others get none.",
+                  "$ref": "#/$defs/entity_ids"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -116,6 +220,10 @@
       "properties": {
         "deliberate": {
           "description": "Entity ids that always ask for a confirmation, such as a switch that opens a gate.",
+          "$ref": "#/$defs/entity_ids"
+        },
+        "not_asked": {
+          "description": "Scripts, scenes, buttons and automations that need not ask for a confirmation. All others of these do. What is in deliberate goes on asking.",
           "$ref": "#/$defs/entity_ids"
         },
         "inside": {
@@ -137,6 +245,68 @@
           "maximum": 168
         }
       }
+    },
+    "now_row": {
+      "description": "One row of Now. It shows while its entity meets every condition that is given.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "description": "The entity that decides whether the row shows.",
+          "$ref": "#/$defs/entity_id"
+        },
+        "is": {
+          "description": "It shows while the state is one of these, exactly as Home Assistant has them. Without is, is_not, above and below it shows while the thing is on, open, playing, running and so on. A sensor or a select always needs a condition.",
+          "$ref": "#/$defs/states"
+        },
+        "is_not": {
+          "description": "It shows while the state is none of these.",
+          "$ref": "#/$defs/states"
+        },
+        "above": { "description": "It shows while the number is higher than this.", "type": "number" },
+        "below": { "description": "It shows while the number is lower than this.", "type": "number" },
+        "title": {
+          "description": "What the row is called. Missing means the name of the entity.",
+          "$ref": "#/$defs/name"
+        },
+        "text_from": {
+          "description": "The entity whose state the row says. Missing means the entity of the row.",
+          "$ref": "#/$defs/entity_id"
+        },
+        "open": {
+          "description": "What a tap opens: a room (the one of the entity, or the one in room), a page of Snugboard, or the history of the entity. Missing means nothing.",
+          "enum": ["room", "lamps", "climate", "security", "details"]
+        },
+        "icon": {
+          "description": "The sign in front of the row. Missing means: by the icon of the entity in Home Assistant, or else by what it is.",
+          "enum": ["washer", "dishwasher", "car", "bin", "tv", "music", "light", "power", "heat", "water", "vacuum", "door", "motion", "print", "clock", "other"]
+        },
+        "room": {
+          "description": "With open room: which room, when it is not the one of the entity.",
+          "$ref": "#/$defs/area_id"
+        },
+        "hidden": {
+          "description": "Leave the row out. Does nothing to a row that the house always shows.",
+          "type": "boolean"
+        },
+        "always": {
+          "description": "Nobody can hide or change this row for themselves. Only in the layer of the house. This is no safety function: an alarm shows without it.",
+          "type": "boolean",
+          "x-house-only": true
+        }
+      }
+    },
+    "row_key": {
+      "description": "The key of a row of Now.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "x-visible": true
+    },
+    "states": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 80, "x-visible": true },
+      "uniqueItems": true
     },
     "area_id": {
       "description": "The id of an area of Home Assistant. One that does not exist is kept and ignored.",

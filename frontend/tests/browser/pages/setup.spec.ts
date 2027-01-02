@@ -299,7 +299,7 @@ test("the example is a small Home: it follows, cannot be used, and shows nothing
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await begin(page, NEW.replace("default", "family"));
+  await begin(page, NEW);
   const example = page.locator("snugboard-edit-setup .example");
   await expect(example).toHaveAttribute("aria-hidden", "true");
   const tile = example.locator("snugboard-still-tile").first();

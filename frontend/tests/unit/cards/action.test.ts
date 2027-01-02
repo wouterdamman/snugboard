@@ -2,13 +2,8 @@
 // source.call, never an expected state, and never a call for an entity that needs the dialog.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  ACTION_ANSWER_MS,
-  type ActionContext,
-  runAction,
-  runCall,
-  startAction,
-} from "../../../src/cards/base/action.ts";
+import { ACTION_ANSWER_MS, runAction, runCall } from "../../../src/cards/base/action.ts";
+import { type ActionContext, startAction } from "../../../src/cards/base/start-action.ts";
 import { HomeSourceError, type HomeSourceErrorCode } from "../../../src/home/errors.ts";
 import type { ActionRequest, HomeSource } from "../../../src/home/types.ts";
 import { entity, snapshotOf } from "../data/support/snapshots.ts";

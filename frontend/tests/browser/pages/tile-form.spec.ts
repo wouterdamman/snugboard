@@ -142,3 +142,28 @@ test.describe("sets its own widths, once is enough", () => {
           }
         });
 });
+
+test("two rooms beside each other on a phone keep the pill next to the temperature", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone");
+  for (const width of [360, 375, 390, 430])
+    for (const scale of [0.85, 1])
+      for (const language of ["en", "nl"] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await house(page, { words: false, scale, language });
+        const all = await tiles(page);
+        const what = `${width} px, ${scale}, ${language}`;
+        expect(new Set(all.map(({ tile }) => Math.round(tile.left))).size, what).toBe(2);
+        // With the fonts of phones all of them fit, at 360 px too: measured with Roboto and the font of Apple.
+        // A device with a wider font can have less room than the two need: only then the pill goes lower.
+        const wide = (boxes: readonly Box[]) => around(boxes).right - around(boxes).left;
+        for (const { room, tile, temp, pill } of all.filter(({ room }) => room !== ""))
+          if (temp.length > 0 && pill.length > 0)
+            expect(
+              level(temp[0] as Box, pill[0] as Box) ||
+                wide(temp) + wide(pill) + 8 > tile.right - tile.left - 2 * 13,
+              `${room}, ${what}`,
+            ).toBe(true);
+      }
+});

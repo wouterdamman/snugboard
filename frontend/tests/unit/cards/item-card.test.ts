@@ -12,8 +12,8 @@ const sw = (state: string, attributes = {}) => entity("switch.plug", state, attr
 test("switch: on is active, off is idle, and the word and the icon differ", () => {
   const on = faceOf(SwitchCard, sw("on"));
   const off = faceOf(SwitchCard, sw("off"));
-  assert.deepEqual([on.tone, on.word, on.icon], ["active", "On", "toggle-on"]);
-  assert.deepEqual([off.tone, off.word, off.icon], ["idle", "Off", "toggle-off"]);
+  assert.deepEqual([on.tone, on.word, on.icon], ["active", "On", "bolt"]);
+  assert.deepEqual([off.tone, off.word, off.icon], ["idle", "Off", "bolt"]);
 });
 
 test("switch: words in Dutch", () => {

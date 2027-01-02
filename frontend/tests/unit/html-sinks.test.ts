@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   DOWNLOAD_SOURCE,
+  FOLDS_FILE,
   START_SOURCE,
   STORAGE_FILE,
   scan,
@@ -46,6 +47,20 @@ test("the real storage file passes its own rule, and only that file", () => {
   assert.deepEqual(scan(source, STORAGE_FILE), []);
   assert.ok(scan(source, "frontend/src/layout/other.ts").length > 0);
   assert.ok(scan(source).length > 0);
+});
+
+test("the file of the folded lists may use its own key and no other", () => {
+  const source = readFileSync(new URL("../../src/modules/kept-folds.ts", import.meta.url), "utf8");
+  assert.deepEqual(scan(source, FOLDS_FILE), []);
+  assert.ok(scan(source).length > 0);
+  for (const line of [
+    'localStorage.getItem("snugboard.look")',
+    'localStorage.removeItem("snugboard.folds")',
+    'sessionStorage.getItem("snugboard.folds")',
+    'localStorage.getItem("hassTokens")',
+  ])
+    assert.ok(scan(line, FOLDS_FILE).length > 0, line);
+  assert.ok(scan('localStorage.getItem("snugboard.folds")', STORAGE_FILE).length > 0);
 });
 
 test("only the first file for an old browser may load a script, and only the panel next to it", () => {

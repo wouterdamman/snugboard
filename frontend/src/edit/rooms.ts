@@ -1,10 +1,10 @@
 // The rooms while somebody changes the home: which ones there are, in what order, and what a move
 // or a hidden room does to the settings. Pure.
 import { modelOf } from "../data/cache.ts";
-import { mergeSettings, withSettings } from "../data/settings.ts";
+import { mergeSettings } from "../data/settings.ts";
 import type { HomeModel } from "../data/types.ts";
 import type { HomeSnapshot } from "../home/types.ts";
-import { type Layer, same, withRoomsOrder } from "./layers.ts";
+import { type Layer, same, withRoomsOrder, withSettings } from "./layers.ts";
 
 /** The home with every room in its place, also the hidden ones: a person must be able to find them. */
 export function withHiddenRooms(home: HomeSnapshot): HomeModel {

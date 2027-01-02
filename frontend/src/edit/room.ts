@@ -1,12 +1,12 @@
 // What the pencil of a room does to the settings (docs/contracts/2.5a-room.md). Pure. Ids and names are
 // hostile input: they are compared and stored, never turned into anything.
 import { modelOf } from "../data/cache.ts";
-import { domainKey } from "../data/kinds.ts";
+import { CAN_BE_CONTROL, domainKey } from "../data/kinds.ts";
 import { type Group, groupsOf } from "../data/order.ts";
-import { mergeSettings, withSettings } from "../data/settings.ts";
+import { mergeSettings } from "../data/settings.ts";
 import type { HomeModel, Item } from "../data/types.ts";
 import type { HomeSnapshot } from "../home/types.ts";
-import { isLayer, type Layer, put, same } from "./layers.ts";
+import { isLayer, type Layer, put, same, withSettings } from "./layers.ts";
 
 /** As the integration checks it (`name` in settings.schema.json). */
 export const NAME_LIMIT = 80;
@@ -123,6 +123,15 @@ export const automatic = (items: readonly Item[]): readonly string[] =>
   items
     .filter(({ kind }) => ["motion", "light", "light_group", "media"].includes(kind))
     .map(({ id }) => id);
+
+/** What somebody can operate once it is chosen (contract 3.3a). Never by itself, whatever its name is. */
+export const canBeControl = (item: Item): boolean => CAN_BE_CONTROL.test(domainKey(item.entity));
+
+/** The things of the whole home that can be a control. Not what Home Assistant hides or keeps apart. */
+export const controlsIn = (model: HomeModel): readonly Item[] =>
+  Array.from(model.items.values()).filter(
+    (item) => canBeControl(item) && !item.entity.hidden && item.entity.category === null,
+  );
 
 const CAN_BE_ON: readonly string[] = ["switch", "input_boolean", "fan", "light", "media_player"];
 

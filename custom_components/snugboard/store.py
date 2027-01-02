@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -31,6 +32,8 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 # More rooms than this do not go with the registration of the panel: they come one question later.
 MAX_FIRST: Final = 200
+# The same for what the house says about the modules, in characters.
+MAX_FIRST_MODULES: Final = 8 * 1024
 # How the dashboard looks: the first draw needs it.
 LOOK_KEYS: Final = (
     "theme",
@@ -176,14 +179,15 @@ class SettingsStore:
             await self.async_load()
 
     async def _async_take(self, raw: Any, lost: bool) -> None:
-        """Use what was read. What is damaged comes from the newest backup."""
+        """Use what was read. What is damaged comes from the newest backup. Raises when nobody knows
+        whether a part is damaged: the file then stays as it is."""
         run = self._hass.async_add_executor_job
         layout, damaged = read_layout(raw)
         if not damaged:
             self._layout = layout
             return
         spare = await run(backups.newest_backup, self._path)
-        self._layout, _ = read_layout(raw, spare, _moment())
+        self._layout, _ = read_layout(raw, spare, _moment(), last=True)
         try:
             if lost:
                 # Home Assistant already put the file aside.
@@ -199,7 +203,7 @@ class SettingsStore:
             "The settings file was damaged (%s). It was kept as %s, and a backup was %s",
             ", ".join(sorted(set(damaged))),
             kept,
-            "used" if spare else "not found",
+            "used" if spare and spare.keys() > {"unsure"} else "not found",
         )
         async_create_issue(
             self._hass,
@@ -247,6 +251,10 @@ class SettingsStore:
             self.first.update(rooms_order=list(order), rooms=rooms)
         # Always: it is small, and a first draw in other colours would flash.
         self.first.update({key: house[key] for key in LOOK_KEYS if key in house})
+        # A module stands above the rooms: when it came later, the rooms would move.
+        modules = house.get("modules", {})
+        if len(json.dumps(modules)) <= MAX_FIRST_MODULES:
+            self.first.update({"modules": copy.deepcopy(modules)} if modules else {})
 
     def _section(self, layer: str, user_id: str) -> Section:
         if layer != "user":

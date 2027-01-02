@@ -32,7 +32,7 @@ export const WORDS: SafetyWords = {
     fan: "Fan",
   },
   setup: {
-    empty: "There are no switches, buttons or scripts in this home.",
+    empty: "There are no switches in this home.",
     others: "Blinds, lamps and fans",
     othersText:
       "Does one of these open a door, gate or garage? Choose it here. What Home Assistant calls a garage door or a gate is not in the list: it asks already.",
@@ -40,8 +40,14 @@ export const WORDS: SafetyWords = {
   lists: {
     deliberate: {
       title: "Ask first",
-      text: "Is there a switch, button, script or blind that opens a door, gate or garage? Choose it here, and Snugboard asks before it does something. Locks, alarm panels, garage doors, gates and valves always ask.",
-      none: "There are no switches, buttons, scripts, lamps or blinds in this home.",
+      text: "Is there a switch or blind that opens a door, gate or garage? Choose it here, and Snugboard asks before it does something. Buttons, scripts, scenes, automations, locks, alarm panels, garage doors, gates and valves always ask.",
+      none: "There are no switches, lamps or blinds in this home.",
+      less: (name) => `${name}: one tap is enough, nothing asks first`,
+    },
+    not_asked: {
+      title: "Need not ask",
+      text: "Scripts, scenes, buttons and automations always ask first, because they can open a door and nothing in Home Assistant says so. Choose the ones that only do harmless things, and one tap is enough. What you chose under Ask first goes on asking, and so does a scene with a lock in it.",
+      none: "There are no scripts, scenes, buttons or automations in this home that can do without asking.",
       less: (name) => `${name}: one tap is enough, nothing asks first`,
     },
     inside: {

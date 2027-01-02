@@ -76,6 +76,8 @@ export interface Entity {
   readonly registered: boolean;
   /** The icon name from Home Assistant, such as `mdi:lamp`. Data only (decision 0007). */
   readonly iconName: string | null;
+  /** The integration that it comes from, as the registry says. Only ever compared (contract 3.3b). */
+  readonly platform?: string | null;
   /** Null when the registry lists the entity but Home Assistant has no state. */
   readonly state: EntityState | null;
 }
@@ -91,11 +93,22 @@ export interface HomeSettings {
   readonly hiddenRooms: ReadonlySet<string>;
   /** What the pencil of a room changed, by area id (contract 2.5a). */
   readonly rooms: ReadonlyMap<string, RoomSettings>;
+  /** Helpers, scripts and the like that somebody put on a page: only these are operated (contract 3.3a). */
+  readonly controls: ReadonlySet<string>;
+  /** The TVs that somebody gave a remote (contract 3.3b). */
+  readonly remotes?: ReadonlySet<string>;
+  /** What each layer says under `modules`, when the Media page is on (contract 3.3c). */
+  readonly media?: readonly unknown[] | undefined;
   /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
   readonly hiddenItems: ReadonlySet<string>;
   /** Own names, by entity id. Not cleaned: hostile, like every name. */
   readonly itemNames: ReadonlyMap<string, string>;
   readonly look: Look;
+  /**
+   * What each layer says about the modules, the lowest first, as it came (contract 3.2). Hostile: only
+   * `moduleOptions` reads it. Missing: every module is off.
+   */
+  readonly modules?: readonly unknown[] | undefined;
   /** What protects the house (contract 2.5b). Null: not read yet, so everything asks first. Missing: this source has no settings. */
   readonly safety?: Safety | null | undefined;
   /** They were damaged and there was no copy: null until an administrator saved them again. */
@@ -127,6 +140,8 @@ export interface RoomSettings {
 export interface Safety {
   /** These always ask first, like a lock. */
   readonly deliberate: ReadonlySet<string>;
+  /** A script, a scene, a button or an automation of these need not ask first. `deliberate` wins. */
+  readonly notAsked: ReadonlySet<string>;
   /** Doors and windows inside the house. */
   readonly inside: ReadonlySet<string>;
   /** Taken off the Security page. An alarm of them still shows. */

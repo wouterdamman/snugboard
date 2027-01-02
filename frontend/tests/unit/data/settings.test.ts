@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildHome } from "../../../src/data/model.ts";
-import { mergeSettings, withSettings } from "../../../src/data/settings.ts";
+import { mergeSettings } from "../../../src/data/settings.ts";
+import { withSettings } from "../../../src/edit/layers.ts";
 import { area, entity, floor, snapshotOf } from "./support/snapshots.ts";
 
 const home = snapshotOf({

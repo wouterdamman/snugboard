@@ -23,7 +23,7 @@ async function open(
     history.replaceState(null, "", path ?? "/snugboard");
     if (without) Object.defineProperty(window, without, { value: undefined, configurable: true });
     const script = document.createElement("script");
-    script.src = "/snugboard-start.js?v=0123456789ab";
+    script.src = "/snugboard-start.js";
     await new Promise((resolve) => {
       script.onload = resolve;
       document.head.append(script);
@@ -41,7 +41,7 @@ test("loads the panel, which takes over what the element was given before", asyn
   await expect(page.locator("snugboard-panel h1")).toHaveText("Lamps");
   await expect(page.getByRole("button", { name: "Menu of Home Assistant" })).toBeVisible();
   await expect(alert(page)).toHaveCount(0);
-  expect(asked.some((url) => url.endsWith("/snugboard-panel.js?v=0123456789ab"))).toBe(true);
+  expect(asked.some((url) => url.endsWith("/snugboard-panel.js"))).toBe(true);
 });
 
 test("a browser that is too old gets a readable message, and no panel", async ({ page }) => {

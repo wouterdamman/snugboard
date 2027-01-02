@@ -10,6 +10,10 @@ import {
   settleScreenType,
 } from "./screen.ts";
 
+/** From these widths Home has two and three columns (contract 3.2), with text of the normal size. */
+const TWO_COLUMNS = 760;
+const THREE_COLUMNS = 1100;
+
 export interface ScreenControllerOptions {
   /**
    * Keep the choice on this device and follow other tabs (default). The demo passes false: its
@@ -23,6 +27,7 @@ export class ScreenController implements ReactiveController {
   private readonly persist: boolean;
   private detected: ScreenType = "phone";
   private current: ScreenChoice = "auto";
+  private room = 0;
   private stopObserving: (() => void) | null = null;
   private stopWatching: (() => void) | null = null;
 
@@ -35,6 +40,12 @@ export class ScreenController implements ReactiveController {
   /** What the layout uses: the choice, or the type of the width when the choice is `auto`. */
   get screen(): ScreenType {
     return this.current === "auto" ? this.detected : this.current;
+  }
+
+  /** So many columns Home has room for (contract 3.2), also with the sidebar of Home Assistant. */
+  columns(textScale = 1): 1 | 2 | 3 {
+    const room = this.screen === "phone" ? 0 : this.room / textScale;
+    return room >= THREE_COLUMNS ? 3 : room >= TWO_COLUMNS ? 2 : 1;
   }
 
   get choice(): ScreenChoice {
@@ -87,8 +98,11 @@ export class ScreenController implements ReactiveController {
     const next = first
       ? screenTypeFor(width)
       : settleScreenType(this.detected, width, SETTLE_MARGIN);
-    if (next === this.detected) return;
+    // The same band as for the kind of screen: a scroll bar that comes and goes changes nothing.
+    const moved = first || Math.abs(width - this.room) >= SETTLE_MARGIN;
+    if (moved) this.room = width;
+    const same = next === this.detected;
     this.detected = next;
-    this.host.requestUpdate();
+    if (!same || moved) this.host.requestUpdate();
   }
 }

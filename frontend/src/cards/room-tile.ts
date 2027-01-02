@@ -11,11 +11,11 @@ import { type RoomSummary, summariseRoom, switchableLights } from "./room-state.
 import { stringsFor, type TileStrings } from "./strings.ts";
 
 /** What somebody sees. The button that covers the tile says it all, so a screen reader skips it here. */
-const quiet = (kind: string, inside: unknown) =>
+export const quiet = (kind: string, inside: unknown) =>
   html`<span class=${kind} aria-hidden="true">${inside}</span>`;
 /** What stands in a tile while the room is loading. */
-const bar = (kind: string) => quiet(`bar ${kind}`, nothing);
-const DOT = quiet("dot", nothing);
+export const bar = (kind: string) => quiet(`bar ${kind}`, nothing);
+export const DOT = quiet("dot", nothing);
 
 /** The words next to the icon. Always text, never only a colour. */
 function wordOf(summary: RoomSummary, t: TileStrings): string {
@@ -91,6 +91,15 @@ export class RoomTile extends LitElement {
   override disconnectedCallback(): void {
     this.showResult(null);
     super.disconnectedCallback();
+  }
+
+  /** Gives the button of this room the focus. False: this is another room. */
+  focusRoom(id: string): boolean {
+    if (id !== this.areaId) return false;
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLElement>(".main")?.focus(),
+    );
+    return true;
   }
 
   /** Shows how the last tap went, for a while. An old message must not look like news. */
@@ -183,6 +192,10 @@ export class RoomTile extends LitElement {
       .top > * {
         max-width: 100%;
         margin-top: var(--sb-space-2);
+      }
+      /* Half the width of a phone: the name can have the state above it and the humidity under it. */
+      :host([compact]) .name {
+        margin-top: var(--sb-space-1);
       }
       .temp {
         flex: 0 1 calc((var(--sb-font-size-number-small) * 5.05 - 100%) * 999);
@@ -387,7 +400,7 @@ export class RoomTile extends LitElement {
 
   protected onOpen(summary: RoomSummary): void {
     if (this.cannotOpen(summary)) return;
-    sendNavigate(this, { page: "room", areaId: this.areaId });
+    sendNavigate(this, { page: "room", id: this.areaId });
   }
 
   /** The lamp is a pill (on, off), an icon next to the pill (attention, alarm, unavailable), or absent. */
@@ -466,7 +479,8 @@ export class RoomTile extends LitElement {
     return [nothing, this.busy ? t.switching : this.outcome(summary, true)];
   }
 
-  protected override render(): TemplateResult {
+  /** Everything that the tile says about the room, for this form and for the small one (modules/small-tile.ts). */
+  protected facts() {
     const summary = summariseRoom(this.home, this.areaId);
     const t = stringsFor(this.language);
     const bars = summary.state === "loading";
@@ -474,11 +488,9 @@ export class RoomTile extends LitElement {
     // Nothing is off in a room without a lamp: such a tile has no word and no lamp (decision 0027).
     const word = summary.state === "off" && lamp === "none" ? "" : wordOf(summary, t);
     const room = summary.name || t.unnamed;
-    const blockedOpen = this.cannotOpen(summary);
     const lit = summary.lightsOn > 0;
     // On old data a lamp that was on is not drawn as lit: nobody knows whether it still is.
     const old = summary.connection !== "connected" || summary.freshness !== "live";
-    const look = summary.state === "on" && old ? "off" : summary.state;
     const none = switchableLights(summary).length === 0;
     const lampLabel = none
       ? t.noLights(room)
@@ -491,7 +503,6 @@ export class RoomTile extends LitElement {
             ? [t.lightsUnavailableLong(summary.lightsUnavailable)]
             : []),
         ].join(", ");
-    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
     // The ring is a colour, so each reason for it has a sign too: a word or a lamp for lights, a triangle
     // for media, and the dot for a sensor and for whatever else a person chose.
     const used =
@@ -500,16 +511,82 @@ export class RoomTile extends LitElement {
     const [glyph, message] = this.news(summary);
     const damp = message === "" && summary.humidity !== null && `${Math.round(summary.humidity)}%`;
     const temperature = this.temperature(summary);
-    const lampButton = (kind: string, label: string, inside: unknown) =>
+    // What the tile says, in this order: the room, the state word, its signs, the temperature, then the
+    // humidity or a status. The lamp is a button of its own, so focus goes tile, then lamp.
+    const says = [
+      bars ? "" : room,
+      word,
+      used && t.inUse,
+      summary.playing && t.playing,
+      temperature === "\u2013" ? t.noTemperature : temperature,
+      message,
+      damp && `${t.humidity} ${damp}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    // By place and not by name: this is in the first load, and every name would be in it three times.
+    return [
+      summary,
+      t,
+      bars,
+      lamp,
+      word,
+      room,
+      lit,
+      old,
+      none,
+      lampLabel,
+      used,
+      glyph,
+      message,
+      damp,
+      temperature,
+      summary.state === "on" && old ? "off" : summary.state,
       html`<button
-        class="lamp ${kind}"
-        ?data-lit=${lit && !old}
+        class="main"
         type="button"
-        aria-label=${label}
-        aria-busy=${this.busy}
-        aria-disabled=${this.busy || this.lampBlocked(summary)}
-        @click=${() => this.onLamp()}
-      >${inside}</button>`;
+        aria-label=${says}
+        aria-disabled=${this.cannotOpen(summary)}
+        aria-busy=${bars}
+        @click=${() => this.onOpen(summary)}
+      ></button>`,
+      (kind: string, label: string, inside: unknown) =>
+        html`<button
+          class="lamp ${kind}"
+          ?data-lit=${lit && !old}
+          type="button"
+          aria-label=${label}
+          aria-busy=${this.busy}
+          aria-disabled=${this.busy || this.lampBlocked(summary)}
+          @click=${() => this.onLamp()}
+        >${inside}</button>`,
+      html`<span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>`,
+    ] as const;
+  }
+
+  protected override render(): TemplateResult {
+    const [
+      summary,
+      t,
+      bars,
+      lamp,
+      word,
+      room,
+      lit,
+      old,
+      none,
+      lampLabel,
+      used,
+      glyph,
+      message,
+      damp,
+      temperature,
+      look,
+      main,
+      lampButton,
+      status,
+    ] = this.facts();
+    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
     // A sign, with its word next to it when somebody asked for that.
     const sign = (its: unknown, text: string) =>
       worded ? quiet("unit", html`${its}<span>${text}</span>`) : its;
@@ -530,28 +607,8 @@ export class RoomTile extends LitElement {
       word === ""
         ? nothing
         : html`<span class="state-pill" title=${word}>${firstIcon(STATE_ICONS[summary.state])}${word}</span>`;
-    // What the tile says, in this order: the room, the state word, its signs, the temperature, then the
-    // humidity or a status. The lamp is a button of its own, so focus goes tile, then lamp.
-    const says = [
-      bars ? "" : room,
-      word,
-      used && t.inUse,
-      summary.playing && t.playing,
-      temperature === "\u2013" ? t.noTemperature : temperature,
-      message,
-      damp && `${t.humidity} ${damp}`,
-    ]
-      .filter(Boolean)
-      .join(" ");
     return html`<div class="tile${worded ? " worded" : ""}" data-state=${look} ?data-in-use=${summary.inUse} ?data-old=${old}>
-      <button
-        class="main"
-        type="button"
-        aria-label=${says}
-        aria-disabled=${blockedOpen}
-        aria-busy=${bars}
-        @click=${() => this.onOpen(summary)}
-      ></button>
+      ${main}
       <span class="head">
         ${worded ? html`<span class="strut"></span>` : nothing}
         <span class="top">
@@ -573,7 +630,7 @@ export class RoomTile extends LitElement {
               }`
         }
       </span>
-      <span class="sr-only" role="status">${this.busy ? t.switching : this.outcome(summary, false)}</span>
+      ${status}
     </div>`;
   }
 }

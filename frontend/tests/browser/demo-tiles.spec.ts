@@ -43,10 +43,18 @@ async function recordCalls(page: Page): Promise<void> {
   });
 }
 
+/**
+ * So high that nothing lies half under the navigation. On a lower screen a person scrolls it free, and axe
+ * does not know that.
+ */
+const wholePage = async (page: Page) =>
+  page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 2400 });
+
 const AREAS = createDefaultHouse().areas.length;
 
 for (const theme of THEMES) {
   test(`the default house has no accessibility violations in ${theme}`, async ({ page }, info) => {
+    await wholePage(page);
     await openDemo(page, `?house=default&theme=${theme}`);
     await liveTiles(page);
     await expect(tiles(page)).toHaveCount(AREAS);
@@ -277,7 +285,7 @@ test("a tap on a tile sends the event, opens the room page and calls no service"
   await recordCalls(page);
   await recordNavigation(page);
   await mainOf(page, "living-room").click(CORNER);
-  expect(await navigations(page)).toEqual([{ page: "room", areaId: "living-room" }]);
+  expect(await navigations(page)).toEqual([{ page: "room", id: "living-room" }]);
   expect(await page.evaluate(() => window.__demoCalls)).toEqual([]);
   await expect(page).toHaveURL(/room=living-room/);
   const heading = page.locator("snugboard-demo-root .page-title");

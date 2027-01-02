@@ -701,7 +701,12 @@ function entityList(): readonly Entity[] {
     { id: "lock.cellar_door", name: "Cellar door lock", state: "unavailable" },
     // What the fallback card shows in our words: states that Home Assistant defines, and moments.
     { id: "sun.sun", name: "Sun", state: "above_horizon" },
-    { id: "weather.home", name: "Weather", state: "partlycloudy" },
+    {
+      id: "weather.home",
+      name: "Weather",
+      state: "partlycloudy",
+      attributes: { temperature: 7.4, temperature_unit: "°C" },
+    },
     { id: "update.hub", name: "Hub update", state: "on" },
     {
       id: "binary_sensor.dryer_running",

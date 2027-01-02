@@ -10,7 +10,7 @@ Decision 0016 says that a second stop of the same movement asks for the confirma
 
 ## Decision
 
-In the open panel, in memory (`stopped` in `frontend/src/cards/base/action.ts`). So the second stop goes at once, without a question, when it comes from:
+In the open panel, in memory (`stopped` in `frontend/src/cards/base/start-action.ts`). So the second stop goes at once, without a question, when it comes from:
 
 - another tablet, phone or browser tab;
 - the same tablet after a reload, or after Home Assistant replaced the panel.

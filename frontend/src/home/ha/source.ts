@@ -92,7 +92,7 @@ function saidBy(error: unknown): string {
 }
 
 /** The wait for an answer ran out of time. */
-const noAnswer = () => new HomeSourceError("no_answer", "no answer within the time limit");
+const noAnswer = () => new HomeSourceError("no_answer", "too late");
 
 function clampBuckets(requested: number | undefined): number {
   const wanted =
@@ -104,7 +104,7 @@ function isoOf(time: number): string {
   try {
     return new Date(time).toISOString();
   } catch {
-    throw new HomeSourceError("invalid", "start or end is not a time");
+    throw new HomeSourceError("invalid", "not a time");
   }
 }
 
@@ -385,7 +385,7 @@ export function createHaSource(
         act();
       };
       const stop: Stop = (error) => finish(() => reject(error));
-      const onAbort = () => stop(new HomeSourceError("aborted", "the request was aborted"));
+      const onAbort = () => stop(new HomeSourceError("aborted", "aborted"));
       waits.add(stop);
       signal?.addEventListener("abort", onAbort);
       handle = clock.setTimeout(() => stop(onTimeout()), ms);
@@ -398,7 +398,7 @@ export function createHaSource(
 
   function send(message: Parameters<typeof sendWs>[1]): Promise<unknown> {
     try {
-      if (hass === undefined) throw new HomeSourceError("not_connected", "no data yet");
+      if (hass === undefined) throw new HomeSourceError("not_connected", "no data");
       return sendWs(hass, message);
     } catch (error) {
       return Promise.reject(error);
@@ -526,9 +526,9 @@ export function createHaSource(
   arm();
 
   function requireConnection(): void {
-    if (disposed) throw new HomeSourceError("not_connected", "the source was stopped");
+    if (disposed) throw new HomeSourceError("not_connected", "stopped");
     if (linked !== true || freshness === "loading") {
-      throw new HomeSourceError("not_connected", "the connection is down or the data is loading");
+      throw new HomeSourceError("not_connected", "no connection");
     }
   }
 
@@ -577,15 +577,15 @@ export function createHaSource(
       };
       assertActionShape(action);
       if (typeof action.service !== "string" || !SERVICE.test(action.service)) {
-        throw new HomeSourceError("invalid", "the service name is not valid");
+        throw new HomeSourceError("invalid", "not a service");
       }
       // Before the connection and the entity: a timer that is late must not let old data through.
       judgeAge();
       requireConnection();
       const entity = entities.get(action.entityId);
-      if (entity === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
+      if (entity === undefined) throw new HomeSourceError("unknown_entity", "not found");
       if (entity.state === null || entity.state.availability === "unavailable") {
-        throw new HomeSourceError("unavailable", "the entity is unavailable");
+        throw new HomeSourceError("unavailable", "unavailable");
       }
       assertDeliberate(action, entity, (id) => entities.get(id), {
         now: clock.now(),
@@ -595,9 +595,11 @@ export function createHaSource(
       });
       const sent = hass;
       if (sent === undefined || typeof sent.callService !== "function") {
-        throw new HomeSourceError("failed", "Home Assistant has no callService");
+        throw new HomeSourceError("failed", "no callService");
       }
-      const domain = entity.domain;
+      // The one service that is not of the domain of its entity: a key of an LG TV (contract 3.3b, section 3).
+      const domain =
+        entity.domain === "media_player" && action.service === "button" ? "webostv" : entity.domain;
       // The target is the entity and nothing else, and never part of the data.
       const target = { entity_id: entity.id };
       const data = { ...action.data };
@@ -612,8 +614,7 @@ export function createHaSource(
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         // The connection went down after the call was sent: it may have been carried out.
-        if (isConnectionLost(error))
-          throw new HomeSourceError("no_answer", "the connection was lost");
+        if (isConnectionLost(error)) throw new HomeSourceError("no_answer", "lost");
         throw new HomeSourceError("rejected", saidBy(error));
       }
     },
@@ -647,16 +648,16 @@ export function createHaSource(
 
     async history(request: HistoryRequest): Promise<HistoryResult> {
       const { signal, start, end, shape } = request;
-      if (signal?.aborted) throw new HomeSourceError("aborted", "the history request was aborted");
+      if (signal?.aborted) throw new HomeSourceError("aborted", "aborted");
       if (shape !== "spans" && shape !== "numeric") {
-        throw new HomeSourceError("invalid", "the shape is not spans or numeric");
+        throw new HomeSourceError("invalid", "not a shape");
       }
       if (typeof start !== "number" || typeof end !== "number" || !(start < end)) {
-        throw new HomeSourceError("invalid", "start must be before end");
+        throw new HomeSourceError("invalid", "not a time");
       }
       requireConnection();
       const entity = entities.get(request.entityId);
-      if (entity === undefined) throw new HomeSourceError("unknown_entity", "no such entity");
+      if (entity === undefined) throw new HomeSourceError("unknown_entity", "not found");
       const message = {
         type: "history/history_during_period",
         start_time: isoOf(start),
@@ -675,7 +676,7 @@ export function createHaSource(
       } catch (error) {
         if (error instanceof HomeSourceError) throw error;
         throw isConnectionLost(error)
-          ? new HomeSourceError("not_connected", "the connection was lost")
+          ? new HomeSourceError("not_connected", "lost")
           : new HomeSourceError("rejected", saidBy(error));
       }
       const rows = read.rowsOf(answer, entity.id, MAX_STATE_LENGTH);
@@ -708,7 +709,7 @@ export function createHaSource(
       if (ticker !== null) clock.clearTimeout(ticker);
       ticker = null;
       for (const stop of Array.from(waits)) {
-        stop(new HomeSourceError("aborted", "the source was stopped"));
+        stop(new HomeSourceError("aborted", "stopped"));
       }
       listeners.clear();
     },

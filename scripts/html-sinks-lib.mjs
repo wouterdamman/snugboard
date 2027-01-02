@@ -113,11 +113,13 @@ export function litTemplates(text) {
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-// The one use of browser storage (T10, T51): the screen choice of this device (contract 1.8) and the
-// last look of a person (decision 0039). Only this file, only localStorage, only reading and writing these
-// two keys and removing the look, and only with the key written out as a plain string.
+// The two uses of browser storage (T10, T51): the screen choice of this device (contract 1.8) with the
+// last look of a person (decision 0039), and which lists of Home a person folded on this device (decision
+// 0055), in a file of its own because the first load does not need it. Only these files, only localStorage, only
+// reading and writing their own keys and removing the look, and only with the key written out as a plain string.
 // Everything else that names browser storage is refused, as before.
 export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
+export const FOLDS_FILE = "frontend/src/modules/kept-folds.ts";
 
 // The one script address that is not a plain string (T36): the first file for an old browser loads
 // the panel next to it. Only this file, and only an assignment that is written exactly like this. The
@@ -132,8 +134,11 @@ const START_LINE = /^\.src = panelAddress\(src\);/;
 export const DOWNLOAD_SOURCE = "frontend/src/edit/download.ts";
 const DOWNLOAD_LINE =
   /^\.href = URL\.createObjectURL\(new Blob\(\[text\], \{ type: "application\/json" \}\)\);/;
-const STORAGE_CALL =
-  /^\s*\.\s*(?:(?:getItem|setItem)\s*\(\s*(["'])snugboard\.(?:screen|look)\1|removeItem\s*\(\s*(["'])snugboard\.look\2)\s*[,)]/;
+const STORAGE_CALLS = {
+  [STORAGE_FILE]:
+    /^\s*\.\s*(?:(?:getItem|setItem)\s*\(\s*(["'])snugboard\.(?:screen|look)\1|removeItem\s*\(\s*(["'])snugboard\.look\2)\s*[,)]/,
+  [FOLDS_FILE]: /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.folds\1\s*[,)]/,
+};
 
 /**
  * @param {string} rawText the source
@@ -251,7 +256,7 @@ export function scan(rawText, file = "") {
 
   // 7. Reading the login of Home Assistant (T10, decision 0005 net). The panel gets what it needs
   // through the hass object's data and services; the token and the browser storage are not
-  // ours to read. The only exceptions are the screen choice and the last look (STORAGE_FILE).
+  // ours to read. The only exceptions are in STORAGE_CALLS.
   for (const m of text.matchAll(/\.\s*auth\b/g)) add(m.index ?? 0, "reading .auth (the login)");
   for (const m of text.matchAll(/\[\s*["'`]auth["'`]\s*\]/g))
     add(m.index ?? 0, 'reading ["auth"] (the login)');
@@ -259,19 +264,19 @@ export function scan(rawText, file = "") {
     add(m.index ?? 0, "auth in braces: destructuring the login, or a key called auth");
   for (const m of text.matchAll(/\b(accessToken|access_token|refresh_token|hassTokens)\b/g))
     add(m.index ?? 0, `${m[1]}: the login tokens are not ours to read`);
-  const storageFile = file === STORAGE_FILE;
+  const storageCall = Object.hasOwn(STORAGE_CALLS, file) ? STORAGE_CALLS[file] : null;
   for (const m of text.matchAll(/\b(localStorage|sessionStorage|indexedDB)\b/g)) {
     const after = text.slice((m.index ?? 0) + m[0].length);
-    if (storageFile && m[1] === "localStorage" && STORAGE_CALL.test(after)) continue;
+    if (storageCall !== null && m[1] === "localStorage" && storageCall.test(after)) continue;
     add(
       m.index ?? 0,
-      storageFile
-        ? `${m[1]}: this file may only call getItem or setItem on localStorage with "snugboard.screen" or "snugboard.look", or removeItem with the second`
-        : `${m[1]}: browser storage is only used in ${STORAGE_FILE}`,
+      storageCall !== null
+        ? `${m[1]}: this file may only call getItem or setItem on localStorage with its own keys, or removeItem with "snugboard.look"`
+        : `${m[1]}: browser storage is only used in ${STORAGE_FILE} and ${FOLDS_FILE}`,
     );
   }
-  // In the one storage file the name of the storage may not be built or reached by a key.
-  if (storageFile)
+  // In a storage file the name of the storage may not be built or reached by a key.
+  if (storageCall !== null)
     for (const m of text.matchAll(/\b(?:window|globalThis|self)\s*\[/g))
       add(m.index ?? 0, "computed access on the global object in the storage file");
   for (const m of text.matchAll(/\bdocument\s*\.\s*cookie\b|\[\s*["'`]cookie["'`]\s*\]/g))

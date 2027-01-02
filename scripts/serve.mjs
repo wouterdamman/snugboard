@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { CHUNK_NAME, FONT_NAME, PANEL_DIR, PANEL_META, shippedNames } from "./build-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -61,6 +62,18 @@ export async function panelChunks(base = root) {
   }
 }
 
+/** Our code travels compressed, as the integration sends it (panel_view.py), so the speed test measures that. */
+const packed = new Map();
+function pack(pathname, body) {
+  const kept = packed.get(pathname);
+  if (kept?.body.equals(body)) return kept.small;
+  const small = gzipSync(body, { level: 9 });
+  packed.set(pathname, { body, small });
+  return small;
+}
+/** What a browser and a test send. The rules in full are in panel_files.py. */
+export const acceptsGzip = (header = "") => /(^|,)\s*gzip\s*(,|$)/i.test(header);
+
 export const DEFAULT_PORT = 4173;
 export function portFrom(env) {
   const port = Number(env.PORT ?? DEFAULT_PORT);
@@ -104,7 +117,13 @@ export function startServer(port, demo) {
     }
     try {
       const body = fromMemory ? fromMemory.get(pathname) : await readFile(root + entry[0]);
-      res.writeHead(200, { ...headers, "content-type": entry[1] }).end(body);
+      const answer = { ...headers, "content-type": entry[1] };
+      if (entry[1] !== JS) return void res.writeHead(200, answer).end(body);
+      answer.vary = "Accept-Encoding";
+      if (!acceptsGzip(req.headers["accept-encoding"]))
+        return void res.writeHead(200, answer).end(body);
+      answer["content-encoding"] = "gzip";
+      res.writeHead(200, answer).end(pack(pathname, Buffer.from(body)));
     } catch {
       res.writeHead(500, headers).end("missing file, run pnpm build first");
     }

@@ -24,6 +24,7 @@ _package.__path__ = [str(COMPONENT)]
 sys.modules["snugboard_plain"] = _package
 const: Any = importlib.import_module("snugboard_plain.const")
 layout: Any = importlib.import_module("snugboard_plain.layout")
+backups: Any = importlib.import_module("snugboard_plain.backups")
 exchange: Any = importlib.import_module("snugboard_plain.exchange")
 validation: Any = importlib.import_module("snugboard_plain.validation")
 
@@ -33,6 +34,14 @@ def codes(settings: object, layer: str = "user") -> list[tuple[str, str]]:
 
 
 # One example with every key that exists. Kept next to the schema: a new key must be added here.
+def as_user(settings: dict[str, Any]) -> dict[str, Any]:
+    """The same for a person, who cannot say that a row of Now always shows."""
+    own = copy.deepcopy(settings)
+    for row in own["modules"]["now"]["rows"].values():
+        row.pop("always", None)
+    return own
+
+
 EVERY_KEY: dict[str, Any] = {
     "theme": "white",
     "accent": "#3B82f6",
@@ -54,10 +63,42 @@ EVERY_KEY: dict[str, Any] = {
         }
     },
     "items": {"light.sink": {"hidden": True, "name": "Sink"}},
+    "modules": {
+        "greeting": {"on": True, "weather": ["weather.home"]},
+        "controls": {"on": True, "items": ["script.water", "climate.hall"], "lamps": True},
+        "media": {
+            "on": True,
+            "items": ["media_player.kitchen"],
+            "radio": [{"entity": "media_player.kitchen", "source": "Radio North"}],
+        },
+        "remote": {"on": True, "items": ["media_player.tv"]},
+        "now": {
+            "on": True,
+            "lamps": True,
+            "rows_order": ["dishwasher"],
+            "rows": {
+                "dishwasher": {
+                    "entity": "sensor.dishwasher",
+                    "is": ["run", "finished"],
+                    "is_not": ["off"],
+                    "above": 0.5,
+                    "below": 100,
+                    "title": "Dishwasher",
+                    "text_from": "sensor.dishwasher_text",
+                    "icon": "dishwasher",
+                    "open": "room",
+                    "room": "kitchen",
+                    "hidden": False,
+                    "always": True,
+                }
+            },
+        },
+    },
 }
 EVERY_SAFETY_KEY: dict[str, Any] = {
     "deliberate": ["switch.gate"],
     "inside": ["binary_sensor.pantry"],
+    "not_asked": ["scene.film"],
     "not_watched": ["binary_sensor.shed"],
     "expected": ["binary_sensor.smoke"],
     "silent_after_hours": 24,
@@ -69,10 +110,16 @@ def test_every_key_of_the_schema_is_accepted_and_kept() -> None:
     assert set(EVERY_KEY) == set(house)
     room = house["rooms"]["additionalProperties"]["properties"]
     assert set(EVERY_KEY["rooms"]["kitchen"]) == set(room)
+    modules = house["modules"]["properties"]
+    assert set(EVERY_KEY["modules"]) == set(modules)
+    for name, options in EVERY_KEY["modules"].items():
+        assert set(options) == set(modules[name]["properties"])
+    row = validation.SCHEMA["$defs"]["now_row"]["properties"]
+    assert set(EVERY_KEY["modules"]["now"]["rows"]["dishwasher"]) == set(row)
     assert set(EVERY_SAFETY_KEY) == set(validation.SCHEMA["$defs"]["safety"]["properties"])
     for layer, settings in (
         ("house", EVERY_KEY),
-        ("user", EVERY_KEY),
+        ("user", as_user(EVERY_KEY)),
         ("safety", EVERY_SAFETY_KEY),
         ("house", {}),
         ("safety", {}),
@@ -135,11 +182,12 @@ SHAPES: tuple[Any, ...] = (
     {"a": {"b": ["c"]}},
     {"items": []},
 )
-JSON_TYPES: dict[str, type] = {
+JSON_TYPES: dict[str, type | tuple[type, ...]] = {
     "object": dict,
     "array": list,
     "string": str,
     "integer": int,
+    "number": (int, float),
     "boolean": bool,
 }
 
@@ -165,15 +213,24 @@ def _places(node: Any) -> list[tuple[str, str, Any]]:
 @pytest.mark.parametrize("layer", ["house", "user", "safety"])
 def test_no_place_takes_a_wrong_shape_and_none_raises(layer: str) -> None:
     places = _places(validation.SCHEMA["$defs"][layer])
-    assert len(places) > (5 if layer == "safety" else 20)
+    assert len(places) > (5 if layer == "safety" else 40)
+    assert ("/modules/now/rows/a.b/is/0" in [path for path, *_ in places]) == (layer != "safety")
     for path, kind, put in places:
         for shape in SHAPES:
             checked = validation.check_settings(layer, put(shape))
-            wanted = JSON_TYPES[kind]
-            if isinstance(shape, wanted) and (wanted is not int or shape is not True):
+            said = [(error["path"], error["code"]) for error in checked.errors]
+            if path.endswith("/always") and layer != "house":
+                assert said == [(path, "house_only")], (path, shape)
+                continue
+            if isinstance(shape, JSON_TYPES[kind]) and (kind == "boolean" or shape is not True):
+                continue
+            if said and said[0][1] == "too_deep":
+                # The rows of Now are deep already: the first look at the whole refuses it.
+                assert len(said) == 1
+                assert said[0][0].startswith(path)
+                assert path.count("/") > 5
                 continue
             # Said once, at the right place, and nothing of what is in it is looked at.
-            said = [(error["path"], error["code"]) for error in checked.errors]
             assert said == [(path, "wrong_type")], (path, shape)
 
 
@@ -300,6 +357,7 @@ def test_what_makes_a_house_less_safe() -> None:
     weaker = validation.weaker_safety
     assert weaker({}, EVERY_SAFETY_KEY) == [
         "inside/binary_sensor.pantry",
+        "not_asked/scene.film",
         "not_watched/binary_sensor.shed",
     ]
     assert weaker(EVERY_SAFETY_KEY, {}) == [
@@ -351,7 +409,7 @@ def test_every_key_is_in_a_file_and_every_name_can_stay_behind() -> None:
     whole = exchange.to_file(EVERY_KEY, names=True, accessibility=True)
     there = {key: value for key, value in EVERY_KEY.items() if key != "setup_done"}
     assert (whole["settings"], whole["left_out"]) == (there, [])
-    assert exchange.names_in(EVERY_KEY) == 2
+    assert exchange.names_in(EVERY_KEY) == 4
     bare = exchange.to_file(EVERY_KEY, names=False, accessibility=False)
     assert bare["left_out"] == ["accessibility", "names"]
     assert '"name"' not in json.dumps(bare)
@@ -437,6 +495,87 @@ def test_a_damaged_part_comes_from_the_backup_and_the_rest_stays() -> None:
     lost = layout.read_layout(raw)[0]
     assert lost["safety"] == {"revision": 0, "settings": {}, "lost": True}
     assert layout.read_layout(lost) == (lost, [])
+
+
+def _file(theme: str) -> dict[str, Any]:
+    section = {"revision": 3, "settings": {"theme": theme}}
+    safety = {"revision": 3, "settings": {"deliberate": ["switch.gate"]}}
+    return {"house": section, "safety": safety, "users": {"a": section}}
+
+
+def _fails_on(monkeypatch: pytest.MonkeyPatch, words: str, error: type[Exception]) -> None:
+    real = layout.check_settings
+
+    def check(layer: str, settings: Any) -> Any:
+        if any(word in json.dumps([layer, settings]) for word in words.split()):
+            raise error("a name")
+        return real(layer, settings)
+
+    monkeypatch.setattr(layout, "check_settings", check)
+
+
+@pytest.mark.parametrize("where", ["house", "safety", "user"])
+def test_a_mistake_of_ours_without_a_copy_is_no_damage(
+    monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """L1: nobody knows whether the part is good, so nothing empty may be written over it."""
+    _fails_on(monkeypatch, where, LookupError)
+    raw = _file("white")
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout(raw, None, last=True)
+    # The copies had the same mistake, and the part is really damaged now.
+    key = {"user": "users"}.get(where, where)
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout({**raw, key: 5}, {"unsure": [where]}, last=True)
+    monkeypatch.undo()
+    assert layout.read_layout(raw, None, last=True) == (raw, [])
+    # Real damage without a copy works as it did.
+    found, damaged = layout.read_layout({**raw, "house": 5}, None, last=True)
+    assert (found["house"], damaged) == (layout.empty_section(), ["house"])
+
+
+def test_an_error_that_is_not_about_the_contents_is_never_damage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for error in (MemoryError, OSError, ImportError, NameError):
+        _fails_on(monkeypatch, "house", error)
+        with pytest.raises(error):
+            layout.read_layout(_file("white"), _file("grey"))
+        monkeypatch.undo()
+
+
+def test_a_copy_that_our_code_cannot_read_is_passed_over_and_told(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """L2."""
+    path = tmp_path / "snugboard"
+
+    def put(kind: str, day: int, theme: str) -> None:
+        copy_ = path.with_name(f"snugboard.{kind}.202612{day:02}T000000000000")
+        copy_.write_text(json.dumps({"version": const.SETTINGS_VERSION, "data": _file(theme)}))
+
+    put("backup", 1, "grey")
+    put("backup", 2, "white")
+    _fails_on(monkeypatch, "white", LookupError)
+    # The newest one fails, the older one is good.
+    spare = backups.newest_backup(path)
+    assert (spare["house"]["settings"], spare["unsure"]) == ({"theme": "grey"}, [])
+    monkeypatch.undo()
+    # None can be read: that is not the same as no copies.
+    _fails_on(monkeypatch, "white grey", LookupError)
+    assert backups.newest_backup(path) == {"unsure": ["house", "safety", "user"]}
+    # The copy of the safety settings is still good, and says nothing about the rest.
+    put("safety", 3, "black")
+    spare = backups.newest_backup(path)
+    assert spare["safety"]["settings"] == {"deliberate": ["switch.gate"]}
+    assert "house" not in spare
+    with pytest.raises(layout.OwnMistake):
+        layout.read_layout({**_file("black"), "house": 5}, spare, last=True)
+    monkeypatch.undo()
+    # A copy that is really damaged is no reason for doubt.
+    for file in tmp_path.iterdir():
+        file.write_text("{")
+    assert backups.newest_backup(path) is None
 
 
 def test_safety_settings_from_a_copy_keep_the_mark_and_the_first_moment() -> None:
@@ -616,3 +755,145 @@ def test_the_guide_has_every_key_with_an_example_that_is_right() -> None:
     assert set(example) == set(EVERY_KEY) - {"setup_done"}
     assert set().union(*example["rooms"].values()) == set(EVERY_KEY["rooms"]["kitchen"])
     assert set().union(*example["items"].values()) == set(EVERY_KEY["items"]["light.sink"])
+    assert set(example["modules"]) == set(EVERY_KEY["modules"])
+    for name, options in EVERY_KEY["modules"].items():
+        assert set(example["modules"][name]) == set(options)
+    assert validation.rows_that_never_show(example) == []
+
+
+def module(name: str, options: object, layer: str = "house") -> list[tuple[str, str]]:
+    checked = validation.check_settings(layer, {"modules": {name: options}})
+    return [(error["path"], error["code"]) for error in checked.errors]
+
+
+def row(settings: object, layer: str = "house") -> list[tuple[str, str]]:
+    found = module("now", {"rows": {"a": settings}}, layer)
+    return [(path.removeprefix("/modules/now/rows/a"), code) for path, code in found]
+
+
+def test_radio_is_a_short_list_of_a_speaker_and_a_source() -> None:
+    def radio(value: Any) -> list[tuple[str, str]]:
+        return [
+            (path.removeprefix("/modules/media/radio"), code)
+            for path, code in module("media", {"radio": value})
+        ]
+
+    one = {"entity": "media_player.kitchen", "source": "Radio North"}
+    assert radio([one] * 8) == []
+    assert radio([one] * 9) == [("", "out_of_range")]
+    assert radio(one) == [("", "wrong_type")]
+    assert radio(["Radio North"]) == [("/0", "wrong_type")]
+    assert radio([{**one, "service": "x"}]) == [("/0/service", "unknown_key")]
+    assert radio([{**one, "source": ""}]) == [("/0/source", "wrong_length")]
+    assert radio([{**one, "source": "x" * 256}]) == [("/0/source", "wrong_length")]
+    assert radio([{**one, "source": 4}]) == [("/0/source", "wrong_type")]
+
+
+def test_modules_are_a_fixed_list_with_fixed_options() -> None:
+    """T58: an unknown module or option is refused, and none can say anything about safety."""
+    assert module("clock", {"on": True}) == [("/modules/clock", "unknown_key")]
+    assert module("__proto__", {"on": True}) == [("/modules/__proto__", "unknown_key")]
+    assert module("greeting", True) == [("/modules/greeting", "wrong_type")]
+    assert module("greeting", {"on": 1}) == [("/modules/greeting/on", "wrong_type")]
+    assert module("greeting", {"url": "x"}) == [("/modules/greeting/url", "unknown_key")]
+    for key in EVERY_SAFETY_KEY:
+        assert module("now", {key: []}) == [(f"/modules/now/{key}", "unknown_key")]
+        assert row({key: []}) == [(f"/{key}", "unknown_key")]
+    assert module("now", {"rows": {"k" * 41: {}}}) == [
+        ("/modules/now/rows/" + "k" * 41, "wrong_length")
+    ]
+
+
+def test_a_row_has_conditions_and_a_fixed_list_of_taps() -> None:
+    assert row({"entity": "sensor.a", "above": 5, "below": 7.5}) == []
+    assert row({"above": True}) == [("/above", "wrong_type")]
+    assert row({"above": "5"}) == [("/above", "wrong_type")]
+    assert row({"above": float("nan")})[0][1] == "wrong_type"
+    assert row({"is": ["x" * 81]}) == [("/is/0", "wrong_length")]
+    assert row({"is": ["run", "run"]}) == [("/is/1", "duplicate")]
+    assert row({"is": ["a\u202eb"]}) == [("/is/0", "not_visible")]
+    # Never a link and never an action.
+    for wrong in ("https://example.org", "javascript:alert(1)", "/lovelace", "light.toggle", ""):
+        assert row({"open": wrong}) == [("/open", "not_one_of")]
+    assert row({"tap_action": {}}) == [("/tap_action", "unknown_key")]
+
+
+def test_only_the_house_says_that_a_row_always_shows() -> None:
+    for value in (True, False, "x"):
+        assert row({"always": value}, "user") == [("/always", "house_only")]
+    assert row({"always": True}) == []
+
+
+def test_a_row_that_never_shows_is_found() -> None:
+    def never(settings: dict[str, Any]) -> list[str]:
+        return validation.rows_that_never_show({"modules": {"now": {"rows": {"a": settings}}}})
+
+    assert never({"entity": "sensor.dishwasher"}) == ["/modules/now/rows/a"]
+    assert never({"entity": "sensor.dishwasher", "is": ["run"]}) == []
+    assert never({"entity": "light.sink"}) == []
+    assert never({"entity": "light.sink", "is": []}) == ["/modules/now/rows/a"]
+    assert never({"hidden": True}) == []
+    assert validation.rows_that_never_show({}) == []
+
+
+def test_a_state_that_will_not_match_is_found() -> None:
+    def odd(row: dict[str, Any], entity: str, now: str | None, options: Any = None) -> Any:
+        found = validation.odd_states(row, entity, now, options)
+        return [(path, code) for path, code, _ in found]
+
+    states = ["Run", "not_running"]
+    assert odd({"is": ["Run"], "is_not": ["not_running"]}, "sensor.a", "Run", states) == []
+    assert odd({"is": ["run", "Not running"]}, "sensor.a", "Run", states) == [
+        ("/is/0", "state_differs"),
+        ("/is/1", "state_differs"),
+    ]
+    assert odd({"is_not": ["spin"]}, "sensor.a", "Run", states) == [
+        ("/is_not/0", "state_not_listed")
+    ]
+    assert odd({"is": ["cleaning"]}, "vacuum.a", "docked") == []
+    assert odd({"is": ["Cleaning"]}, "vacuum.a", None) == [("/is/0", "state_differs")]
+    # A list from an integration is hostile: another shape, or things that are no text.
+    assert odd({"is": ["run"]}, "sensor.a", "run", [5, None, {}]) == []
+    message = validation.odd_states({"is": ["x"]}, "sensor.a", "a\u202eb", None)[0][2]
+    assert "\u202e" not in message
+    assert "Now it says" in message
+
+
+def test_the_page_extras_knows_the_same_states() -> None:
+    source = (ROOT / "frontend/src/edit/modules.ts").read_text()
+    block = source.split("export const KNOWN_STATES = {")[1].split("} as const;")[0]
+    assert dict(re.findall(r'(\w+):\s*"([^"]+)"', block)) == validation.KNOWN_STATES
+
+
+def test_a_file_that_says_it_has_no_names_brings_no_titles() -> None:
+    """L8: somebody who shares such a file trusts what it says."""
+    settings = copy.deepcopy(EVERY_KEY)
+    rows = settings["modules"]["now"]["rows"]
+    assert "title" in rows["dishwasher"]
+    kept = exchange.without_titles(settings, {"left_out": ["names"]})
+    assert "title" not in kept["modules"]["now"]["rows"]["dishwasher"]
+    assert "radio" not in kept["modules"]["media"]
+    assert "title" in rows["dishwasher"]
+    # A file that somebody wrote by hand says nothing about it.
+    files: list[dict[str, Any]] = [{}, {"left_out": []}, {"left_out": ["accessibility"]}]
+    for file in files:
+        assert exchange.without_titles(settings, file) == settings
+
+
+def test_titles_of_rows_are_names() -> None:
+    """T51: a title is typed by a person, so a file without names has none."""
+    bare = exchange.to_file(EVERY_KEY, names=False, accessibility=True)["settings"]
+    assert "title" not in bare["modules"]["now"]["rows"]["dishwasher"]
+    # A favourite of a speaker can have a name in it.
+    assert bare["modules"]["media"] == {"on": True, "items": ["media_player.kitchen"]}
+    # A title comes back only for a row that the file has.
+    assert "modules" not in exchange.keep_left_out({}, ["names"], EVERY_KEY)
+
+
+def test_a_module_that_names_something_unknown_is_found() -> None:
+    found = validation.check_settings("house", EVERY_KEY).ids
+    rows = "/modules/now/rows/dishwasher"
+    assert ("/modules/greeting/weather/0", "entity", "weather.home") in found
+    assert (f"{rows}/entity", "entity", "sensor.dishwasher") in found
+    assert (f"{rows}/text_from", "entity", "sensor.dishwasher_text") in found
+    assert (f"{rows}/room", "area", "kitchen") in found

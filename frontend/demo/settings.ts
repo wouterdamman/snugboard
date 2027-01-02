@@ -12,9 +12,20 @@ export interface DemoSettingsStore {
   route: SettingsRoute;
 }
 
+/** Layers of a file of their own: main.ts fetches it first, so that no other visit pays for it. */
+export const LATER_LAYERS: {
+  /** The settings that the rest is for. */
+  name?: DemoSettings;
+  later?: (house: DemoHouse) => Layer;
+  /** More things in the house. */
+  house?: (house: DemoHouse) => DemoHouse;
+  safety?: Layer;
+} = {};
+
 /** "example": the order turned around, without the room that would come first. */
 function layerFor(house: DemoHouse, wanted: DemoSettings): Layer {
   if (wanted === "room") return roomFor(house);
+  if (/^(modules|controls|remote|media)$/.test(wanted)) return LATER_LAYERS.later?.(house) ?? {};
   if (wanted !== "example" && wanted !== "hidden") return {};
   const order = house.areas.map((area) => area.id).reverse();
   // Without a prototype, so that a room with the id `__proto__` is one of them.
@@ -55,6 +66,7 @@ function roomFor(house: DemoHouse): Layer {
  * that this house should have and does not. Found by what they are, so every house has its own.
  */
 function safetyFor(house: DemoHouse, wanted: DemoSettings): Layer {
+  if (/^(controls|remote|media)$/.test(wanted)) return LATER_LAYERS.safety ?? {};
   if (wanted !== "safety" && wanted !== "copy") return {};
   const first = (domain: string, ...classes: string[]) =>
     house.entities
@@ -87,6 +99,7 @@ export function weakerSafety(old: Layer, next: Layer): string[] {
     ...missing("expected", old, next),
     ...missing("inside", next, old),
     ...missing("not_watched", next, old),
+    ...missing("not_asked", next, old),
     ...(hours(next) > hours(old) ? ["silent_after_hours"] : []),
   ].sort();
 }

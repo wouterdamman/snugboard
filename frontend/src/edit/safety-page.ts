@@ -11,7 +11,7 @@ import { baseStyles, focusStyles } from "../design/styles.ts";
 import { cleanName } from "../home/text.ts";
 import type { HomeSnapshot } from "../home/types.ts";
 import { firstMessagesFor } from "../i18n/first.ts";
-import { formatDateTime } from "../i18n/format.ts";
+import { formatDateTime } from "../i18n/format-date.ts";
 import type { Language } from "../i18n/messages.ts";
 import type { SafetyWords } from "../i18n/safety.ts";
 import type { Editor } from "./editor.ts";
@@ -226,7 +226,7 @@ export class EditSafety extends LitElement {
   /** What can be chosen, and what is chosen already and is not in the house or not of that kind now. */
   private things(model: HomeModel, list: SafetyList, chosen: readonly string[]): readonly Pick[] {
     const { gone } = this.words;
-    const kind = list === "deliberate";
+    const kind = list === "deliberate" || list === "not_asked";
     const picks = candidates(model, list).map((item) => this.pickOf(model, item, kind));
     const known = new Set(picks.map(({ id }) => id));
     const others = chosen

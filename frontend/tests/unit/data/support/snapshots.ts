@@ -18,6 +18,8 @@ export interface EntityOptions {
   readonly category?: EntityCategory | null;
   /** No state at all: the registry lists the entity but Home Assistant has none. */
   readonly noState?: boolean;
+  /** The integration that it comes from. */
+  readonly platform?: string | undefined;
 }
 
 /** An entity with the state `value`. "unavailable" and "unknown" get their availability. */
@@ -38,6 +40,7 @@ export function entity(
     hidden: options.hidden ?? false,
     category: options.category ?? null,
     registered: true,
+    ...(options.platform === undefined ? {} : { platform: options.platform }),
     iconName: null,
     state: options.noState
       ? null

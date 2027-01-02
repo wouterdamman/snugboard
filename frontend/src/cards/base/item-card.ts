@@ -5,7 +5,14 @@
 // whatever the card would draw, a control works only on live data, and every action runs through
 // `startAction`, so through the deliberate step. A card that extends it writes `face()` and
 // `controls()` and nothing else (cards/README.md, "Making a card").
-import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type SVGTemplateResult,
+  type TemplateResult,
+} from "lit";
 import { modelOf } from "../../data/cache.ts";
 import { meaning } from "../../data/meaning.ts";
 import { isWatched } from "../../data/security.ts";
@@ -16,12 +23,14 @@ import { formatRelative } from "../../i18n/format-relative.ts";
 import { messagesFor } from "../../i18n/index.ts";
 import { type IconName, icon } from "../../icons/icons.ts";
 import { HISTORY_KINDS, sendHistory } from "../history-event.ts";
-import { type ActionOutcome, startAction } from "./action.ts";
+import type { ActionOutcome } from "./action.ts";
 import { type AgeRule, ageText, oldAfter } from "./age.ts";
 import { cardStyles } from "./card-styles.ts";
 import type { DeliberateDialog, DeliberateOrigin, DeliberateResult } from "./deliberate-dialog.ts";
 import { minuteTimer } from "./minute.ts";
 import { NOTICE_ICONS, type Notice, noticeOf, renderNotice } from "./notice.ts";
+import { signHere, signOf } from "./signs.ts";
+import { startAction } from "./start-action.ts";
 import { createTapHold } from "./tap-hold.ts";
 import { renderName } from "./text.ts";
 import { type WantedSend, WantedValue } from "./wanted.ts";
@@ -51,6 +60,9 @@ export interface Toggle {
   readonly text: string;
   readonly press: (event: Event) => void;
 }
+
+/** "row": one line, without a surface of its own. "brief": a card with only what is used most, on Home. */
+export type CardForm = "card" | "row" | "brief";
 
 /** A message goes away after this time, or when the card gets another item. */
 export const MESSAGE_MS = 20_000;
@@ -100,8 +112,7 @@ export abstract class ItemCard extends LitElement {
   declare language: string;
   /** The time of Home Assistant, for ages: `source.serverNow()`. Null while it is not known. */
   declare now: () => number | null;
-  /** "row": one line of a list card, without a surface of its own. */
-  declare form: "card" | "row";
+  declare form: CardForm;
   /** An action is running (also while the confirmation is open): a second tap does nothing. */
   declare busy: boolean;
   /** The call is on its way: only now the card says "Sending". */
@@ -118,7 +129,13 @@ export abstract class ItemCard extends LitElement {
   private seen: Item | undefined;
   private seenId = "";
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly wanteds: WantedValue[] = [];
+  /** What waits, with what looks whether it can still be sent. */
+  private readonly wanteds = new Map<WantedValue<never>, (item: Item, value: never) => boolean>();
+  /**
+   * What was said stays for its time, also when the thing reports: it is about a press, and the report
+   * can come from that press.
+   */
+  protected kept = false;
   /** The sentence of the age as it was drawn, and a way to work it out again. */
   private ageDrawn: string | null = null;
   private ageNow: (() => string | null) | null = null;
@@ -166,10 +183,16 @@ export abstract class ItemCard extends LitElement {
     return item.report !== "live" || meaning(item) === "unreported";
   }
 
-  /** Makes a wanted value (a plus and a minus). It is dropped by the base when it must be. */
-  protected wantedValue(send: WantedSend): WantedValue {
+  /**
+   * Makes a wanted value (a plus and a minus, or a choice). `fits` looks whether it can still be sent when
+   * the item reports something else: if not, the base drops it and says so.
+   */
+  protected wantedValue<T>(
+    send: WantedSend<T>,
+    fits: (item: Item, value: T) => boolean,
+  ): WantedValue<T> {
     const wanted = new WantedValue(this, send);
-    this.wanteds.push(wanted);
+    this.wanteds.set(wanted as never, fits);
     return wanted;
   }
 
@@ -252,6 +275,7 @@ export abstract class ItemCard extends LitElement {
     this.busy = true;
     const asking = new AbortController();
     this.asking = asking;
+    this.kept = false;
     this.say(null);
     const result = await startAction(
       { source: this.source, home: this.home, dialog: this.dialog },
@@ -288,16 +312,17 @@ export abstract class ItemCard extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     const item = this.currentItem();
     const other = changed.has("itemId") && this.itemId !== this.seenId;
-    if (other) {
-      this.run += 1;
-      this.asking?.abort();
-      this.busy = false;
-      this.sending = false;
-    }
-    if (other || item !== this.seen) this.say(null);
-    if (other || item !== this.seen || !this.canAct()) {
-      for (const wanted of this.wanteds) wanted.discard(false);
-    }
+    if (other) this.stop();
+    if (other || (item !== this.seen && !this.kept)) this.say(null);
+    const usable = this.canAct();
+    this.wanteds.forEach((fits, wanted) => {
+      const { value, timer } = wanted;
+      if (value === null || (!other && usable && item && fits(item, value))) return;
+      wanted.discard();
+      if (other || timer === undefined) return;
+      this.say(this.sentenceOf(usable ? "changed" : "refused"));
+      this.kept = true;
+    });
     this.seen = item;
     this.seenId = this.itemId;
   }
@@ -309,6 +334,14 @@ export abstract class ItemCard extends LitElement {
     this.stopMinute ??= minuteTimer.subscribe(() => this.minutePassed());
   }
 
+  /** The answer of a call that is still running is dropped (run), so nothing else would end it. */
+  private stop(): void {
+    this.run += 1;
+    this.asking?.abort();
+    this.busy = false;
+    this.sending = false;
+  }
+
   /** A minute passed: the card is drawn again only when its sentence of the age is another one. */
   private minutePassed(): void {
     const now = this.ageNow;
@@ -318,11 +351,13 @@ export abstract class ItemCard extends LitElement {
   override disconnectedCallback(): void {
     this.stopMinute?.();
     this.stopMinute = null;
-    // The answer of a call that is still running is dropped (run), so nothing else would end it.
-    this.run += 1;
-    this.asking?.abort();
-    this.busy = false;
-    this.sending = false;
+    this.stop();
+    // Who leaves the page right after a press did press: it is sent now. What asks first is not: its question
+    // goes away with the card.
+    this.wanteds.forEach((_, wanted) => {
+      wanted.flush();
+      this.stop();
+    });
     this.say(null);
     this.hold.dispose(); // floor-ok: our own tap-hold object, not a browser API
     super.disconnectedCallback();
@@ -338,7 +373,7 @@ export abstract class ItemCard extends LitElement {
   }
 
   /** The name. With a history it is the button that opens it, with a chevron. */
-  private renderTitle(item: Item): TemplateResult {
+  protected renderTitle(item: Item): TemplateResult {
     const t = messagesFor(this.language).cards.common;
     if (!this.hasHistory(item)) return renderName(item.name, t.unnamed, "name");
     return html`<button
@@ -350,12 +385,36 @@ export abstract class ItemCard extends LitElement {
     >${renderName(item.name, t.unnamed, "name")}${icon("forward")}</button>`;
   }
 
+  /**
+   * The sign at the left of a line that a person operates, or null: then the line has none. What its icon in
+   * Home Assistant or its class says, else what `kind` draws. The sign is decoration: the words say it too.
+   */
+  protected sign(_item: Item): SVGTemplateResult | null {
+    return null;
+  }
+
+  /** What stands under the name in such a line, when the control at its right does not say the state. */
+  protected under(_item: Item, _face: Face): string {
+    return "";
+  }
+
+  protected signOr(item: Item, kind: () => SVGTemplateResult): SVGTemplateResult {
+    return signHere(signOf(item)) ?? kind();
+  }
+
+  /** What a person operates at the right end of a line of a list. Null: the line only tells something. */
+  protected operated(item: Item, face: Face): TemplateResult | null {
+    return this.toggle(item) === null ? null : this.renderValue(item, face);
+  }
+
   /** The value at the right end of the line: a switch, or the state with its icon. */
-  private renderValue(item: Item, face: Face): TemplateResult {
+  protected renderValue(item: Item, face: Face): TemplateResult {
     const words = messagesFor(this.language).cards.common;
     const toggle = this.isSilent(item) ? null : this.toggle(item);
     if (toggle === null) return html`<span class="pill">${icon(face.icon)}${face.word}</span>`;
     const usable = this.canAct();
+    const plain = this.sign(item) === null;
+    const worded = this.home?.settings?.look.wishes.includes("extra_labels");
     return html`<button
       class="switch"
       type="button"
@@ -366,7 +425,11 @@ export abstract class ItemCard extends LitElement {
       @click=${(event: MouseEvent) => {
         if (!this.hold.swallowClick(event) && usable) toggle.press(event);
       }}
-    ><span class="switch-face">${icon(face.icon)}<span>${toggle.text}</span></span></button>`;
+    >${
+      plain
+        ? html`<span class="switch-face">${icon(face.icon)}<span>${toggle.text}</span></span>`
+        : html`${worded ? html`<span class="said">${toggle.text}</span>` : nothing}<span class="flip"></span>`
+    }</button>`;
   }
 
   private renderHead(item: Item, face: Face, notice: Notice | null): TemplateResult {
@@ -404,9 +467,20 @@ export abstract class ItemCard extends LitElement {
     const t = messagesFor(this.language).cards.common;
     const silent = this.isSilent(item);
     const calm = notice === null && !silent;
-    const toggle = silent ? null : this.toggle(item);
-    if (toggle !== null) {
-      return html`<div class="line">${this.renderTitle(item)}${this.renderValue(item, face)}</div>
+    const sign = this.sign(item);
+    const side = silent ? null : this.operated(item, face);
+    const under = calm && sign !== null ? this.under(item, face) : "";
+    if (sign !== null)
+      return html`<div class="line tool"><span class="sign" data-tone=${silent ? "idle" : face.tone}>${sign}</span
+        ><div class="name-cell">${this.renderTitle(item)}${
+          under !== ""
+            ? html`<div class="meta">${under}</div>`
+            : calm
+              ? nothing
+              : this.renderMeta(item, face, notice)
+        }</div>${side ?? (silent ? this.renderValue(item, face) : nothing)}</div>`;
+    if (side !== null) {
+      return html`<div class="line">${this.renderTitle(item)}${side}</div>
         ${notice === null ? nothing : this.renderMeta(item, face, notice)}`;
     }
     const at = item.entity.state?.lastChanged;

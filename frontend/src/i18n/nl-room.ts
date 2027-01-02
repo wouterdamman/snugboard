@@ -31,6 +31,11 @@ export const WORDS: RoomWords = {
     text: "Kies wat deze pagina ook laat zien. Het blijft ook in zijn eigen kamer, en de lampknop van de tegel schakelt het niet.",
     none: "Er is niets in een andere kamer.",
   },
+  controls: {
+    title: "Knoppen en bediening",
+    text: "Kies welke helpers, scripts, scènes, knoppen en automatiseringen je op deze pagina kunt gebruiken. Scripts, scènes, knoppen en automatiseringen vragen eerst. Een beheerder kan dat voor één ding veranderen, bij Beveiliging.",
+    none: "Er zijn geen helpers, scripts, scènes, knoppen of automatiseringen in dit huis. Je maakt ze in Home Assistant.",
+  },
   light: {
     title: "Waardoor deze kamer oplicht",
     text: "De tegel krijgt een gekleurde rand als de kamer in gebruik is.",

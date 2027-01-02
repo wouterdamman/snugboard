@@ -31,7 +31,7 @@ import type { HomeModel, Item } from "../data/types.ts";
 import { dress, PLAIN } from "../design/look.ts";
 import { baseStyles, focusStyles, themeStyles } from "../design/styles.ts";
 import type { Editor, EditView } from "../edit/editor.ts";
-import type { HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
+import type { HomeSettings, HomeSnapshot, HomeSource, SettingsPart } from "../home/types.ts";
 import { firstMessagesFor, languageOf } from "../i18n/first.ts";
 import type { Language, ShellMessages } from "../i18n/messages.ts";
 import { loadWords, worst } from "../i18n/words.ts";
@@ -39,7 +39,7 @@ import { type FirstIconName, firstIcon } from "../icons/first.ts";
 import "../layout/frame.ts";
 import { scrollerOf } from "../layout/frame.ts";
 import type { ScreenController } from "../layout/screen-controller.ts";
-import { homeStyles, renderHome } from "../pages/home-page.ts";
+import { homeStyles, isBare, renderHome } from "../pages/home-page.ts";
 import { KeepPlace } from "../pages/keep-place.ts";
 import { type Address, type FixedPage, HOME, roomAddress, sameAddress } from "./address.ts";
 import { keptEditor } from "./kept-editor.ts";
@@ -67,15 +67,16 @@ preloadCardPartsWith(preloadFiles);
 const isDialog = (part: { DeliberateDialog?: unknown }) =>
   typeof part.DeliberateDialog === "function";
 
-const NAV: readonly {
-  readonly page: FixedPage & keyof ShellMessages;
-  readonly icon: FirstIconName;
-}[] = [
-  { page: "home", icon: "home" },
-  { page: "lamps", icon: "light" },
-  { page: "climate", icon: "temperature" },
-  { page: "security", icon: "shield" },
+const NAV: readonly (readonly [page: FixedPage & keyof ShellMessages, icon: FirstIconName])[] = [
+  ["home", "home"],
+  ["lamps", "light"],
+  ["climate", "temperature"],
+  ["media", "music"],
+  ["security", "shield"],
 ];
+
+/** The pages with a way back. */
+const INSIDE = /^(room|loose|remote)$/;
 
 type LoadState = "idle" | "loading" | PartResult;
 
@@ -106,8 +107,7 @@ export abstract class Shell extends LitElement {
    */
   protected readonly dialog: Pick<DeliberateDialog, "open"> = {
     open: (request, origin, onSending) => {
-      const element = () =>
-        this.shadowRoot?.querySelector<DeliberateDialog>("snugboard-deliberate-dialog");
+      const element = () => this.find("snugboard-deliberate-dialog") as DeliberateDialog | null;
       const here = this.dialogHere ? element() : null;
       if (here) return here.open(request, origin, onSending);
       return this.loadDialog().then(async (ready): Promise<DeliberateResult> => {
@@ -145,8 +145,12 @@ export abstract class Shell extends LitElement {
   private waited = false;
   /** The page whose cards were asked for, so that it happens once per page. */
   private askedFor: Address | null = null;
+  /** With the choices of then: what somebody chose to operate has a card of its own (contract 3.3a). */
+  private askedWith: HomeSettings | undefined;
   private stopParts: (() => void) | null = null;
   /** What gets the focus after the next draw: the title, or the tile of a room. */
+  /** What had the focus before a change. */
+  private held: Element | null = null;
   private focusNext: { readonly title: true } | { readonly tile: string } | null = null;
 
   protected abstract readonly screen: ScreenController;
@@ -177,15 +181,15 @@ export abstract class Shell extends LitElement {
       this,
       // The loading bars are tiles without a room.
       'snugboard-room-tile:not([area-id=""])',
-      () => this.renderRoot.querySelector<HTMLElement>(".floors"),
+      () => this.find(".floors"),
       () => {
-        if (this.focusNext === null) this.focusTitle();
+        if (this.focusNext === null) this.find(".page-title")?.focus({ preventScroll: true });
       },
     );
     this.addEventListener(NAVIGATE_EVENT, (event) => {
       const detail = navigateDetail(event);
       if (detail === null) return;
-      this.go(detail.page === "room" ? roomAddress(detail.areaId) : detail);
+      this.go(detail);
     });
   }
 
@@ -223,7 +227,7 @@ export abstract class Shell extends LitElement {
     if (sameAddress(next, was)) return;
     this.address = next;
     this.focusNext =
-      next.page === "home" && was.page === "room" ? { tile: was.areaId } : { title: true };
+      next.page === "home" && was.page === "room" ? { tile: was.id } : { title: true };
   }
 
   /** Starts to change a layer of the settings. The caller says which one: there is no default. */
@@ -256,12 +260,8 @@ export abstract class Shell extends LitElement {
     return editor !== null && sameAddress(editor.address, this.address) ? editor : null;
   }
 
-  private focusTitle(): void {
-    this.titleElement()?.focus({ preventScroll: true });
-  }
-
-  private titleElement(): HTMLElement | null | undefined {
-    return this.shadowRoot?.querySelector<HTMLElement>(".page-title");
+  private find(selector: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(selector);
   }
 
   /** The home as the pages show it: with the draft of whoever is changing it. */
@@ -325,33 +325,43 @@ export abstract class Shell extends LitElement {
 
   /** The parts with the cards of the open page. */
   private askForCards(): void {
-    const address = this.address;
-    if (this.askedFor === address) return;
+    const { address } = this;
+    const settings = this.home?.settings;
+    if (this.askedFor === address && this.askedWith === settings) return;
     const parts = new Set<CardPart>();
     const { page } = address;
-    if (page === "security" || page === "lamps" || page === "climate") parts.add(page);
-    if (page !== "lamps") {
-      const home = this.home;
-      if (home === undefined || home.freshness === "loading") {
-        needCardParts(Array.from(parts));
-        return;
-      }
-      const model = modelOf(home);
-      const items =
-        page === "security"
-          ? securityItems(model)
-          : address.page === "room"
-            ? model.rooms.get(address.areaId)?.items
-            : page === "climate"
-              ? climateItems(model)
-              : model.unassigned;
-      for (const item of items ?? []) {
-        const part = partOf(item);
-        if (part !== null) parts.add(part);
-      }
+    // The pages with a file of their own, under their own name.
+    if (/^(security|lamps|climate|remote)$/.test(page)) parts.add(page as CardPart);
+    const { home } = this;
+    if (home === undefined || home.freshness === "loading") {
+      needCardParts(parts);
+      return;
+    }
+    if (page === "media" && !this.isOff(page)) parts.add("speakers");
+    const model = modelOf(home);
+    const items =
+      page === "security"
+        ? securityItems(model)
+        : page === "climate"
+          ? climateItems(model)
+          : page === "loose"
+            ? model.unassigned
+            : address.page === "room"
+              ? [
+                  ...(model.rooms.get(address.id)?.items ?? []),
+                  // What somebody added to this room, such as a script.
+                  ...Array.from(settings?.rooms.get(address.id)?.extra ?? [], (id) =>
+                    model.items.get(id),
+                  ),
+                ]
+              : [];
+    for (const item of items) {
+      const part = item && partOf(item);
+      if (part) parts.add(part);
     }
     this.askedFor = address;
-    needCardParts(Array.from(parts));
+    this.askedWith = settings;
+    needCardParts(parts);
   }
 
   /** Whether a file is here. If not, the page says so and offers what can help. */
@@ -368,6 +378,7 @@ export abstract class Shell extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    this.held = this.shadowRoot?.activeElement ?? null;
     const look = [this.shownHome()?.settings?.look ?? PLAIN, this.theme] as const;
     if (look.some((part, index) => part !== this.dressed[index])) dress(this, ...look);
     this.dressed = look;
@@ -410,25 +421,29 @@ export abstract class Shell extends LitElement {
 
   protected override updated(_changed: PropertyValues): void {
     this.fetchAhead();
-    const next = this.focusNext;
-    if (next === null) return;
+    const { held, focusNext: next } = this;
+    if (next === null) {
+      // The title and the round buttons stand in another place when Home gets another form.
+      if (held?.className && !held.isConnected)
+        setTimeout(() =>
+          this.find(`.${held.classList[1] ?? "page-title"}`)?.focus({ preventScroll: true }),
+        );
+      return;
+    }
     if ("tile" in next) {
-      const tiles = Array.from(this.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? []);
-      const tile = tiles.find(
-        (candidate) => (candidate as { areaId?: string }).areaId === next.tile,
-      );
-      if (tile) {
+      // Of the rooms here, or of the element that a Home with modules has them in.
+      const places = this.shadowRoot?.querySelectorAll<
+        HTMLElement & { focusRoom(id: string): boolean }
+      >("snugboard-room-tile, snugboard-arrange");
+      if (Array.from(places ?? []).some((place) => place.focusRoom(next.tile))) {
         this.focusNext = null;
-        void (tile as { updateComplete?: Promise<unknown> }).updateComplete?.then(() => {
-          tile.shadowRoot?.querySelector<HTMLElement>(".main")?.focus();
-        });
         return;
       }
       // The room is gone, or the rooms have not arrived: the title it is.
     }
     this.focusNext = null;
     scrollerOf(this).scrollTop = 0;
-    this.titleElement()?.focus();
+    this.find(".page-title")?.focus();
   }
 
   static override styles = [
@@ -504,13 +519,10 @@ export abstract class Shell extends LitElement {
       }
       .wide {
         min-height: var(--sb-height-control);
-        margin-top: var(--sb-space-3);
+        margin-top: var(--sb-space-6);
         padding: 0 var(--sb-space-4);
         border-radius: var(--sb-radius-control);
         font-size: var(--sb-font-size-body);
-      }
-      .wide.loose {
-        margin-top: var(--sb-space-6);
       }
       .nav-items {
         display: flex;
@@ -519,7 +531,7 @@ export abstract class Shell extends LitElement {
       }
       .nav-item {
         position: relative;
-        flex: 1 1 calc(var(--sb-height-tap-min) * 1.6);
+        flex: 1 1 calc(var(--sb-height-tap-min) * 1.2);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -534,9 +546,11 @@ export abstract class Shell extends LitElement {
         font-weight: var(--sb-font-weight-strong);
         --sb-icon-size: var(--sb-icon-size-large);
       }
+      /* The line under the word shows only with the colours of the system, where the ground is gone. */
       .nav-item[aria-current] {
         color: var(--sb-text-primary);
         background: var(--sb-surface-control);
+        text-decoration: underline transparent;
       }
       .nav-sign {
         position: absolute;
@@ -549,26 +563,37 @@ export abstract class Shell extends LitElement {
         color: var(--sb-alarm);
       }
       /* The bar at the bottom of a tablet and a desktop: a row of 84 px with buttons of 52 px. */
-      .nav-items.wide-bar {
+      .nav-items.broad {
         align-items: center;
         justify-content: center;
         min-height: calc(var(--sb-height-control) + var(--sb-space-4) * 2);
-        padding: var(--sb-space-1) var(--sb-space-7);
+        padding: var(--sb-space-1) var(--sb-space-4);
       }
-      .wide-bar .nav-item {
+      .broad .nav-item {
         flex: none;
         flex-direction: row;
         margin: 0 var(--sb-space-1);
         padding: 0 var(--sb-space-6);
         font-size: var(--sb-font-size-body);
       }
-      .wide-bar .nav-item .word {
+      .broad .nav-item .word {
         margin-left: var(--sb-space-2);
       }
-      .wide-bar .nav-item[aria-current] {
+      .broad .nav-item[aria-current] {
         background: var(--sb-surface-selected);
       }
-      .wide-bar .nav-sign {
+      /* Home without a title: its buttons at the ends, and the pages stay in the middle. */
+      .bare > span {
+        display: flex;
+        flex: 1;
+      }
+      .bare > :last-child {
+        justify-content: flex-end;
+      }
+      .broad.bare .nav-item {
+        padding: 0 var(--sb-space-3);
+      }
+      .broad .nav-sign {
         position: static;
         margin-left: var(--sb-space-2);
       }
@@ -578,14 +603,18 @@ export abstract class Shell extends LitElement {
   private navigation(t: ShellMessages): TemplateResult {
     const here = this.address.page;
     // A room, and the things without one, belong to the home.
-    const current = here === "room" || here === "loose" ? "home" : here;
+    const current = INSIDE.test(here) ? "home" : here;
     const ready = this.home !== undefined && this.home.freshness !== "loading";
     const state = ready ? securitySummary(modelOf(this.home as HomeSnapshot)).state : "loading";
     const sign = state === "alarm" || state === "attention" ? state : null;
-    const wide = this.screen.screen === "phone" ? "" : "wide-bar";
-    return html`<div slot="nav" class="nav-items ${wide}">
-      ${NAV.map(
-        ({ page, icon }) => html`<button
+    const wide = this.columns() > 1 ? "broad" : "";
+    const bare = wide !== "" && this.bare();
+    return html`<div slot="nav" class="nav-items ${wide} ${bare ? "bare" : ""}">
+      ${bare ? html`<span>${this.menu(t)}</span>` : nothing}
+      ${NAV.map(([page, icon]) =>
+        this.isOff(page)
+          ? nothing
+          : html`<button
           type="button"
           class="nav-item"
           data-page=${page}
@@ -597,6 +626,7 @@ export abstract class Shell extends LitElement {
             : nothing
         }</button>`,
       )}
+      ${bare ? html`<span>${this.tools(t)}</span>` : nothing}
     </div>`;
   }
 
@@ -604,50 +634,89 @@ export abstract class Shell extends LitElement {
     const address = this.address;
     const own = this.editorHere()?.title(this.languageNow());
     if (own) return own;
-    if (address.page === "unknown") return t.pageNotFound;
-    if (address.page !== "room") return t[address.page];
+    if (address.page === "unknown" || this.known() === false)
+      return address.page === "room" ? t.roomNotFound : t.pageNotFound;
+    if (address.page !== "room" && address.page !== "remote") return t[address.page];
     const home = this.shownHome();
     const words = firstMessagesFor(this.languageNow());
     if (home === undefined || home.freshness === "loading") return words.notice.loading;
     // The id came from the address. Only the name found in the model is shown, as text.
-    const room = modelOf(home).rooms.get(address.areaId);
-    return room === undefined ? t.roomNotFound : room.name || words.tile.unnamed;
+    const model = modelOf(home);
+    return address.page === "remote"
+      ? model.items.get(address.id)?.name || t.pageNotFound
+      : model.rooms.get(address.id)?.name || words.tile.unnamed;
+  }
+
+  private columns() {
+    return this.screen.columns(this.shownHome()?.settings?.look.textScale);
+  }
+
+  /** Home without a title of ours on the screen: the modules draw a clock or a greeting. Its buttons go along. */
+  private bare(): boolean {
+    return (
+      this.address.page === "home" &&
+      this.editorHere() === null &&
+      isBare(this.shownHome(), this.columns())
+    );
+  }
+
+  /** Media is only there while its module is on (contract 3.3c). */
+  private isOff(page: string): boolean {
+    return page === "media" && !this.home?.settings?.media;
   }
 
   /** Whether the room of the address exists. Null while nobody knows. */
   private known(): boolean | null {
     const { address, home } = this;
     if (home === undefined || home.freshness === "loading") return null;
-    return address.page !== "room" || home.areas.has(address.areaId);
+    // A remote is only there for a TV that somebody chose.
+    return address.page === "remote"
+      ? !!home.settings?.remotes?.has(address.id)
+      : address.page === "room"
+        ? home.areas.has(address.id)
+        : !this.isOff(address.page);
+  }
+
+  /** Where the arrow back goes: from a remote to the room of its TV. */
+  private above(): Address {
+    const { address, home } = this;
+    const room =
+      address.page === "remote" && home ? modelOf(home).items.get(address.id)?.roomId : null;
+    return room ? roomAddress(room) : HOME;
   }
 
   private top(t: ShellMessages): TemplateResult {
     const { page } = this.address;
-    const inside = page === "room" || page === "loose";
     const way =
       this.editorHere()?.way(this.languageNow()) ??
-      (inside ? { word: t.back, act: () => this.go(HOME) } : null);
+      (INSIDE.test(page) ? { word: t.back, act: () => this.go(this.above()) } : null);
+    const title = html`<h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>`;
+    if (this.bare()) return html`<div class="sr-only">${title}</div>`;
     return html`<div class="top">
-      ${
-        way
-          ? this.round("back", way.word, way.act)
-          : this.openMenu
-            ? this.round("menu", t.menu, this.openMenu)
-            : nothing
-      }
-      <h1 class="page-title" tabindex="-1" dir="auto">${this.pageTitle(t)}</h1>
-      ${
-        // The rooms, or the things of one page. Without rooms there is still a look to choose.
-        (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
-          ? this.round("pencil", t.edit, () => this.startEditing("user"))
-          : nothing
-      }
+      ${way ? this.round("back", way.word, way.act) : this.menu(t)}
+      ${title}${this.tools(t)}
+    </div>`;
+  }
+
+  private menu(t: ShellMessages) {
+    return this.openMenu ? this.round("menu", t.menu, this.openMenu) : nothing;
+  }
+
+  /** The pencil and the gear. */
+  private tools(t: ShellMessages): TemplateResult {
+    const { page } = this.address;
+    const inside = page === "room" || page === "loose";
+    return html`${
+      // The rooms, or the things of one page. Without rooms there is still a look to choose.
+      (page === "home" ? this.canEdit() : inside && this.known() && this.canSave())
+        ? this.round("pencil", t.edit, () => this.startEditing("user"))
+        : nothing
+    }
       ${
         page === "home" && this.known() && this.canSave()
           ? this.round("gear", t.look, () => this.startEditing("user", "gear"))
           : nothing
-      }
-    </div>`;
+      }`;
   }
 
   /** A round button next to the title. Its class is the name of its icon. */
@@ -696,16 +765,22 @@ export abstract class Shell extends LitElement {
         .device=${this.screen}
         language=${language}
       ></snugboard-edit-page>`;
+    const home = this.shownHome();
     if (address.page === "home")
       return renderHome({
-        home: this.shownHome(),
+        home,
         source: this.sourceNow(),
         language,
         screen: this.screen.screen,
+        columns: this.columns(),
         go: (next) => this.go(next),
+        dialog: this.dialog,
+        redraw: () => this.requestUpdate(),
+        preload: preloadFiles,
         invite: this.invite(),
+        menu: () => this.menu(t),
+        tools: () => this.tools(t),
       });
-    const home = this.shownHome();
     if (address.page === "unknown" || this.known() === false) {
       return html`<button type="button" class="wide" @click=${() => this.go(HOME)}>${t.toHome}</button>`;
     }

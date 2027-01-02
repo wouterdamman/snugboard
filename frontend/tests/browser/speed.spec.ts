@@ -3,25 +3,57 @@
 // the first screen are drawn and one of their controls works. Every number is the middle one of three loads, so
 // one hiccup of a shared machine does not decide. The demo page is measured, not the panel inside
 // Home Assistant: the panel has no pages yet.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { openDemo } from "./demo-page.ts";
 import { expect, test } from "./fixtures.ts";
 import { SPEED_BUDGET, SPEED_PROFILE, slowDown } from "./speed-profile.ts";
 
 const LOADS = 3;
+/** The condition of an exception (docs/phases/phase-3.md): stricter than the budget, in milliseconds. */
+const WITH_MODULES_MS = 1500;
+/** A room with controls: 1,196 ms on GitHub since the files travel compressed (decision 0054). It was 2,070. */
+const WITH_CONTROLS_MS = 1500;
 
 function middle(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
+}
+
+/** A word that stands only in the file of the demo with these settings. */
+const LAYERS: Readonly<Record<string, string>> = {
+  modules: "demo_that_is_gone",
+  controls: "input_select.demo_mode",
+  media: "input_select.demo_mode",
+};
+
+/**
+ * The demo keeps the settings with modules or controls in a file of its own, and only asks for it when its
+ * page runs: one trip more. A real home gets its settings with the first data. So the browser asks for
+ * that file at the start, and the trip does not count.
+ */
+async function layerAhead(page: Page, query: string): Promise<void> {
+  const word = LAYERS[/settings=(\w+)/.exec(query)?.[1] ?? ""];
+  if (word === undefined) return;
+  const folder = join(process.cwd(), "dist/demo");
+  const file = readdirSync(folder).filter(
+    (name) => name.startsWith("chunk-") && readFileSync(join(folder, name), "utf8").includes(word),
+  );
+  expect(file).toHaveLength(1);
+  await page.addInitScript((name) => {
+    if (location.protocol !== "about:") void import(`/${name}`);
+  }, file[0]);
 }
 
 /** Milliseconds from the start of the navigation until every tile is live and drawn. */
 const usableAfter = (page: Page) =>
   page.evaluate(async () => {
     const live = () => {
+      const page = document.querySelector("snugboard-demo-root")?.shadowRoot;
+      // A Home with modules has its rooms in an element of its own.
+      const inside = page?.querySelector("snugboard-arrange")?.shadowRoot;
       const tiles = Array.from(
-        document
-          .querySelector("snugboard-demo-root")
-          ?.shadowRoot?.querySelectorAll("snugboard-room-tile") ?? [],
+        (inside ?? page)?.querySelectorAll("snugboard-room-tile, snugboard-small-tile") ?? [],
       );
       return (
         tiles.length > 0 &&
@@ -34,6 +66,13 @@ const usableAfter = (page: Page) =>
     while (!live()) await new Promise((resolve) => requestAnimationFrame(resolve));
     return performance.now();
   });
+
+/** Milliseconds from the start of the navigation until the slider of a whole group is there on Home. */
+const groupSliderAfter = async (page: Page) => {
+  const slider = page.locator("snugboard-arrange snugboard-group-card snugboard-slider");
+  await slider.first().waitFor({ state: "attached" });
+  return page.evaluate(() => performance.now());
+};
 
 /**
  * Milliseconds from the start of the navigation until the Cards view is usable: every card that is
@@ -133,16 +172,27 @@ const reactionTo = (page: Page, selector: string, done: "switching" | "room") =>
 test.describe("the speed budget on a slowed-down browser", () => {
   test.skip(({ viewport }) => viewport?.width !== 820, "measured at the size of a tablet");
 
-  for (const house of ["default", "huge"]) {
+  // Also with every module on top of Home (contract 3.2).
+  // And with a speaker that plays together with another one (contract 3.3c).
+  for (const house of [
+    "default",
+    "huge",
+    "default&settings=modules",
+    "huge&settings=modules",
+    "default&settings=media",
+  ]) {
     test(`the ${house} house is usable in time`, async ({ page }) => {
       test.setTimeout(60_000);
       await slowDown(page);
+      await layerAhead(page, house);
       const usable: number[] = [];
       const download: number[] = [];
+      const slider: number[] = [];
       for (let i = 0; i < LOADS; i += 1) {
         await page.goto("about:blank");
         await openDemo(page, `?house=${house}`);
         usable.push(await usableAfter(page));
+        if (house.includes("media")) slider.push(await groupSliderAfter(page));
         download.push(
           await page.evaluate(
             () =>
@@ -154,11 +204,16 @@ test.describe("the speed budget on a slowed-down browser", () => {
       }
       console.log(
         `speed, ${house} house: usable after ${usable.map(Math.round).join(", ")} ms; ` +
-          `the script took ${download.map(Math.round).join(", ")} ms`,
+          `the script took ${download.map(Math.round).join(", ")} ms` +
+          (slider.length > 0
+            ? `; the slider of the group after ${slider.map(Math.round).join(", ")} ms`
+            : ""),
       );
       // The brake is really on: without it the script arrives in a few milliseconds.
       expect(Math.min(...download)).toBeGreaterThan(SPEED_PROFILE.latencyMs * 2);
-      expect(middle(usable)).toBeLessThan(SPEED_BUDGET.usableMs);
+      expect(middle(usable)).toBeLessThan(
+        house.includes("settings") ? WITH_MODULES_MS : SPEED_BUDGET.usableMs,
+      );
     });
   }
 
@@ -183,11 +238,14 @@ test.describe("the speed budget on a slowed-down browser", () => {
   }
 
   // Every page as the first page of a visit: nothing of it is there yet.
-  for (const house of ["default", "huge"]) {
-    for (const name of ["room", "lamps", "climate", "security"]) {
+  for (const house of ["default", "huge", "default&settings=controls"]) {
+    for (const name of house.includes("controls")
+      ? ["room"]
+      : ["room", "lamps", "climate", "security"]) {
       test(`the ${name} page of the ${house} house is usable in time`, async ({ page }) => {
         test.setTimeout(60_000);
         await slowDown(page);
+        await layerAhead(page, house);
         const room = house === "huge" ? "room-7" : "living-room";
         const query = name === "room" ? `room=${room}` : `page=${name}`;
         const runs: Awaited<ReturnType<typeof cardsUsableAfter>>[] = [];
@@ -201,10 +259,25 @@ test.describe("the speed budget on a slowed-down browser", () => {
             `${runs[0]?.onScreen} cards on the screen`,
         );
         for (const run of runs) expect(run.worked).toBe(true);
-        expect(middle(runs.map((r) => r.usable))).toBeLessThan(SPEED_BUDGET.usableMs);
+        expect(middle(runs.map((r) => r.usable))).toBeLessThan(
+          house.includes("controls") ? WITH_CONTROLS_MS : SPEED_BUDGET.usableMs,
+        );
       });
     }
   }
+
+  // What is measured above is what people get: the integration sends its files like this too (decision 0054).
+  test("our code travels compressed", async ({ page }) => {
+    const encodings = new Map<string, string | undefined>();
+    page.on("response", (response) => {
+      const { pathname } = new URL(response.url());
+      if (pathname.endsWith(".js")) encodings.set(pathname, response.headers()["content-encoding"]);
+    });
+    await openDemo(page, "?house=default&room=living-room");
+    await cardsUsableAfter(page);
+    expect(encodings.size).toBeGreaterThan(3);
+    for (const [name, encoding] of encodings) expect(encoding, name).toBe("gzip");
+  });
 
   test("a tap shows a reaction in time, also when the home itself is slow", async ({ page }) => {
     test.setTimeout(60_000);

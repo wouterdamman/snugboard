@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Current phase
 
@@ -11,6 +11,7 @@ Last updated: 2027-01-01
 | 0. Foundation | Finished. The product owner passed the gate provisionally ([0012](decisions/0012-night-run-without-waiting.md)). Wouter never judged that gate separately, and it no longer waits for his look: he approved the look ([0013](decisions/0013-look-tap-and-shutters.md)) and passed the gate of phase 1. [What was done](phases/phase-0.md#what-was-done) |
 | 1. Engine | Closed. Wouter passed the gate on 2026-12-30, with three choices ([0028](decisions/0028-choices-at-the-gate-of-phase-1.md)). Fable's last check of 43cc47f: ready, only low findings. [What was done](phases/phase-1.md#what-was-done) |
 | 2. Edit mode | Gate passed on 2027-01-01. Started on 2026-12-30. 2.1, the settings layers, is built. Fable checked it: no high finding, and the two medium and eight low ones are [handled](phases/phase-2.md#found-by-fable-in-21): [what settings can do now](settings.md). Step 1 of the rest is built: the base for editing (2.3a) and the check command (2.6a). Step 2 is on its way. The words of one language ([0035](decisions/0035-words-of-one-language.md)) and the pencil on the home (2.4) are built: move rooms with a finger, a mouse or buttons, and hide them. The gear menu (2.3b) is built too: the background, a colour of your own, the size of the text and what makes it easier to read. Our own colour picker ([0038](decisions/0038-our-own-colour-picker.md)) is in it, approved by Wouter. Settings can go into a file and back (2.7a), with two actions. Fable checked this step: no high finding, and the medium one is repaired. Step 3 is built: the safety settings (2.5b), the pencil of a room (2.5a) and the setup (2.2), a few questions the first time. Fable checked step 3: no high finding, two medium and six low; [handled](phases/phase-2.md#found-by-fable-in-step-3), except one that waits for the launch. Step 4 is built: [AGENTS.md](../AGENTS.md), [tried by two fresh agents](reviews/2026-12-31-agent-trial.md) (2.6b), and the page to save settings in a file or use one (2.7b). Fable's last check found no high finding, and its medium one and the low ones that matter are [handled](phases/phase-2.md#found-by-fable-in-the-last-check) (#117). Wouter looked at the demo on 2026-12-31 and chose another order for the setup and another form for "Words next to signs" ([0042](decisions/0042-order-of-the-setup-and-words-next-to-signs.md)), and asked for a way back and a choice of font ([0043](decisions/0043-a-choice-of-font-and-a-way-back.md)). They are merged after his yes (#116). Fable checked #116 and #117: ready for the gate, no high finding, and the medium one is [repaired](phases/phase-2.md#found-by-fable-in-the-check-of-116-and-117). The gate is open: Wouter has not passed it yet |
+| 3. Wouter's house | 3.2 (modules), the controls (3.3a), the remote of a TV (3.3b) and Home on one screen ([0056](decisions/0056-home-on-one-screen.md)) are built, on the branch `phase-3`. Wouter chose the form of Home and of the Media page on 2027-01-01. Our files travel compressed ([0054](decisions/0054-compressed-files.md)): a room with controls is there after 1.2 seconds on the slow line of the test, and that was 2. Next: the Media page (its contract first), then Energy and the wall tablet, each after Wouter approved a sketch. Parts of phase 3 go to `main` one by one, each after Fable checked it, and the first one after Wouter has seen Home in the demo |
 
 The repository is public since 2026-12-29 ([0015](decisions/0015-public-during-development.md)). It is not a launch: there is no release and no announcement.
 
@@ -38,8 +39,9 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 ## Next
 
-1. #122, with the repairs after the last check, goes to main. Then phase 2 is finished.
-2. Phase 3 comes to main. It was built on a branch of its own while the gate of phase 2 was open.
+1. Wouter approved the form of the new Home on 2027-01-01, its lower cards too. Now Fable checks the controls, the remote, the compression and Home together, and they go to main.
+2. The Media page ([3.3c](contracts/3.3c-media.md)) works in the demo. Wouter approved its form on 2027-01-02. Fable checked Home, the controls and the remote again: good, nothing blocks. Its findings are repaired (folding when a screen turns and turns back, a press that waits while the thing reports), with tests for what it could not test. Fable checked those repairs and the Media page too: good, no safety finding. What had to be repaired before main (the focus after a group changes, and smaller points) is [repaired](phases/phase-3.md). Fable looks at only those repairs, and then this part goes to main.
+3. Three repairs for forced colours from phase 2, then Energy and the wall tablet, each after Wouter approved a sketch.
 
 ## Not proven yet
 

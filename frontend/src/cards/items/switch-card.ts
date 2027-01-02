@@ -5,14 +5,19 @@
 import { meaning } from "../../data/meaning.ts";
 import type { Item } from "../../data/types.ts";
 import { messagesFor } from "../../i18n/index.ts";
+import { icon } from "../../icons/icons.ts";
 import { type Face, ItemCard, type Toggle } from "../base/item-card.ts";
 
 export class SwitchCard extends ItemCard {
   protected override face(item: Item): Face {
     const t = messagesFor(this.language).cards.common;
     return meaning(item) === "on"
-      ? { icon: "toggle-on", word: t.on, tone: "active" }
-      : { icon: "toggle-off", word: t.off, tone: "idle" };
+      ? { icon: "bolt", word: t.on, tone: "active" }
+      : { icon: "bolt", word: t.off, tone: "idle" };
+  }
+
+  protected override sign(item: Item) {
+    return this.signOr(item, () => icon("bolt"));
   }
 
   protected override toggle(item: Item): Toggle {

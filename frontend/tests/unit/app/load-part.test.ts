@@ -215,9 +215,9 @@ test("preloadFiles asks for the files of one part, and does nothing without a li
   // No list, an empty list, an unknown part: nothing happens and nothing throws.
   preloadFiles("rest", undefined);
   preloadFiles("rest", "");
-  preloadFiles("lamps", "rest:chunk-AAAAAAAA.js", "not an address");
+  preloadFiles("lamps", "rest:AAAAAAAA", "not an address");
   // With a list the imports go to the browser; here they fail and the failure is swallowed.
-  const lists = "rest:chunk-AAAAAAAA.js,chunk-BBBBBBBB.js;lamps:chunk-CCCCCCCC.js";
+  const lists = "rest:AAAAAAAA,BBBBBBBB;lamps:CCCCCCCC";
   preloadFiles("lamps", lists, "file:///nowhere/snugboard-panel.js");
   // The list was read: a base that is no address is only a problem when there is a file to ask for.
   assert.throws(() => preloadFiles("lamps", lists, "not an address"));
