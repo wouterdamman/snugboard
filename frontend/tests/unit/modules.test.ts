@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { modelOf } from "../../src/data/cache.ts";
-import { mergeSettings } from "../../src/data/settings.ts";
+import { mergeSettings, safetyOf } from "../../src/data/settings.ts";
 import type { Item } from "../../src/data/types.ts";
 import { type Layer, ownRows, rebase, withSettings } from "../../src/edit/layers.ts";
 import {
@@ -326,6 +326,12 @@ test("all lamps off takes what is on, and nothing while we do not know what asks
   ];
   const home = homeOf(entities);
   assert.deepEqual(lampsOf(home, modelOf(home)), { some: true, on: 1, ids: ["light.a"] });
+  // One that asks first counts as on, and the press leaves it alone.
+  const asks = withSettings(homeOf([...entities, entity("light.d", "on", {}, inRoom)]), {
+    ...mergeSettings({}),
+    safety: safetyOf({ deliberate: ["light.a"] }),
+  });
+  assert.deepEqual(lampsOf(asks, modelOf(asks)), { some: true, on: 2, ids: ["light.d"] });
   const unknown = withSettings(home, { ...mergeSettings({}), safety: null });
   assert.deepEqual(lampsOf(unknown, modelOf(unknown)).ids, []);
   const none = homeOf([]);

@@ -593,6 +593,43 @@ test("all lamps off leaves a lamp that asks first as it is", async ({ page }) =>
   await expect(line.getByRole("button")).toHaveAttribute("aria-disabled", "true");
 });
 
+test("all lamps off sends nothing to a lamp that somebody put on the list", async ({ page }) => {
+  await openFamily(page, 1280, 1000);
+  const line = shown(page, "controls").last();
+  await expect(line).toContainText("6 aan");
+  const asks = await page.locator("snugboard-demo-root").evaluate((root) => {
+    type Home = {
+      settings: { safety: object };
+      entities: Map<string, { state: { value: string } }>;
+    };
+    type Source = { call(action: { entityId: string }): Promise<void> };
+    const shell = root as unknown as { home: Home };
+    const arrange = root.shadowRoot?.querySelector("snugboard-arrange");
+    const { source } = (arrange as unknown as { input: { source: Source } }).input;
+    const sent: string[] = [];
+    Object.assign(window, { sent });
+    const call = source.call.bind(source);
+    source.call = (action) => {
+      sent.push(action.entityId);
+      return call(action);
+    };
+    const { home } = shell;
+    const lamp = Array.from(home.entities)
+      .filter(([id, { state }]) => id.startsWith("light.") && state.value === "on")
+      .map(([id]) => id)[0] as string;
+    const safety = { ...home.settings.safety, deliberate: new Set([lamp]) };
+    shell.home = { ...home, settings: { ...home.settings, safety } };
+    return lamp;
+  });
+  await line.getByRole("button").click();
+  const sent = () => page.evaluate(() => (window as never as { sent: string[] }).sent);
+  await expect.poll(async () => (await sent()).length).toBe(5);
+  await page.waitForTimeout(300);
+  expect(await sent()).toHaveLength(5);
+  expect(await sent()).not.toContain(asks);
+  await expect(page.locator("snugboard-deliberate-dialog dialog")).toBeHidden();
+});
+
 test("only what opens something is a button, and the history opens from Home", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(address("modules"));
