@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Current phase
 
@@ -40,7 +40,7 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 ## Next
 
 1. Wouter approved the form of the new Home on 2027-01-01, its lower cards too. Now Fable checks the controls, the remote, the compression and Home together, and they go to main.
-2. The Media page ([3.3c](contracts/3.3c-media.md)) works in the demo. Wouter approved its form on 2027-01-02. Now Fable checks it.
+2. The Media page ([3.3c](contracts/3.3c-media.md)) works in the demo. Wouter approved its form on 2027-01-02. Fable checked Home, the controls and the remote again: good, nothing blocks. Its findings are repaired (folding when a screen turns and turns back, a press that waits while the thing reports), with tests for what it could not test. Next Fable checks those repairs and the Media page, and then this part goes to main when Wouter agrees.
 3. Three repairs for forced colours from phase 2, then Energy and the wall tablet, each after Wouter approved a sketch.
 
 ## Not proven yet
