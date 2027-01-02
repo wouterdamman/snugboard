@@ -88,18 +88,34 @@ test("the cover is a square, and each screen shows what it can", async ({ page }
       expect(other.left).toBeGreaterThan(cover?.right ?? Number.POSITIVE_INFINITY);
     const cards = await boxes("snugboard-speaker-card");
     expect(cards).toHaveLength(2);
-    // Small beside the large one. Not in px: the letters of each system make another line.
+    // Small beside the large one. Not in px: with wide letters its buttons go under the name on a phone.
     expect(cards[1]?.height).toBeLessThan((cards[0]?.height ?? 0) / 2);
     // The small one under the group, and beside it on a large screen.
     expect((cards[1]?.top ?? 0) < (cards[0]?.bottom ?? 0)).toBe(width === 1920);
   }
-  // A group of two, another speaker and the buttons, without scrolling.
-  await open(1280, 800);
-  const [bar] = await boxes(".nav-item");
-  const [demo] = await boxes(".bar");
-  const buttons = await boxes("snugboard-media-page .buttons .btn");
-  const last = Math.max(...buttons.map(({ bottom }) => bottom));
-  expect(last - (demo?.height ?? 0)).toBeLessThan(bar?.top ?? 0);
+  // A group of two, another speaker and the buttons, without scrolling. Also with the wider letters of another
+  // device, and with the height that the bar of an Android tablet leaves.
+  for (const height of [800, 752])
+    for (const font of [null, "Verdana, sans-serif"]) {
+      await open(1280, height);
+      if (font !== null) {
+        const root = page.locator("snugboard-demo-root");
+        await root.evaluate(
+          (element, family) =>
+            (element as HTMLElement).style.setProperty("--sb-font-family", family),
+          font,
+        );
+        await expect(page.locator("snugboard-speaker-card .name").first()).toHaveCSS(
+          "font-family",
+          font,
+        );
+      }
+      const [bar] = await boxes(".nav-item");
+      const [demo] = await boxes(".bar");
+      const buttons = await boxes("snugboard-media-page .buttons .btn");
+      const last = Math.max(...buttons.map(({ bottom }) => bottom));
+      expect(last - (demo?.height ?? 0)).toBeLessThan(bar?.top ?? 0);
+    }
 });
 
 test("the volume of one speaker follows the finger, under its name", async ({ page }, info) => {
