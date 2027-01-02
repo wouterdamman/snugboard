@@ -77,14 +77,6 @@ export function rangeOf(item: Item): { low: number; high: number } | null {
   return low === null || high === null || low > high ? null : { low, high };
 }
 
-/** Whether a target that somebody pressed can still be sent: the device is on and takes it. */
-const canSet =
-  (of: (item: Item) => unknown) =>
-  (item: Item, value: number): boolean => {
-    const limits = settable(item);
-    return limits !== null && value >= limits.min && value <= limits.max && of(item) !== null;
-  };
-
 /** Between what its targets can be set, while it is on. */
 const settable = (item: Item) => (item.entity.state?.value === "off" ? null : limitsOf(item));
 
@@ -201,17 +193,34 @@ export class ClimateCard extends ItemCard {
 
   readonly wide = new WideController(this);
 
+  /** What it did when somebody pressed: a target for heating is none for cooling. */
+  private mode: string | undefined;
+
+  /** Whether a target that somebody pressed can still be sent: the device does the same and takes it. */
+  private readonly canSet =
+    (of: (item: Item) => unknown) =>
+    (item: Item, value: number): boolean => {
+      const limits = settable(item);
+      return (
+        limits !== null &&
+        value >= limits.min &&
+        value <= limits.max &&
+        of(item) !== null &&
+        item.entity.state?.value === this.mode
+      );
+    };
+
   private readonly single = this.wantedValue<number>(
     (value, origin) => this.act(origin, "set_temperature", { temperature: value }),
-    canSet(targetOf),
+    this.canSet(targetOf),
   );
   private readonly low = this.wantedValue<number>(
     (value, origin) => this.sendRange("low", value, origin),
-    canSet(rangeOf),
+    this.canSet(rangeOf),
   );
   private readonly high = this.wantedValue<number>(
     (value, origin) => this.sendRange("high", value, origin),
-    canSet(rangeOf),
+    this.canSet(rangeOf),
   );
 
   /** One end of the range is sent with the other end as it is reported now, or as it waits. */
@@ -264,8 +273,10 @@ export class ClimateCard extends ItemCard {
   ): TemplateResult {
     const t = messagesFor(this.language).cards.climate;
     const shown = waiting.value ?? reported;
-    const move = (delta: number) => (event: Event) =>
+    const move = (delta: number) => (event: Event) => {
+      this.mode = this.currentItem()?.entity.state?.value;
       waiting.add(reported, delta, limits, originOf(event));
+    };
     return html`<div role="group" aria-label=${label}>
       <div class="stepper">
         ${renderButton({
