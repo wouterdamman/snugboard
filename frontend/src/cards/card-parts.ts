@@ -5,12 +5,13 @@ import { loadPart, type PartResult } from "../app/load-part.ts";
 import { domainKey, type ItemKind } from "../data/kinds.ts";
 import type { Item } from "../data/types.ts";
 
-/** `security`, `remote` and `speakers` are not cards but pages: no other page needs their code. `group`: a speaker on Home. */
+/** `security`, `energy`, `remote` and `speakers` are not cards but pages: no other page needs their code. `group`: a speaker on Home. */
 export type CardPart =
   | "camera"
   | "climate"
   | "controls"
   | "covers"
+  | "energy"
   | "entries"
   | "group"
   | "lamps"
@@ -53,6 +54,7 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   climate: () => import("./parts/climate.ts"),
   controls: () => import("./parts/controls.ts"),
   covers: () => import("./parts/covers.ts"),
+  energy: () => import("./parts/energy.ts"),
   entries: () => import("./parts/entries.ts"),
   group: () => import("./parts/group.ts"),
   lamps: () => import("./parts/lamps.ts"),
@@ -63,9 +65,9 @@ const IMPORTERS: Readonly<Record<CardPart, () => Promise<{ CARDS?: unknown }>>> 
   speakers: () => import("./parts/speakers.ts"),
 };
 
-/** The parts that are fetched ahead. Not `controls`, `group`, `remote` and `speakers`: most homes have none, and then it costs nothing. */
+/** The parts that are fetched ahead. Not `controls`, `energy`, `group`, `remote` and `speakers`: most homes have none, and then it costs nothing. */
 export const CARD_PARTS = (Object.keys(IMPORTERS) as CardPart[]).filter(
-  (part) => !/^(controls|group|remote|speakers)$/.test(part),
+  (part) => !/^(controls|energy|group|remote|speakers)$/.test(part),
 );
 
 /**

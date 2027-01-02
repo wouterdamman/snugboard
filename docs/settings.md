@@ -67,6 +67,23 @@ Everybody who signs in can read the settings of the house. An administrator of H
       "items": ["media_player.kitchen", "media_player.living_room_tv"],
       "radio": [{ "entity": "media_player.kitchen", "source": "Radio North" }]
     },
+    "energy": {
+      "on": true,
+      "grid": ["sensor.grid_power"],
+      "grid_turned": true,
+      "solar": ["sensor.solar_power"],
+      "battery": ["sensor.battery_out", "sensor.battery_in"],
+      "battery_turned": false,
+      "battery_level": "sensor.battery_level",
+      "home": ["sensor.house_power"],
+      "car_apart": true,
+      "charger_power": "sensor.charger_power",
+      "charger_car": "sensor.car_level",
+      "charger_state": "sensor.charger_state",
+      "charger_mode": "select.charger_mode",
+      "charger_limit": "number.charger_limit",
+      "devices": ["sensor.dishwasher_power"]
+    },
     "remote": { "on": true, "items": ["media_player.living_room_tv"] }
   }
 }
@@ -104,6 +121,13 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - Alarms do not depend on any of this. They have the line above, which no module can hide, and a thing that gives an alarm stands there and not in the list.
 - `modules.controls`: a few things to operate on Home. When room is short the last ones fold first. `items`: which ones, in this order: a thermostat (`climate`), a media player, a blind, a garage door, a gate, a plug (`switch`), or one of [these](#controls). Without it, or with `[]`, there are none. `lamps`: a last line to turn all the lamps off. It leaves a lamp that asks first as it is.
 - `modules.media`: a page in the bar with the speakers, which of them play together, and the TVs ([more](#the-page-media)). `items`: what is on it, `media_player` entities. Without it, or with `[]`, every one that is shown in a room. `radio`: at most 8 sources that the button Radio can start, each with the speaker in `entity` and the source in `source`, exactly as the attribute `source_list` of that speaker has it. Without it there is no such button. A source can be a favourite with a name in it, so a file without names has none of them.
+- `modules.energy`: a page in the bar with the power of the sun, the house, the grid, the battery and the charger ([more](#the-page-energy)). With only `on` it shows what the energy settings of Home Assistant have. The rest is for what is missing there, and goes before it.
+  - `grid`, `battery`: one power sensor that counts both ways, or two: first what comes from the grid or out of the battery, then what goes back or in. `solar` and `home` (the meter of the whole house): one. Each sensor has to have a unit of power, such as W or kW.
+  - `grid_turned`, `battery_turned`: `true` when the page says the opposite of what happens. Positive is from the grid and out of the battery.
+  - `battery_level`: a sensor in percent.
+  - `car_apart`: `true` when the meter in `home` does not count the car, because the charger has a connection of its own.
+  - `charger_power`, `charger_car` (how full the car is, in percent), `charger_state`: sensors. `charger_mode`: a `select` or `input_select`. `charger_limit`: a `number` or `input_number`. Each can be left out.
+  - `devices`: at most 12 power sensors, in place of the devices of Home Assistant. `[]` in any of these lists means: as Home Assistant has it.
 - `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
 
 ### The page Media
@@ -113,6 +137,17 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - **The slider of the whole group** shows the average. It moves everybody by the same number and keeps the difference, also when somebody slides to 0 or 100 and back before letting go. Nothing is sent before that. Somebody who lets go at 0 has all speakers at 0: Snugboard does not remember the old volumes.
 - **A speaker in `deliberate`** is not moved by that slider, and "Pause all" leaves it alone. Its name stands there. Its own slider asks first, and so does letting it play along.
 - **Nobody tried it with real speakers yet.** It was built from the source code of Home Assistant.
+
+### The page Energy
+
+- **What it reads:** the energy settings of Home Assistant, the states of the sensors, and the statistics of today and the last 24 hours. It asks when the page opens and every five minutes while somebody looks. It changes nothing there and keeps nothing on the device.
+- **Who can see it:** every user of the home. Energy use tells when a house is empty. Home Assistant shows the same numbers to every user, so Snugboard hides nothing. Think of that before you give somebody an account.
+- **"House" is without the car**, when the power of the charger is known. It is grid plus sun plus battery, minus the charger, unless `home` has a meter. When one of those does not report, the house is "Not known" and not a wrong number. When Home Assistant keeps no history of the charger, the line of 24 hours says "House with the car".
+- **Where the sun goes** is measured for the grid and the battery. For the rest Snugboard chooses an order: first the house, then the car. No meter can tell which of the two got the sun, so this is a choice and not a measurement.
+- **Without power sensors** there is no "Now". Today and a line per hour come from the meters.
+- **Full around** is there only when the energy settings know the capacity of the battery. It counts on as the battery charges now, so it changes.
+- **A charger** is shown, and with `charger_mode` and `charger_limit` operated, under the same rules as every other [control](#controls). Snugboard knows no brand, and plans nothing.
+- **Nobody tried it with a real meter, battery or charger yet.**
 
 ### The remote of a TV
 

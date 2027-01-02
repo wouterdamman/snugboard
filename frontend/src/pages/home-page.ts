@@ -23,6 +23,7 @@ import { firstIcon } from "../icons/first.ts";
 import "../layout/grid.ts";
 import type { ScreenType } from "../layout/screen.ts";
 import { floorHeading } from "./heading.ts";
+import type { HomeLine } from "./home-line.ts";
 
 export interface HomePageInput {
   readonly home: HomeSnapshot | undefined;
@@ -31,6 +32,8 @@ export interface HomePageInput {
   readonly screen: ScreenType;
   /** There is room for so many columns (contract 3.2). */
   readonly columns: 1 | 2 | 3;
+  /** Lamps has no place in the bar, so it has a line here (decision 0059). */
+  readonly lamps?: boolean;
   readonly go: (address: Address) => void;
   /** For the controls of the block: the one dialog of the panel. */
   readonly dialog: CardContext["dialog"];
@@ -101,16 +104,10 @@ export function securityStrip(
   }</div>`;
 }
 
-/** Only a home that lost its safety settings fetches the line that says it. */
-function lostLine({ home, language, go }: HomePageInput): TemplateResult | typeof nothing {
-  if (!home?.settings?.safetyLost) return nothing;
-  void import("./lost-line.ts").catch(() => undefined);
-  return html`<snugboard-lost-line
-    role="status"
-    language=${language}
-    ?admin=${home.settings.admin}
-    .go=${go}
-  ></snugboard-lost-line>`;
+/** A line that few homes have: only those fetch the file that draws it. */
+function line(kind: HomeLine["kind"], input: HomePageInput): TemplateResult {
+  void import("./home-line.ts").catch(() => undefined);
+  return html`<snugboard-home-line role=${kind === "lost" ? "status" : nothing} kind=${kind} .input=${input}></snugboard-home-line>`;
 }
 
 type Modules = typeof import("../modules/arrange.ts");
@@ -156,7 +153,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const known = home !== undefined && home.freshness !== "loading";
   // What needs attention never waits for the file of the modules.
   const top = known
-    ? html`${securityStrip(modelOf(home), input.language, input.go)}${lostLine(input)}`
+    ? html`${securityStrip(modelOf(home), input.language, input.go)}${home.settings?.safetyLost ? line("lost", input) : nothing}`
     : nothing;
   if (!known || its === "asked") {
     const waits = { ...input, home: home && { ...home, freshness: "loading" as const } };
@@ -171,11 +168,8 @@ export function renderHome(input: HomePageInput): TemplateResult {
   const two = !floors.some(({ roomIds }) =>
     roomIds.some((id) => LONG_WORD.test(model.rooms.get(id)?.name ?? "")),
   );
-  const none = floors.length
-    ? nothing
-    : model.rooms.size
-      ? html`<p class="no-rooms">${t.allHidden}</p>`
-      : html`<p class="no-rooms">${t.noRooms}</p><p class="no-rooms">${t.noRoomsHelp}</p>`;
+  const none = floors.length ? nothing : line("rooms", input);
+  const lamps = input.lamps ? line("lamps", input) : nothing;
   const rest = loose
     ? html`<button type="button" class="wide loose" @click=${() => input.go({ page: "loose" })}>
           ${t.looseCount(loose)}
@@ -183,7 +177,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
     : nothing;
   // Around what the modules draw stands what the page itself says.
   if (typeof its === "object")
-    return html`<snugboard-arrange .input=${input}>${input.columns > 1 ? nothing : html`<div slot="menu">${input.menu()}</div><div slot="tools">${input.tools()}</div>`}<div slot="top">${top}</div><div slot="invite">${input.invite}</div><div slot="rest">${none}${rest}</div></snugboard-arrange>`;
+    return html`<snugboard-arrange .input=${input}>${input.columns > 1 ? nothing : html`<div slot="menu">${input.menu()}</div><div slot="tools">${input.tools()}</div>`}<div slot="top">${top}</div><div slot="invite">${input.invite}</div><div slot="rest">${none}${lamps}${rest}</div></snugboard-arrange>`;
   return html`${top}${input.invite}${
     its === "missing"
       ? html`<p class="no-rooms">${firstMessagesFor(input.language).load.failed}</p>`
@@ -197,7 +191,7 @@ export function renderHome(input: HomePageInput): TemplateResult {
           <snugboard-grid class=${two ? "two" : ""} role="list" spans=${phone ? nothing : floor.roomIds.length}>${repeat(floor.roomIds, String, (id) => tile(input, id))}</snugboard-grid>
         </section>`,
     )}</snugboard-grid>
-    ${rest}`;
+    ${lamps}${rest}`;
 }
 
 export const homeStyles = css`
@@ -263,6 +257,10 @@ export const homeStyles = css`
   snugboard-invite {
     display: block;
     min-height: var(--sb-height-tile-tablet);
+  }
+  snugboard-home-line[kind="lamps"] {
+    display: block;
+    min-height: calc(var(--sb-height-control) + var(--sb-space-6));
   }
   .strip-text > * {
     display: block;

@@ -8,6 +8,10 @@ import { HomeSourceError } from "../errors.ts";
 export const ALLOWED_WS_TYPES = [
   "ping",
   "history/history_during_period",
+  // Contract 3.3d, section 1. All three only read.
+  "energy/get_prefs",
+  "recorder/statistic_during_period",
+  "recorder/statistics_during_period",
   "snugboard/settings/get",
   "snugboard/settings/save_house",
   "snugboard/settings/save_user",

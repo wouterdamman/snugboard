@@ -54,7 +54,16 @@ export type DemoSettings =
   | "modules"
   | "controls"
   | "remote"
-  | "media";
+  | "media"
+  // One for each kind of home of contract 3.3d (energy.ts).
+  | "energy"
+  | "energy-grid"
+  | "energy-meters"
+  | "energy-sun"
+  | "energy-battery"
+  | "energy-own"
+  | "energy-silent"
+  | "energy-none";
 
 /**
  * How the first save goes: it works, somebody else saved just before, no answer came although it was
@@ -86,7 +95,18 @@ export interface DemoHouse {
   readonly areas: readonly Area[];
   readonly devices: readonly Device[];
   readonly entities: readonly Entity[];
+  /** Missing: the zone of the browser. */
+  readonly timeZone?: string;
+  readonly energy?: DemoEnergy;
   history(request: HistoryRequest, now: number): HistoryResult;
+}
+
+/** The meters of a demo house (energy.ts). */
+export interface DemoEnergy {
+  /** What the energy settings of Home Assistant say. Null: nobody set it up. */
+  readonly prefs: unknown;
+  /** The power of a meter at a moment. Null: this house does not have it. */
+  kw(id: string, at: number): number | null;
 }
 
 /** Time for the demo source, so that tests can control it. */

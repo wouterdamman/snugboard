@@ -390,7 +390,7 @@ export class EditModules extends LitElement {
     return this.fold(name, title, on ? words.on : words.off, () => {
       const box = this.box(
         `${name}-on`,
-        name === "remote" || name === "media" ? words.use : words.show,
+        /^(remote|media|energy)$/.test(name) ? words.use : words.show,
         on,
         (value) => this.change((settings, below) => withOption(settings, below, name, "on", value)),
       );
@@ -809,6 +809,20 @@ export class EditModules extends LitElement {
           model,
           players.filter(({ entity }) => entity.state?.attributes.get("device_class") !== "tv"),
         )}`;
+      },
+      energy: () => {
+        // A file of its own: most people open this page for something else.
+        void import("./energy-part.ts").catch(() => undefined);
+        return html`<snugboard-edit-energy
+          .home=${home}
+          .source=${editor.source}
+          .layers=${this.bothLayers()}
+          .words=${words}
+          .store=${(key: string, value: unknown) =>
+            this.change((settings, below) => withOption(settings, below, "energy", key, value))}
+          language=${this.language}
+          ?usable=${this.ready}
+        ></snugboard-edit-energy>`;
       },
       remote: () =>
         this.renderSources(

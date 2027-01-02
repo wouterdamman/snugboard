@@ -66,6 +66,8 @@ export class DemoRoot extends Shell {
       // floor-ok: use is our own HomeSource method, not the browser one
       use: (answer) => this.source?.settings?.use(answer),
     },
+    // floor-ok: energy is our own HomeSource method, not the browser one
+    energy: () => this.source?.energy?.() ?? Promise.reject(new Error("no source")),
     call: (action) => {
       this.dispatchEvent(
         new CustomEvent("demo-call", { detail: action, bubbles: true, composed: true }),
@@ -85,6 +87,17 @@ export class DemoRoot extends Shell {
   constructor() {
     super();
     this.cardsView = "idle";
+    // There is no Home Assistant behind this page, so its own pages are not there.
+    this.addEventListener(
+      "click",
+      (event) => {
+        const link = event.composedPath().find((one) => one instanceof HTMLAnchorElement);
+        if (link === undefined) return;
+        event.preventDefault();
+        this.dispatchEvent(new CustomEvent("demo-link", { detail: link.getAttribute("href") }));
+      },
+      true,
+    );
   }
 
   protected override sourceNow(): HomeSource {

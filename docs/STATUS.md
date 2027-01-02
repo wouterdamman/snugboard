@@ -41,7 +41,8 @@ Other open questions are in [PROJECT.md](PROJECT.md), section 8.
 
 1. Wouter approved the form of the new Home on 2027-01-01, its lower cards too. Now Fable checks the controls, the remote, the compression and Home together, and they go to main.
 2. The Media page ([3.3c](contracts/3.3c-media.md)) works in the demo. Wouter approved its form on 2027-01-02. Now Fable checks it.
-3. Three repairs for forced colours from phase 2, then Energy and the wall tablet, each after Wouter approved a sketch.
+3. The Energy page ([3.3d](contracts/3.3d-energy.md)) works in the demo since 2027-01-02, from the sketch that Wouter approved. It waits for the repairs of Fable's check 12, then pictures, then a check by Fable.
+4. Then the wall tablet at rest ([3.3e](contracts/3.3e-rest.md)). Its contract is written, nothing is built.
 
 ## Not proven yet
 

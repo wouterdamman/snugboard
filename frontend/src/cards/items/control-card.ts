@@ -161,7 +161,7 @@ export class ControlCard extends ItemCard {
     this.act(origin, "set_value", { value }),
   );
   /** The place of the choice in the list. It waits a moment: a closed list changes with every arrow key. */
-  private readonly choice = this.wantedValue((place, origin) => {
+  protected readonly choice = this.wantedValue((place, origin) => {
     const item = this.currentItem();
     const option = item && optionsOf(item.entity)[place];
     return option === undefined || (item && option === stateOf(item))
@@ -378,7 +378,7 @@ export class ControlCard extends ItemCard {
       >${wanted === null ? nothing : t.setTo(whole(wanted))}</span></span>`;
   }
 
-  private renderSelect(item: Item): TemplateResult | null {
+  protected renderSelect(item: Item): TemplateResult | null {
     const options = optionsOf(item.entity);
     if (options.length === 0) return null;
     const t = this.words;
@@ -397,7 +397,7 @@ export class ControlCard extends ItemCard {
     ></snugboard-choice>`;
   }
 
-  private choose(next: number, count: number, origin: DeliberateOrigin): void {
+  protected choose(next: number, count: number, origin: DeliberateOrigin): void {
     this.choice.add(0, next - (this.choice.value ?? 0), { min: 0, max: count - 1 }, origin);
   }
 }

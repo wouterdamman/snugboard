@@ -72,6 +72,7 @@ LIVE_PANEL_CONFIGURATION = """\
 recorder:
   commit_interval: 1
 history:
+energy:
 input_boolean:
   live_outside:
     name: Live outside

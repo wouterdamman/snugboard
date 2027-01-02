@@ -168,6 +168,15 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 - **Nobody tried it with real speakers yet.** How late and how rounded they report is a guess (5 seconds and 3 percent), in one place in the code: `TRIAL` in `modules/group-volume.ts`.
 - Which sources are radio is a choice of a person. That was filled in by the phase owner and is easy to undo: without the setting there is no button.
 
+**3.3d, the page Energy** (2027-01-02, on the branch `phase-3`). [Contract](../contracts/3.3d-energy.md), form chosen by Wouter ([0058](../decisions/0058-the-energy-page.md)).
+
+- Now, today, the last 24 hours, the home battery, the charger and the devices that use the most. What a home does not have is not there. It reads the energy settings of Home Assistant, and a person adds what is missing under Extras. There each meter says in words which way it counts.
+- "House" is without the car when the power of the charger is known. When Home Assistant keeps no history of the charger, the line of the day is called "House with the car".
+- On a phone Lamps leaves the bar when all six pages are there, and has a line on Home ([0059](../decisions/0059-lamps-leaves-the-bar-on-a-phone.md)).
+- The page with what only it has is 32 kB, more than the 25 kB that the contract aimed at. With the card of a control and the texts of states, which Home has already when it has controls, it is 60 kB. It is fetched when the page opens.
+- The first load went up by 143 bytes, after 0.6 kB went out of it: the lines of Home that few homes have came in a file of their own, and reading the answer of a history moved to the file of the history.
+- **Nobody tried it with a real meter, battery or charger yet.** The three questions to Home Assistant are tested against a real Home Assistant in CI, as a user who is no administrator.
+
 **Three repairs from phase 2** (2027-01-01). With the colours of the system (forced colours, a contrast theme of Windows) the current page in the bar, a pressed button on a card and the filled part of a slider can be seen. Tested with the forced colours of Chromium, not on Windows.
 
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.

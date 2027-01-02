@@ -57,6 +57,7 @@ export const nlFirst: FirstMessages = {
     climate: "Klimaat",
     media: "Media",
     security: "Beveiliging",
+    energy: "Energie",
     loose: "Geen kamer",
     looseCount: (count) =>
       count === 1 ? "1 ding staat in geen kamer" : `${count} dingen staan in geen kamer`,
@@ -70,9 +71,5 @@ export const nlFirst: FirstMessages = {
     rooms: "Kamers",
     look: "Instellingen",
     edit: "Dashboard aanpassen",
-    allHidden: "Alle kamers zijn verborgen.",
-    noRooms: "Er zijn nog geen kamers.",
-    noRoomsHelp:
-      "Maak ze in Home Assistant, bij Instellingen, Ruimtes. Ze verschijnen hier vanzelf.",
   },
 };

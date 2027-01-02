@@ -59,8 +59,8 @@ const allBytes =
   bytesOf([
     ...new Set(
       Object.entries(PART_ENTRIES)
-        // The modules of Home are no card: the page "Extras" counts them. The remote of a TV and the page of the speakers are below.
-        .filter(([name]) => !/^(extras|group|remote|speakers)$/.test(name))
+        // The modules of Home are no card: the page "Extras" counts them. The remote of a TV and the pages of the speakers and of energy are below.
+        .filter(([name]) => !/^(energy|extras|group|remote|speakers)$/.test(name))
         .flatMap(([, entry]) => filesForPart(panelMeta, PANEL_FILE, entry)),
     ),
   ]);
@@ -75,6 +75,13 @@ const remoteBytes = bytesOf(
 );
 if (remoteBytes === 0 || remoteBytes > LIMITS.remoteBytes)
   problems.push(`the remote of a TV is ${remoteBytes} bytes, the limit is ${LIMITS.remoteBytes}`);
+const energyBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.energy).filter(
+    (name) => !restFiles.includes(name),
+  ),
+);
+if (energyBytes === 0 || energyBytes > LIMITS.energyBytes)
+  problems.push(`the Energy page is ${energyBytes} bytes, the limit is ${LIMITS.energyBytes}`);
 const speakerBytes = bytesOf(
   filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.speakers).filter(
     (name) => !restFiles.includes(name),
@@ -129,7 +136,7 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}, the Media page ${speakerBytes} of ${LIMITS.speakerBytes}, the slider of a group ${groupBytes} of ${LIMITS.groupBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}, the Media page ${speakerBytes} of ${LIMITS.speakerBytes}, the Energy page ${energyBytes} of ${LIMITS.energyBytes}, the slider of a group ${groupBytes} of ${LIMITS.groupBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
     `its pages: ${editPages.join(", ")}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,

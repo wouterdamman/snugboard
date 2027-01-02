@@ -39,6 +39,8 @@ export const EDIT_PAGES = {
     entry: "frontend/src/edit/modules-page.ts",
     words: ["frontend/src/i18n/en-modules.ts", "frontend/src/i18n/nl-modules.ts"],
   },
+  /** The part Energy of Extras (contract 3.3d), with its words in both languages. */
+  energy: { entry: "frontend/src/edit/energy-part.ts", words: [] },
   room: {
     entry: "frontend/src/edit/room-page.ts",
     words: ["frontend/src/i18n/en-room.ts", "frontend/src/i18n/nl-room.ts"],
@@ -53,6 +55,8 @@ export const WORD_ENTRIES = {
 export const PART_ENTRIES = {
   rest: REST_ENTRY,
   lamps: "frontend/src/cards/parts/lamps.ts",
+  // The Energy page (contract 3.3d). Not a card.
+  energy: "frontend/src/cards/parts/energy.ts",
   entries: "frontend/src/cards/parts/entries.ts",
   climate: "frontend/src/cards/parts/climate.ts",
   controls: "frontend/src/cards/parts/controls.ts",

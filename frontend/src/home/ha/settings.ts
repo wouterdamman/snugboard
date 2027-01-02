@@ -24,10 +24,6 @@ export const MAX_STATE_LENGTH = 255;
 /** The longest id of a device, an area or a floor. */
 export const MAX_REGISTRY_ID_LENGTH = 255;
 
-/** Numeric history: the number of buckets when none is asked, and the limits. */
-export const DEFAULT_BUCKETS = 24;
-export const MAX_BUCKETS = 500;
-
 /** The request for the time of Home Assistant (`GET /api/`) is given up after this time, and an answer that took longer says too little. */
 export const TIME_TIMEOUT_MS = 5_000;
 

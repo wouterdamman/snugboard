@@ -35,14 +35,17 @@ export interface PageInput {
 export function renderRest(input: PageInput): TemplateResult {
   const { address, home, source, dialog, screen, language, edit } = input;
   switch (address.page) {
+    case "energy":
     case "media":
     case "security": {
       // Its file is one of the parts. Without it the message of the parts stands above this.
-      const file = partState(address.page === "media" ? "speakers" : "security");
+      const file = partState(address.page === "media" ? "speakers" : address.page);
       if (file === "failed" || file === "broken") return html``;
       if (file !== "ready") return html`<p>${renderNotice("loading", language)}</p>`;
       if (address.page === "media")
         return html`<snugboard-media-page .input=${input}></snugboard-media-page>`;
+      if (address.page === "energy")
+        return html`<snugboard-energy-page .input=${input}></snugboard-energy-page>`;
       // The class is the name of the view that its button opens: the shell gives it the focus back.
       return html`<snugboard-security-page
         class="safety"

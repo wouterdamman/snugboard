@@ -2,6 +2,7 @@
 // Types only. Every string that comes from Home Assistant (names, states,
 // attributes, ids) is hostile input: never insert it as HTML.
 import type { Look } from "../design/look.ts";
+import type { EnergyPrefs } from "./energy-prefs.ts";
 
 /** Connection state of the source. Same values as the 0.1 contract. */
 export type ConnectionState = "connected" | "reconnecting" | "offline";
@@ -99,6 +100,8 @@ export interface HomeSettings {
   readonly remotes?: ReadonlySet<string>;
   /** What each layer says under `modules`, when the Media page is on (contract 3.3c). */
   readonly media?: readonly unknown[] | undefined;
+  /** The same, when the Energy page is on (contract 3.3d). */
+  readonly energy?: readonly unknown[] | undefined;
   /** Entity ids that the pages leave out. Security never does, and an alarm always shows. */
   readonly hiddenItems: ReadonlySet<string>;
   /** Own names, by entity id. Not cleaned: hostile, like every name. */
@@ -308,7 +311,33 @@ export interface SettingsRoute {
   use(answer: unknown): void;
 }
 
+/** The average power in kW from this moment on, or the energy of that hour in kWh. */
+export interface EnergyPoint {
+  readonly at: number;
+  readonly value: number;
+}
+
+/**
+ * The questions about energy (contract 3.3d, section 5). They only read. An id that is not in the settings just read,
+ * and that is no entity of this home, is refused.
+ */
+export interface EnergyRoute {
+  /** The meters that Home Assistant knows. Nobody set it up: no meters. */
+  settings(): Promise<EnergyPrefs>;
+  /** Energy in kWh since midnight of Home Assistant, by id. Null: not known. */
+  today(ids: readonly string[]): Promise<ReadonlyMap<string, number | null>>;
+  /** With `power` averages of 5 minutes in kW, otherwise the kWh of each hour. What is not known is left out. */
+  line(
+    ids: readonly string[],
+    start: number,
+    end: number,
+    power: boolean,
+  ): Promise<ReadonlyMap<string, readonly EnergyPoint[]>>;
+}
+
 export interface HomeSource {
+  /** Fetched by the page that needs it. Missing: this source knows nothing about energy. */
+  energy?(): Promise<EnergyRoute>;
   /** Missing: the settings cannot be changed here. */
   readonly settings?: SettingsRoute;
   /**

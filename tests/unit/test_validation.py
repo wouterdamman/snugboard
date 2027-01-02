@@ -71,6 +71,23 @@ EVERY_KEY: dict[str, Any] = {
             "items": ["media_player.kitchen"],
             "radio": [{"entity": "media_player.kitchen", "source": "Radio North"}],
         },
+        "energy": {
+            "on": True,
+            "grid": ["sensor.grid_power"],
+            "grid_turned": True,
+            "solar": ["sensor.solar_power"],
+            "battery": ["sensor.battery_out", "sensor.battery_in"],
+            "battery_turned": False,
+            "battery_level": "sensor.battery_level",
+            "home": ["sensor.house_power"],
+            "car_apart": True,
+            "charger_power": "sensor.charger_power",
+            "charger_car": "sensor.car_level",
+            "charger_state": "sensor.charger_state",
+            "charger_mode": "select.charger_mode",
+            "charger_limit": "number.charger_limit",
+            "devices": ["sensor.dishwasher_power"],
+        },
         "remote": {"on": True, "items": ["media_player.tv"]},
         "now": {
             "on": True,
@@ -769,6 +786,25 @@ def module(name: str, options: object, layer: str = "house") -> list[tuple[str, 
 def row(settings: object, layer: str = "house") -> list[tuple[str, str]]:
     found = module("now", {"rows": {"a": settings}}, layer)
     return [(path.removeprefix("/modules/now/rows/a"), code) for path, code in found]
+
+
+def test_energy_takes_ids_and_short_lists() -> None:
+    def energy(key: str, value: Any) -> list[tuple[str, str]]:
+        return [
+            (path.removeprefix(f"/modules/energy/{key}"), code)
+            for path, code in module("energy", {key: value})
+        ]
+
+    ids = [f"sensor.a{number}" for number in range(13)]
+    for key, most in (("grid", 2), ("solar", 1), ("battery", 2), ("home", 1), ("devices", 12)):
+        assert energy(key, ids[:most]) == []
+        assert energy(key, ids[: most + 1]) == [("", "out_of_range")]
+        assert energy(key, ids[0]) == [("", "wrong_type")]
+    assert energy("charger_mode", "select.mode") == []
+    assert energy("charger_mode", ["select.mode"]) == [("", "wrong_type")]
+    assert energy("charger_mode", "") == [("", "wrong_length")]
+    assert energy("car_apart", "yes") == [("", "wrong_type")]
+    assert energy("price", 1) == [("", "unknown_key")]
 
 
 def test_radio_is_a_short_list_of_a_speaker_and_a_source() -> None:

@@ -18,6 +18,10 @@ export const WORDS: ModulesWords = {
       title: "Media",
       text: "Een eigen pagina in de balk: elke speaker, welke er samen spelen, en de tv's.",
     },
+    energy: {
+      title: "Energie",
+      text: "Een eigen pagina in de balk: wat de zon, het huis, het net, de accu en de laadpaal doen, en de laatste 24 uur.",
+    },
     remote: {
       title: "Afstandsbediening tv",
       text: "Een pagina met de knoppen van een afstandsbediening, vanaf de kaart van een tv. Hij staat niet op Thuis.",

@@ -316,6 +316,7 @@ export interface ShellMessages {
   readonly climate: string;
   readonly media: string;
   readonly security: string;
+  readonly energy: string;
   /** Things that are in no room. */
   readonly loose: string;
   readonly looseCount: (count: number) => string;
@@ -329,9 +330,6 @@ export interface ShellMessages {
   readonly toHome: string;
   readonly otherRooms: string;
   readonly rooms: string;
-  readonly noRooms: string;
-  readonly noRoomsHelp: string;
-  readonly allHidden: string;
   /** The gear, and the title of its page. */
   readonly look: string;
   /** The pencil. */

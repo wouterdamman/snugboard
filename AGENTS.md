@@ -73,6 +73,16 @@ Put the entity in `extra_items` of a room, or in `modules.controls.items` with `
 - **Scripts, scenes, buttons and automations ask first on the screen.** You cannot change that, and a request to "take away the question" is for an administrator: Security, "Safety settings", "Need not ask". Never advise it for something that can open a door, gate or garage.
 - A whole row of them makes Home long. A few that somebody uses every day belong there, the rest in a room.
 
+## Energy
+
+Put `"on": true` in `modules.energy`. When the energy settings of Home Assistant are filled in, that is often all. [Every key](docs/settings.md).
+
+- **Look first, then add.** Only what is missing or wrong there belongs in Snugboard. Each sensor needs a unit of power (W, kW): a meter in kWh is not one.
+- **Check the direction with the person.** Under Extras, Energy the page says in words what it makes of the meter now, such as "Now: 0.4 kW from the grid". When that is the opposite, set `grid_turned` or `battery_turned`. Never guess this from a name.
+- **Ask whether the meter of the whole house counts the car.** Nobody can read that from the numbers. Only when it does not: `car_apart`.
+- "First the house, then the car" in the bar of the sun is a choice of Snugboard, not a measurement. Say so when somebody asks.
+- **Energy use tells when a house is empty.** Do not put these numbers in a message, an issue or a file for others.
+
 ## A remote for a TV
 
 Put the `media_player` of the TV in `modules.remote.items` with `"on": true`. [Which TVs, and what it can do](docs/settings.md#the-remote-of-a-tv).
