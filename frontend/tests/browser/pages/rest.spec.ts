@@ -404,6 +404,33 @@ test.describe("an alarm", () => {
   });
 });
 
+// Whoever changes something must see an alarm too (issue 126): on every page of it, also at the bottom of a long one.
+for (const [view, address] of [
+  ["pencil", ""],
+  ["pencil", "&room=living-room"],
+  ["gear", ""],
+  ["modules", ""],
+  ["safety", "&page=security"],
+  ["file", ""],
+  ["setup", ""],
+] as const)
+  test(`an alarm shows while somebody changes something: ${view}${address}`, async ({ page }) => {
+    await page.goto(`/demo.html?house=default&settings=energy&lang=en${address}`);
+    await expect(page.locator("h1.page-title")).toBeVisible();
+    await page.locator("snugboard-demo-root").evaluate((root, view) => {
+      const demo = root as unknown as { startEditing(layer: string, view: string): void };
+      demo.startEditing(view === "safety" ? "safety" : view === "setup" ? "all" : "user", view);
+    }, view);
+    // The setup has its bar inside the question.
+    const bar = page.locator('snugboard-edit-bar:not([slot="away"])');
+    await expect(bar).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await report(page, "on");
+    const alarm = bar.getByRole("alert");
+    await expect(alarm).toHaveText("Alarm: Smoke detector");
+    await expect(alarm).toBeInViewport();
+  });
+
 test("in forced colours everything is there, and the button has its name", async ({ page }) => {
   // Without axe: it weighs our own colours against the ground of the system.
   await page.emulateMedia({ forcedColors: "active" });
