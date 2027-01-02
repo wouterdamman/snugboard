@@ -83,6 +83,10 @@ Put `"on": true` in `modules.energy`. When the energy settings of Home Assistant
 - "First the house, then the car" in the bar of the sun is a choice of Snugboard, not a measurement. Say so when somebody asks.
 - **Energy use tells when a house is empty.** Do not put these numbers in a message, an issue or a file for others.
 
+## A tablet on the wall
+
+A device that nobody touches can go to rest: a clock, and at once an alarm. **You cannot turn it on from here.** It is kept on the device itself, so the person does it there: the gear, "A tablet on the wall". What you can set is the temperature beside the weather: a `sensor` of the class temperature in `modules.rest.inside`. Ask which one says how warm the home is, and do not guess it from a name. Tell the person that it makes no sound and is not an alarm system. [What it does](docs/settings.md#a-tablet-on-the-wall).
+
 ## A remote for a TV
 
 Put the `media_player` of the TV in `modules.remote.items` with `"on": true`. [Which TVs, and what it can do](docs/settings.md#the-remote-of-a-tv).

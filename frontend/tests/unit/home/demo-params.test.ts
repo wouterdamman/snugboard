@@ -62,7 +62,7 @@ test("the example settings fit the house: another order and one room less", () =
       () => undefined,
     ).current();
   assert.deepEqual(demoSettings("none"), {
-    ...mergeSettings(),
+    ...mergeSettings(undefined, undefined),
     safety: safetyOf({}),
     safetyLost: false,
     safetyFrom: undefined,

@@ -88,6 +88,7 @@ export function mergeSettings(...layers: readonly unknown[]): HomeSettings {
       ["greeting", "now", "controls"].some((name) => merged(modules, name).on)
         ? modules
         : undefined,
+    layers: modules,
     roomsOrder: Array.from(new Set(order)),
     hiddenRooms,
     rooms,

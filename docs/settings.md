@@ -84,7 +84,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
       "charger_limit": "number.charger_limit",
       "devices": ["sensor.dishwasher_power"]
     },
-    "remote": { "on": true, "items": ["media_player.living_room_tv"] }
+    "remote": { "on": true, "items": ["media_player.living_room_tv"] },
+    "rest": { "inside": "sensor.hall_temperature" }
   }
 }
 ```
@@ -130,6 +131,8 @@ Everybody who signs in can read the settings of the house. An administrator of H
   - `devices`: at most 12 power sensors, in place of the devices of Home Assistant. `[]` in any of these lists means: as Home Assistant has it.
 - `modules.remote`: a remote for a TV, on a page of its own. The card of that TV gets a button for it. `items`: which TVs, `media_player` entities. Without it, or with `[]`, there are none.
 
+- `modules.rest`: for a tablet on the wall that nobody touches ([more](#a-tablet-on-the-wall)). `inside`: the sensor of the temperature inside, beside the weather. That is the only key: whether a device rests, and when, is kept on that device.
+
 ### The page Media
 
 - **A group** is what Home Assistant reports: two speakers that each name the other. The page changes after the speakers did, and not before.
@@ -148,6 +151,29 @@ Everybody who signs in can read the settings of the house. An administrator of H
 - **Full around** is there only when the energy settings know the capacity of the battery. It counts on as the battery charges now, so it changes.
 - **A charger** is shown, and with `charger_mode` and `charger_limit` operated, under the same rules as every other [control](#controls). Snugboard knows no brand, and plans nothing.
 - **Nobody tried it with a real meter, battery or charger yet.**
+
+### A tablet on the wall
+
+A device that nobody touches for a while can show only a clock. Turn it on **on that device**: the gear, "A tablet on the wall". It is kept in the browser of that device, so a phone of the same user does not do it, and no action or file can turn it on.
+
+- **By day** it shows the time, the date, the weather and the temperature inside, then what needs attention, and at most two rows of Now. The weather is that of `modules.greeting.weather`, also when the greeting is off. **At night** it shows only the time, in dark red. Both times are those of Home Assistant.
+- **An alarm** comes on the whole screen at once: what the Security page calls an alarm, such as smoke, water or a siren. No setting turns that off. A tap goes to Security and operates nothing. One that ended before anybody saw it stays, with its times, until the first tap or until the page loads again.
+- **It is not an alarm system.** It makes no sound, and when the screen of the tablet is off nobody sees anything.
+- **Without a connection** it says since when, and everything that could be old goes away. An alarm that was there stays.
+- **The first tap** only takes this screen away. The dashboard under it does not get that tap, nor a second one within a third of a second.
+- **It does not rest** while the pencil or the gear menu is open, so nothing that was not saved is lost. An open question, such as "Open the garage?", is answered with no.
+- **After the page loads again** the time starts by itself. When the page cannot load at all, the browser shows its own error, and Snugboard cannot help that.
+- **Burn-in:** everything moves a little every minute. Nobody can promise that a screen does not wear.
+
+A page in a browser cannot make a screen darker, keep it on or turn it on. This can. It was read in the documentation on 2027-01-02, and not tried on a tablet:
+
+| Wish | Android | iPad |
+|---|---|---|
+| Brightness | An automation that sends `command_screen_brightness_level` to the Home Assistant app | An automation that sends `kiosk_set_brightness` to the app in its kiosk mode |
+| Keep the screen on | "Keep screen on" in the settings of the app | The settings of the iPad, or the kiosk mode |
+| Turn the screen on when somebody comes near | A motion sensor and an automation that sends `command_screen_on` | |
+
+The kiosk mode of the app on iPad has a clock of its own. Use one of the two.
 
 ### The remote of a TV
 

@@ -113,13 +113,16 @@ export function litTemplates(text) {
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-// The two uses of browser storage (T10, T51): the screen choice of this device (contract 1.8) with the
+// The three uses of browser storage (T10, T51): the screen choice of this device (contract 1.8) with the
 // last look of a person (decision 0039), and which lists of Home a person folded on this device (decision
-// 0055), in a file of its own because the first load does not need it. Only these files, only localStorage, only
+// 0055), in a file of its own because the first load does not need it, and when a tablet on the wall goes to rest
+// (decision 0060), in two files: one that only looks whether it is on. Only these files, only localStorage, only
 // reading and writing their own keys and removing the look, and only with the key written out as a plain string.
 // Everything else that names browser storage is refused, as before.
 export const STORAGE_FILE = "frontend/src/layout/device-store.ts";
 export const FOLDS_FILE = "frontend/src/modules/kept-folds.ts";
+export const REST_FILE = "frontend/src/modules/kept-rest.ts";
+export const HEAR_REST_FILE = "frontend/src/app/hear-rest.ts";
 
 // The one script address that is not a plain string (T36): the first file for an old browser loads
 // the panel next to it. Only this file, and only an assignment that is written exactly like this. The
@@ -138,6 +141,8 @@ const STORAGE_CALLS = {
   [STORAGE_FILE]:
     /^\s*\.\s*(?:(?:getItem|setItem)\s*\(\s*(["'])snugboard\.(?:screen|look)\1|removeItem\s*\(\s*(["'])snugboard\.look\2)\s*[,)]/,
   [FOLDS_FILE]: /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.folds\1\s*[,)]/,
+  [REST_FILE]: /^\s*\.\s*(?:getItem|setItem)\s*\(\s*(["'])snugboard\.rest\1\s*[,)]/,
+  [HEAR_REST_FILE]: /^\s*\.\s*getItem\s*\(\s*(["'])snugboard\.rest\1\s*\)/,
 };
 
 /**
@@ -272,7 +277,7 @@ export function scan(rawText, file = "") {
       m.index ?? 0,
       storageCall !== null
         ? `${m[1]}: this file may only call getItem or setItem on localStorage with its own keys, or removeItem with "snugboard.look"`
-        : `${m[1]}: browser storage is only used in ${STORAGE_FILE} and ${FOLDS_FILE}`,
+        : `${m[1]}: browser storage is only used in ${STORAGE_FILE}, ${FOLDS_FILE}, ${REST_FILE} and ${HEAR_REST_FILE}`,
     );
   }
   // In a storage file the name of the storage may not be built or reached by a key.

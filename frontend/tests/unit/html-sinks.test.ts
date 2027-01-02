@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
   DOWNLOAD_SOURCE,
   FOLDS_FILE,
+  HEAR_REST_FILE,
+  REST_FILE,
   START_SOURCE,
   STORAGE_FILE,
   scan,
@@ -61,6 +63,16 @@ test("the file of the folded lists may use its own key and no other", () => {
   ])
     assert.ok(scan(line, FOLDS_FILE).length > 0, line);
   assert.ok(scan('localStorage.getItem("snugboard.folds")', STORAGE_FILE).length > 0);
+});
+
+test("the files of a tablet at rest may use their own key, and one of them only reads it", () => {
+  for (const file of [REST_FILE, HEAR_REST_FILE]) {
+    const source = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+    assert.deepEqual(scan(source, file), []);
+    assert.ok(scan(source).length > 0);
+    assert.ok(scan('localStorage.getItem("snugboard.look")', file).length > 0);
+  }
+  assert.ok(scan('localStorage.setItem("snugboard.rest", "x")', HEAR_REST_FILE).length > 0);
 });
 
 test("only the first file for an old browser may load a script, and only the panel next to it", () => {

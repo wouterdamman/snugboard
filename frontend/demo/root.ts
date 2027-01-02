@@ -101,7 +101,7 @@ export class DemoRoot extends Shell {
     );
   }
 
-  protected override sourceNow(): HomeSource {
+  override sourceNow(): HomeSource {
     return this.watched;
   }
 

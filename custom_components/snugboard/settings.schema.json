@@ -263,6 +263,17 @@
                 }
               }
             },
+            "rest": {
+              "description": "The screen of a tablet on the wall that nobody touches. Whether a device does that is kept on that device, and not here.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "inside": {
+                  "description": "The temperature inside, beside the weather: one sensor of the class temperature. Without it there is none.",
+                  "$ref": "#/$defs/entity_id"
+                }
+              }
+            },
             "remote": {
               "description": "A page with the keys of a remote, from the card of a TV. Nothing is in it before somebody says so.",
               "type": "object",

@@ -62,6 +62,8 @@ export class EditLook extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     showNames();
+    // A file of its own: it comes right after this page.
+    void import("./rest-part.ts").catch(() => undefined);
     this.resized?.observe(this);
   }
 
@@ -431,6 +433,7 @@ export class EditLook extends LitElement {
         ),
         t.screenNote,
       )}
+      <snugboard-edit-rest .editor=${editor} .home=${home} language=${language}></snugboard-edit-rest>
       ${shown?.settings?.modules ? extras : nothing}
       ${this.way("questions", t.questions, t.questionsNote, t.questionsDo, () => {
         editor.setup(editor.mayEditHouse ? "all" : "user");

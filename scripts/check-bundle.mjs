@@ -82,6 +82,15 @@ const energyBytes = bytesOf(
 );
 if (energyBytes === 0 || energyBytes > LIMITS.energyBytes)
   problems.push(`the Energy page is ${energyBytes} bytes, the limit is ${LIMITS.energyBytes}`);
+// A tablet on the wall at rest. Home with modules is there already, or comes with it.
+const atHome = filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.extras);
+const wallBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, "frontend/src/app/at-rest.ts").filter(
+    (name) => !restFiles.includes(name) && !atHome.includes(name),
+  ),
+);
+if (wallBytes === 0 || wallBytes > LIMITS.wallBytes)
+  problems.push(`a tablet at rest is ${wallBytes} bytes, the limit is ${LIMITS.wallBytes}`);
 const speakerBytes = bytesOf(
   filesForPart(panelMeta, PANEL_FILE, PART_ENTRIES.speakers).filter(
     (name) => !restFiles.includes(name),
@@ -117,6 +126,16 @@ const editPages = Object.entries(EDIT_PAGES).map(([name, page]) => {
     problems.push(`the edit page ${name} is ${pageWords + code} bytes, the limit is ${limit}`);
   return `${name} ${pageWords + code} of ${limit}`;
 });
+const gearFiles = filesForPart(panelMeta, PANEL_FILE, EDIT_PAGES.gear.entry);
+const wallChoiceBytes = bytesOf(
+  filesForPart(panelMeta, PANEL_FILE, "frontend/src/edit/rest-part.ts").filter(
+    (name) => ![...restFiles, ...editFiles, ...gearFiles].includes(name),
+  ),
+);
+if (wallChoiceBytes === 0 || wallChoiceBytes > LIMITS.wallChoiceBytes)
+  problems.push(
+    `the choices for a tablet at rest are ${wallChoiceBytes} bytes, the limit is ${LIMITS.wallChoiceBytes}`,
+  );
 // Many small files cost a slow line more than a few bigger ones (frontend/src/app/shared.ts).
 if (panelLoad.files > LIMITS.firstFiles)
   problems.push(`the first load is ${panelLoad.files} files, the limit is ${LIMITS.firstFiles}`);
@@ -136,7 +155,7 @@ console.log(
 );
 console.log(
   `check-bundle: the other pages of the panel ${restBytes} of ${LIMITS.restFileBytes} bytes, ` +
-    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}, the Media page ${speakerBytes} of ${LIMITS.speakerBytes}, the Energy page ${energyBytes} of ${LIMITS.energyBytes}, the slider of a group ${groupBytes} of ${LIMITS.groupBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
+    `with every card ${allBytes} of ${LIMITS.allFileBytes}, a remote ${remoteBytes} of ${LIMITS.remoteBytes}, the Media page ${speakerBytes} of ${LIMITS.speakerBytes}, the Energy page ${energyBytes} of ${LIMITS.energyBytes}, a tablet at rest ${wallBytes} of ${LIMITS.wallBytes} and its choices ${wallChoiceBytes} of ${LIMITS.wallChoiceBytes}, the slider of a group ${groupBytes} of ${LIMITS.groupBytes}; edit mode ${editBytes} of ${LIMITS.editFileBytes}, ` +
     `its pages: ${editPages.join(", ")}; ` +
     `fetched on demand: Cards view ${fetched.cards} of ${LIMITS.cardFileBytes} bytes, ` +
     `history dialog ${fetched.history} of ${LIMITS.historyFileBytes} bytes`,

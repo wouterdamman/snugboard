@@ -179,6 +179,12 @@ The controls were accepted at about 50 ms; with ten of them it is 83 now. The co
 
 **The speed of Energy** (2027-01-02). As the first page of a visit, on one laptop with the slowed-down browser: its numbers after 1,199 ms in the middle of three loads, and the line of the day right after them. (It said 1,484 here, and 1,525 on GitHub, because the test waited from outside the page, which looks at ever longer moments. It now looks in the page at every frame, as the other speed tests do. The slider of a group on Home was measured in the same wrong way: 1,482 ms and not 1,980.) The limit is 1,500 ms, as for the other pages with extras. The first measurement was 1,947 ms. Two trips of that were of the demo only. One was ours: the file that asks Home Assistant for the meters came after the page, and now comes with it.
 
+**3.3e, the wall tablet at rest** (2027-01-02, on a branch of its own). [Contract](../contracts/3.3e-rest.md), form chosen by Wouter ([0060](../decisions/0060-the-wall-tablet-at-rest.md)).
+
+- A device on which somebody turned it on shows a clock after a while without a touch, and at night only the time. An alarm comes at once over everything.
+- On every other device it costs one look in the storage, after the first drawing, and no timer.
+- **Nobody tried it on a real tablet yet.** What a browser cannot do (brightness, keeping the screen on) stands in the [documentation](../settings.md#a-tablet-on-the-wall), with what can.
+
 **Three repairs from phase 2** (2027-01-01). With the colours of the system (forced colours, a contrast theme of Windows) the current page in the bar, a pressed button on a card and the filled part of a slider can be seen. Tested with the forced colours of Chromium, not on Windows.
 
 **The speed of a room with controls.** On GitHub the room with ten controls took 1,950 ms in the middle (1,921 to 2,021), **over the 1,920 that the product owner had set**, and 117 ms after the same room without them. Nearly all of it is the slow line: about 12 kB more. On 2027-01-01 the product owner gave this page the general budget of 2,000 ms, not more. In return the files travel compressed ([0054](../decisions/0054-compressed-files.md)), which gives far more than taking a few kB out of signs and styles. When GitHub confirms the gain, the limit of this page becomes 1,600 ms.
