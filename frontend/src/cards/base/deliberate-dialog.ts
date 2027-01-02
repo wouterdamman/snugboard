@@ -8,6 +8,7 @@ import { css, html, LitElement, nothing, type PropertyValues, type TemplateResul
 import { modelOf } from "../../data/cache.ts";
 import type { ItemKind } from "../../data/kinds.ts";
 import { baseStyles, focusStyles } from "../../design/styles.ts";
+import { listedIn, requiresDeliberateAction } from "../../home/deliberate.ts";
 import { createDeliberateIntent } from "../../home/deliberate-intent.ts";
 import { cleanName } from "../../home/text.ts";
 import type { ActionData, Entity, HomeSnapshot, HomeSource } from "../../home/types.ts";
@@ -518,6 +519,14 @@ export class DeliberateDialog extends LitElement {
     });
   }
 
+  /** What the question is about: the speaker that joins another one, when that is the one that asks first. */
+  private about({ entity, request }: Session): Entity {
+    const { entities, settings } = this.home ?? {};
+    const lookup = (id: string) => entities?.get(id);
+    const joins = lookup(String(Object(request.data).group_members));
+    return joins && requiresDeliberateAction(joins, lookup, listedIn(settings)) ? joins : entity;
+  }
+
   private detailLine(data: ActionData | undefined): string | null {
     if (data === undefined) return null;
     const t = messagesFor(this.language).dialog;
@@ -542,8 +551,9 @@ export class DeliberateDialog extends LitElement {
     const kind = t.kind[session.kind];
     const detail = this.detailLine(session.request.data);
     // The name that somebody gave here, and the one of Home Assistant when that is another one.
-    const there = cleanName(session.entity.name) ?? session.entity.id;
-    const name = (this.home && modelOf(this.home).items.get(session.entity.id)?.name) ?? there;
+    const entity = this.about(session);
+    const there = cleanName(entity.name) ?? entity.id;
+    const name = (this.home && modelOf(this.home).items.get(entity.id)?.name) ?? there;
     const cancel = html`<button class="cancel" type="button" @keydown=${this.onRepeat} @click=${() => this.end("cancelled")}>${t.dialog.cancel}</button>`;
     const confirm = html`<button
       class="confirm"
