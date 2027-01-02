@@ -40,7 +40,7 @@ export class WantedValue<T = number> {
   set(value: T, origin: DeliberateOrigin): void {
     this.value = value;
     this.origin = origin;
-    this.wait();
+    this.later();
     this.host.requestUpdate();
   }
 
@@ -59,9 +59,9 @@ export class WantedValue<T = number> {
     if (Number.isFinite(base + delta)) this.set(Math.round(next * 1000) / 1000, origin);
   }
 
-  private wait(): void {
+  private later(): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => (this.host.busy ? this.wait() : this.flush()), this.delayMs);
+    this.timer = setTimeout(() => (this.host.busy ? this.later() : this.flush()), this.delayMs);
   }
 
   /** Sends what waits, now. */
